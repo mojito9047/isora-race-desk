@@ -79,7 +79,7 @@ const H = require('./harness'),
   assert.equal(await c.innerText('#d-total'), '€225');
   await c.click('#dlg-save');
   await wait(c);
-  await c.locator('[data-d=sign]').first().click();
+  await c.locator('[data-dialog=sign]').first().click();
   await c.fill('#d-signed', 'Alex Test');
   await c.click('#dlg-save');
   assert(await c.innerText('#dlg-err'));
@@ -89,7 +89,7 @@ const H = require('./harness'),
   await c.click('#dlg-save');
   await wait(c);
   const el = c.locator('.entry', { hasText: '06O1' });
-  await el.locator('[data-d=mycert]').click();
+  await el.locator('[data-dialog=mycert]').click();
   await c.check('#d-v-secondary');
   await c.click('#dlg-save');
   await wait(c);
@@ -141,7 +141,7 @@ const H = require('./harness'),
   await c.context().close();
   c = await h.open({ id: 'comp1', level: 'interact' }, { hash: '#enter', clock: after });
   await wait(c);
-  await c.locator('[data-d=myboat]').first().click();
+  await c.locator('[data-dialog=myboat]').first().click();
   await c.fill('#d-tcc2', '0.950');
   await c.click('#dlg-save');
   await wait(c);
@@ -162,10 +162,10 @@ const H = require('./harness'),
   // override needs a reason
   await a.evaluate(() => {
     location.hash = '#admin-entries';
-    S.f.erace = '2027-6o1';
+    State.filters.erace = '2027-6o1';
   });
   await wait(a, 400);
-  await a.locator('main [data-d=entry]').first().click();
+  await a.locator('main [data-dialog=entry]').first().click();
   await a.fill('#d-otcc', '1.2');
   await a.click('#dlg-save');
   assert(/reason/.test(await a.innerText('#dlg-err')));
@@ -212,10 +212,10 @@ const H = require('./harness'),
   const late = await h.open({ id: 'comp1', level: 'interact' }, { hash: '#enter', clock: day2 });
   await wait(late);
   const card = late.locator('.entry', { hasText: '06O1' });
-  assert.equal(await card.locator('[data-d=sign]').count(), 1);
+  assert.equal(await card.locator('[data-dialog=sign]').count(), 1);
   assert.equal(await card.locator('[data-act=mywithdraw]').count(), 0);
   await late.screenshot({ path: '/tmp/late.png' });
-  await card.locator('[data-d=sign]').click();
+  await card.locator('[data-dialog=sign]').click();
   await late.fill('#d-signed', 'Alex Test');
   await late.check('#d-agree-on');
   await late.check('#d-privacy-on');
@@ -228,12 +228,12 @@ const H = require('./harness'),
   h.store.set('portal/comp1', pd2);
   await a.evaluate(() => (location.hash = '#admin-season'));
   await wait(a, 300);
-  await a.click('[data-d=race][data-id="2027-6o1"]');
+  await a.click('[data-dialog=race][data-id="2027-6o1"]');
   await a.check('#d-declClosed-on');
   await a.click('#dlg-save');
   await wait(a, 1500);
   await wait(late);
-  assert.equal(await card.locator('[data-d=sign]').count(), 0);
+  assert.equal(await card.locator('[data-dialog=sign]').count(), 0);
   assert(/Closed, contact/.test(await card.innerText()));
   ok('office closes declarations');
   // viewer and signed out
@@ -243,7 +243,7 @@ const H = require('./harness'),
   await v.evaluate(() => (location.hash = '#admin-boats'));
   await wait(v, 300);
   assert(/for ISORA race administrators/.test(await v.innerText('main')));
-  assert.equal(await v.evaluate(() => S.all.boats.size), 0);
+  assert.equal(await v.evaluate(() => State.all.boats.size), 0);
   const x = await h.open({ signedOut: true }, {});
   await wait(x);
   console.log(await x.innerText('main'));

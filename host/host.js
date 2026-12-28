@@ -4,10 +4,10 @@
   let notice = '',
     mode = 'login',
     token = '';
-  Host.sign = (m, n) => {
-    mode = m || mode;
-    notice = n;
-    if (m && n) location.hash = '#enter';
+  Host.sign = (newMode, newNote) => {
+    mode = newMode || mode;
+    notice = newNote;
+    if (newMode && newNote) location.hash = '#enter';
   };
   Host.notice = () => notice;
   Host.join = () => {
@@ -15,18 +15,18 @@
     notice = '';
     location.hash = '#enter';
   };
-  Host.arrive = async q => {
-    if (q.has('verify')) {
+  Host.arrive = async params => {
+    if (params.has('verify')) {
       Host.clean();
       try {
-        await Host.api('verify', { token: q.get('verify') });
+        await Host.api('verify', { token: params.get('verify') });
         setTimeout(() => toast('Email address confirmed. You are signed in.'), 800);
-      } catch (e) {
-        notice = e.text;
+      } catch (error) {
+        notice = error.text;
       }
     }
-    if (q.has('reset')) {
-      token = q.get('reset');
+    if (params.has('reset')) {
+      token = params.get('reset');
       mode = 'reset';
       Host.clean();
     }
@@ -34,7 +34,7 @@
   Host.known = me => {
     if (me.setup) {
       mode = 'setup';
-      S.off = 'setup';
+      State.off = 'setup';
     }
     const slot = document.createElement('span');
     slot.id = 'acct';
@@ -55,8 +55,9 @@
         </form>
       </section>`;
   const email = field('email', 'Email', '', { type: 'email', req: 1, ac: 'username' }),
-    pass = (ac, hint) => field('pass', 'Password', '', { type: 'password', req: 1, ac, hint }),
-    swap = (m, l) => html`<button type="button" class="text" data-act="mode" data-m="${m}">${l}</button>`;
+    pass = (autocomplete, hint) => field('pass', 'Password', '', { type: 'password', req: 1, ac: autocomplete, hint }),
+    swap = (mode, label) =>
+      html`<button type="button" class="text" data-act="mode" data-mode="${mode}">${label}</button>`;
   const FORMS = {
     login: () =>
       box(
@@ -110,10 +111,10 @@
   // Page #enter.
   VIEW.enter = () => (Host.me().id && mode !== 'reset' ? enter() : FORMS[mode]());
   const wait = offline;
-  offline = () => (S.off === 'setup' ? esc(FORMS.setup()) : wait());
+  offline = () => (State.off === 'setup' ? esc(FORMS.setup()) : wait());
   // Button action "mode" (data-act="mode").
-  ACT.mode = d => {
-    mode = d.m;
+  ACT.mode = data => {
+    mode = data.mode;
     notice = '';
     render();
   };
@@ -123,32 +124,35 @@
     location.hash = '#schedule';
     location.reload();
   };
-  ROOT.addEventListener('submit', async ev => {
-    const f = ev.target.closest('.sign');
-    if (!f) return;
-    ev.preventDefault();
-    const m = f.dataset.mode,
-      v = Object.fromEntries(new FormData(f)),
-      b = $('.primary', f);
-    if (m === 'sent') return ACT.mode({ m: 'login' });
-    b.disabled = true;
+  ROOT.addEventListener('submit', async event => {
+    const form = event.target.closest('.sign');
+    if (!form) return;
+    event.preventDefault();
+    const formMode = form.dataset.mode,
+      values = Object.fromEntries(new FormData(form)),
+      button = $('.primary', form);
+    if (formMode === 'sent') return ACT.mode({ mode: 'login' });
+    button.disabled = true;
     try {
-      await Host.api(m, m === 'reset' ? { ...v, token } : v);
-      if (m === 'register' || m === 'forgot') {
+      await Host.api(formMode, formMode === 'reset' ? { ...values, token } : values);
+      if (formMode === 'register' || formMode === 'forgot') {
         mode = 'sent';
         notice = '';
         return render();
       }
-      location.hash = m === 'setup' ? '#admin' : '#enter';
+      location.hash = formMode === 'setup' ? '#admin' : '#enter';
       location.reload();
-    } catch (e) {
-      notice = e.text || why(e);
-      const n =
-        $('.note', f) ||
-        f.insertBefore(Object.assign(document.createElement('p'), { className: 'note' }), f.querySelector('.field'));
-      n.setAttribute('role', 'alert');
-      n.textContent = notice;
-      b.disabled = false;
+    } catch (error) {
+      notice = error.text || why(error);
+      const box =
+        $('.note', form) ||
+        form.insertBefore(
+          Object.assign(document.createElement('p'), { className: 'note' }),
+          form.querySelector('.field'),
+        );
+      box.setAttribute('role', 'alert');
+      box.textContent = notice;
+      button.disabled = false;
     }
   });
 
@@ -161,11 +165,11 @@
   DESK.push(['accounts', 'Accounts']);
   // Page #admin-accounts.
   VIEW['admin-accounts'] = () => {
-    if (S.admin && !people) {
+    if (State.admin && !people) {
       people = [];
-      load().catch(e => toast(e.text, true));
+      load().catch(error => toast(error.text, true));
     }
-    const rows = (people || []).filter(u => hit(S.f.uq, u.name, u.email));
+    const rows = (people || []).filter(account => hit(State.filters.uq, account.name, account.email));
     return desk(
       'Accounts',
       html`<p>Competitors open their own account and confirm it by email. If the email does not reach someone, copy a link and send it to them yourself: it works once, for two hours.</p>
@@ -175,24 +179,29 @@
         ${table(
           'users',
           [
-            ['n', 'Name', u => html`<b>${u.name}</b>`],
-            ['e', 'Email', u => u.email],
+            ['n', 'Name', account => html`<b>${account.name}</b>`],
+            ['e', 'Email', account => account.email],
             [
               'r',
               'Access',
-              u =>
-                u.role === 'admin'
+              account =>
+                account.role === 'admin'
                   ? chip('ok', 'Race office')
-                  : +u.verified
+                  : +account.verified
                     ? chip('', 'Competitor')
                     : chip('warn', 'Not confirmed'),
             ],
-            ['s', 'Last signed in', u => (+u.seen ? L.fDT(+u.seen) : 'Never'), u => +u.seen],
+            [
+              's',
+              'Last signed in',
+              account => (+account.seen ? Rules.fDT(+account.seen) : 'Never'),
+              account => +account.seen,
+            ],
             [
               'a',
               '',
-              u =>
-                html`${btn('ulink', 'Copy password link', { id: u.id })}${u.id !== Host.me().id && html`${+u.verified ? btn('urole', u.role === 'admin' ? 'Remove from race office' : 'Add to race office', { id: u.id, do: u.role === 'admin' ? 'competitor' : 'admin' }) : ''}${btn('udel', 'Delete', { id: u.id })}`}`,
+              account =>
+                html`${btn('ulink', 'Copy password link', { id: account.id })}${account.id !== Host.me().id && html`${+account.verified ? btn('urole', account.role === 'admin' ? 'Remove from race office' : 'Add to race office', { id: account.id, do: account.role === 'admin' ? 'competitor' : 'admin' }) : ''}${btn('udel', 'Delete', { id: account.id })}`}`,
             ],
           ],
           rows,
@@ -201,21 +210,21 @@
     );
   };
   // Button action "ulink" (data-act="ulink").
-  ACT.ulink = async d => {
-    const r = await Host.api('manage', { id: d.id, do: 'link' });
-    await copy(r.link, 'Password link');
+  ACT.ulink = async data => {
+    const reply = await Host.api('manage', { id: data.id, do: 'link' });
+    await copy(reply.link, 'Password link');
   };
   // Button action "urole" (data-act="urole").
-  ACT.urole = async (d, el) => {
-    if (!twice(el, 'Press again to change')) return;
-    await Host.api('manage', { id: d.id, do: d.do });
+  ACT.urole = async (data, element) => {
+    if (!twice(element, 'Press again to change')) return;
+    await Host.api('manage', { id: data.id, do: data.do });
     await load();
     toast('Access changed');
   };
   // Button action "udel" (data-act="udel").
-  ACT.udel = async (d, el) => {
-    if (!twice(el, 'Press again to delete')) return;
-    await Host.api('manage', { id: d.id, do: 'delete' });
+  ACT.udel = async (data, element) => {
+    if (!twice(element, 'Press again to delete')) return;
+    await Host.api('manage', { id: data.id, do: 'delete' });
     await load();
     toast('Account deleted. Entries already accepted stay on file.');
   };

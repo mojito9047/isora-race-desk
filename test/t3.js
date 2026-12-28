@@ -151,14 +151,14 @@ Lists.start({ irc: Lists.SEABHAC });
     await g.screenshot({ path: '/tmp/club.png' });
     await g.click('#dlg-save');
     await wait(g);
-    await g.locator('[data-d=myboat][data-bid]').first().click();
+    await g.locator('[data-dialog=myboat][data-bid]').first().click();
     await wait(g, 400);
     assert.equal(await g.inputValue('#d-club'), 'Test Harbour SC');
     assert(!(await g.isVisible('#d-clubOther')));
     await g.selectOption('#d-club', names[1]);
     await g.click('#dlg-save');
     await wait(g);
-    await g.locator('[data-d=myboat][data-bid]').first().click();
+    await g.locator('[data-dialog=myboat][data-bid]').first().click();
     await wait(g, 400);
     assert.equal(await g.inputValue('#d-club'), names[1]);
     assert(!(await g.locator('#d-club option').allInnerTexts()).includes('Test Harbour SC'));
@@ -174,11 +174,11 @@ Lists.start({ irc: Lists.SEABHAC });
   assert(/due now/.test(await g.innerText('#dlg')));
   await g.click('#dlg [data-act=close]');
   await wait(g, 300);
-  await g.locator('[data-d=mycert]').first().click();
+  await g.locator('[data-dialog=mycert]').first().click();
   await g.check('#d-v-secondary');
   await g.click('#dlg-save');
   await wait(g);
-  await g.locator('[data-d=sign]').first().click();
+  await g.locator('[data-dialog=sign]').first().click();
   await g.fill('#d-signed', 'Alex Test');
   await g.check('#d-agree-on');
   await g.check('#d-privacy-on');
@@ -205,7 +205,7 @@ Lists.start({ irc: Lists.SEABHAC });
   const [dl] = await Promise.all([
     a.waitForEvent('download'),
     a.evaluate(() => {
-      S.f.erace = '2027-6o1';
+      State.filters.erace = '2027-6o1';
       ACT.csventries();
     }),
   ]);
@@ -215,7 +215,7 @@ Lists.start({ irc: Lists.SEABHAC });
   if (fs.existsSync('/tmp/real/339.html')) {
     await a.evaluate(() => {
       location.hash = '#admin-results';
-      S.season = '2026';
+      State.season = '2026';
     });
     await wait(a, 400);
     await a.setInputFiles('#swfile', '/tmp/real/339.html');

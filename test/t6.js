@@ -181,7 +181,7 @@ Lists.start({ irc: Lists.SEABHAC });
     },
     fee = async () => (await sk('fees')).j.fees['2027_b1'];
   // pay on entry
-  await s.click('[data-d=choose]');
+  await s.click('[data-dialog=choose]');
   await s.locator('#dlg label.check', { hasText: '01O1' }).click();
   await s.click('#dlg-save');
   await wait(s, 1500);
@@ -361,7 +361,7 @@ Lists.start({ irc: Lists.SEABHAC });
     T = day(-1) + 'T';
   await poke(s);
   let c = s.locator('.entry', { hasText: '01O1' });
-  await c.locator('[data-d=daystart]').click();
+  await c.locator('[data-dialog=daystart]').click();
   await s.check('#d-v-yes');
   await s.screenshot({ path: '/tmp/p6.png' });
   await s.click('#dlg-save');
@@ -395,20 +395,20 @@ Lists.start({ irc: Lists.SEABHAC });
       await card.innerText().catch(() => 'no card'),
     );
     await s.screenshot({ path: '/tmp/p7b.png' });
-    await card.locator('[data-d=dayfinish]').first().click();
+    await card.locator('[data-dialog=dayfinish]').first().click();
     await wait(s, 300);
     assert(/Declare finish/.test(await s.innerText('#dlg-title')));
     await s.click('#dlg [data-act=close], #dlg-foot button:not(.primary)');
     await wait(s, 300);
   }
-  await c.locator('[data-d=dayretire]').click();
+  await c.locator('[data-dialog=dayretire]').click();
   await s.fill('#d-time', T + '09:30');
   await s.fill('#d-note', 'Torn sail');
   await s.screenshot({ path: '/tmp/p7.png' });
   await s.click('#dlg-save');
   await wait(s);
   assert(/Retired 09:30/.test(await c.innerText()));
-  await c.locator('[data-d=dayfinish]').click();
+  await c.locator('[data-dialog=dayfinish]').click();
   await s.fill('#d-time', T + '18:12:34');
   await s.fill('#d-name', 'Alex Test');
   const says = async re => {
@@ -491,7 +491,7 @@ Lists.start({ irc: Lists.SEABHAC });
   t = await b.innerText('main');
   assert(/Finished 18:12:34/.test(t) && /Alex Test/.test(t));
   await b.screenshot({ path: '/tmp/p10.png', fullPage: true });
-  await b.click('main [data-d=dayoffice]');
+  await b.click('main [data-dialog=dayoffice]');
   await wait(b, 300);
   assert(/Retired at .* 09:30:00: Torn sail/.test(await b.innerText('#dlg-body')));
   {
@@ -508,7 +508,7 @@ Lists.start({ irc: Lists.SEABHAC });
       assert(said.includes(x), x);
   }
   await b.screenshot({ path: '/tmp/p11.png' });
-  await b.click('#dlg [data-d=dayretire]');
+  await b.click('#dlg [data-dialog=dayretire]');
   await b.fill('#d-time', T + '11:00');
   await b.click('#dlg-save');
   await wait(b, 1500);

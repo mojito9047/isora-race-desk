@@ -320,7 +320,7 @@ const PNG = Buffer.from(
     ok('race office accepted the boat and the entry, and nothing else');
 
     await poke(s);
-    await s.locator('[data-d=crew]').first().tap();
+    await s.locator('[data-dialog=crew]').first().tap();
     await s.fill('#d-cname', 'Zztest Crew');
     await s.tap('[data-act=crewinvite]');
     await wait(s, 2500);
@@ -363,12 +363,12 @@ const PNG = Buffer.from(
     const mate = Object.values(mates)[0].find(x => x.joined);
     assert.deepEqual([mate.plb, mate.mob], [PLB, MOB]);
     assert(!JSON.stringify(mates).includes('0199'));
-    await s.locator('[data-d=crewlist]').first().tap();
+    await s.locator('[data-dialog=crewlist]').first().tap();
     await wait(s, 800);
     for (const b of await s.locator('#dlg input[name=who]').all()) await b.check();
     await s.check('#dlg input[name=agree]');
     await save(s, 3000);
-    await s.locator('[data-d=daystart]').first().tap();
+    await s.locator('[data-dialog=daystart]').first().tap();
     await s.check('#d-v-yes');
     await save(s);
     ok(
@@ -379,7 +379,11 @@ const PNG = Buffer.from(
     await go(a, '#admin-season');
     await a.locator('#racedesk #main td button', { hasText: '99Z9' }).click();
     await wait(a, 800);
-    await a.setInputFiles('.paper input[data-k=si]', { name: 'Test SI.pdf', mimeType: 'application/pdf', buffer: PDF });
+    await a.setInputFiles('.paper input[data-kind=si]', {
+      name: 'Test SI.pdf',
+      mimeType: 'application/pdf',
+      buffer: PDF,
+    });
     await a.waitForFunction(
       () => /^[0-9a-f]{32}$/.test(document.querySelector('#racedesk').shadowRoot.querySelector('#d-siFile').value),
       null,

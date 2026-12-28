@@ -3,17 +3,17 @@
 {
   let days = {},
     charge = [];
-  S.all.raceday = new Map();
-  Host.part('day', d => {
-    days = d.days;
-    charge = d.charge || [];
+  State.all.raceday = new Map();
+  Host.part('day', update => {
+    days = update.days;
+    charge = update.charge || [];
     changed();
   });
   const send = async (body, said) => {
     try {
       await Host.api('day', body);
-    } catch (e) {
-      return e.text || why(e);
+    } catch (error) {
+      return error.text || why(error);
     }
     toast(said);
   };
@@ -26,120 +26,123 @@
     await start(sign);
     if (Host.me().role === 'admin')
       claude.use('db').then(db =>
-        db.collection('raceday').onSnapshot(q => {
-          S.all.raceday = new Map(q.docs.map(d => [d.id, { ...d.data(), id: d.id }]));
+        db.collection('raceday').onSnapshot(snapshot => {
+          State.all.raceday = new Map(snapshot.docs.map(doc => [doc.id, { ...doc.data(), id: doc.id }]));
           changed();
         }),
       );
   };
 
-  const seasonOf = r => pubSeasons().find(s => s.id === r.seasonId) || get('seasons', r.seasonId),
-    due = r => L.dueBy(seasonOf(r), r);
-  const begun = r => L.start(r) <= now(),
-    hm = t => t.slice(11),
-    when = (t, r) => hm(t) + (t.slice(0, 10) === r.date ? '' : ' ' + L.fDay(t.slice(0, 10)));
+  const seasonOf = race => pubSeasons().find(season => season.id === race.seasonId) || get('seasons', race.seasonId),
+    due = race => Rules.dueBy(seasonOf(race), race);
+  const begun = race => Rules.start(race) <= now(),
+    hoursMinutes = time => time.slice(11),
+    when = (time, race) =>
+      hoursMinutes(time) + (time.slice(0, 10) === race.date ? '' : ' ' + Rules.fDay(time.slice(0, 10)));
   const STAY = 'This does not replace calling the race office or the Coastguard as the sailing instructions ask.';
-  const intent = (d, r) =>
-    d?.old
+  const intent = (day, race) =>
+    day?.old
       ? ['', 'Not recorded']
-      : d?.finish || d?.retired
+      : day?.finish || day?.retired
         ? ['ok', 'Started']
-        : d?.start
-          ? d.start.v === 'yes'
+        : day?.start
+          ? day.start.v === 'yes'
             ? ['ok', 'Starting']
             : ['', 'Not starting']
-          : L.crewShut(r) <= now()
+          : Rules.crewShut(race) <= now()
             ? ['warn', 'Not said']
-            : L.toMs(due(r)) <= now()
+            : Rules.toMs(due(race)) <= now()
               ? ['bad', 'Overdue']
               : ['warn', 'Not said'];
-  const after = (d, r) =>
-    d?.old
+  const after = (day, race) =>
+    day?.old
       ? ['', 'See results']
-      : d?.finish
+      : day?.finish
         ? [
             'ok',
             'Finished ' +
-              when(d.finish.time, r) +
-              (d.finish.penalties && d.finish.penalties !== 'none' ? ', penalty taken' : '') +
-              (d.finish.authority ? ', authority instructions' : ''),
+              when(day.finish.time, race) +
+              (day.finish.penalties && day.finish.penalties !== 'none' ? ', penalty taken' : '') +
+              (day.finish.authority ? ', authority instructions' : ''),
           ]
-        : d?.retired
-          ? ['', 'Retired ' + when(d.retired.time, r)]
-          : d?.start?.v === 'no'
+        : day?.retired
+          ? ['', 'Retired ' + when(day.retired.time, race)]
+          : day?.start?.v === 'no'
             ? ['', 'Did not start']
             : ['warn', 'Not declared'];
 
   /* ---------- the owner ---------- */
-  PLUG.need = (e, r) => {
-    const d = days[e.id];
+  PLUG.need = (entry, race) => {
+    const day = days[entry.id];
     return [
-      ['Going to start', intent(d, r), due(r)],
-      ...(d?.start?.v === 'no' ? [] : need(e, r)),
-      ['Finish declaration', begun(r) ? after(d, r) : ['', 'Due after the race']],
+      ['Going to start', intent(day, race), due(race)],
+      ...(day?.start?.v === 'no' ? [] : need(entry, race)),
+      ['Finish declaration', begun(race) ? after(day, race) : ['', 'Due after the race']],
     ];
   };
   // Hook "act": the pages call it if it is there.
-  PLUG.act = e =>
-    html`${btn('open', days[e.id]?.start ? 'Change start' : 'Going to start?', { d: 'daystart', eid: e.id })}${act(e)}`;
+  PLUG.act = entry =>
+    html`${btn('open', days[entry.id]?.start ? 'Change start' : 'Going to start?', { dialog: 'daystart', eid: entry.id })}${act(entry)}`;
   // Hook "head": the pages call it if it is there.
-  PLUG.head = (e, past) => {
-    const d = days[e.id];
+  PLUG.head = (entry, past) => {
+    const day = days[entry.id];
     return !past
-      ? d?.start?.v === 'no' && chip('', 'Not starting')
-      : d?.finish || d?.retired || d?.start?.v === 'no'
-        ? e.decl && chip(...after(d, e.race))
+      ? day?.start?.v === 'no' && chip('', 'Not starting')
+      : day?.finish || day?.retired || day?.start?.v === 'no'
+        ? entry.decl && chip(...after(day, entry.race))
         : chip('warn', 'Finish not declared');
   };
   // Hook "after": the pages call it if it is there.
-  PLUG.after = e => {
-    const d = days[e.id];
-    if (d?.start?.v === 'no') return '';
-    return html`${btn('open', d?.finish ? 'Change finish' : 'Declare finish', { d: 'dayfinish', eid: e.id }, d?.finish || d?.retired ? '' : 'primary')}${!d?.finish && btn('open', d?.retired ? 'Change retirement' : 'We have retired', { d: 'dayretire', eid: e.id })}`;
+  PLUG.after = entry => {
+    const day = days[entry.id];
+    if (day?.start?.v === 'no') return '';
+    return html`${btn('open', day?.finish ? 'Change finish' : 'Declare finish', { dialog: 'dayfinish', eid: entry.id }, day?.finish || day?.retired ? '' : 'primary')}${!day?.finish && btn('open', day?.retired ? 'Change retirement' : 'We have retired', { dialog: 'dayretire', eid: entry.id })}`;
   };
-  const raceOf = e => site().races.find(x => x.id === e.raceId);
+  const raceOf = entry => site().races.find(x => x.id === entry.raceId);
   // The race an owner is in now, or the next one, with the next thing to do: first on the screen when the race desk opens.
   const current = () => {
-    if (!S.me || !S.mine?.entries) return [];
-    const t = now(),
-      es = Object.entries(S.mine.entries)
-        .map(([id, e]) => ({ ...e, id, race: raceOf(e) }))
+    if (!State.me || !State.mine?.entries) return [];
+    const time = now(),
+      entries = Object.entries(State.mine.entries)
+        .map(([id, entry]) => ({ ...entry, id, race: raceOf(entry) }))
         .filter(
-          e =>
-            e.race &&
-            !e.withdrawn &&
-            e.race.status !== 'cancelled' &&
-            S.feedback.entries?.[e.id]?.status !== 'rejected',
+          entry =>
+            entry.race &&
+            !entry.withdrawn &&
+            entry.race.status !== 'cancelled' &&
+            State.feedback.entries?.[entry.id]?.status !== 'rejected',
         );
-    const open = es
-      .filter(e => {
-        const d = days[e.id];
+    const open = entries
+      .filter(entry => {
+        const day = days[entry.id];
         return (
-          begun(e.race) &&
-          t < L.start(e.race) + 14 * 864e5 &&
-          !d?.old &&
-          d?.start?.v !== 'no' &&
-          !d?.finish &&
-          !d?.retired
+          begun(entry.race) &&
+          time < Rules.start(entry.race) + 14 * 864e5 &&
+          !day?.old &&
+          day?.start?.v !== 'no' &&
+          !day?.finish &&
+          !day?.retired
         );
       })
-      .sort((x, y) => L.start(y.race) - L.start(x.race));
-    const ahead = es
-      .filter(e => !begun(e.race) && days[e.id]?.start?.v !== 'no')
-      .sort((x, y) => L.start(x.race) - L.start(y.race));
+      .sort((x, y) => Rules.start(y.race) - Rules.start(x.race));
+    const ahead = entries
+      .filter(entry => !begun(entry.race) && days[entry.id]?.start?.v !== 'no')
+      .sort((x, y) => Rules.start(x.race) - Rules.start(y.race));
     return [
       ...open,
-      ...ahead.filter(e => (!open.length && e.race.id === ahead[0].race.id) || L.start(e.race) - t < 2 * 864e5),
+      ...ahead.filter(
+        entry => (!open.length && entry.race.id === ahead[0].race.id) || Rules.start(entry.race) - time < 2 * 864e5,
+      ),
     ].slice(0, 4);
   };
   const nowCard = () => {
-    const es = current(),
-      cs = chargeCards();
-    if (!es.length && !cs.length) return '';
+    const entries = current(),
+      cards = chargeCards();
+    if (!entries.length && !cards.length) return '';
     return html`<section class="mynow" aria-label="Your race">
         <div class="wrap">
-          ${cs}${es.map(
-            e => html`<div class="full"><small>${begun(e.race) ? 'Your race now' : 'Your next race'}</small>${other(e.id) && html`<p class="sub">Person In Charge: <b>${other(e.id)}</b>, who can also sign and declare for this race.</p>`}${entryCard(e)}
+          ${cards}${entries.map(
+            entry => html`<div class="full"><small>${begun(entry.race) ? 'Your race now' : 'Your next race'}</small>${other(entry.id) && html`<p class="sub">Person In Charge: <b>${other(entry.id)}</b>, who can also sign and declare for this race.</p>`}${entryCard(entry)}
         </div>`,
           )}
         </div>
@@ -148,7 +151,7 @@
   // Hook "nowIds": the pages call it if it is there.
   PLUG.nowIds = () => {
     try {
-      return S.route === 'enter' ? current().map(e => e.id) : [];
+      return State.route === 'enter' ? current().map(entry => entry.id) : [];
     } catch {
       return [];
     }
@@ -156,67 +159,70 @@
   // Someone the owner named as Person In Charge acts for that boat in that race from their own account.
   const chargeCards = () =>
     charge
-      .map(c => ({ ...c, race: raceOf(c) }))
+      .map(duty => ({ ...duty, race: raceOf(duty) }))
       .filter(
-        c =>
-          c.race &&
-          c.race.status !== 'cancelled' &&
-          (begun(c.race)
-            ? now() < L.start(c.race) + 14 * 864e5 && !c.day?.finish && !c.day?.retired && c.day?.start?.v !== 'no'
+        duty =>
+          duty.race &&
+          duty.race.status !== 'cancelled' &&
+          (begun(duty.race)
+            ? now() < Rules.start(duty.race) + 14 * 864e5 &&
+              !duty.day?.finish &&
+              !duty.day?.retired &&
+              duty.day?.start?.v !== 'no'
             : true),
       )
-      .sort((x, y) => L.start(x.race) - L.start(y.race))
+      .sort((x, y) => Rules.start(x.race) - Rules.start(y.race))
       .slice(0, 4)
-      .map(c => {
-        const r = c.race,
-          past = begun(r),
-          d = c.day,
-          sign = !c.signed && L.declOpen(r, now()),
-          to = { eid: c.eid, owner: c.owner };
+      .map(duty => {
+        const race = duty.race,
+          past = begun(race),
+          day = duty.day,
+          sign = !duty.signed && Rules.declOpen(race, now()),
+          to = { eid: duty.eid, owner: duty.owner };
         return html`<article>
-            <div><small>You are Person In Charge</small><h2>${link('race-' + r.id, raceName(r))}</h2>
-              <p>${c.boat} ${c.sail}, for ${c.ownerName}. ${past ? 'Started ' + L.fDT(r.date + 'T' + (r.time || '00:00')) : L.fFull(r.date)}</p>${past ? chip('warn', 'Finish not declared') : html`${chip(...(c.signed ? ['ok', 'Declaration signed'] : ['warn', 'Declaration not signed']))} ${chip(...intent(d, r))}`}
+            <div><small>You are Person In Charge</small><h2>${link('race-' + race.id, raceName(race))}</h2>
+              <p>${duty.boat} ${duty.sail}, for ${duty.ownerName}. ${past ? 'Started ' + Rules.fDT(race.date + 'T' + (race.time || '00:00')) : Rules.fFull(race.date)}</p>${past ? chip('warn', 'Finish not declared') : html`${chip(...(duty.signed ? ['ok', 'Declaration signed'] : ['warn', 'Declaration not signed']))} ${chip(...intent(day, race))}`}
             </div>
     <div class="act">
-              ${past ? html`${btn('open', 'Declare finish', { d: 'dayfinish', ...to }, 'primary')}${btn('open', 'We have retired', { d: 'dayretire', ...to })}` : html`${sign && btn('open', 'Sign declaration', { d: 'picsign', ...to }, 'primary')}${btn('open', d?.start ? 'Change start' : 'Going to start?', { d: 'daystart', ...to }, !sign && !d?.start ? 'primary' : '')}`}
+              ${past ? html`${btn('open', 'Declare finish', { dialog: 'dayfinish', ...to }, 'primary')}${btn('open', 'We have retired', { dialog: 'dayretire', ...to })}` : html`${sign && btn('open', 'Sign declaration', { dialog: 'picsign', ...to }, 'primary')}${btn('open', day?.start ? 'Change start' : 'Going to start?', { dialog: 'daystart', ...to }, !sign && !day?.start ? 'primary' : '')}`}
             </div>
           </article>`;
       });
   // Dialog "picsign": returns its title, body and what Save does.
-  DLG.picsign = a => {
-    const c = charge.find(x => x.owner === a.owner && x.eid === a.eid),
-      r = raceOf(c),
-      s = pubSeasons().find(x => x.id === r.seasonId);
+  DLG.picsign = args => {
+    const duty = charge.find(other => other.owner === args.owner && other.eid === args.eid),
+      race = raceOf(duty),
+      season = pubSeasons().find(x => x.id === race.seasonId);
     return {
       title: 'Declaration',
       cta: 'Sign',
-      body: html`<p><b>${c.boat}</b>, ${raceName(r)}, ${L.fFull(r.date)}. You are signing as the Person In Charge, named by ${c.ownerName}.</p>
+      body: html`<p><b>${duty.boat}</b>, ${raceName(race)}, ${Rules.fFull(race.date)}. You are signing as the Person In Charge, named by ${duty.ownerName}.</p>
         <div class="terms" tabindex="0">
-          ${(s?.declaration || '').split(/\n+/).map(x => html`<p>${x}</p>`)}
+          ${(season?.declaration || '').split(/\n+/).map(x => html`<p>${x}</p>`)}
         </div>
         ${check('agree', 'I have read, understood and agree to be bound by this declaration.')}${check('privacy', 'I consent to ISORA holding these details for race administration and safety, and publishing entry lists and results.')}${field('signed', 'Type your full name to sign', '', { req: 1 })}`,
-      save: v =>
-        !v.agree || !v.privacy
+      save: values =>
+        !values.agree || !values.privacy
           ? 'Tick both statements to sign.'
-          : !s?.declaration
+          : !season?.declaration
             ? 'The race office has not published the declaration yet.'
             : send(
                 {
-                  eid: a.eid,
-                  owner: a.owner,
+                  eid: args.eid,
+                  owner: args.owner,
                   do: 'sign',
                   agree: true,
                   privacy: true,
-                  name: v.signed,
-                  ver: s.declVer || 1,
+                  name: values.signed,
+                  ver: season.declVer || 1,
                 },
                 'Declaration signed',
               ),
     };
   };
-  for (const v of ['schedule', 'enter']) {
-    const view = VIEW[v];
-    VIEW[v] = () => {
+  for (const page of ['schedule', 'enter']) {
+    const view = VIEW[page];
+    VIEW[page] = () => {
       const page = view();
       let card = '';
       try {
@@ -237,163 +243,178 @@
   };
   const picName = eid => {
     try {
-      return PLUG.picName?.(eid) || S.mine.profile?.name || '';
+      return PLUG.picName?.(eid) || State.mine.profile?.name || '';
     } catch {
       return '';
     }
   };
-  const line = (b, r) => html`<p><b>${b}</b>, ${raceName(r)}, ${L.fFull(r.date)}.</p>`;
-  const nowLocal = () => L.toLocal(now()) + ':' + String(new Date(now()).getUTCSeconds()).padStart(2, '0');
-  const asked = a => {
-    if (a.entry) {
-      const e = get('entries', a.entry);
-      return { r: get('races', e.raceId), b: boatName(e.boatId), d: dayOf(e), to: { entry: a.entry }, name: '' };
-    }
-    if (a.owner) {
-      const c = charge.find(x => x.owner === a.owner && x.eid === a.eid);
+  const line = (boatText, race) => html`<p><b>${boatText}</b>, ${raceName(race)}, ${Rules.fFull(race.date)}.</p>`;
+  const nowLocal = () => Rules.toLocal(now()) + ':' + String(new Date(now()).getUTCSeconds()).padStart(2, '0');
+  const asked = args => {
+    if (args.entry) {
+      const entry = get('entries', args.entry);
       return {
-        r: raceOf(c),
-        b: c.boat,
-        d: c.day,
-        to: { eid: a.eid, owner: a.owner },
-        name: S.mine.profile?.name || '',
+        race: get('races', entry.raceId),
+        boatText: boatName(entry.boatId),
+        day: dayOf(entry),
+        to: { entry: args.entry },
+        name: '',
       };
     }
-    const e = S.mine.entries[a.eid];
-    return { r: raceOf(e), b: S.mine.boats[e.bid].name, d: days[a.eid], to: { eid: a.eid }, name: picName(a.eid) };
+    if (args.owner) {
+      const duty = charge.find(other => other.owner === args.owner && other.eid === args.eid);
+      return {
+        race: raceOf(duty),
+        boatText: duty.boat,
+        day: duty.day,
+        to: { eid: args.eid, owner: args.owner },
+        name: State.mine.profile?.name || '',
+      };
+    }
+    const entry = State.mine.entries[args.eid];
+    return {
+      race: raceOf(entry),
+      boatText: State.mine.boats[entry.bid].name,
+      day: days[args.eid],
+      to: { eid: args.eid },
+      name: picName(args.eid),
+    };
   };
-  const startForm = d =>
+  const startForm = day =>
     html`<fieldset class="pick">
         ${[
           ['yes', 'Yes, we intend to start'],
           ['no', 'No, we will not start'],
         ].map(
-          ([v, l]) =>
-            html`<label class="check"><input type="radio" id="d-v-${v}" name="v" value="${v}" required ${d?.start?.v === v && raw('checked')}><span>${l}</span></label>`,
+          ([value, label]) =>
+            html`<label class="check"><input type="radio" id="d-v-${value}" name="v" value="${value}" required ${day?.start?.v === value && raw('checked')}><span>${label}</span></label>`,
         )}
       </fieldset>`;
   // Dialog "daystart": returns its title, body and what Save does.
-  DLG.daystart = a => {
-    const { r, b, d, to } = asked(a),
-      u = due(r);
+  DLG.daystart = args => {
+    const { race, boatText, day, to } = asked(args),
+      dueAt = due(race);
     return {
       title: 'Going to start?',
-      body: html`${line(b, r)}<p>${u ? `ISORA needs to know by ${L.fDT(u)}. ` : ''}You can change this until the start.</p>${startForm(d)}`,
-      save: v => send({ ...to, do: 'start', v: v.v }, 'Recorded'),
+      body: html`${line(boatText, race)}<p>${dueAt ? `ISORA needs to know by ${Rules.fDT(dueAt)}. ` : ''}You can change this until the start.</p>${startForm(day)}`,
+      save: values => send({ ...to, do: 'start', v: values.v }, 'Recorded'),
     };
   };
-  const yesNo = (k, legend, on, no, yes) =>
+  const yesNo = (name, legend, on, no, yes) =>
     html`<fieldset class="pick">
         <legend>${legend}</legend>${[
           ['no', no],
           ['yes', yes],
         ].map(
-          ([v, l]) =>
-            html`<label class="check"><input type="radio" id="d-${k}-${v}" name="${k}" value="${k === 'pen' && v === 'no' ? 'none' : v}" data-act-change="dayshow" data-k="${k}" ${on === v && raw('checked')}><span>${l}</span></label>`,
+          ([value, label]) =>
+            html`<label class="check"><input type="radio" id="d-${name}-${value}" name="${name}" value="${name === 'pen' && value === 'no' ? 'none' : value}" data-act-change="dayshow" data-question="${name}" ${on === value && raw('checked')}><span>${label}</span></label>`,
         )}
       </fieldset>`;
-  const finishForm = f => {
-    const a = f?.authority;
+  const finishForm = finish => {
+    const authority = finish?.authority;
     return html`<p>Every boat sends this after each race, as well as the declaration signed before it.</p>
-    ${yesNo('pen', 'Penalties taken while racing', f ? (f.penalties && f.penalties !== 'none' ? 'yes' : 'no') : '', 'None', 'We took one or more penalties')}
+    ${yesNo('pen', 'Penalties taken while racing', finish ? (finish.penalties && finish.penalties !== 'none' ? 'yes' : 'no') : '', 'None', 'We took one or more penalties')}
       <div id="d-pen-more" hidden>
-        ${field('penalties', 'Each penalty: what it was for, what you did, where and when', f?.penalties !== 'none' ? f?.penalties : '', { area: 3, wide: 1 })}
+        ${field('penalties', 'Each penalty: what it was for, what you did, where and when', finish?.penalties !== 'none' ? finish?.penalties : '', { area: 3, wide: 1 })}
       </div>
-    ${yesNo('told', 'Instructions from the Coastguard, a harbour authority or similar', f ? (a ? 'yes' : 'no') : '', 'We were given none', 'We were given instructions')}
+    ${yesNo('told', 'Instructions from the Coastguard, a harbour authority or similar', finish ? (authority ? 'yes' : 'no') : '', 'We were given none', 'We were given instructions')}
       <div id="d-told-more" hidden>
-        ${field('who', 'Who gave them: the vessel or authority', a?.who, { wide: 1 })}${field('what', 'What you were told to do', a?.what, { area: 2, wide: 1 })}
+        ${field('who', 'Who gave them: the vessel or authority', authority?.who, { wide: 1 })}${field('what', 'What you were told to do', authority?.what, { area: 2, wide: 1 })}
         <div class="grid">
-          ${field('engineOn', 'Engine started: position and time', a?.engineOn, { hint: 'Leave empty if the engine was not used' })}${field('engineOff', 'Engine stopped: position and time', a?.engineOff)}
+          ${field('engineOn', 'Engine started: position and time', authority?.engineOn, { hint: 'Leave empty if the engine was not used' })}${field('engineOff', 'Engine stopped: position and time', authority?.engineOff)}
         </div>
-        ${field('conditions', 'Weather, tide and visibility at the time', a?.conditions, { area: 2, wide: 1 })}${field('other', 'Anything else that bears on it', a?.other, { area: 2, wide: 1 })}
+        ${field('conditions', 'Weather, tide and visibility at the time', authority?.conditions, { area: 2, wide: 1 })}${field('other', 'Anything else that bears on it', authority?.other, { area: 2, wide: 1 })}
       </div>`;
   };
   // Button action "dayshow" (data-act="dayshow").
-  ACT.dayshow = d => {
-    const on = $(`#d-${d.k}-yes`)?.checked,
-      more = $(`#d-${d.k}-more`);
+  ACT.dayshow = data => {
+    const on = $(`#d-${data.question}-yes`)?.checked,
+      more = $(`#d-${data.question}-more`);
     if (more) more.hidden = !on;
   };
-  const declared = f =>
-    f &&
+  const declared = finish =>
+    finish &&
     html`<h3>Finish declaration</h3>
       <dl class="said">
         <div>
           <dt>Finish time</dt>
-          <dd>${f.time.replace('T', ' ')}</dd>
+          <dd>${finish.time.replace('T', ' ')}</dd>
         </div>
         <div>
           <dt>Declared by</dt>
-          <dd>${f.name}</dd>
+          <dd>${finish.name}</dd>
         </div>
         <div>
           <dt>Penalties taken</dt>
-          <dd>${f.penalties ? (f.penalties === 'none' ? 'None' : f.penalties) : 'Not asked (declared before this was added)'}</dd>
+          <dd>${finish.penalties ? (finish.penalties === 'none' ? 'None' : finish.penalties) : 'Not asked (declared before this was added)'}</dd>
         </div>
         ${
-          f.authority
+          finish.authority
             ? html`<div>
               <dt>Instructions from</dt>
-              <dd>${f.authority.who}</dd>
+              <dd>${finish.authority.who}</dd>
             </div>
             <div>
               <dt>Told to</dt>
-              <dd>${f.authority.what}</dd>
+              <dd>${finish.authority.what}</dd>
             </div>
             ${[
               ['engineOn', 'Engine started'],
               ['engineOff', 'Engine stopped'],
               ['conditions', 'Weather, tide, visibility'],
               ['other', 'Other'],
-            ].map(([k, l]) => f.authority[k] && html`<div><dt>${l}</dt><dd>${f.authority[k]}</dd></div>`)}`
-            : f.penalties && html`<div><dt>Instructions from an authority</dt><dd>None</dd></div>`
-        }${f.note && html`<div><dt>Note</dt><dd>${f.note}</dd></div>`}
+            ].map(
+              ([key, label]) =>
+                finish.authority[key] && html`<div><dt>${label}</dt><dd>${finish.authority[key]}</dd></div>`,
+            )}`
+            : finish.penalties && html`<div><dt>Instructions from an authority</dt><dd>None</dd></div>`
+        }${finish.note && html`<div><dt>Note</dt><dd>${finish.note}</dd></div>`}
       </dl>`;
   // Dialog "dayfinish": returns its title, body and what Save does.
-  DLG.dayfinish = a => {
-    const { r, b, d, to } = asked(a);
+  DLG.dayfinish = args => {
+    const { race, boatText, day, to } = asked(args);
     return {
       title: 'Declare finish',
       cta: 'Send declaration',
-      body: html`${line(b, r)}
+      body: html`${line(boatText, race)}
         <div class="grid">
-          ${field('time', 'Finish time, Irish and UK time', d?.finish?.time || nowLocal(), { type: 'datetime-local', step: 1, req: 1, hint: 'Hours, minutes and seconds' })}
+          ${field('time', 'Finish time, Irish and UK time', day?.finish?.time || nowLocal(), { type: 'datetime-local', step: 1, req: 1, hint: 'Hours, minutes and seconds' })}
         </div>
-        ${finishForm(d?.finish)}${field('note', 'Anything else the race office should know', d?.finish?.note, { area: 2, wide: 1 })}${check('correct', 'We completed the race in line with the rules that apply and the sailing instructions.')}${field('name', 'Full name of the Person In Charge', d?.finish?.name || asked(a).name, { req: 1 })}`,
+        ${finishForm(day?.finish)}${field('note', 'Anything else the race office should know', day?.finish?.note, { area: 2, wide: 1 })}${check('correct', 'We completed the race in line with the rules that apply and the sailing instructions.')}${field('name', 'Full name of the Person In Charge', day?.finish?.name || asked(args).name, { req: 1 })}`,
       after: () => {
-        for (const k of ['pen', 'told']) ACT.dayshow({ k });
+        for (const name of ['pen', 'told']) ACT.dayshow({ question: name });
       },
-      save: v =>
-        !v.pen
+      save: values =>
+        !values.pen
           ? 'Say whether you took any penalties.'
-          : v.pen === 'yes' && !v.penalties.trim()
+          : values.pen === 'yes' && !values.penalties.trim()
             ? 'Say what penalties you took.'
-            : !v.told
+            : !values.told
               ? 'Say whether you were given instructions by the Coastguard, a harbour authority or similar.'
-              : v.told === 'yes' && !(v.who.trim() && v.what.trim())
+              : values.told === 'yes' && !(values.who.trim() && values.what.trim())
                 ? 'Say who gave the instructions and what they were.'
-                : !v.correct
+                : !values.correct
                   ? 'Tick the declaration to send it.'
                   : send(
                       {
                         ...to,
                         do: 'finish',
-                        time: v.time,
+                        time: values.time,
                         correct: true,
-                        name: v.name,
-                        note: v.note,
-                        pen: v.pen,
-                        penalties: v.penalties,
-                        told: v.told,
+                        name: values.name,
+                        note: values.note,
+                        pen: values.pen,
+                        penalties: values.penalties,
+                        told: values.told,
                         authority:
-                          v.told === 'yes'
+                          values.told === 'yes'
                             ? {
-                                who: v.who,
-                                what: v.what,
-                                engineOn: v.engineOn,
-                                engineOff: v.engineOff,
-                                conditions: v.conditions,
-                                other: v.other,
+                                who: values.who,
+                                what: values.what,
+                                engineOn: values.engineOn,
+                                engineOff: values.engineOff,
+                                conditions: values.conditions,
+                                other: values.other,
                               }
                             : null,
                       },
@@ -402,49 +423,52 @@
     };
   };
   // Dialog "dayretire": returns its title, body and what Save does.
-  DLG.dayretire = a => {
-    const { r, b, d, to } = asked(a);
+  DLG.dayretire = args => {
+    const { race, boatText, day, to } = asked(args);
     return {
       title: 'Retirement',
       cta: 'Send',
-      body: html`${line(b, r)}<p class="note">${STAY}</p>
+      body: html`${line(boatText, race)}<p class="note">${STAY}</p>
         <div class="grid">
-          ${field('time', 'Time you retired, Irish and UK time', (d?.retired?.time || nowLocal()).slice(0, 16), { type: 'datetime-local', req: 1 })}
+          ${field('time', 'Time you retired, Irish and UK time', (day?.retired?.time || nowLocal()).slice(0, 16), { type: 'datetime-local', req: 1 })}
         </div>
-        ${field('note', 'Reason, and where you are heading', d?.retired?.note, { area: 2, wide: 1 })}`,
-      save: v => send({ ...to, do: 'retire', time: v.time, note: v.note }, 'Retirement sent'),
+        ${field('note', 'Reason, and where you are heading', day?.retired?.note, { area: 2, wide: 1 })}`,
+      save: values => send({ ...to, do: 'retire', time: values.time, note: values.note }, 'Retirement sent'),
     };
   };
 
   /* ---------- the race office ---------- */
-  const dayOf = e =>
-    S.all.raceday.get(e.portal ? e.portal.uid + '~' + e.portal.eid : 'office~' + e.id) ||
-    (e.src === 'results' ? { old: true } : undefined);
+  const dayOf = entry =>
+    State.all.raceday.get(entry.portal ? entry.portal.uid + '~' + entry.portal.eid : 'office~' + entry.id) ||
+    (entry.src === 'results' ? { old: true } : undefined);
   // Hook "officeNeed": the pages call it if it is there.
-  PLUG.officeNeed = (e, r) => (dayOf(e)?.start?.v === 'no' ? null : officeNeed(e, r));
+  PLUG.officeNeed = (entry, race) => (dayOf(entry)?.start?.v === 'no' ? null : officeNeed(entry, race));
   // Hook "officeDay": the pages call it if it is there.
-  PLUG.officeDay = (e, r) => {
-    const d = dayOf(e),
-      a = after(d, r);
-    return begun(r) ? a : intent(d, r);
+  PLUG.officeDay = (entry, race) => {
+    const day = dayOf(entry),
+      state = after(day, race);
+    return begun(race) ? state : intent(day, race);
   };
   // Hook "todo": the pages call it if it is there.
-  PLUG.todo = s => [
-    ...todo(s),
-    ...aRaces(s.id)
-      .filter(r => r.status !== 'cancelled' && now() > L.start(r) - 1728e5 && now() < L.start(r) + 14 * 864e5)
-      .flatMap(r => {
-        const es = Admin.entries(e => e.raceId === r.id).filter(L.active),
-          gone = es.filter(e => dayOf(e)?.retired).length,
-          open = begun(r)
-            ? es.filter(e => after(dayOf(e), r)[0] === 'warn').length
-            : L.toMs(due(r)) <= now()
-              ? es.filter(e => !dayOf(e)?.start).length
+  PLUG.todo = season => [
+    ...todo(season),
+    ...aRaces(season.id)
+      .filter(
+        race =>
+          race.status !== 'cancelled' && now() > Rules.start(race) - 1728e5 && now() < Rules.start(race) + 14 * 864e5,
+      )
+      .flatMap(race => {
+        const entries = Admin.entries(entry => entry.raceId === race.id).filter(Rules.active),
+          gone = entries.filter(entry => dayOf(entry)?.retired).length,
+          open = begun(race)
+            ? entries.filter(entry => after(dayOf(entry), race)[0] === 'warn').length
+            : Rules.toMs(due(race)) <= now()
+              ? entries.filter(entry => !dayOf(entry)?.start).length
               : 0;
         return [
-          gone && [`${r.code}: ${gone} ${gone === 1 ? 'boat has' : 'boats have'} retired`, 'admin-day'],
+          gone && [`${race.code}: ${gone} ${gone === 1 ? 'boat has' : 'boats have'} retired`, 'admin-day'],
           open && [
-            `${r.code}: ${open} ${open === 1 ? 'boat has' : 'boats have'} not ${begun(r) ? 'declared a finish or retirement' : 'said if they will start'}`,
+            `${race.code}: ${open} ${open === 1 ? 'boat has' : 'boats have'} not ${begun(race) ? 'declared a finish or retirement' : 'said if they will start'}`,
             'admin-day',
           ],
         ];
@@ -453,49 +477,51 @@
   entryCols.splice(-2, 0, [
     'day',
     'Race day',
-    e => {
-      const r = get('races', e.raceId);
-      return r && chip(...PLUG.officeDay(e, r));
+    entry => {
+      const race = get('races', entry.raceId);
+      return race && chip(...PLUG.officeDay(entry, race));
     },
   ]);
   DESK.splice(5, 0, ['day', 'Race day']);
-  const dayRows = r =>
-    Admin.entries(e => e.raceId === r.id)
-      .filter(L.active)
-      .map(e => ({ ...e, d: dayOf(e) }));
-  const fleetLink = r =>
-    html`<a class="cta ghost" href="${Host.url('fleetsheet')}&race=${encodeURIComponent(r.id)}" download>YB fleet sheet</a>`;
+  const dayRows = race =>
+    Admin.entries(entry => entry.raceId === race.id)
+      .filter(Rules.active)
+      .map(entry => ({ ...entry, day: dayOf(entry) }));
+  const fleetLink = race =>
+    html`<a class="cta ghost" href="${Host.url('fleetsheet')}&race=${encodeURIComponent(race.id)}" download>YB fleet sheet</a>`;
   // Hook "raceTools": the pages call it if it is there.
   PLUG.raceTools = rid => {
-    const r = get('races', rid);
-    return r && fleetLink(r);
+    const race = get('races', rid);
+    return race && fleetLink(race);
   };
   // Page #admin-day.
   VIEW['admin-day'] = () => {
-    const s = season();
-    if (!s) return desk('Race day', noSeason());
-    const races = aRaces(s.id),
-      r =
-        races.find(x => x.id === S.f.drace) ||
-        races.find(x => x.status !== 'cancelled' && L.start(x) + 1728e5 > now()) ||
+    const season = currentSeason();
+    if (!season) return desk('Race day', noSeason());
+    const races = aRaces(season.id),
+      race =
+        races.find(x => x.id === State.filters.drace) ||
+        races.find(x => x.status !== 'cancelled' && Rules.start(x) + 1728e5 > now()) ||
         races.at(-1);
-    if (!r) return desk('Race day', html`<p class="none">${s.name} has no races yet.</p>`);
-    S.f.drace = r.id;
-    const es = dayRows(r),
-      rows = es.filter(e => hit(S.f.dq, boatName(e.boatId), get('boats', e.boatId)?.sail, skipperOf(e).name)),
-      n = f => es.filter(f).length;
+    if (!race) return desk('Race day', html`<p class="none">${season.name} has no races yet.</p>`);
+    State.filters.drace = race.id;
+    const entries = dayRows(race),
+      rows = entries.filter(entry =>
+        hit(State.filters.dq, boatName(entry.boatId), get('boats', entry.boatId)?.sail, skipperOf(entry).name),
+      ),
+      count = test => entries.filter(test).length;
     return desk(
       'Race day',
-      html`<p>What owners have said about ${raceName(r)}. ${due(r) ? `They say whether they will start by ${L.fDT(due(r))}. ` : ''}A missing declaration is only marked here: you decide what it means for the result.</p>
+      html`<p>What owners have said about ${raceName(race)}. ${due(race) ? `They say whether they will start by ${Rules.fDT(due(race))}. ` : ''}A missing declaration is only marked here: you decide what it means for the result.</p>
         <div class="bar">
           ${filter(
             'drace',
             'Race',
-            races.map(x => [x.id, `${x.code} ${L.fDay(x.date)}`]),
+            races.map(race => [race.id, `${race.code} ${Rules.fDay(race.date)}`]),
           )}${search('dq', 'Search boat or owner')}
         </div>
     <div class="figs">
-          ${[[n(e => e.d?.start?.v === 'yes'), 'starting'], [n(e => e.d?.start?.v === 'no'), 'not starting'], [n(e => e.d?.finish), 'finished'], [n(e => e.d?.retired), 'retired'], ...(begun(r) ? [[n(e => after(e.d, r)[0] === 'warn'), 'not accounted for']] : [])].map(([x, l]) => html`<div><b>${x}</b>${l}</div>`)}
+          ${[[count(entry => entry.day?.start?.v === 'yes'), 'starting'], [count(entry => entry.day?.start?.v === 'no'), 'not starting'], [count(entry => entry.day?.finish), 'finished'], [count(entry => entry.day?.retired), 'retired'], ...(begun(race) ? [[count(entry => after(entry.day, race)[0] === 'warn'), 'not accounted for']] : [])].map(([amount, label]) => html`<div><b>${amount}</b>${label}</div>`)}
         </div>
     ${table(
       'day',
@@ -503,40 +529,40 @@
         [
           'b',
           'Boat',
-          e =>
+          entry =>
             btn(
               'open',
-              html`<b>${boatName(e.boatId)}</b> ${get('boats', e.boatId)?.sail}`,
-              { d: 'dayoffice', id: e.id },
+              html`<b>${boatName(entry.boatId)}</b> ${get('boats', entry.boatId)?.sail}`,
+              { dialog: 'dayoffice', id: entry.id },
               'text',
             ),
         ],
-        ['s', 'Owner', e => html`${skipperOf(e).name} <span class="sub">${skipperOf(e).mobile}</span>`],
+        ['s', 'Owner', entry => html`${skipperOf(entry).name} <span class="sub">${skipperOf(entry).mobile}</span>`],
         [
           'p',
           'Person In Charge',
-          e => {
-            const n = PLUG.officePic?.(e);
-            return n && n !== skipperOf(e).name ? n : '';
+          entry => {
+            const picName = PLUG.officePic?.(entry);
+            return picName && picName !== skipperOf(entry).name ? picName : '';
           },
         ],
-        ['i', 'Going to start', e => chip(...intent(e.d, r))],
-        ['f', 'Finish declaration', e => (begun(r) || e.d?.finish ? chip(...after(e.d, r)) : '')],
-        ['n', 'Note', e => e.d?.retired?.note || e.d?.finish?.note],
-        ['d', 'Declared by', e => e.d?.finish?.name],
+        ['i', 'Going to start', entry => chip(...intent(entry.day, race))],
+        ['f', 'Finish declaration', entry => (begun(race) || entry.day?.finish ? chip(...after(entry.day, race)) : '')],
+        ['n', 'Note', entry => entry.day?.retired?.note || entry.day?.finish?.note],
+        ['d', 'Declared by', entry => entry.day?.finish?.name],
       ],
       rows,
-      es.length ? 'No boat matches.' : 'No boats have entered this race yet.',
+      entries.length ? 'No boat matches.' : 'No boats have entered this race yet.',
     )}`,
-      html`${fleetLink(r)}${es.some(e => e.d?.finish || e.d?.retired) && btn('daycsv', 'Export finish times')}`,
+      html`${fleetLink(race)}${entries.some(entry => entry.day?.finish || entry.day?.retired) && btn('daycsv', 'Export finish times')}`,
     );
   };
   // Button action "daycsv" (data-act="daycsv").
   ACT.daycsv = () => {
-    const r = get('races', S.f.drace);
+    const race = get('races', State.filters.drace);
     return save(
-      `isora-${L.slug(r.code)}-finishes.csv`,
-      L.csv([
+      `isora-${Rules.slug(race.code)}-finishes.csv`,
+      Rules.csv([
         [
           'SailNo',
           'Boat',
@@ -551,32 +577,32 @@
           'Double-handed',
           'IRC class',
         ],
-        ...dayRows(r).map(e => {
-          const b = get('boats', e.boatId) || {},
-            f = e.d?.finish,
-            q = e.d?.retired;
+        ...dayRows(race).map(entry => {
+          const boat = get('boats', entry.boatId) || {},
+            finish = entry.day?.finish,
+            retired = entry.day?.retired;
           return [
-            b.sail,
-            b.name,
-            e.cls,
-            f?.time.slice(0, 10),
-            f && hm(f.time),
-            f ? '' : q ? 'RET' : e.d?.start?.v === 'no' ? 'DNS' : '',
-            f?.name,
-            f?.note || q?.note,
-            f?.penalties,
-            f?.authority &&
+            boat.sail,
+            boat.name,
+            entry.cls,
+            finish?.time.slice(0, 10),
+            finish && hoursMinutes(finish.time),
+            finish ? '' : retired ? 'RET' : entry.day?.start?.v === 'no' ? 'DNS' : '',
+            finish?.name,
+            finish?.note || retired?.note,
+            finish?.penalties,
+            finish?.authority &&
               [
-                f.authority.who + ': ' + f.authority.what,
-                f.authority.engineOn && 'Engine started ' + f.authority.engineOn,
-                f.authority.engineOff && 'Engine stopped ' + f.authority.engineOff,
-                f.authority.conditions,
-                f.authority.other,
+                finish.authority.who + ': ' + finish.authority.what,
+                finish.authority.engineOn && 'Engine started ' + finish.authority.engineOn,
+                finish.authority.engineOff && 'Engine stopped ' + finish.authority.engineOff,
+                finish.authority.conditions,
+                finish.authority.other,
               ]
                 .filter(Boolean)
                 .join('. '),
-            PLUG.officeTwo?.(e) ? 'Yes' : '',
-            L.ircClass(get('seasons', r.seasonId), e.cls, L.num(Admin.need(e).rs.tcc)) || '',
+            PLUG.officeTwo?.(entry) ? 'Yes' : '',
+            Rules.ircClass(get('seasons', race.seasonId), entry.cls, Rules.num(Admin.need(entry).rate.tcc)) || '',
           ];
         }),
       ]),
@@ -584,62 +610,62 @@
     );
   };
   // Dialog "dayoffice": returns its title, body and what Save does.
-  DLG.dayoffice = a => {
-    const e = Admin.full(get('entries', a.id)),
-      r = get('races', e.raceId),
-      d = dayOf(e),
-      b = begun(r);
+  DLG.dayoffice = args => {
+    const entry = Admin.full(get('entries', args.id)),
+      race = get('races', entry.raceId),
+      day = dayOf(entry),
+      hasBegun = begun(race);
     return {
-      title: `${boatName(e.boatId)}, ${raceName(r)}`,
-      extra: (d?.finish || d?.retired) && btn('dayclear', 'Clear finish', { id: a.id }, 'text bad'),
+      title: `${boatName(entry.boatId)}, ${raceName(race)}`,
+      extra: (day?.finish || day?.retired) && btn('dayclear', 'Clear finish', { id: args.id }, 'text bad'),
       body: html`<dl class="need">
           ${[
-            ['Going to start', intent(d, r)],
-            ['Finish declaration', b ? after(d, r) : ['', 'Due after the race']],
-          ].map(([l, s]) => html`<div><dt>${l}</dt><dd>${chip(...s)}</dd></div>`)}
+            ['Going to start', intent(day, race)],
+            ['Finish declaration', hasBegun ? after(day, race) : ['', 'Due after the race']],
+          ].map(([label, state]) => html`<div><dt>${label}</dt><dd>${chip(...state)}</dd></div>`)}
         </dl>
-        ${PLUG.officePic?.(e) && html`<p>Person In Charge: <b>${PLUG.officePic(e)}</b></p>`}${PLUG.officeTwo?.(e) && html`<p>${chip('', 'Double-handed')}</p>`}${declared(d?.finish)}<p>Record something the owner or the Person In Charge told you:</p>
+        ${PLUG.officePic?.(entry) && html`<p>Person In Charge: <b>${PLUG.officePic(entry)}</b></p>`}${PLUG.officeTwo?.(entry) && html`<p>${chip('', 'Double-handed')}</p>`}${declared(day?.finish)}<p>Record something the owner or the Person In Charge told you:</p>
         <div class="act">
-          ${btn('open', 'Going to start', { d: 'daystart', entry: a.id })}${b && btn('open', 'Finish', { d: 'dayfinish', entry: a.id })}${b && btn('open', 'Retirement', { d: 'dayretire', entry: a.id })}
+          ${btn('open', 'Going to start', { dialog: 'daystart', entry: args.id })}${hasBegun && btn('open', 'Finish', { dialog: 'dayfinish', entry: args.id })}${hasBegun && btn('open', 'Retirement', { dialog: 'dayretire', entry: args.id })}
         </div>
         ${
-          d?.log &&
+          day?.log &&
           html`<h3>History</h3>
           <ul class="log">
-            ${[...d.log].reverse().map(x => html`<li>${L.fDT(x.at)}, ${x.who}: ${x.msg}</li>`)}
+            ${[...day.log].reverse().map(line => html`<li>${Rules.fDT(line.at)}, ${line.who}: ${line.msg}</li>`)}
           </ul>`
         }`,
     };
   };
   // Button action "dayclear" (data-act="dayclear").
-  ACT.dayclear = async (d, el) => {
-    if (!twice(el, 'Press again to clear')) return;
-    const err = await send({ entry: d.id, do: 'clear' }, 'Cleared');
+  ACT.dayclear = async (data, element) => {
+    if (!twice(element, 'Press again to clear')) return;
+    const err = await send({ entry: data.id, do: 'clear' }, 'Cleared');
     if (err) return toast(err, true);
-    openDlg('dayoffice', { id: d.id });
+    openDlg('dayoffice', { id: data.id });
   };
 
   /* ---------- the entries feed ---------- */
   PLUG.share = () => {
-    const k = get('settings', 'feedkey');
+    const feedKey = get('settings', 'feedkey');
     return html`<h2>Entries for other race software</h2>
-      <p>A race office, such as Pwllheli's, can read each race's boats, the IRC certificate declared and its rating. It is read-only and has no contact or crew details. ${k ? `The current key was made ${L.fDT(k.made)}.` : 'It is switched off until you make a key.'}</p>
-      <p><code>${new URL(Host.feed || 'api.php?a=races', S.host).href}</code></p>
+      <p>A race office, such as Pwllheli's, can read each race's boats, the IRC certificate declared and its rating. It is read-only and has no contact or crew details. ${feedKey ? `The current key was made ${Rules.fDT(feedKey.made)}.` : 'It is switched off until you make a key.'}</p>
+      <p><code>${new URL(Host.feed || 'api.php?a=races', State.host).href}</code></p>
       <div class="act">
-        ${btn('feedkey', k ? 'Make a new key' : 'Make a key', { on: 1 })}${k && btn('feedkey', 'Switch off', {}, 'text bad')}
+        ${btn('feedkey', feedKey ? 'Make a new key' : 'Make a key', { on: 1 })}${feedKey && btn('feedkey', 'Switch off', {}, 'text bad')}
       </div>`;
   };
   // Button action "feedkey" (data-act="feedkey").
-  ACT.feedkey = async (d, el) => {
+  ACT.feedkey = async (data, element) => {
     if (
       get('settings', 'feedkey') &&
-      !twice(el, d.on ? 'Press again: the old key stops working' : 'Press again to switch off')
+      !twice(element, data.on ? 'Press again: the old key stops working' : 'Press again to switch off')
     )
       return;
-    const r = await Host.api('feedkey', { on: !!d.on });
-    if (r.key)
+    const event = await Host.api('feedkey', { on: !!data.on });
+    if (event.key)
       openDlg('text', {
-        text: r.key,
+        text: event.key,
         what: 'Key for the entries feed. It is shown only once, so give it to the other race office privately',
       });
     else toast('Switched off');

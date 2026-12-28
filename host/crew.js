@@ -6,22 +6,22 @@
   const NONE = { ready: true, boats: {}, lists: {}, aboard: [], invites: [] };
   let mine = NONE,
     asked = null;
-  S.all.crewlists = new Map();
-  const people = (l, sep = ', ') => l.map(p => p.name).join(sep);
-  Host.part('crew', c => {
-    mine = { ...NONE, ...c };
+  State.all.crewlists = new Map();
+  const people = (persons, sep = ', ') => persons.map(person => person.name).join(sep);
+  Host.part('crew', update => {
+    mine = { ...NONE, ...update };
     changed();
   });
   const act = async (body, said) => {
-    const r = await Host.api('crew', body);
+    const reply = await Host.api('crew', body);
     if (said) toast(said);
-    return r;
+    return reply;
   };
-  const told = async f => {
+  const told = async work => {
     try {
-      return await f();
-    } catch (e) {
-      toast(e.text || why(e), true);
+      return await work();
+    } catch (error) {
+      toast(error.text || why(error), true);
     }
   }; // the server's own words
   const token = () => localStorage.getItem(KEY) || '';
@@ -31,11 +31,11 @@
     if (token()) {
       try {
         asked = await Host.api('invited', { token: token() });
-      } catch (e) {
-        if (e.code === 'link') {
+      } catch (error) {
+        if (error.code === 'link') {
           localStorage.removeItem(KEY);
-          if (Host.me().id) setTimeout(() => toast(e.text, true), 900);
-          else sign('login', e.text);
+          if (Host.me().id) setTimeout(() => toast(error.text, true), 900);
+          else sign('login', error.text);
         }
       }
       if (asked && !Host.me().id)
@@ -44,127 +44,134 @@
           `${asked.skipper} has invited you to join the crew of ${asked.boat}. Create an account, or sign in if you have one, then accept.`,
         );
     }
-    if (S.me || Host.me().role === 'admin')
+    if (State.me || Host.me().role === 'admin')
       claude.use('db').then(
         db =>
           Host.me().role === 'admin' &&
-          db.collection('crewlists').onSnapshot(q => {
-            S.all.crewlists = new Map(q.docs.map(d => [d.id, { ...d.data(), id: d.id }]));
+          db.collection('crewlists').onSnapshot(snapshot => {
+            State.all.crewlists = new Map(snapshot.docs.map(doc => [doc.id, { ...doc.data(), id: doc.id }]));
             changed();
           }),
       );
   };
 
   /* ---------- the person's own side ---------- */
-  const seasonOf = r => pubSeasons().find(s => s.id === r.seasonId) || get('seasons', r.seasonId);
-  const due = r => L.crewBy(seasonOf(r), r);
-  const off = r => !!seasonOf(r)?.crew?.off;
+  const seasonOf = race => pubSeasons().find(season => season.id === race.seasonId) || get('seasons', race.seasonId);
+  const due = race => Rules.crewBy(seasonOf(race), race);
+  const off = race => !!seasonOf(race)?.crew?.off;
   // Hook "steps": the pages call it if it is there.
-  PLUG.steps = r => (due(r) ? [['Crew lists due', due(r)]] : []);
+  PLUG.steps = race => (due(race) ? [['Crew lists due', due(race)]] : []);
   // Hook "privacy": the pages call it if it is there.
   PLUG.privacy = ' If you sail as crew, the owner sees your name and whether your details are complete, nothing else.';
   // Hook "person": the pages call it if it is there.
-  PLUG.person = p =>
-    html`${field('age', 'Age', p.age, {
+  PLUG.person = person =>
+    html`${field('age', 'Age', person.age, {
       req: 1,
       options: [
         ['', 'Choose'],
         ['over', '25 or over'],
         ['under', 'Under 25'],
       ],
-    })}${field('dob', 'Date of birth, if under 25', p.dob, { type: 'date', hint: 'ISORA asks for this only from people under 25' })}`;
+    })}${field('dob', 'Date of birth, if under 25', person.dob, { type: 'date', hint: 'ISORA asks for this only from people under 25' })}`;
   const profile = DLG.profile;
   // Dialog "profile": returns its title, body and what Save does.
-  DLG.profile = a => {
-    const d = profile(a),
-      save = d.save;
+  DLG.profile = args => {
+    const dialog = profile(args),
+      save = dialog.save;
     return {
-      ...d,
-      save: async v => {
-        if (v.age === 'under' && !v.dob) return 'Give your date of birth.';
-        if (v.age === 'over') v.dob = '';
-        await save(v);
+      ...dialog,
+      save: async values => {
+        if (values.age === 'under' && !values.dob) return 'Give your date of birth.';
+        if (values.age === 'over') values.dob = '';
+        await save(values);
       },
     };
   };
   // Hook "crewOnly": the pages call it if it is there.
   PLUG.crewOnly = () => mine.aboard.length || mine.invites.length || !!asked;
 
-  const listState = (l, r, t) => {
+  const listState = (crewList, race, time) => {
     // l: { confirmed, people: [{ ready }] } or nothing
-    const shut = t >= L.crewShut(r);
-    if (l?.confirmed) return l.people.every(p => p.ready) ? ['ok', 'Confirmed'] : ['warn', 'Some details missing'];
+    const shut = time >= Rules.crewShut(race);
+    if (crewList?.confirmed)
+      return crewList.people.every(person => person.ready) ? ['ok', 'Confirmed'] : ['warn', 'Some details missing'];
     if (shut) return ['bad', 'Not confirmed'];
-    return l ? ['bad', 'Changed, confirm again'] : L.toMs(due(r)) <= t ? ['bad', 'Overdue'] : ['warn', 'Not confirmed'];
+    return crewList
+      ? ['bad', 'Changed, confirm again']
+      : Rules.toMs(due(race)) <= time
+        ? ['bad', 'Overdue']
+        : ['warn', 'Not confirmed'];
   };
   // Hook "need": the pages call it if it is there.
-  PLUG.need = (e, r) =>
-    off(r)
+  PLUG.need = (entry, race) =>
+    off(race)
       ? []
       : [
           [
             'Crew list',
-            (st => (mine.lists[e.id]?.two ? [st[0], st[1] + ', double-handed'] : st))(
-              listState(mine.lists[e.id], r, now()),
+            (state => (mine.lists[entry.id]?.two ? [state[0], state[1] + ', double-handed'] : state))(
+              listState(mine.lists[entry.id], race, now()),
             ),
-            due(r),
+            due(race),
           ],
         ];
   // Hook "act": the pages call it if it is there.
-  PLUG.act = e => !off(e.race) && btn('open', 'Crew list', { d: 'crewlist', eid: e.id });
+  PLUG.act = entry => !off(entry.race) && btn('open', 'Crew list', { dialog: 'crewlist', eid: entry.id });
   // Hook "boat": the pages call it if it is there.
-  PLUG.boat = b => btn('open', 'Crew', { d: 'crew', bid: b.id });
+  PLUG.boat = boat => btn('open', 'Crew', { dialog: 'crew', bid: boat.id });
   // Hook "picName": the pages call it if it is there.
   PLUG.picName = eid => {
-    const l = mine.lists[eid];
-    return l?.people.find(p => p.id === l.pic)?.name;
+    const crewList = mine.lists[eid];
+    return crewList?.people.find(person => person.id === crewList.pic)?.name;
   };
   // Hook "picOther": the pages call it if it is there.
   PLUG.picOther = eid => {
-    const l = mine.lists[eid];
-    return l?.pic && l.pic !== 'me' ? l.people.find(p => p.id === l.pic)?.name : '';
+    const crewList = mine.lists[eid];
+    return crewList?.pic && crewList.pic !== 'me'
+      ? crewList.people.find(person => person.id === crewList.pic)?.name
+      : '';
   };
   // Hook "mine": the pages call it if it is there.
   PLUG.mine = () => {
     const inv = [
-        ...(asked && !mine.invites.some(i => i.id === asked.id) ? [{ ...asked, token: 1 }] : []),
+        ...(asked && !mine.invites.some(invitation => invitation.id === asked.id) ? [{ ...asked, token: 1 }] : []),
         ...mine.invites,
       ],
       races = site().races;
     if (!inv.length && !mine.aboard.length) return '';
-    return html`<h2>Sailing as crew</h2>${!mine.ready && html`<p class="note">Your own details are not complete, so owners see them as missing. ${btn('open', S.mine.profile ? 'Complete your details' : 'Add your details', { d: 'profile' }, 'text')}</p>`}
+    return html`<h2>Sailing as crew</h2>${!mine.ready && html`<p class="note">Your own details are not complete, so owners see them as missing. ${btn('open', State.mine.profile ? 'Complete your details' : 'Add your details', { dialog: 'profile' }, 'text')}</p>`}
     ${inv.map(
-      i => html`<article class="entry">
+      invitation => html`<article class="entry">
           <header>
             <div>
-              <h3>${i.boat}</h3>
-              <p>${i.skipper} has invited you to join the crew.</p>
+              <h3>${invitation.boat}</h3>
+              <p>${invitation.skipper} has invited you to join the crew.</p>
             </div>
             ${chip('warn', 'Invitation')}
           </header>
           <footer>
-            ${btn('crewjoin', 'Join the crew', i.token ? {} : { id: i.id }, 'primary')}${i.token && btn('crewnot', 'Not me')}
+            ${btn('crewjoin', 'Join the crew', invitation.token ? {} : { id: invitation.id }, 'primary')}${invitation.token && btn('crewnot', 'Not me')}
           </footer>
         </article>`,
     )}
-    ${mine.aboard.map(b => {
-      const rs = b.races
-          .map(x => ({ ...x, r: races.find(r => r.id === x.raceId) }))
-          .filter(x => x.r)
-          .sort((x, y) => byDate(x.r, y.r)),
-        up = rs.filter(x => L.crewShut(x.r) > now());
+    ${mine.aboard.map(boat => {
+      const ahead = boat.races
+          .map(x => ({ ...x, race: races.find(race => race.id === x.raceId) }))
+          .filter(x => x.race)
+          .sort((x, y) => byDate(x.race, y.race)),
+        up = ahead.filter(x => Rules.crewShut(x.race) > now());
       return html`<article class="entry">
             <header>
               <div>
-                <h3>${b.boat} <span class="sub">${b.sail}</span></h3>
-                <p>Owner ${b.skipper}</p>
+                <h3>${boat.boat} <span class="sub">${boat.sail}</span></h3>
+                <p>Owner ${boat.skipper}</p>
               </div>
-              ${btn('crewleave', 'Leave this crew', { id: b.id }, 'text')}
+              ${btn('crewleave', 'Leave this crew', { id: boat.id }, 'text')}
             </header>
       ${
         up.length
           ? html`<ul class="log">
-              ${up.map(x => html`<li><b>${link('race-' + x.r.id, raceName(x.r))}</b> ${L.fDay(x.r.date)}. You are on the crew list${x.pic ? html`, as <b>Person In Charge</b>` : ''}. ${btn('crewoff', 'I am not sailing', { id: b.id, eid: x.eid }, 'text')}</li>`)}
+              ${up.map(trip => html`<li><b>${link('race-' + trip.race.id, raceName(trip.race))}</b> ${Rules.fDay(trip.race.date)}. You are on the crew list${trip.pic ? html`, as <b>Person In Charge</b>` : ''}. ${btn('crewoff', 'I am not sailing', { id: boat.id, eid: trip.eid }, 'text')}</li>`)}
             </ul>`
           : html`<p>You are not on a crew list for a race ahead. The owner chooses who sails in each race.</p>`
       }
@@ -172,10 +179,10 @@
     })}`;
   };
   // Button action "crewjoin" (data-act="crewjoin").
-  ACT.crewjoin = d =>
+  ACT.crewjoin = data =>
     told(async () => {
-      await act({ do: 'join', ...(d.id ? { id: d.id } : { token: token() }) }, 'You have joined the crew');
-      if (!d.id) {
+      await act({ do: 'join', ...(data.id ? { id: data.id } : { token: token() }) }, 'You have joined the crew');
+      if (!data.id) {
         localStorage.removeItem(KEY);
         asked = null;
       }
@@ -189,32 +196,32 @@
     render();
   };
   // Button action "crewleave" (data-act="crewleave").
-  ACT.crewleave = (d, el) =>
-    twice(el, 'Press again to leave') && told(() => act({ do: 'leave', id: d.id }, 'You have left the crew'));
+  ACT.crewleave = (data, element) =>
+    twice(element, 'Press again to leave') && told(() => act({ do: 'leave', id: data.id }, 'You have left the crew'));
   // Button action "crewoff" (data-act="crewoff").
-  ACT.crewoff = (d, el) =>
-    twice(el, 'Press again to come off the list') &&
-    told(() => act({ do: 'off', id: d.id, eid: d.eid }, 'You are off the list. Tell the owner too.'));
+  ACT.crewoff = (data, element) =>
+    twice(element, 'Press again to come off the list') &&
+    told(() => act({ do: 'off', id: data.id, eid: data.eid }, 'You are off the list. Tell the owner too.'));
 
   /* ---------- the owner ---------- */
-  DLG.crew = a => {
-    const b = S.mine.boats[a.bid],
-      l = mine.boats[a.bid] || [];
+  DLG.crew = args => {
+    const boat = State.mine.boats[args.bid],
+      crew = mine.boats[args.bid] || [];
     return {
-      title: `Crew of ${b.name}`,
+      title: `Crew of ${boat.name}`,
       body: html`<p>Everyone who may sail with you this season. Each person has their own account and looks after their own contact details. You see their name, whether the details are complete, and any PLB or AIS MOB device they have listed.</p>
       ${
-        a.link &&
+        args.link &&
         html`<div class="notes">
-            <p><b>${a.mailed ? `An invitation has been emailed to ${a.who}.` : `Send this link to ${a.who}.`}</b> It works once, for 60 days.</p>
-            <div class="lead"><input id="d-invlink" aria-label="Invitation link" readonly value="${a.link}">${btn('crewcopy', 'Copy')}
+            <p><b>${args.mailed ? `An invitation has been emailed to ${args.who}.` : `Send this link to ${args.who}.`}</b> It works once, for 60 days.</p>
+            <div class="lead"><input id="d-invlink" aria-label="Invitation link" readonly value="${args.link}">${btn('crewcopy', 'Copy')}
             </div>
           </div>`
       }
       ${
-        l.length
+        crew.length
           ? html`<ul class="crew">
-            ${l.map(p => html`<li><span><b>${p.name}</b> ${p.joined ? (p.ready ? chip('ok', 'Details complete') : chip('warn', 'Details missing')) : chip('', p.expired ? 'Invitation ran out' : 'Invited, not joined yet')}${PLUG.crewDevices?.(p)}</span><span>${!p.joined && btn('crewlink', 'New link', { id: p.id, bid: a.bid, who: p.name }, 'text')} ${btn('crewdrop', 'Remove', { id: p.id, bid: a.bid }, 'text bad')}</span></li>`)}
+            ${crew.map(person => html`<li><span><b>${person.name}</b> ${person.joined ? (person.ready ? chip('ok', 'Details complete') : chip('warn', 'Details missing')) : chip('', person.expired ? 'Invitation ran out' : 'Invited, not joined yet')}${PLUG.crewDevices?.(person)}</span><span>${!person.joined && btn('crewlink', 'New link', { id: person.id, bid: args.bid, who: person.name }, 'text')} ${btn('crewdrop', 'Remove', { id: person.id, bid: args.bid }, 'text bad')}</span></li>`)}
           </ul>`
           : html`<p class="none">No crew yet.</p>`
       }
@@ -222,85 +229,85 @@
         <div class="grid">
           ${field('cname', 'Name', '')}${field('cemail', 'Email', '', { type: 'email', hint: 'Leave empty to send the link yourself' })}
         </div>
-        ${btn('crewinvite', 'Invite', { bid: a.bid }, 'primary')}`,
+        ${btn('crewinvite', 'Invite', { bid: args.bid }, 'primary')}`,
     };
   };
-  const say = e => {
-    $('#dlg-err').textContent = e.text || why(e);
+  const say = work => {
+    $('#dlg-err').textContent = work.text || why(work);
   };
   // Button action "crewinvite" (data-act="crewinvite").
-  ACT.crewinvite = async (d, el) => {
+  ACT.crewinvite = async (data, element) => {
     const who = $('#d-cname').value.trim(),
       email = $('#d-cemail').value.trim();
-    el.disabled = true;
+    element.disabled = true;
     $('#dlg-err').textContent = '';
     try {
-      const r = await act({ do: 'invite', bid: d.bid, name: who, email });
-      openDlg('crew', { bid: d.bid, link: r.link, mailed: r.mailed, who });
-    } catch (e) {
-      say(e);
-      el.disabled = false;
+      const reply = await act({ do: 'invite', bid: data.bid, name: who, email });
+      openDlg('crew', { bid: data.bid, link: reply.link, mailed: reply.mailed, who });
+    } catch (error) {
+      say(error);
+      element.disabled = false;
     }
   };
   // Button action "crewlink" (data-act="crewlink").
-  ACT.crewlink = async d => {
+  ACT.crewlink = async data => {
     try {
-      const r = await act({ do: 'link', id: d.id });
-      openDlg('crew', { bid: d.bid, link: r.link, who: d.who });
+      const reply = await act({ do: 'link', id: data.id });
+      openDlg('crew', { bid: data.bid, link: reply.link, who: data.who });
       $('#d-invlink').scrollIntoView({ block: 'nearest' });
-    } catch (e) {
-      say(e);
+    } catch (error) {
+      say(error);
     }
   };
   // Button action "crewcopy" (data-act="crewcopy").
   ACT.crewcopy = async () => {
-    const i = $('#d-invlink');
-    i.select();
+    const input = $('#d-invlink');
+    input.select();
     try {
-      await navigator.clipboard.writeText(i.value);
+      await navigator.clipboard.writeText(input.value);
       toast('Link copied');
     } catch {
       document.execCommand('copy') ? toast('Link copied') : toast('Copy the selected link');
     }
   };
   // Button action "crewdrop" (data-act="crewdrop").
-  ACT.crewdrop = async (d, el) => {
-    if (!twice(el, 'Press again to remove')) return;
+  ACT.crewdrop = async (data, element) => {
+    if (!twice(element, 'Press again to remove')) return;
     try {
-      await act({ do: 'leave', id: d.id });
-      openDlg('crew', { bid: d.bid });
-    } catch (e) {
-      say(e);
+      await act({ do: 'leave', id: data.id });
+      openDlg('crew', { bid: data.bid });
+    } catch (error) {
+      say(error);
     }
   };
 
   const pick = (all, on, waiting = [], pic = '', two = false) =>
     html`${check('two', html`<b>Sailing double-handed</b> in this race: two people aboard`, two)}
       <fieldset>
-        <legend>Who is sailing</legend>${all.map(p => check('who', html`<b>${p.name}</b>${p.id === 'me' && p.me ? ' (you)' : ''} ${p.ready === false && chip('warn', 'Details missing')}`, on.includes(p.id), p.id))}
+        <legend>Who is sailing</legend>${all.map(person => check('who', html`<b>${person.name}</b>${person.id === 'me' && person.me ? ' (you)' : ''} ${person.ready === false && chip('warn', 'Details missing')}`, on.includes(person.id), person.id))}
       </fieldset>
-      ${field('pic', 'Person In Charge', all.some(p => p.id === pic) ? pic : all.some(p => p.id === 'me') ? 'me' : all[0]?.id, { options: all.map(p => [p.id, p.name + (p.id === 'me' && p.me ? ' (you)' : '')]), wide: 1, hint: 'The one person responsible for the boat and crew in this race. Usually the owner. They must be on the list above, and can sign the declaration, say whether the boat will start, and declare the finish from their own account.' })}${waiting.length > 0 && html`<p class="sub">Invited but not joined, so they cannot be chosen yet: ${people(waiting)}.</p>`}`;
+      ${field('pic', 'Person In Charge', all.some(person => person.id === pic) ? pic : all.some(person => person.id === 'me') ? 'me' : all[0]?.id, { options: all.map(person => [person.id, person.name + (person.id === 'me' && person.me ? ' (you)' : '')]), wide: 1, hint: 'The one person responsible for the boat and crew in this race. Usually the owner. They must be on the list above, and can sign the declaration, say whether the boat will start, and declare the finish from their own account.' })}${waiting.length > 0 && html`<p class="sub">Invited but not joined, so they cannot be chosen yet: ${people(waiting)}.</p>`}`;
   // Dialog "crewlist": returns its title, body and what Save does.
-  DLG.crewlist = a => {
-    const e = S.mine.entries[a.eid],
-      r = site().races.find(x => x.id === e.raceId),
-      b = S.mine.boats[e.bid],
-      l = mine.lists[a.eid],
-      crew = mine.boats[e.bid] || [],
-      d = due(r),
-      t = now();
+  DLG.crewlist = args => {
+    const entry = State.mine.entries[args.eid],
+      race = site().races.find(x => x.id === entry.raceId),
+      boat = State.mine.boats[entry.bid],
+      crewList = mine.lists[args.eid],
+      crew = mine.boats[entry.bid] || [],
+      dueAt = due(race),
+      time = now();
     const all = [
-        { id: 'me', me: 1, name: S.mine.profile?.name || 'You', ready: mine.ready },
-        ...crew.filter(p => p.joined),
+        { id: 'me', me: 1, name: State.mine.profile?.name || 'You', ready: mine.ready },
+        ...crew.filter(person => person.joined),
       ],
-      on = l ? l.people.map(p => p.id) : ['me'];
-    if (t >= L.crewShut(r))
+      on = crewList ? crewList.people.map(person => person.id) : ['me'];
+    if (time >= Rules.crewShut(race))
       return {
         title: 'Crew list',
-        body: html`<p>${raceName(r)} has started, so only the race office can change this list. Contact them now if it is wrong.</p>${
-          l
+        body: html`<p>${raceName(race)} has started, so only the race office can change this list. Contact them now if it is wrong.</p>${
+          crewList
             ? html`<ul class="log">
-              ${l.people.map(p => html`<li>${p.name}${p.id === l.pic && ' (Person In Charge)'}</li>`)}
+              ${crewList.people.map(person => html`<li>${person.name}${person.id === crewList.pic && ' (Person In Charge)'}</li>`)}
             </ul>`
             : html`<p>No list was confirmed.</p>`
         }`,
@@ -308,129 +315,148 @@
     return {
       title: 'Crew list',
       cta: 'Confirm crew list',
-      extra: btn('open', 'Invite crew', { d: 'crew', bid: e.bid }),
-      body: html`<p><b>${b.name}</b>, ${raceName(r)}, ${L.fFull(r.date)}.</p>
-        <p>${d ? `Due by ${L.fDT(d)}. ` : ''}You can change it until the start, and the race office sees each change.</p>${d && L.toMs(d) <= t && html`<p class="note">The deadline has passed. You can still confirm or change the list, and it will be marked as late.</p>`}${pick(
+      extra: btn('open', 'Invite crew', { dialog: 'crew', bid: entry.bid }),
+      body: html`<p><b>${boat.name}</b>, ${raceName(race)}, ${Rules.fFull(race.date)}.</p>
+        <p>${dueAt ? `Due by ${Rules.fDT(dueAt)}. ` : ''}You can change it until the start, and the race office sees each change.</p>${dueAt && Rules.toMs(dueAt) <= time && html`<p class="note">The deadline has passed. You can still confirm or change the list, and it will be marked as late.</p>`}${pick(
           all,
           on,
-          crew.filter(p => !p.joined),
-          l?.pic,
-          l?.two,
+          crew.filter(person => !person.joined),
+          crewList?.pic,
+          crewList?.two,
         )}${check('agree', 'These are all the people who will be aboard.')}`,
-      save: async (v, fd) => {
-        if (!v.agree) return 'Tick to say that these are all the people who will be aboard.';
+      save: async (values, formData) => {
+        if (!values.agree) return 'Tick to say that these are all the people who will be aboard.';
         try {
-          if (v.two && fd.getAll('who').length > 2)
+          if (values.two && formData.getAll('who').length > 2)
             return 'A boat sailing double-handed has two people aboard. Untick it, or choose the two who are sailing.';
-          if (!fd.getAll('who').includes(v.pic)) return 'The Person In Charge has to be one of the people sailing.';
+          if (!formData.getAll('who').includes(values.pic))
+            return 'The Person In Charge has to be one of the people sailing.';
           await act(
-            { do: 'list', eid: a.eid, people: fd.getAll('who'), pic: v.pic, two: !!v.two },
+            { do: 'list', eid: args.eid, people: formData.getAll('who'), pic: values.pic, two: !!values.two },
             'Crew list confirmed',
           );
-        } catch (x) {
-          return x.text || why(x);
+        } catch (error) {
+          return error.text || why(error);
         }
       },
     };
   };
 
   /* ---------- the race office ---------- */
-  const person = uid => get('portal', uid)?.profile;
-  const listOf = e => {
-    const l = e.portal && S.all.crewlists.get(e.portal.uid + '~' + e.portal.eid);
-    return l && { ...l, people: l.people.map(p => ({ ...p, p: person(p.uid), ready: L.crewReady(person(p.uid)) })) };
+  const detailsOf = uid => get('portal', uid)?.profile;
+  const listOf = entry => {
+    const crewList = entry.portal && State.all.crewlists.get(entry.portal.uid + '~' + entry.portal.eid);
+    return (
+      crewList && {
+        ...crewList,
+        people: crewList.people.map(person => ({
+          ...person,
+          details: detailsOf(person.uid),
+          ready: Rules.crewReady(detailsOf(person.uid)),
+        })),
+      }
+    );
   };
   // Hook "officeTwo": the pages call it if it is there.
-  PLUG.officeTwo = e => !!listOf(e)?.two;
+  PLUG.officeTwo = entry => !!listOf(entry)?.two;
   // Hook "officePic": the pages call it if it is there.
-  PLUG.officePic = e => {
-    const l = listOf(e);
-    if (!e.portal) return '';
-    const uid = l?.pic || e.portal.uid;
-    return person(uid)?.name || l?.people.find(p => p.uid === uid)?.name || '';
+  PLUG.officePic = entry => {
+    const crewList = listOf(entry);
+    if (!entry.portal) return '';
+    const uid = crewList?.pic || entry.portal.uid;
+    return detailsOf(uid)?.name || crewList?.people.find(person => person.uid === uid)?.name || '';
   };
-  const wasLate = (l, r) => {
-    const ms = L.toMs(due(r));
-    return l && l.at > ms;
+  const wasLate = (crewList, race) => {
+    const ms = Rules.toMs(due(race));
+    return crewList && crewList.at > ms;
   };
   // Hook "officeNeed": the pages call it if it is there.
-  PLUG.officeNeed = (e, r) => (off(r) ? null : e.portal ? listState(listOf(e), r, now()) : ['', 'Not collected here']);
+  PLUG.officeNeed = (entry, race) =>
+    off(race) ? null : entry.portal ? listState(listOf(entry), race, now()) : ['', 'Not collected here'];
   // Hook "todo": the pages call it if it is there.
-  PLUG.todo = s =>
-    aRaces(s.id)
-      .filter(r => r.status !== 'cancelled' && L.toMs(due(r)) <= now() && now() < L.start(r) + 864e5)
-      .map(r => {
-        const n = Admin.entries(e => e.raceId === r.id).filter(
-          e => L.active(e) && ['bad', 'warn'].includes(PLUG.officeNeed(e, r)?.[0]),
+  PLUG.todo = season =>
+    aRaces(season.id)
+      .filter(
+        race => race.status !== 'cancelled' && Rules.toMs(due(race)) <= now() && now() < Rules.start(race) + 864e5,
+      )
+      .map(race => {
+        const count = Admin.entries(entry => entry.raceId === race.id).filter(
+          entry => Rules.active(entry) && ['bad', 'warn'].includes(PLUG.officeNeed(entry, race)?.[0]),
         ).length;
-        return n && [`${r.code}: ${n} ${n === 1 ? 'boat has' : 'boats have'} no complete crew list`, 'admin-crew'];
+        return (
+          count && [
+            `${race.code}: ${count} ${count === 1 ? 'boat has' : 'boats have'} no complete crew list`,
+            'admin-crew',
+          ]
+        );
       });
   // Hook "seasonForm": the pages call it if it is there.
-  PLUG.seasonForm = s => {
-    const c = s.crew || L.CREW_DUE;
+  PLUG.seasonForm = season => {
+    const crew = season.crew || Rules.CREW_DUE;
     return html`<h3>Crew lists</h3>
       <p class="sub">Owners also say by this time whether they will start.</p>
       <div class="grid">
-        ${field('crewDay', 'Due', c.off ? 'off' : c.day, { options: [...[1, 2, 3, 4, 5, 6, 0].map(d => [d, DAYS[d] + ' before the race']), ['off', 'Not collected here']] })}${field('crewTime', 'Time', c.time || L.CREW_DUE.time, { type: 'time' })}
+        ${field('crewDay', 'Due', crew.off ? 'off' : crew.day, { options: [...[1, 2, 3, 4, 5, 6, 0].map(weekday => [weekday, DAYS[weekday] + ' before the race']), ['off', 'Not collected here']] })}${field('crewTime', 'Time', crew.time || Rules.CREW_DUE.time, { type: 'time' })}
       </div>`;
   };
   // Hook "seasonSave": the pages call it if it is there.
-  PLUG.seasonSave = v => ({
-    crew: v.crewDay === 'off' ? { off: true } : { day: +v.crewDay, time: v.crewTime || L.CREW_DUE.time },
+  PLUG.seasonSave = values => ({
+    crew:
+      values.crewDay === 'off' ? { off: true } : { day: +values.crewDay, time: values.crewTime || Rules.CREW_DUE.time },
   });
   // Hook "raceForm": the pages call it if it is there.
-  PLUG.raceForm = (r, s) =>
-    !s.crew?.off &&
-    field('crewBy', 'Crew lists due', r.crewBy, {
+  PLUG.raceForm = (race, season) =>
+    !season.crew?.off &&
+    field('crewBy', 'Crew lists due', race.crewBy, {
       type: 'datetime-local',
-      hint: r.crewBy || !r.date ? '' : `Season default: ${L.fDT(L.crewBy(s, r))}`,
+      hint: race.crewBy || !race.date ? '' : `Season default: ${Rules.fDT(Rules.crewBy(season, race))}`,
     });
   entryCols.splice(-2, 0, [
     'crew',
     'Crew list',
-    e => {
-      const c = Admin.need(e).crew;
-      return c && chip(...c);
+    entry => {
+      const crew = Admin.need(entry).crew;
+      return crew && chip(...crew);
     },
   ]);
 
   DESK.splice(4, 0, ['crew', 'Crew lists']);
   // Page #admin-crew.
   VIEW['admin-crew'] = () => {
-    const s = season();
-    if (!s) return desk('Crew lists', noSeason());
-    if (s.crew?.off)
+    const season = currentSeason();
+    if (!season) return desk('Crew lists', noSeason());
+    if (season.crew?.off)
       return desk(
         'Crew lists',
-        html`<p class="none">Crew lists are not collected here for ${s.name}. To change that, edit the season.</p>`,
+        html`<p class="none">Crew lists are not collected here for ${season.name}. To change that, edit the season.</p>`,
       );
-    const races = aRaces(s.id),
-      r =
-        races.find(x => x.id === S.f.crace) ||
-        races.find(x => x.status !== 'cancelled' && L.start(x) + 1728e5 > now()) ||
+    const races = aRaces(season.id),
+      race =
+        races.find(x => x.id === State.filters.crace) ||
+        races.find(x => x.status !== 'cancelled' && Rules.start(x) + 1728e5 > now()) ||
         races.at(-1);
-    if (!r) return desk('Crew lists', html`<p class="none">${s.name} has no races yet.</p>`);
-    S.f.crace = r.id;
-    const es = Admin.entries(e => e.raceId === r.id)
-        .filter(L.active)
-        .map(e => ({ ...e, l: listOf(e) })),
-      rows = es.filter(e =>
+    if (!race) return desk('Crew lists', html`<p class="none">${season.name} has no races yet.</p>`);
+    State.filters.crace = race.id;
+    const entries = Admin.entries(entry => entry.raceId === race.id)
+        .filter(Rules.active)
+        .map(entry => ({ ...entry, crewList: listOf(entry) })),
+      rows = entries.filter(entry =>
         hit(
-          S.f.cq,
-          boatName(e.boatId),
-          get('boats', e.boatId)?.sail,
-          skipperOf(e).name,
-          ...(e.l?.people || []).map(p => p.name),
+          State.filters.cq,
+          boatName(entry.boatId),
+          get('boats', entry.boatId)?.sail,
+          skipperOf(entry).name,
+          ...(entry.crewList?.people || []).map(person => person.name),
         ),
       );
     return desk(
       'Crew lists',
-      html`<p>Lists for ${raceName(r)} are due by ${L.fDT(due(r))}. Owners can still change them until the start, and changes after the deadline are marked.</p>
+      html`<p>Lists for ${raceName(race)} are due by ${Rules.fDT(due(race))}. Owners can still change them until the start, and changes after the deadline are marked.</p>
         <div class="bar">
           ${filter(
             'crace',
             'Race',
-            races.map(x => [x.id, `${x.code} ${L.fDay(x.date)}`]),
+            races.map(race => [race.id, `${race.code} ${Rules.fDay(race.date)}`]),
           )}${search('cq', 'Search boat, owner or crew')}
         </div>
     ${table(
@@ -439,61 +465,65 @@
         [
           'b',
           'Boat',
-          e =>
+          entry =>
             btn(
               'open',
-              html`<b>${boatName(e.boatId)}</b> ${get('boats', e.boatId)?.sail}`,
-              { d: 'crewoffice', id: e.id },
+              html`<b>${boatName(entry.boatId)}</b> ${get('boats', entry.boatId)?.sail}`,
+              { dialog: 'crewoffice', id: entry.id },
               'text',
             ),
         ],
-        ['s', 'Owner', e => skipperOf(e).name],
+        ['s', 'Owner', entry => skipperOf(entry).name],
         [
           'st',
           'Crew list',
-          e => html`${chip(...PLUG.officeNeed(e, r))}${e.l?.two && html` ${chip('', 'Double-handed')}`}`,
+          entry =>
+            html`${chip(...PLUG.officeNeed(entry, race))}${entry.crewList?.two && html` ${chip('', 'Double-handed')}`}`,
         ],
         [
           'w',
           'Aboard',
-          e =>
-            e.l
-              ? people(e.l.people)
-              : e.portal
+          entry =>
+            entry.crewList
+              ? people(entry.crewList.people)
+              : entry.portal
                 ? ''
                 : 'Entered by the race office. Collect the crew details from the owner.',
         ],
         [
           'at',
           'Last change',
-          e => (e.l ? html`${L.fDT(e.l.at)} ${wasLate(e.l, r) && chip('warn', 'After the deadline')}` : ''),
-          e => e.l?.at || 0,
+          entry =>
+            entry.crewList
+              ? html`${Rules.fDT(entry.crewList.at)} ${wasLate(entry.crewList, race) && chip('warn', 'After the deadline')}`
+              : '',
+          entry => entry.crewList?.at || 0,
         ],
       ],
       rows,
-      es.length ? 'No boat matches.' : 'No boats have entered this race yet.',
+      entries.length ? 'No boat matches.' : 'No boats have entered this race yet.',
     )}`,
-      es.some(e => e.l) && link('admin-crewsheet-' + r.id, 'Emergency sheets', 'cta'),
+      entries.some(entry => entry.crewList) && link('admin-crewsheet-' + race.id, 'Emergency sheets', 'cta'),
     );
   };
   // Dialog "crewoffice": returns its title, body and what Save does.
-  DLG.crewoffice = a => {
-    const e = Admin.full(get('entries', a.id)),
-      r = get('races', e.raceId),
-      l = listOf(e);
-    if (!e.portal)
+  DLG.crewoffice = args => {
+    const entry = Admin.full(get('entries', args.id)),
+      race = get('races', entry.raceId),
+      crewList = listOf(entry);
+    if (!entry.portal)
       return {
-        title: `${boatName(e.boatId)}, ${raceName(r)}`,
+        title: `${boatName(entry.boatId)}, ${raceName(race)}`,
         body: html`<p>The race office entered this boat, so no owner account is linked to it and it has no crew list here. Collect the crew details from the owner.</p>`,
       };
     return {
-      title: `${boatName(e.boatId)}, ${raceName(r)}`,
-      extra: l && btn('crewsheet', 'Emergency sheet', { id: e.id }),
+      title: `${boatName(entry.boatId)}, ${raceName(race)}`,
+      extra: crewList && btn('crewsheet', 'Emergency sheet', { id: entry.id }),
       cta: 'Save crew list',
-      body: html`<p>${chip(...PLUG.officeNeed(e, r))} ${l ? 'Last change ' + L.fDT(l.at) : 'The owner has not confirmed a list.'}</p>${
-        l &&
+      body: html`<p>${chip(...PLUG.officeNeed(entry, race))} ${crewList ? 'Last change ' + Rules.fDT(crewList.at) : 'The owner has not confirmed a list.'}</p>${
+        crewList &&
         html`<ul class="log">
-            ${l.people.map(p => html`<li><b>${p.p?.name || p.name}</b>${p.uid === (l.pic || e.portal.uid) && html` ${chip('', 'Person In Charge')}`} ${p.ready ? '' : chip('warn', 'Details missing')} ${p.p?.mobile}</li>`)}
+            ${crewList.people.map(person => html`<li><b>${person.details?.name || person.name}</b>${person.uid === (crewList.pic || entry.portal.uid) && html` ${chip('', 'Person In Charge')}`} ${person.ready ? '' : chip('warn', 'Details missing')} ${person.details?.mobile}</li>`)}
           </ul>`
       }<h3>Change the list for the owner</h3>
         <p>Only people in this boat's crew can be chosen.</p>
@@ -501,50 +531,55 @@
           <p class="sub">Loading the crew.</p>
         </div>
         ${
-          l &&
+          crewList &&
           html`<details>
             <summary>History</summary>
             <ul class="log">
-              ${[...l.log].reverse().map(x => html`<li>${L.fDT(x.at)}, ${x.who}: ${x.msg}</li>`)}
+              ${[...crewList.log].reverse().map(line => html`<li>${Rules.fDT(line.at)}, ${line.who}: ${line.msg}</li>`)}
             </ul>
           </details>`
         }`,
       after: async () => {
         try {
-          const c = await Host.api(
-              'crewof&' + new URLSearchParams({ owner: e.portal.uid, bid: e.portal.eid.slice(e.raceId.length + 2) }),
+          const crew = await Host.api(
+              'crewof&' +
+                new URLSearchParams({ owner: entry.portal.uid, bid: entry.portal.eid.slice(entry.raceId.length + 2) }),
             ),
-            on = (l?.people || []).map(p => p.uid),
-            w = $('#d-who');
-          if (w)
-            w.innerHTML = esc(
+            on = (crewList?.people || []).map(person => person.uid),
+            box = $('#d-who');
+          if (box)
+            box.innerHTML = esc(
               pick(
-                c.map(p => ({ id: p.id, name: p.name, ready: L.crewReady(person(p.uid)) })),
-                c.filter(p => on.includes(p.uid)).map(p => p.id),
+                crew.map(person => ({
+                  id: person.id,
+                  name: person.name,
+                  ready: Rules.crewReady(detailsOf(person.uid)),
+                })),
+                crew.filter(person => on.includes(person.uid)).map(person => person.id),
                 [],
-                c.find(p => p.uid === (l?.pic || e.portal.uid))?.id,
-                !!l?.two,
+                crew.find(person => person.uid === (crewList?.pic || entry.portal.uid))?.id,
+                !!crewList?.two,
               ),
             );
-        } catch (x) {
-          say(x);
+        } catch (error) {
+          say(error);
         }
       },
-      save: async (v, fd) => {
+      save: async (values, formData) => {
         try {
           await act(
             {
               do: 'list',
-              owner: e.portal.uid,
-              eid: e.portal.eid,
-              people: fd.getAll('who'),
-              pic: fd.get('pic') || '',
-              two: !!fd.get('two'),
+              owner: entry.portal.uid,
+              eid: entry.portal.eid,
+              people: formData.getAll('who'),
+              pic: formData.get('pic') || '',
+              two: !!formData.get('two'),
             },
             'Crew list saved',
           );
-        } catch (x) {
-          return x.text || why(x);
+        } catch (error) {
+          return error.text || why(error);
         }
       },
     };
@@ -552,16 +587,21 @@
 
   // Page #admin-crewsheet.
   VIEW['admin-crewsheet'] = () => {
-    if (!S.admin) return VIEW['admin-crew']();
-    const one = get('entries', S.arg),
-      r = get('races', one ? one.raceId : S.arg);
-    if (!r) return desk('Emergency sheets', html`<p class="none">That race is not on file.</p>`);
-    const es = Admin.entries(e => e.raceId === r.id && (!one || e.id === one.id))
-      .filter(L.active)
+    if (!State.admin) return VIEW['admin-crew']();
+    const one = get('entries', State.arg),
+      race = get('races', one ? one.raceId : State.arg);
+    if (!race) return desk('Emergency sheets', html`<p class="none">That race is not on file.</p>`);
+    const entries = Admin.entries(entry => entry.raceId === race.id && (!one || entry.id === one.id))
+      .filter(Rules.active)
       .sort((x, y) => boatName(x.boatId).localeCompare(boatName(y.boatId)));
     const missing = html`<i>missing</i>`,
-      born = d =>
-        new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+      born = value =>
+        new Date(value).toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+          timeZone: 'UTC',
+        });
     return html`<section class="wrap sec sheets">
         <div class="top noprint">
           <h1>Emergency sheets</h1>
@@ -570,36 +610,36 @@
           </div>
         </div>
         <p class="noprint">Personal contact details. Print only what you need and destroy it after the race.</p>
-    ${es.map(e => {
-      const b = get('boats', e.boatId) || {},
-        l = listOf(e),
-        sk = skipperOf(e),
-        st = PLUG.officeNeed(e, r) || ['', 'Not collected here'];
+    ${entries.map(entry => {
+      const boat = get('boats', entry.boatId) || {},
+        crewList = listOf(entry),
+        owner = skipperOf(entry),
+        state = PLUG.officeNeed(entry, race) || ['', 'Not collected here'];
       return html`<article class="sheet">
-            <h2>${b.name} <span>${b.sail}</span></h2>
-            <p>${raceName(r)}, ${L.fFull(r.date)}. Owner ${sk.name}${sk.mobile ? `, ${sk.mobile}` : ''}.</p>
-            <p>${[b.design, b.colour && 'hull ' + b.colour, b.callsign && 'call sign ' + b.callsign, b.mmsi && 'MMSI ' + b.mmsi].filter(Boolean).join(', ')}</p>
-      <p><b>Crew list: ${st[1]}</b>${l?.two ? ', sailing double-handed' : ''}${l ? `, last changed ${L.fDT(l.at)}` : ''}</p>${
-        l &&
-        html`<div class="scroll" id="sh-${e.id}">
+            <h2>${boat.name} <span>${boat.sail}</span></h2>
+            <p>${raceName(race)}, ${Rules.fFull(race.date)}. Owner ${owner.name}${owner.mobile ? `, ${owner.mobile}` : ''}.</p>
+            <p>${[boat.design, boat.colour && 'hull ' + boat.colour, boat.callsign && 'call sign ' + boat.callsign, boat.mmsi && 'MMSI ' + boat.mmsi].filter(Boolean).join(', ')}</p>
+      <p><b>Crew list: ${state[1]}</b>${crewList?.two ? ', sailing double-handed' : ''}${crewList ? `, last changed ${Rules.fDT(crewList.at)}` : ''}</p>${
+        crewList &&
+        html`<div class="scroll" id="sh-${entry.id}">
               <table class="stack">
                 <thead>
                   <tr>
-                    ${['Name', 'Mobile', 'Date of birth, if under 25', 'Shore contact', 'Shore contact phone'].map(h => html`<th scope="col">${h}</th>`)}
+                    ${['Name', 'Mobile', 'Date of birth, if under 25', 'Shore contact', 'Shore contact phone'].map(heading => html`<th scope="col">${heading}</th>`)}
                   </tr>
                 </thead>
                 <tbody>
-                  ${l.people.map(
-                    ({ name, p, uid }) => html`<tr>
-                <td data-l="Name"><b>${p?.name || name}</b>${uid === (l.pic || e.portal?.uid) && html`<br>Person In Charge`}
+                  ${crewList.people.map(
+                    ({ name, details: person, uid }) => html`<tr>
+                <td data-label="Name"><b>${person?.name || name}</b>${uid === (crewList.pic || entry.portal?.uid) && html`<br>Person In Charge`}
                 </td>
-                <td data-l="Mobile">${p?.mobile || missing}
+                <td data-label="Mobile">${person?.mobile || missing}
                 </td>
-                <td data-l="Date of birth, if under 25">${p?.age === 'under' ? (p.dob ? born(p.dob) : missing) : p?.age ? '' : missing}
+                <td data-label="Date of birth, if under 25">${person?.age === 'under' ? (person.dob ? born(person.dob) : missing) : person?.age ? '' : missing}
                 </td>
-                <td data-l="Shore contact">${p?.shoreName || missing}${p?.shoreRel ? `, ${p.shoreRel.toLowerCase()}` : ''}
+                <td data-label="Shore contact">${person?.shoreName || missing}${person?.shoreRel ? `, ${person.shoreRel.toLowerCase()}` : ''}
                 </td>
-                <td data-l="Shore contact phone">${p?.shorePhone || missing}${p?.shoreEmail ? html`<br>${p.shoreEmail}` : ''}
+                <td data-label="Shore contact phone">${person?.shorePhone || missing}${person?.shoreEmail ? html`<br>${person.shoreEmail}` : ''}
                 </td>
               </tr>`,
                   )}
@@ -608,14 +648,14 @@
             </div>`
       }
           </article>`;
-    })}${!es.length && html`<p class="none">No boats have entered this race yet.</p>`}<p class="sub">Printed from the ISORA Race Desk, ${L.fDT(now())}.</p>
+    })}${!entries.length && html`<p class="none">No boats have entered this race yet.</p>`}<p class="sub">Printed from the ISORA Race Desk, ${Rules.fDT(now())}.</p>
       </section>`;
   };
   // Button action "print" (data-act="print").
   ACT.print = () => print();
   // Button action "crewsheet" (data-act="crewsheet").
-  ACT.crewsheet = d => {
+  ACT.crewsheet = data => {
     $('#dlg').close();
-    location.hash = '#admin-crewsheet-' + d.id;
+    location.hash = '#admin-crewsheet-' + data.id;
   };
 }

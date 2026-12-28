@@ -140,7 +140,7 @@ const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10),
   assert(/Crew list\s*Not confirmed/.test(await s.innerText('.entry >> nth=0')));
   ok('skipper sees the crew list as outstanding');
   // invite by email, for someone with an account, and by link for someone without
-  await s.click('.cards [data-d=crew]');
+  await s.click('.cards [data-dialog=crew]');
   await s.fill('#d-cname', 'Sam');
   await s.fill('#d-cemail', 'SAM@example.com');
   await s.click('[data-act=crewinvite]');
@@ -189,7 +189,7 @@ const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10),
   // pick for the race
   await poke(s);
   const card = s.locator('.entry', { hasText: '01O1' });
-  await card.locator('[data-d=crewlist]').click();
+  await card.locator('[data-dialog=crewlist]').click();
   assert(/Lee New[\s\S]*Details missing/.test(await s.innerText('#dlg-body')));
   await s.locator('label.check', { hasText: 'Sam Crew' }).click();
   await s.locator('label.check', { hasText: 'Lee New' }).click();
@@ -214,7 +214,7 @@ const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10),
   await poke(s);
   assert(/confirm again/.test(await card.innerText()));
   ok('crew can come off a list, and the skipper has to confirm again');
-  await card.locator('[data-d=crewlist]').click();
+  await card.locator('[data-dialog=crewlist]').click();
   await s.locator('label.check', { hasText: 'Sam Crew' }).click();
   await s.locator('label.check', { hasText: 'Lee New' }).click();
   await s.check('#d-agree-on');
@@ -305,12 +305,12 @@ const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10),
   const k = await ctx('alex@example.com');
   await audit(k, 'enter');
   for (const [n, q] of [
-    ['profile', '[data-d=profile]'],
-    ['boat', '[data-d=myboat][data-bid]'],
-    ['crew', '.cards [data-d=crew]'],
-    ['choose', '[data-d=choose]'],
-    ['crewlist', '[data-d=crewlist]'],
-    ['sign', '[data-d=sign]'],
+    ['profile', '[data-dialog=profile]'],
+    ['boat', '[data-dialog=myboat][data-bid]'],
+    ['crew', '.cards [data-dialog=crew]'],
+    ['choose', '[data-dialog=choose]'],
+    ['crewlist', '[data-dialog=crewlist]'],
+    ['sign', '[data-dialog=sign]'],
   ]) {
     await k.locator(q).first().tap();
     await audit(k, 'd-' + n, false);

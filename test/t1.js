@@ -15,7 +15,7 @@ const H = require('./harness'),
   console.log((await p.locator('main').innerText()).slice(0, 3800));
   await p.screenshot({ path: '/tmp/s1.png' });
   await p.click('[data-act=impsave]');
-  await p.waitForFunction(() => !S.imp, null, { timeout: 60000 });
+  await p.waitForFunction(() => !State.importing, null, { timeout: 60000 });
   await p.waitForTimeout(800);
   await p.click('[data-act=puball]');
   await p.waitForTimeout(3000);

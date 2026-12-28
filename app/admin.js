@@ -3,87 +3,91 @@
 const Admin = {};
 const aRaces = sid =>
   list('races')
-    .filter(r => r.seasonId === sid)
+    .filter(race => race.seasonId === sid)
     .sort(byDate);
 const boatName = id => get('boats', id)?.name || 'Unknown boat';
-const skipperOf = e => get('skippers', e.skipperId) || {};
+const skipperOf = entry => get('skippers', entry.skipperId) || {};
 
 /* An entry with the competitor's own certificate choices, declaration and withdrawal folded in. */
-Admin.full = e => {
-  const p = e.portal && get('portal', e.portal.uid)?.entries?.[e.portal.eid];
+Admin.full = entry => {
+  const sent = entry.portal && get('portal', entry.portal.uid)?.entries?.[entry.portal.eid];
   return {
-    ...e,
-    certs: [...(e.certs || []), ...(p?.certs || [])],
-    decl: e.decl || (p?.decl && { ...p.decl, by: 'portal' }) || null,
-    status: p?.withdrawn && e.status !== 'rejected' ? 'withdrawn' : e.status,
+    ...entry,
+    certs: [...(entry.certs || []), ...(sent?.certs || [])],
+    decl: entry.decl || (sent?.decl && { ...sent.decl, by: 'portal' }) || null,
+    status: sent?.withdrawn && entry.status !== 'rejected' ? 'withdrawn' : entry.status,
   };
 };
-Admin.entries = f =>
+Admin.entries = keepEntry =>
   list('entries')
-    .filter(f || (() => true))
+    .filter(keepEntry || (() => true))
     .map(Admin.full);
 Admin.account = (sid, bid) => {
   const id = sid + '__' + bid,
-    a = get('accounts', id) || { cat: 'single', payments: [] };
-  const races = Admin.entries(e => e.seasonId === sid && e.boatId === bid)
-    .filter(L.active)
-    .map(e => get('races', e.raceId))
+    account = get('accounts', id) || { cat: 'single', payments: [] };
+  const races = Admin.entries(entry => entry.seasonId === sid && entry.boatId === bid)
+    .filter(Rules.active)
+    .map(entry => get('races', entry.raceId))
     .filter(Boolean);
-  const turned = list('entries').some(e => e.seasonId === sid && e.boatId === bid && e.status === 'rejected');
-  const due = !races.length && turned ? 0 : L.feeDue(get('seasons', sid), a.cat, races),
-    paid = (a.payments || []).reduce((t, p) => t + p.amt, 0) + (PLUG.online?.(sid, get('boats', bid)) || 0);
+  const turned = list('entries').some(
+    entry => entry.seasonId === sid && entry.boatId === bid && entry.status === 'rejected',
+  );
+  const due = !races.length && turned ? 0 : Rules.feeDue(get('seasons', sid), account.cat, races),
+    paid =
+      (account.payments || []).reduce((total, payment) => total + payment.amt, 0) +
+      (PLUG.online?.(sid, get('boats', bid)) || 0);
   return {
-    ...a,
+    ...account,
     id,
     sid,
     bid,
     races,
     due,
     paid,
-    capped: !(!races.length && turned) && L.feeCapped(get('seasons', sid), a.cat, races),
+    capped: !(!races.length && turned) && Rules.feeCapped(get('seasons', sid), account.cat, races),
     refund: turned && paid > due ? paid - due : 0,
   };
 };
-Admin.need = e => {
-  const r = get('races', e.raceId),
-    b = get('boats', e.boatId),
-    t = now(),
-    rs = L.ratingState(e, b, r, t),
-    c = L.certState(e, b, r, t),
-    a = Admin.account(e.seasonId, e.boatId);
-  const from = { office: ' set by office', list: ' final', results: ' from results' }[rs.by] || ' captured';
-  const rating = L.byList
-    ? rs.tcc != null
-      ? ['ok', L.tcc(rs.tcc) + (rs.locked ? from : '')]
-      : rs.st
-        ? ['bad', L.LOOK[rs.st]]
+Admin.need = entry => {
+  const race = get('races', entry.raceId),
+    boat = get('boats', entry.boatId),
+    time = now(),
+    rate = Rules.ratingState(entry, boat, race, time),
+    certState = Rules.certState(entry, boat, race, time),
+    account = Admin.account(entry.seasonId, entry.boatId);
+  const from = { office: ' set by office', list: ' final', results: ' from results' }[rate.by] || ' captured';
+  const rating = Rules.byList
+    ? rate.tcc != null
+      ? ['ok', Rules.tcc(rate.tcc) + (rate.locked ? from : '')]
+      : rate.st
+        ? ['bad', Rules.LOOK[rate.st]]
         : ['warn', 'Being looked up']
-    : rs.tcc == null
-      ? ['bad', rs.passed ? 'Missing at deadline' : 'Missing']
-      : ['ok', L.tcc(rs.tcc) + (rs.locked ? ' captured' : rs.passed ? ' at deadline' : '')];
-  const past = e.src === 'results'; // filled in from a finished season's results: nothing to chase
+    : rate.tcc == null
+      ? ['bad', rate.passed ? 'Missing at deadline' : 'Missing']
+      : ['ok', Rules.tcc(rate.tcc) + (rate.locked ? ' captured' : rate.passed ? ' at deadline' : '')];
+  const past = entry.src === 'results'; // filled in from a finished season's results: nothing to chase
   const cert = past
     ? ['', 'Not recorded']
-    : !c.needed
+    : !certState.needed
       ? ['', 'Primary only']
-      : c.v
-        ? ['ok', c.v === 'secondary' ? 'Secondary' : 'Primary']
-        : c.passed
+      : certState.v
+        ? ['ok', certState.v === 'secondary' ? 'Secondary' : 'Primary']
+        : certState.passed
           ? ['warn', 'Not said, primary']
           : ['bad', 'Not said'];
-  if (c.late) cert[1] += ', late change ignored';
-  const decl = e.decl
+  if (certState.late) cert[1] += ', late change ignored';
+  const decl = entry.decl
     ? ['ok', 'Signed']
     : past
       ? ['', 'Not recorded']
-      : L.declOpen(r, t)
+      : Rules.declOpen(race, time)
         ? ['warn', 'Due']
         : ['bad', 'Missing'];
   const fee =
-    a.paid >= a.due
-      ? ['ok', a.due ? 'Paid' : 'Nothing due']
-      : ['warn', L.money(a.due - a.paid, get('seasons', e.seasonId)?.currency) + ' due'];
-  const crew = PLUG.officeNeed?.(e, r);
+    account.paid >= account.due
+      ? ['ok', account.due ? 'Paid' : 'Nothing due']
+      : ['warn', Rules.money(account.due - account.paid, get('seasons', entry.seasonId)?.currency) + ' due'];
+  const crew = PLUG.officeNeed?.(entry, race);
   return {
     rating,
     cert,
@@ -91,7 +95,7 @@ Admin.need = e => {
     fee,
     crew,
     open: [rating, cert, decl, fee, crew || []].filter(x => x[0] === 'bad' || x[0] === 'warn').length,
-    rs,
+    rate,
   };
 };
 
@@ -137,147 +141,159 @@ const KEY_LABEL = {
   epirb: 'EPIRB',
 };
 Admin.boatFor = (uid, bid, sail) =>
-  list('boats').find(b => b.portal?.uid === uid && b.portal.bid === bid) ||
-  list('boats').find(b => !b.portal && L.normSail(b.sail) === L.normSail(sail));
+  list('boats').find(boat => boat.portal?.uid === uid && boat.portal.bid === bid) ||
+  list('boats').find(boat => !boat.portal && Rules.normSail(boat.sail) === Rules.normSail(sail));
 Admin.inbox = () => {
   const out = [];
-  for (const p of S.all.portal.values()) {
-    for (const [bid, b] of Object.entries(p.boats || {})) {
-      const cur = Admin.boatFor(p.id, bid, b.sail),
-        linked = cur?.portal?.uid === p.id;
-      if (linked && (cur.portalAt || 0) >= b.at) continue;
+  for (const portal of State.all.portal.values()) {
+    for (const [bid, boat] of Object.entries(portal.boats || {})) {
+      const cur = Admin.boatFor(portal.id, bid, boat.sail),
+        linked = cur?.portal?.uid === portal.id;
+      if (linked && (cur.portalAt || 0) >= boat.at) continue;
       const was = cur && { ...cur, ...currentRating(cur) },
-        diff = BOAT_KEYS.filter(k => cur && String(was[k] ?? '') !== String(b[k] ?? ''));
-      out.push({ kind: 'boat', uid: p.id, bid, b, cur, diff, at: b.at, who: p.profile?.name });
+        diff = BOAT_KEYS.filter(key => cur && String(was[key] ?? '') !== String(boat[key] ?? ''));
+      out.push({ kind: 'boat', uid: portal.id, bid, boat, cur, diff, at: boat.at, who: portal.profile?.name });
     }
-    for (const [eid, e] of Object.entries(p.entries || {})) {
-      if (e.withdrawn || !p.boats?.[e.bid] || !get('races', e.raceId)) continue;
-      if (list('entries').some(x => x.portal?.uid === p.id && x.portal.eid === eid)) continue;
+    for (const [eid, entry] of Object.entries(portal.entries || {})) {
+      if (entry.withdrawn || !portal.boats?.[entry.bid] || !get('races', entry.raceId)) continue;
+      if (list('entries').some(x => x.portal?.uid === portal.id && x.portal.eid === eid)) continue;
       out.push({
         kind: 'entry',
-        uid: p.id,
+        uid: portal.id,
         eid,
-        e,
-        b: p.boats[e.bid],
-        race: get('races', e.raceId),
-        at: e.at,
-        who: p.profile?.name,
+        entry,
+        boat: portal.boats[entry.bid],
+        race: get('races', entry.raceId),
+        at: entry.at,
+        who: portal.profile?.name,
       });
     }
   }
-  for (const p of S.all.portal.values())
-    for (const [key, cat] of Object.entries(p.cats || {})) {
+  for (const portal of State.all.portal.values())
+    for (const [key, cat] of Object.entries(portal.cats || {})) {
       // a change of entry type sent on its own; with an entry, it goes in when the entry is accepted
       const cut = key.lastIndexOf('_'),
         sid = key.slice(0, cut),
         bid = key.slice(cut + 1),
-        b = p.boats?.[bid];
-      if (!b || !get('seasons', sid)) continue;
-      if (out.some(i => i.kind === 'entry' && i.uid === p.id && i.e.bid === bid && i.race.seasonId === sid)) continue;
-      const a = get('accounts', sid + '__' + Admin.boatFor(p.id, bid, b.sail)?.id),
-        was = a?.cat || 'single';
-      if (cat !== (a?.asked || was))
-        out.push({ kind: 'cat', uid: p.id, bid, b, sid, cat, was, at: 0, who: p.profile?.name });
+        boat = portal.boats?.[bid];
+      if (!boat || !get('seasons', sid)) continue;
+      if (
+        out.some(
+          item =>
+            item.kind === 'entry' && item.uid === portal.id && item.entry.bid === bid && item.race.seasonId === sid,
+        )
+      )
+        continue;
+      const account = get('accounts', sid + '__' + Admin.boatFor(portal.id, bid, boat.sail)?.id),
+        was = account?.cat || 'single';
+      if (cat !== (account?.asked || was))
+        out.push({ kind: 'cat', uid: portal.id, bid, boat, sid, cat, was, at: 0, who: portal.profile?.name });
     }
   const ORDER = { boat: 0, entry: 1, cat: 2 };
   return out.sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || a.at - b.at);
 };
 /* The competitor's boat in the office records, added or linked to their account first if need be. */
-Admin.linked = async (uid, bid, b) => {
-  if (Admin.boatFor(uid, bid, b.sail)?.portal?.uid !== uid) await Admin.accept({ kind: 'boat', uid, bid, b });
-  return Admin.boatFor(uid, bid, b.sail);
+Admin.linked = async (uid, bid, boat) => {
+  if (Admin.boatFor(uid, bid, boat.sail)?.portal?.uid !== uid) await Admin.accept({ kind: 'boat', uid, bid, boat });
+  return Admin.boatFor(uid, bid, boat.sail);
 };
 /* asked: the last entry type the competitor sent that has been dealt with, so a later office change is not undone by it. */
 Admin.setCat = async (sid, boatId, asked, agree = true) => {
   const id = sid + '__' + boatId,
-    a = get('accounts', id),
-    n = { payments: [], ...a, id, cat: agree ? asked : a?.cat || 'single', asked };
-  if (L.canon(a) !== L.canon(n)) {
-    S.all.accounts.set(id, n);
-    await Store.set('accounts', id, n);
+    account = get('accounts', id),
+    merged = { payments: [], ...account, id, cat: agree ? asked : account?.cat || 'single', asked };
+  if (Rules.canon(account) !== Rules.canon(merged)) {
+    State.all.accounts.set(id, merged);
+    await Store.set('accounts', id, merged);
   }
 };
-const currentRating = b => {
-  const r = L.latest(b?.ratings, now());
-  return { tcc: r?.p ?? null, tcc2: r?.s ?? null };
+const currentRating = boat => {
+  const latest = Rules.latest(boat?.ratings, now());
+  return { tcc: latest?.p ?? null, tcc2: latest?.s ?? null };
 };
-const addRating = (b, p, s, at, src) => {
-  const c = currentRating(b);
-  return c.tcc === (p ?? null) && c.tcc2 === (s ?? null)
-    ? b?.ratings || []
-    : [...(b?.ratings || []), { p: p ?? null, s: s ?? null, at, src }];
+const addRating = (boat, primary, secondary, at, src) => {
+  const current = currentRating(boat);
+  return current.tcc === (primary ?? null) && current.tcc2 === (secondary ?? null)
+    ? boat?.ratings || []
+    : [...(boat?.ratings || []), { p: primary ?? null, s: secondary ?? null, at, src }];
 };
-Admin.accept = async it => {
-  const p = get('portal', it.uid);
-  if (it.kind === 'boat') {
-    const cur = Admin.boatFor(it.uid, it.bid, it.b.sail),
-      id = cur?.id || L.uid(),
-      { tcc, tcc2, at, ...rest } = it.b;
-    const sk = await Admin.skipper(p.profile?.name, p.profile, it.uid);
+Admin.accept = async item => {
+  const portal = get('portal', item.uid);
+  if (item.kind === 'boat') {
+    const cur = Admin.boatFor(item.uid, item.bid, item.boat.sail),
+      id = cur?.id || Rules.uid(),
+      { tcc, tcc2, at, ...rest } = item.boat;
+    const owner = await Admin.skipper(portal.profile?.name, portal.profile, item.uid);
     const doc = {
       ...cur,
       id,
       ...rest,
-      skipperId: cur?.skipperId || sk || '',
+      skipperId: cur?.skipperId || owner || '',
       ratings: addRating(cur, tcc, tcc2, at, 'portal'),
-      portal: { uid: it.uid, bid: it.bid },
+      portal: { uid: item.uid, bid: item.bid },
       portalAt: at,
     };
-    S.all.boats.set(id, doc);
+    State.all.boats.set(id, doc);
     await Store.set('boats', id, doc);
     return;
   }
-  if (it.kind === 'cat') {
-    await Admin.setCat(it.sid, (await Admin.linked(it.uid, it.bid, it.b)).id, it.cat);
+  if (item.kind === 'cat') {
+    await Admin.setCat(item.sid, (await Admin.linked(item.uid, item.bid, item.boat)).id, item.cat);
     return;
   }
-  const b = await Admin.linked(it.uid, it.e.bid, it.b);
-  const id = it.e.raceId + '__' + b.id,
+  const boatId = await Admin.linked(item.uid, item.entry.bid, item.boat);
+  const id = item.entry.raceId + '__' + boatId.id,
     was = get('entries', id),
-    sid = it.race.seasonId;
-  const e = {
+    sid = item.race.seasonId;
+  const accepted = {
     ...was,
     id,
-    raceId: it.e.raceId,
-    boatId: b.id,
+    raceId: item.entry.raceId,
+    boatId: boatId.id,
     seasonId: sid,
-    cls: b.cls,
-    skipperId: await Admin.skipper(it.e.skipper, L.sameName(it.e.skipper, p.profile?.name) ? p.profile : null, it.uid),
+    cls: boatId.cls,
+    skipperId: await Admin.skipper(
+      item.entry.skipper,
+      Rules.sameName(item.entry.skipper, portal.profile?.name) ? portal.profile : null,
+      item.uid,
+    ),
     status: 'accepted',
     certs: was?.certs || [],
     decl: was?.decl || null,
-    portal: { uid: it.uid, eid: it.eid },
+    portal: { uid: item.uid, eid: item.eid },
     log: note(was, 'Entry accepted from the portal'),
   };
-  S.all.entries.set(id, e);
-  await Store.set('entries', id, e);
-  const cat = p.cats?.[sid + '_' + it.e.bid];
-  if (cat && !it.declined && get('accounts', sid + '__' + b.id)?.asked !== cat) await Admin.setCat(sid, b.id, cat);
+  State.all.entries.set(id, accepted);
+  await Store.set('entries', id, accepted);
+  const cat = portal.cats?.[sid + '_' + item.entry.bid];
+  if (cat && !item.declined && get('accounts', sid + '__' + boatId.id)?.asked !== cat)
+    await Admin.setCat(sid, boatId.id, cat);
 };
 Admin.skipper = async (name, prof, uid, batch) => {
   // find by name, or add
   if (!name) return '';
   const cur =
-    list('skippers').find(s => prof && uid && s.uid === uid) || list('skippers').find(s => L.sameName(s.name, name));
+    list('skippers').find(owner => prof && uid && owner.uid === uid) ||
+    list('skippers').find(owner => Rules.sameName(owner.name, name));
   if (cur && !prof) return cur.id;
-  const { at, ...pr } = prof || {},
-    id = cur?.id || L.uid(),
-    doc = { ...cur, id, name, ...pr, ...(prof && uid ? { uid } : {}) };
-  if (!cur || L.canon(cur) !== L.canon(doc)) {
-    S.all.skippers.set(id, doc);
+  const { at, ...details } = prof || {},
+    id = cur?.id || Rules.uid(),
+    doc = { ...cur, id, name, ...details, ...(prof && uid ? { uid } : {}) };
+  if (!cur || Rules.canon(cur) !== Rules.canon(doc)) {
+    State.all.skippers.set(id, doc);
     batch ? batch.push(['skippers', id, doc]) : await Store.set('skippers', id, doc);
   }
   return id;
 };
-const note = (e, msg) => [...(e?.log || []), { at: now(), msg }].slice(-30);
+const note = (entry, msg) => [...(entry?.log || []), { at: now(), msg }].slice(-30);
 
 /* ---------- background: capture ratings at the deadline, then refresh the public copy ---------- */
 Admin.projection = () => {
   const pub = {},
-    seasons = list('seasons').filter(s => s.status !== 'draft'),
-    ids = new Set(seasons.map(s => s.id)),
-    races = list('races').filter(r => r.published && ids.has(r.seasonId)),
-    t = now();
+    seasons = list('seasons').filter(season => season.status !== 'draft'),
+    ids = new Set(seasons.map(season => season.id)),
+    races = list('races').filter(race => race.published && ids.has(race.seasonId)),
+    time = now();
   pub.site = {
     seasons: seasons.map(
       ({ id, name, year, status, fees, currency, declaration, declVer, norUrl, crew, auto, bands }) => ({
@@ -295,102 +311,111 @@ Admin.projection = () => {
         bands,
       }),
     ),
-    races: races.map(({ published, ...r }) => r).sort(byDate),
+    races: races.map(({ published, ...publicRace }) => publicRace).sort(byDate),
     clubs: list('clubs')
-      .map(c => c.name)
+      .map(club => club.name)
       .sort(),
   };
-  for (const r of races) {
-    const items = Admin.entries(e => e.raceId === r.id)
-      .filter(e => e.status !== 'rejected')
-      .map(e => {
-        const b = get('boats', e.boatId) || {},
-          rs = L.ratingState(e, b, r, t);
+  for (const race of races) {
+    const items = Admin.entries(entry => entry.raceId === race.id)
+      .filter(entry => entry.status !== 'rejected')
+      .map(entry => {
+        const boat = get('boats', entry.boatId) || {},
+          rating = Rules.ratingState(entry, boat, race, time);
         return {
-          id: e.id,
-          boat: b.name || '',
-          sail: b.sail || '',
-          design: b.design || '',
-          club: b.club || '',
-          cls: e.cls,
-          skipper: skipperOf(e).name || '',
-          rating: rs.tcc,
-          cert: rs.cert,
-          band: L.ircClass(get('seasons', r.seasonId), e.cls, rs.tcc),
-          decl: !!e.decl,
-          status: e.status,
-          ref: e.portal ? e.portal.uid + '/' + e.portal.eid : '',
-          ...(PLUG.officeTwo?.(e) ? { two: true } : {}),
-          ...(e.src === 'results' ? { old: true } : {}),
+          id: entry.id,
+          boat: boat.name || '',
+          sail: boat.sail || '',
+          design: boat.design || '',
+          club: boat.club || '',
+          cls: entry.cls,
+          skipper: skipperOf(entry).name || '',
+          rating: rating.tcc,
+          cert: rating.cert,
+          band: Rules.ircClass(get('seasons', race.seasonId), entry.cls, rating.tcc),
+          decl: !!entry.decl,
+          status: entry.status,
+          ref: entry.portal ? entry.portal.uid + '/' + entry.portal.eid : '',
+          ...(PLUG.officeTwo?.(entry) ? { two: true } : {}),
+          ...(entry.src === 'results' ? { old: true } : {}),
         };
       })
       .sort((a, b) => a.boat.localeCompare(b.boat));
-    if (items.length) pub['e_' + r.id] = { raceId: r.id, items };
+    if (items.length) pub['e_' + race.id] = { raceId: race.id, items };
   }
   return pub;
 };
 Admin.background = async () => {
-  if (Admin.busy || S.imp?.saving) return;
+  if (Admin.busy || State.importing?.saving) return;
   Admin.busy = true;
   try {
-    const t = now(),
+    const time = now(),
       waiting = new Set(
         Admin.inbox()
-          .filter(i => i.kind === 'boat' && i.cur)
-          .map(i => i.cur.id),
+          .filter(item => item.kind === 'boat' && item.cur)
+          .map(item => item.cur.id),
       );
     const locks = [],
       out = [],
       told = {};
     for (const raw0 of list('entries')) {
-      const e = Admin.full(raw0),
-        r = get('races', e.raceId),
-        b = get('boats', e.boatId);
-      if (e.lock || !L.active(e) || !r || !b || waiting.has(b.id)) continue;
-      const rs = L.ratingState(e, b, r, t);
-      if (!L.byList && rs.passed && rs.tcc != null)
+      const entry = Admin.full(raw0),
+        race = get('races', entry.raceId),
+        boat = get('boats', entry.boatId);
+      if (entry.lock || !Rules.active(entry) || !race || !boat || waiting.has(boat.id)) continue;
+      const rating = Rules.ratingState(entry, boat, race, time);
+      if (!Rules.byList && rating.passed && rating.tcc != null)
         locks.push([
           'entries',
-          e.id,
+          entry.id,
           {
             ...raw0,
-            lock: { tcc: rs.tcc, cert: rs.cert, at: t, deadline: rs.deadline, by: 'deadline' },
-            log: note(raw0, `Rating ${L.tcc(rs.tcc)} (${rs.cert}) captured as at the deadline`),
+            lock: { tcc: rating.tcc, cert: rating.cert, at: time, deadline: rating.deadline, by: 'deadline' },
+            log: note(raw0, `Rating ${Rules.tcc(rating.tcc)} (${rating.cert}) captured as at the deadline`),
           },
         ]);
     }
     await Store.many(locks);
     const want = Admin.projection();
-    for (const [id, d] of Object.entries(want)) {
-      const { id: _, ...cur } = get('public', id) || {};
-      if (L.canon(cur) !== L.canon(d)) out.push(['public', id, d]);
+    for (const [id, doc] of Object.entries(want)) {
+      const { id: ignoredId, ...cur } = get('public', id) || {};
+      if (Rules.canon(cur) !== Rules.canon(doc)) out.push(['public', id, doc]);
     }
-    for (const id of S.all.public.keys()) if (id.startsWith('e_') && !want[id]) out.push(['public', id]);
-    for (const p of S.all.portal.values()) {
-      const fb = { entries: {}, accounts: {} };
-      for (const e of list('entries').filter(e => e.portal?.uid === p.id)) {
-        fb.entries[e.portal.eid] = {
-          status: e.status,
-          note: e.note || '',
-          ...(e.lock ? { lock: { tcc: e.lock.tcc, cert: e.lock.cert, by: e.lock.by } } : {}),
-          ...(e.look ? { look: e.look.st } : {}),
+    for (const id of State.all.public.keys()) if (id.startsWith('e_') && !want[id]) out.push(['public', id]);
+    for (const portal of State.all.portal.values()) {
+      const feedback = { entries: {}, accounts: {} };
+      for (const entry of list('entries').filter(entry => entry.portal?.uid === portal.id)) {
+        feedback.entries[entry.portal.eid] = {
+          status: entry.status,
+          note: entry.note || '',
+          ...(entry.lock ? { lock: { tcc: entry.lock.tcc, cert: entry.lock.cert, by: entry.lock.by } } : {}),
+          ...(entry.look ? { look: entry.look.st } : {}),
         };
-        const a = Admin.account(e.seasonId, e.boatId);
-        fb.accounts[e.seasonId + '_' + e.portal.eid.split('__').pop()] = { due: a.due, paid: a.paid, cat: a.cat };
+        const account = Admin.account(entry.seasonId, entry.boatId);
+        feedback.accounts[entry.seasonId + '_' + entry.portal.eid.split('__').pop()] = {
+          due: account.due,
+          paid: account.paid,
+          cat: account.cat,
+        };
       }
-      const seen = list('boats').filter(b => b.list && b.portal?.uid === p.id);
+      const seen = list('boats').filter(boat => boat.list && boat.portal?.uid === portal.id);
       if (seen.length)
-        fb.boats = Object.fromEntries(seen.map(({ portal, list: { k, st, p, s } }) => [portal.bid, { k, st, p, s }]));
-      if (L.canon(Admin.sent?.[p.id]) !== L.canon(fb)) {
-        out.push(['feedback', p.id, fb]);
-        told[p.id] = fb;
+        feedback.boats = Object.fromEntries(
+          seen.map(({ portal, list: { k: scheme, st: status, p: primary, s: secondary } }) => [
+            portal.bid,
+            { k: scheme, st: status, p: primary, s: secondary },
+          ]),
+        );
+      if (Rules.canon(Admin.sent?.[portal.id]) !== Rules.canon(feedback)) {
+        out.push(['feedback', portal.id, feedback]);
+        told[portal.id] = feedback;
       }
     }
     await Store.many(out);
     Admin.sent = { ...Admin.sent, ...told };
-  } catch (e) {
-    console.error(e);
-    toast('The public pages could not be updated. ' + why(e), true);
+  } catch (error) {
+    console.error(error);
+    toast('The public pages could not be updated. ' + why(error), true);
   }
   Admin.busy = false;
 };
@@ -411,16 +436,16 @@ const DESK = [
 ];
 const NO_SEASON = new Set(['admin-inbox', 'admin-boats', 'admin-skippers', 'admin-clubs', 'admin-accounts']); // the same whichever season is chosen
 const desk = (title, body, tools = '') => {
-  if (!S.admin)
+  if (!State.admin)
     return html`<section class="wrap sec"><h1>Race office</h1><p>This area is for ISORA race administrators.</p></section>`;
-  if (!S.ready)
+  if (!State.ready)
     return html`<section class="wrap sec"><h1>Race office</h1><p>Loading the working records.</p></section>`;
-  const n = Admin.inbox().length;
-  return html`<nav class="sub ${S.f.menu === S.route && 'open'}" id="desk" aria-label="Race office">
-      <div class="wrap"><button type="button" id="deskmenu" data-act="deskmenu" aria-expanded="${String(S.f.menu === S.route)}"><b>${DESK.find(x => S.route === 'admin' + (x[0] && '-' + x[0]))?.[1] || title}</b><span>${S.f.menu === S.route ? 'Close menu' : 'Race office menu'}${n > 0 && S.f.menu !== S.route && html` <span class="n">${n}</span>`}</span></button>${DESK.map(
-        ([k, l]) => {
-          const to = 'admin' + (k && '-' + k);
-          return html`<a href="#${to}" ${S.route === to && raw('aria-current="page"')}>${l}${k === 'inbox' && n > 0 && html` <span class="n">${n}</span>`}</a>`;
+  const count = Admin.inbox().length;
+  return html`<nav class="sub ${State.filters.menu === State.route && 'open'}" id="desk" aria-label="Race office">
+      <div class="wrap"><button type="button" id="deskmenu" data-act="deskmenu" aria-expanded="${String(State.filters.menu === State.route)}"><b>${DESK.find(x => State.route === 'admin' + (x[0] && '-' + x[0]))?.[1] || title}</b><span>${State.filters.menu === State.route ? 'Close menu' : 'Race office menu'}${count > 0 && State.filters.menu !== State.route && html` <span class="n">${count}</span>`}</span></button>${DESK.map(
+        ([key, label]) => {
+          const to = 'admin' + (key && '-' + key);
+          return html`<a href="#${to}" ${State.route === to && raw('aria-current="page"')}>${label}${key === 'inbox' && count > 0 && html` <span class="n">${count}</span>`}</a>`;
         },
       )}
       </div>
@@ -429,7 +454,7 @@ const desk = (title, body, tools = '') => {
       <div class="top">
         <h1>${title}</h1>
         <div class="tools">
-          ${tools}${!NO_SEASON.has(S.route) && seasonPick(list('seasons'))}
+          ${tools}${!NO_SEASON.has(State.route) && seasonPick(list('seasons'))}
         </div>
       </div>
       ${body}
@@ -437,79 +462,98 @@ const desk = (title, body, tools = '') => {
 };
 // Button action "deskmenu" (data-act="deskmenu").
 ACT.deskmenu = () => {
-  S.f.menu = S.f.menu === S.route ? '' : S.route;
+  State.filters.menu = State.filters.menu === State.route ? '' : State.route;
   render();
 };
 const noSeason = () =>
   html`<p class="none">No season has been set up yet.</p>
-    <p>${btn('open', 'Set up a season', { d: 'season' }, 'primary')}</p>`;
+    <p>${btn('open', 'Set up a season', { dialog: 'season' }, 'primary')}</p>`;
 const entryCols = [
   [
     'boat',
     'Boat',
-    e =>
-      btn('open', html`<b>${boatName(e.boatId)}</b> ${get('boats', e.boatId)?.sail}`, { d: 'entry', id: e.id }, 'text'),
+    entry =>
+      btn(
+        'open',
+        html`<b>${boatName(entry.boatId)}</b> ${get('boats', entry.boatId)?.sail}`,
+        { dialog: 'entry', id: entry.id },
+        'text',
+      ),
   ],
-  ['race', 'Race', e => get('races', e.raceId)?.code, e => get('races', e.raceId)?.date],
-  ['cls', 'Class', e => bandOf(e) || e.cls, , 1],
-  ['skipper', 'Owner', e => skipperOf(e).name],
-  ['cert', 'Certificate', e => chip(...Admin.need(e).cert)],
-  ['rating', 'Rating', e => chip(...Admin.need(e).rating), e => Admin.need(e).rs.tcc ?? 0],
-  ['decl', 'Declaration', e => chip(...Admin.need(e).decl)],
-  ['fee', 'Fee', e => chip(...Admin.need(e).fee)],
+  ['race', 'Race', entry => get('races', entry.raceId)?.code, entry => get('races', entry.raceId)?.date],
+  ['cls', 'Class', entry => bandOf(entry) || entry.cls, , 1],
+  ['skipper', 'Owner', entry => skipperOf(entry).name],
+  ['cert', 'Certificate', entry => chip(...Admin.need(entry).cert)],
+  ['rating', 'Rating', entry => chip(...Admin.need(entry).rating), entry => Admin.need(entry).rate.tcc ?? 0],
+  ['decl', 'Declaration', entry => chip(...Admin.need(entry).decl)],
+  ['fee', 'Fee', entry => chip(...Admin.need(entry).fee)],
   [
     'st',
     'Entry',
-    e => chip(e.status === 'accepted' ? 'ok' : e.status === 'pending' ? 'warn' : '', L.entryStatus[e.status]),
+    entry =>
+      chip(
+        entry.status === 'accepted' ? 'ok' : entry.status === 'pending' ? 'warn' : '',
+        Rules.entryStatus[entry.status],
+      ),
   ],
 ];
 
 // Page #admin.
 VIEW.admin = () => {
-  const s = season();
-  if (!s) return desk('Overview', noSeason());
-  const races = aRaces(s.id),
-    t = now(),
-    up = races.filter(r => L.start(r) > t && r.status !== 'cancelled'),
+  const season = currentSeason();
+  if (!season) return desk('Overview', noSeason());
+  const races = aRaces(season.id),
+    time = now(),
+    up = races.filter(race => Rules.start(race) > time && race.status !== 'cancelled'),
     next = up[0],
     inbox = Admin.inbox();
-  const es = next ? Admin.entries(e => e.raceId === next.id).filter(L.active) : [],
-    bad = es.filter(e => Admin.need(e).open);
+  const entries = next ? Admin.entries(entry => entry.raceId === next.id).filter(Rules.active) : [],
+    bad = entries.filter(entry => Admin.need(entry).open);
   const due = up
-    .flatMap(r =>
+    .flatMap(race =>
       [
-        ['Entries close', r.entryBy],
-        [L.byList ? 'Ratings looked up' : 'Ratings captured', r.ratingBy],
-        ['Declarations close', r.declBy],
-        ...(PLUG.steps?.(r) || []),
-      ].map(([l, d]) => ({ l, r, ms: L.toMs(d) })),
+        ['Entries close', race.entryBy],
+        [Rules.byList ? 'Ratings looked up' : 'Ratings captured', race.ratingBy],
+        ['Declarations close', race.declBy],
+        ...(PLUG.steps?.(race) || []),
+      ].map(([label, deadline]) => ({ label, race, time: Rules.toMs(deadline) })),
     )
-    .filter(x => x.ms > t)
-    .sort((a, b) => a.ms - b.ms)
+    .filter(x => x.time > time)
+    .sort((a, b) => a.time - b.time)
     .slice(0, 6);
-  const draft = races.filter(r => {
-    const w = get('results', r.id);
-    return w && !Admin.isPublished('r_' + r.id, w);
+  const draft = races.filter(race => {
+    const results = get('results', race.id);
+    return results && !Admin.isPublished('r_' + race.id, results);
   });
-  const unsigned = Admin.entries(e => e.seasonId === s.id && !e.decl).filter(e => {
-    const r = get('races', e.raceId);
-    return L.active(e) && e.src !== 'results' && r && L.start(r) <= t && L.declOpen(r, t) && r.status !== 'cancelled';
+  const unsigned = Admin.entries(entry => entry.seasonId === season.id && !entry.decl).filter(entry => {
+    const race = get('races', entry.raceId);
+    return (
+      Rules.active(entry) &&
+      entry.src !== 'results' &&
+      race &&
+      Rules.start(race) <= time &&
+      Rules.declOpen(race, time) &&
+      race.status !== 'cancelled'
+    );
   }).length;
   const owed = new Set(
     list('entries')
-      .filter(e => e.seasonId === s.id && e.status === 'rejected' && Admin.account(s.id, e.boatId).refund)
-      .map(e => e.boatId),
+      .filter(
+        entry =>
+          entry.seasonId === season.id && entry.status === 'rejected' && Admin.account(season.id, entry.boatId).refund,
+      )
+      .map(entry => entry.boatId),
   ).size;
   const todo = [
     inbox.length && [
       `${inbox.length} competitor ${inbox.length === 1 ? 'submission needs' : 'submissions need'} a decision`,
       'admin-inbox',
     ],
-    s.status === 'draft' && [`${s.name} is a draft, so competitors cannot see it`, 'admin-season'],
-    !races.length && [`${s.name} has no races yet`, 'admin-season'],
+    season.status === 'draft' && [`${season.name} is a draft, so competitors cannot see it`, 'admin-season'],
+    !races.length && [`${season.name} has no races yet`, 'admin-season'],
     races.length &&
-      races.some(r => !r.published) && [
-        `${races.filter(r => !r.published).length} races are not published`,
+      races.some(race => !race.published) && [
+        `${races.filter(race => !race.published).length} races are not published`,
         'admin-season',
       ],
     unsigned && [
@@ -520,11 +564,11 @@ VIEW.admin = () => {
       `${draft.length} result ${draft.length === 1 ? 'set is' : 'sets are'} waiting to be published`,
       'admin-results',
     ],
-    races.some(r => r.ratingBy > r.date + 'T' + (r.time || '23:59')) && [
+    races.some(race => race.ratingBy > race.date + 'T' + (race.time || '23:59')) && [
       'A rating deadline falls after its race starts',
       'admin-season',
     ],
-    ...(PLUG.todo?.(s) || []),
+    ...(PLUG.todo?.(season) || []),
     owed && [`${owed} ${owed === 1 ? 'boat is' : 'boats are'} owed a refund after a declined entry`, 'admin-fees'],
   ].filter(Boolean);
   return desk(
@@ -532,35 +576,35 @@ VIEW.admin = () => {
     html`
   <div class="two">
         <div>
-          <h2>To do</h2>${todo.length ? html`<ul class="todo">${todo.map(([l, to]) => html`<li>${link(to, l)}</li>`)}</ul>` : html`<p class="none">Nothing is waiting on you.</p>`}
+          <h2>To do</h2>${todo.length ? html`<ul class="todo">${todo.map(([label, to]) => html`<li>${link(to, label)}</li>`)}</ul>` : html`<p class="none">Nothing is waiting on you.</p>`}
         </div>
   <div>
           <h2>Next deadlines</h2>${
             due.length
               ? html`<ol class="due">
-        ${due.map(d => html`<li><b>${L.until(d.ms, t)}</b><span>${d.l}, ${d.r.code}<small>${L.fDT(d.ms)}</small></span></li>`)}
+        ${due.map(item => html`<li><b>${Rules.until(item.time, time)}</b><span>${item.label}, ${item.race.code}<small>${Rules.fDT(item.time)}</small></span></li>`)}
       </ol>`
-              : html`<p class="none">No deadline is ahead in ${s.name}.</p>`
+              : html`<p class="none">No deadline is ahead in ${season.name}.</p>`
           }
         </div>
       </div>
   ${
     next &&
-    html`<h2>${raceName(next)}, ${L.fDay(next.date)}</h2>
+    html`<h2>${raceName(next)}, ${Rules.fDay(next.date)}</h2>
         <div class="figs">
           ${[
-            [es.length, 'entered'],
-            [es.length - bad.length, 'ready to race'],
-            [es.filter(e => Admin.need(e).rating[0] === 'bad').length, 'without a rating'],
-            [es.filter(e => Admin.need(e).cert[0] === 'bad').length, 'certificate not said'],
-            [es.filter(e => !e.decl).length, 'declarations missing'],
-          ].map(([n, l]) => html`<div><b>${n}</b>${l}</div>`)}
+            [entries.length, 'entered'],
+            [entries.length - bad.length, 'ready to race'],
+            [entries.filter(entry => Admin.need(entry).rating[0] === 'bad').length, 'without a rating'],
+            [entries.filter(entry => Admin.need(entry).cert[0] === 'bad').length, 'certificate not said'],
+            [entries.filter(entry => !entry.decl).length, 'declarations missing'],
+          ].map(([count, label]) => html`<div><b>${count}</b>${label}</div>`)}
         </div>
         ${table(
           'ov',
-          entryCols.filter(c => c[0] !== 'race'),
+          entryCols.filter(col => col[0] !== 'race'),
           bad.sort((a, b) => Admin.need(b).open - Admin.need(a).open),
-          es.length ? 'Every boat is ready to race.' : 'No boats have entered yet.',
+          entries.length ? 'Every boat is ready to race.' : 'No boats have entered yet.',
         )}`
   }`,
   );
@@ -568,81 +612,83 @@ VIEW.admin = () => {
 
 // Page #admin-inbox.
 VIEW['admin-inbox'] = () => {
-  const l = Admin.inbox();
+  const waiting = Admin.inbox();
   return desk(
     'Submissions',
     html`<p>New boats, changed ratings, entries and changes of entry type sent by competitors. Certificate choices, declarations and withdrawals apply to accepted entries by themselves.</p>${PLUG.inboxNote?.()}${
-      l.length
+      waiting.length
         ? html`<ul class="inbox">
-              ${l.map((i, n) => {
-                const late = i.kind === 'entry' && i.at > L.toMs(i.race.entryBy),
+              ${waiting.map((item, index) => {
+                const late = item.kind === 'entry' && item.at > Rules.toMs(item.race.entryBy),
                   hitLock =
-                    i.kind === 'boat' &&
-                    i.cur &&
+                    item.kind === 'boat' &&
+                    item.cur &&
                     list('entries').some(
-                      e =>
-                        e.boatId === i.cur.id &&
-                        e.lock?.by === 'deadline' &&
-                        i.at <= e.lock.deadline &&
-                        i.diff.some(k => k.startsWith('tcc')),
+                      entry =>
+                        entry.boatId === item.cur.id &&
+                        entry.lock?.by === 'deadline' &&
+                        item.at <= entry.lock.deadline &&
+                        item.diff.some(key => key.startsWith('tcc')),
                     );
-                if (i.kind === 'cat') {
-                  const s = get('seasons', i.sid),
-                    fee = s.fees?.[i.cat];
+                if (item.kind === 'cat') {
+                  const season = get('seasons', item.sid),
+                    fee = season.fees?.[item.cat];
                   return html`<li>
-                      <div><b>Entry type: ${i.b.name} ${i.b.sail}</b><p>${s.name}: ${CAT[i.was]} to ${CAT[i.cat]}${fee ? ', ' + L.money(fee, s.currency) : ''}</p><small>From ${i.who || 'a competitor'}</small></div>
+                      <div><b>Entry type: ${item.boat.name} ${item.boat.sail}</b><p>${season.name}: ${CAT[item.was]} to ${CAT[item.cat]}${fee ? ', ' + Rules.money(fee, season.currency) : ''}</p><small>From ${item.who || 'a competitor'}</small></div>
                       <div>
-                        ${btn('accept', 'Accept', { n }, 'primary')}${btn('decline', 'Decline', { n })}
+                        ${btn('accept', 'Accept', { index }, 'primary')}${btn('decline', 'Decline', { index })}
                       </div>
                     </li>`;
                 }
                 return html`<li>
-                    <div><b>${i.kind === 'boat' ? (i.cur ? 'Boat details' : 'New boat') : 'Entry'}: ${i.b.name} ${i.b.sail}</b><p>${i.kind === 'boat' ? (i.cur ? (i.diff.length ? 'Changed: ' + i.diff.map(k => `${KEY_LABEL[k]} ${/tcc/.test(k) ? L.tcc(currentRating(i.cur)[k]) || 'none' : i.cur[k] || 'empty'} to ${/tcc/.test(k) ? L.tcc(i.b[k]) || 'none' : i.b[k] || 'empty'}`).join('; ') : 'Links this account to the boat on file') : `${i.b.design || ''}, ${i.b.cls}, ${L.byList ? 'rating given' : 'rating'} ${L.tcc(i.b.tcc) || (L.byList ? 'none' : 'missing')}${i.b.tcc2 != null ? ', secondary ' + L.tcc(i.b.tcc2) : ''}`) : `${raceName(i.race)}, ${L.fDay(i.race.date)}. Owner ${i.e.skipper}`}</p><small>From ${i.who || 'a competitor'}, ${L.fDT(i.at)}</small> ${i.kind === 'entry' && PLUG.inboxFee?.(i)} ${late && chip('warn', 'After entries closed')}${i.kind === 'boat' && i.cur && !i.cur.portal && chip('', 'Matches a boat on file by sail number')}${hitLock && chip('warn', 'Sent before a deadline already captured, check that entry')}
+                    <div><b>${item.kind === 'boat' ? (item.cur ? 'Boat details' : 'New boat') : 'Entry'}: ${item.boat.name} ${item.boat.sail}</b><p>${item.kind === 'boat' ? (item.cur ? (item.diff.length ? 'Changed: ' + item.diff.map(key => `${KEY_LABEL[key]} ${/tcc/.test(key) ? Rules.tcc(currentRating(item.cur)[key]) || 'none' : item.cur[key] || 'empty'} to ${/tcc/.test(key) ? Rules.tcc(item.boat[key]) || 'none' : item.boat[key] || 'empty'}`).join('; ') : 'Links this account to the boat on file') : `${item.boat.design || ''}, ${item.boat.cls}, ${Rules.byList ? 'rating given' : 'rating'} ${Rules.tcc(item.boat.tcc) || (Rules.byList ? 'none' : 'missing')}${item.boat.tcc2 != null ? ', secondary ' + Rules.tcc(item.boat.tcc2) : ''}`) : `${raceName(item.race)}, ${Rules.fDay(item.race.date)}. Owner ${item.entry.skipper}`}</p><small>From ${item.who || 'a competitor'}, ${Rules.fDT(item.at)}</small> ${item.kind === 'entry' && PLUG.inboxFee?.(item)} ${late && chip('warn', 'After entries closed')}${item.kind === 'boat' && item.cur && !item.cur.portal && chip('', 'Matches a boat on file by sail number')}${hitLock && chip('warn', 'Sent before a deadline already captured, check that entry')}
                     </div>
                     <div>
-                      ${btn('accept', 'Accept', { n }, 'primary')}${i.kind === 'entry' && btn('decline', 'Decline', { n })}
+                      ${btn('accept', 'Accept', { index }, 'primary')}${item.kind === 'entry' && btn('decline', 'Decline', { index })}
                     </div>
                   </li>`;
               })}
             </ul>`
         : html`<p class="none">Nothing is waiting. New submissions appear here as they arrive.</p>`
     }`,
-    l.length > 1 && btn('acceptall', 'Accept all ' + l.length),
+    waiting.length > 1 && btn('acceptall', 'Accept all ' + waiting.length),
   );
 };
 // Button action "accept" (data-act="accept").
-ACT.accept = async (d, el) => {
-  el.disabled = true;
-  await Store.batch(() => Admin.accept(Admin.inbox()[d.n]));
+ACT.accept = async (data, element) => {
+  element.disabled = true;
+  await Store.batch(() => Admin.accept(Admin.inbox()[data.index]));
   toast('Accepted');
 };
 // Button action "acceptall" (data-act="acceptall").
-ACT.acceptall = async (d, el) => {
-  const l = Admin.inbox();
-  el.disabled = true;
-  el.textContent = 'Accepting ' + l.length;
+ACT.acceptall = async (data, element) => {
+  const waiting = Admin.inbox();
+  element.disabled = true;
+  element.textContent = 'Accepting ' + waiting.length;
   await Store.batch(async () => {
-    for (const i of l) await Admin.accept(i);
+    for (const i of waiting) await Admin.accept(i);
   });
-  toast(`All ${l.length} accepted`);
+  toast(`All ${waiting.length} accepted`);
 };
 // Button action "decline" (data-act="decline").
-ACT.decline = async d => {
-  const i = Admin.inbox()[d.n];
-  if (i.kind === 'cat') {
-    await Store.batch(async () => Admin.setCat(i.sid, (await Admin.linked(i.uid, i.bid, i.b)).id, i.cat, false));
+ACT.decline = async data => {
+  const item = Admin.inbox()[data.index];
+  if (item.kind === 'cat') {
+    await Store.batch(async () =>
+      Admin.setCat(item.sid, (await Admin.linked(item.uid, item.bid, item.boat)).id, item.cat, false),
+    );
     toast('Change declined');
     return;
   }
   await Store.batch(async () => {
-    if (Admin.boatFor(i.uid, i.e.bid, i.b.sail)?.portal?.uid !== i.uid)
-      await Admin.accept({ kind: 'boat', uid: i.uid, bid: i.e.bid, b: i.b });
-    await Admin.accept({ ...i, declined: true });
-    const id = i.e.raceId + '__' + Admin.boatFor(i.uid, i.e.bid, i.b.sail).id;
+    if (Admin.boatFor(item.uid, item.entry.bid, item.boat.sail)?.portal?.uid !== item.uid)
+      await Admin.accept({ kind: 'boat', uid: item.uid, bid: item.entry.bid, boat: item.boat });
+    await Admin.accept({ ...item, declined: true });
+    const id = item.entry.raceId + '__' + Admin.boatFor(item.uid, item.entry.bid, item.boat.sail).id;
     await Store.set('entries', id, {
-      ...S.all.entries.get(id),
+      ...State.all.entries.get(id),
       status: 'rejected',
-      log: note(S.all.entries.get(id), 'Entry declined'),
+      log: note(State.all.entries.get(id), 'Entry declined'),
     });
   });
   toast('Entry declined');
@@ -657,25 +703,27 @@ const SSTAT = [
 ];
 // Page #admin-season.
 VIEW['admin-season'] = () => {
-  const s = season();
-  if (!s) return desk('Season and races', noSeason());
-  const races = aRaces(s.id),
+  const season = currentSeason();
+  if (!season) return desk('Season and races', noSeason());
+  const races = aRaces(season.id),
     rows = races.filter(
-      r => hit(S.f.arq, r.code, r.name, r.from, r.to, SERIES[r.series]) && (!S.f.aseries || r.series === S.f.aseries),
+      race =>
+        hit(State.filters.arq, race.code, race.name, race.from, race.to, SERIES[race.series]) &&
+        (!State.filters.aseries || race.series === State.filters.aseries),
     );
   return desk(
     'Season and races',
     html`<div class="facts">
-        <div><b>${s.name}</b> ${chip(s.status === 'open' ? 'ok' : s.status === 'draft' ? 'warn' : '', SSTAT.find(x => x[0] === s.status)[1])}<p>Coastal ${L.money(s.fees.coastal, s.currency)}, offshore ${L.money(s.fees.offshore, s.currency)}, block ${L.money(s.fees.block, s.currency)}, sponsor ${L.money(s.fees.sponsor, s.currency)}. Default deadlines before the start: entry ${span(s.hours.entry)}, rating and certificate ${span(s.hours.rating)}, declarations ${s.hours.decl == null ? 'stay open after the start until you close them' : s.hours.decl < 0 ? `close ${span(-s.hours.decl)} after it` : `close ${span(s.hours.decl)} before it`}.</p>
+        <div><b>${season.name}</b> ${chip(season.status === 'open' ? 'ok' : season.status === 'draft' ? 'warn' : '', SSTAT.find(x => x[0] === season.status)[1])}<p>Coastal ${Rules.money(season.fees.coastal, season.currency)}, offshore ${Rules.money(season.fees.offshore, season.currency)}, block ${Rules.money(season.fees.block, season.currency)}, sponsor ${Rules.money(season.fees.sponsor, season.currency)}. Default deadlines before the start: entry ${span(season.hours.entry)}, rating and certificate ${span(season.hours.rating)}, declarations ${season.hours.decl == null ? 'stay open after the start until you close them' : season.hours.decl < 0 ? `close ${span(-season.hours.decl)} after it` : `close ${span(season.hours.decl)} before it`}.</p>
         </div>
         <div>
-          ${btn('open', 'Edit season', { d: 'season', id: s.id })}${btn('open', 'New season', { d: 'season' })}
+          ${btn('open', 'Edit season', { dialog: 'season', id: season.id })}${btn('open', 'New season', { dialog: 'season' })}
         </div>
       </div>
   <div class="bar">
         ${search('arq', 'Search races')}${filter('aseries', 'Series', [['', 'All series'], ...Object.entries(SERIES)])}
         <div class="tools">
-          ${btn('open', 'Add race', { d: 'race', sid: s.id }, 'primary')}${list('seasons').some(x => x.id !== s.id && aRaces(x.id).length) && btn('open', 'Copy races from another season', { d: 'copyraces', sid: s.id })}${races.some(r => !r.published) && btn('pubraces', 'Publish all races', { sid: s.id })}
+          ${btn('open', 'Add race', { dialog: 'race', sid: season.id }, 'primary')}${list('seasons').some(x => x.id !== season.id && aRaces(x.id).length) && btn('open', 'Copy races from another season', { dialog: 'copyraces', sid: season.id })}${races.some(race => !race.published) && btn('pubraces', 'Publish all races', { sid: season.id })}
         </div>
       </div>
   ${table(
@@ -684,28 +732,34 @@ VIEW['admin-season'] = () => {
       [
         'code',
         'Race',
-        r => btn('open', html`<b>${r.code}</b> ${r.name}`, { d: 'race', id: r.id }, 'text'),
-        r => L.raceNo(r.code),
+        race => btn('open', html`<b>${race.code}</b> ${race.name}`, { dialog: 'race', id: race.id }, 'text'),
+        race => Rules.raceNo(race.code),
       ],
-      ['date', 'Start', r => `${L.fDay(r.date)} ${r.time || ''}`, r => r.date + r.time],
-      ['course', 'Course', r => `${route(r) || SERIES[r.series]}${r.miles ? `, ${r.miles} mi` : ''}`, , 1],
-      ['w', 'Weight', r => r.weight ?? '', r => r.weight || 0, 1],
-      ['e', 'Entries close', r => L.fDT(r.entryBy), r => r.entryBy],
-      ['ra', 'Rating deadline', r => L.fDT(r.ratingBy), r => r.ratingBy],
-      ['d', 'Declaration', r => L.declText(r), r => r.declBy, 1],
+      ['date', 'Start', race => `${Rules.fDay(race.date)} ${race.time || ''}`, race => race.date + race.time],
+      [
+        'course',
+        'Course',
+        race => `${route(race) || SERIES[race.series]}${race.miles ? `, ${race.miles} mi` : ''}`,
+        ,
+        1,
+      ],
+      ['w', 'Weight', race => race.weight ?? '', race => race.weight || 0, 1],
+      ['e', 'Entries close', race => Rules.fDT(race.entryBy), race => race.entryBy],
+      ['ra', 'Rating deadline', race => Rules.fDT(race.ratingBy), race => race.ratingBy],
+      ['d', 'Declaration', race => Rules.declText(race), race => race.declBy, 1],
       [
         'n',
         'Entries',
-        r => list('entries').filter(e => e.raceId === r.id).length,
-        r => list('entries').filter(e => e.raceId === r.id).length,
+        race => list('entries').filter(entry => entry.raceId === race.id).length,
+        race => list('entries').filter(entry => entry.raceId === race.id).length,
       ],
       [
         'p',
         'Status',
-        r =>
-          r.status !== 'scheduled'
-            ? chip(r.status === 'cancelled' ? 'bad' : 'warn', r.status[0].toUpperCase() + r.status.slice(1))
-            : r.published
+        race =>
+          race.status !== 'scheduled'
+            ? chip(race.status === 'cancelled' ? 'bad' : 'warn', race.status[0].toUpperCase() + race.status.slice(1))
+            : race.published
               ? chip('ok', 'Published')
               : chip('', 'Hidden'),
       ],
@@ -718,35 +772,38 @@ VIEW['admin-season'] = () => {
   );
 };
 // Button action "pubraces" (data-act="pubraces").
-ACT.pubraces = async (d, el) => {
-  el.disabled = true;
+ACT.pubraces = async (data, element) => {
+  element.disabled = true;
   await Store.many(
-    aRaces(d.sid)
-      .filter(r => !r.published)
-      .map(r => ['races', r.id, { ...r, published: true }]),
+    aRaces(data.sid)
+      .filter(race => !race.published)
+      .map(race => ['races', race.id, { ...race, published: true }]),
   );
   toast('Races published');
 };
-const span = h => (h && h % 24 === 0 ? `${h / 24} ${h === 24 ? 'day' : 'days'}` : `${h} ${h === 1 ? 'hour' : 'hours'}`);
-const lead = (k, label, h) => {
-  const d = h && h % 24 === 0;
+const span = hours =>
+  hours && hours % 24 === 0
+    ? `${hours / 24} ${hours === 24 ? 'day' : 'days'}`
+    : `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+const lead = (key, label, hours) => {
+  const inDays = hours && hours % 24 === 0;
   return html`<div class="lead">
-      ${field(k, label, d ? h / 24 : h, { type: 'number', min: 0, step: 'any', req: 1 })}<select id="d-${k}Unit" name="${k}Unit" aria-label="Unit for ${label}">
+      ${field(key, label, inDays ? hours / 24 : hours, { type: 'number', min: 0, step: 'any', req: 1 })}<select id="d-${key}Unit" name="${key}Unit" aria-label="Unit for ${label}">
         ${opts(
           [
             ['24', 'days'],
             ['1', 'hours'],
           ],
-          d ? '24' : '1',
+          inDays ? '24' : '1',
         )}
       </select></div>`;
 };
-const declLead = h => {
-  const n = Math.abs(h || 0),
-    d = n && n % 24 === 0;
+const declLead = hours => {
+  const amount = Math.abs(hours || 0),
+    inDays = amount && amount % 24 === 0;
   return html`<h3>Declarations</h3>
     <div class="grid">
-      ${field('declMode', 'Close', h == null ? 'open' : h < 0 ? 'after' : 'before', {
+      ${field('declMode', 'Close', hours == null ? 'open' : hours < 0 ? 'after' : 'before', {
         options: [
           ['open', 'When the race office closes them'],
           ['before', 'At a set time before the start'],
@@ -754,29 +811,29 @@ const declLead = h => {
         ],
       })}
       <div class="lead">
-        ${field('decl', 'Set time', h == null ? '' : d ? n / 24 : n, { type: 'number', min: 0, step: 'any' })}<select id="d-declUnit" name="declUnit" aria-label="Unit for declarations">
+        ${field('decl', 'Set time', hours == null ? '' : inDays ? amount / 24 : amount, { type: 'number', min: 0, step: 'any' })}<select id="d-declUnit" name="declUnit" aria-label="Unit for declarations">
           ${opts(
             [
               ['24', 'days'],
               ['1', 'hours'],
             ],
-            d ? '24' : '1',
+            inDays ? '24' : '1',
           )}
         </select>
       </div>
     </div>`;
 };
 // The IRC class an entry falls in for its race, from the season's bands and the rating the race uses now.
-const bandOf = e => {
+const bandOf = entry => {
   try {
-    return L.ircClass(get('seasons', e.seasonId), e.cls, L.num(Admin.need(e).rs.tcc));
+    return Rules.ircClass(get('seasons', entry.seasonId), entry.cls, Rules.num(Admin.need(entry).rate.tcc));
   } catch {
     return '';
   }
 };
 // Dialog "season": returns its title, body and what Save does.
-DLG.season = a => {
-  const s = get('seasons', a.id) || {
+DLG.season = args => {
+  const season = get('seasons', args.id) || {
     year: new Date().getFullYear() + 1,
     status: 'draft',
     currency: 'EUR',
@@ -785,9 +842,9 @@ DLG.season = a => {
     declaration: [...list('seasons')].sort((x, y) => y.year - x.year)[0]?.declaration || '',
   };
   return {
-    title: a.id ? 'Edit season' : 'New season',
+    title: args.id ? 'Edit season' : 'New season',
     body: html`<div class="grid">
-        ${field('name', 'Name', s.name, { req: 1 })}${field('year', 'Year', s.year, { type: 'number', req: 1, min: 2000, max: 2100 })}${field('status', 'Status', s.status, { options: SSTAT })}${field('currency', 'Currency', s.currency, { options: ['EUR', 'GBP'] })}
+        ${field('name', 'Name', season.name, { req: 1 })}${field('year', 'Year', season.year, { type: 'number', req: 1, min: 2000, max: 2100 })}${field('status', 'Status', season.status, { options: SSTAT })}${field('currency', 'Currency', season.currency, { options: ['EUR', 'GBP'] })}
       </div>
       <h3>Entry fees</h3>
       <div class="grid">
@@ -796,89 +853,93 @@ DLG.season = a => {
           ['offshore', 'Offshore race'],
           ['block', 'Block entry'],
           ['sponsor', 'Sponsor entry'],
-        ].map(([k, l]) => field(k, l, s.fees[k] ?? '', { type: 'number', min: 0, step: '0.01' }))}
+        ].map(([key, label]) => field(key, label, season.fees[key] ?? '', { type: 'number', min: 0, step: '0.01' }))}
       </div>
       <h3>Default deadlines, before the start of each race</h3>
       <div class="grid">
-        ${lead('entry', 'Entry closes', s.hours.entry)}${lead('rating', 'Rating and certificate', s.hours.rating)}
+        ${lead('entry', 'Entry closes', season.hours.entry)}${lead('rating', 'Rating and certificate', season.hours.rating)}
       </div>
-      ${declLead(s.hours.decl)}${a.id && html`<p class="sub">Changing these deadlines moves every upcoming race that still uses the old default. Races with their own deadline, or with ratings already captured, stay as they are.</p>`}
+      ${declLead(season.hours.decl)}${args.id && html`<p class="sub">Changing these deadlines moves every upcoming race that still uses the old default. Races with their own deadline, or with ratings already captured, stay as they are.</p>`}
       <h3>IRC classes</h3>
       <p class="sub">Each boat's class for a race comes from the rating used for that race. Class 2 is every rating below Class 1. A change here applies to every race of the season straight away.</p>
       <div class="grid">
-        ${field('band0', 'Class 0: rating at or above', L.bands(s)[0].toFixed(3), { type: 'number', step: '0.001', min: 0.5, max: 2, req: 1 })}${field('band1', 'Class 1: rating at or above', L.bands(s)[1].toFixed(3), { type: 'number', step: '0.001', min: 0.5, max: 2, req: 1 })}
+        ${field('band0', 'Class 0: rating at or above', Rules.bands(season)[0].toFixed(3), { type: 'number', step: '0.001', min: 0.5, max: 2, req: 1 })}${field('band1', 'Class 1: rating at or above', Rules.bands(season)[1].toFixed(3), { type: 'number', step: '0.001', min: 0.5, max: 2, req: 1 })}
       </div>
-      ${PLUG.seasonForm?.(s)}
+      ${PLUG.seasonForm?.(season)}
       <div class="grid">
-        ${field('norUrl', 'Notice of Race link', s.norUrl, { type: 'url', wide: 1 })}${field('declaration', 'Declaration', s.declaration, { area: 8, wide: 1, hint: 'Changing the wording marks a new version. Declarations already signed keep the version they were signed against.' })}
+        ${field('norUrl', 'Notice of Race link', season.norUrl, { type: 'url', wide: 1 })}${field('declaration', 'Declaration', season.declaration, { area: 8, wide: 1, hint: 'Changing the wording marks a new version. Declarations already signed keep the version they were signed against.' })}
       </div>`,
-    save: async v => {
-      if (v.declMode !== 'open' && v.decl === '') return 'Give the time for closing declarations.';
-      const bands = [L.num(v.band0), L.num(v.band1)];
+    save: async values => {
+      if (values.declMode !== 'open' && values.decl === '') return 'Give the time for closing declarations.';
+      const bands = [Rules.num(values.band0), Rules.num(values.band1)];
       if (!(bands[0] > bands[1] && bands[1] > 0)) return 'Class 0 has to start at a higher rating than Class 1.';
-      const hours = Object.fromEntries(['entry', 'rating'].map(k => [k, +v[k] * +v[k + 'Unit']]));
-      hours.decl = v.declMode === 'open' ? null : +v.decl * +v.declUnit * (v.declMode === 'after' ? -1 : 1);
-      const id = a.id || String(v.year) + (get('seasons', String(v.year)) ? '-' + L.uid().slice(0, 3) : '');
+      const hours = Object.fromEntries(['entry', 'rating'].map(key => [key, +values[key] * +values[key + 'Unit']]));
+      hours.decl =
+        values.declMode === 'open' ? null : +values.decl * +values.declUnit * (values.declMode === 'after' ? -1 : 1);
+      const id =
+        args.id || String(values.year) + (get('seasons', String(values.year)) ? '-' + Rules.uid().slice(0, 3) : '');
       await Store.set('seasons', id, {
-        ...s,
-        ...PLUG.seasonSave?.(v),
-        name: v.name,
-        year: +v.year,
-        status: v.status,
-        currency: v.currency,
-        norUrl: v.norUrl,
+        ...season,
+        ...PLUG.seasonSave?.(values),
+        name: values.name,
+        year: +values.year,
+        status: values.status,
+        currency: values.currency,
+        norUrl: values.norUrl,
         bands,
         fees: {
-          coastal: L.num(v.coastal) || 0,
-          offshore: L.num(v.offshore) || 0,
-          block: L.num(v.block) || 0,
-          sponsor: L.num(v.sponsor) || 0,
+          coastal: Rules.num(values.coastal) || 0,
+          offshore: Rules.num(values.offshore) || 0,
+          block: Rules.num(values.block) || 0,
+          sponsor: Rules.num(values.sponsor) || 0,
         },
         hours,
-        declaration: v.declaration,
-        declVer: (s.declVer || 0) + (v.declaration !== s.declaration || !s.declVer ? 1 : 0),
+        declaration: values.declaration,
+        declVer: (season.declVer || 0) + (values.declaration !== season.declaration || !season.declVer ? 1 : 0),
       });
-      S.season = id;
+      State.season = id;
       const moved = [];
-      if (a.id)
-        for (const r of aRaces(id)) {
+      if (args.id)
+        for (const race of aRaces(id)) {
           // races still on the old default follow the new one
-          if (L.start(r) <= now()) continue;
-          const old = deadlines(r, s.hours),
-            neu = deadlines(r, hours),
-            locked = list('entries').some(e => e.raceId === r.id && e.lock),
-            p = {};
-          for (const k in old) if (r[k] === old[k] && neu[k] !== old[k] && !(locked && k === 'ratingBy')) p[k] = neu[k];
-          if (Object.keys(p).length) moved.push(['races', r.id, { ...r, ...p }]);
+          if (Rules.start(race) <= now()) continue;
+          const old = deadlines(race, season.hours),
+            neu = deadlines(race, hours),
+            locked = list('entries').some(entry => entry.raceId === race.id && entry.lock),
+            changes = {};
+          for (const key in old)
+            if (race[key] === old[key] && neu[key] !== old[key] && !(locked && key === 'ratingBy'))
+              changes[key] = neu[key];
+          if (Object.keys(changes).length) moved.push(['races', race.id, { ...race, ...changes }]);
         }
       await Store.many(moved);
-      const n = moved.length;
-      toast(n ? `Season saved, deadlines moved for ${n} ${n === 1 ? 'race' : 'races'}` : 'Season saved');
+      const count = moved.length;
+      toast(count ? `Season saved, deadlines moved for ${count} ${count === 1 ? 'race' : 'races'}` : 'Season saved');
     },
   };
 };
-const deadlines = (r, h) => {
-  const st = r.date + 'T' + (r.time || '09:00');
+const deadlines = (race, hours) => {
+  const start = race.date + 'T' + (race.time || '09:00');
   return {
-    entryBy: L.shiftHours(st, -h.entry),
-    ratingBy: L.shiftHours(st, -h.rating),
-    declBy: h.decl == null ? '' : L.shiftHours(st, -h.decl),
+    entryBy: Rules.shiftHours(start, -hours.entry),
+    ratingBy: Rules.shiftHours(start, -hours.rating),
+    declBy: hours.decl == null ? '' : Rules.shiftHours(start, -hours.decl),
   };
 };
 // Dialog "race": returns its title, body and what Save does.
-DLG.race = a => {
-  const r = get('races', a.id) || { seasonId: a.sid, series: 'O', status: 'scheduled' },
-    s = get('seasons', r.seasonId),
-    n = a.id && list('entries').filter(e => e.raceId === a.id),
-    locked = n && n.some(e => e.lock);
+DLG.race = args => {
+  const race = get('races', args.id) || { seasonId: args.sid, series: 'O', status: 'scheduled' },
+    season = get('seasons', race.seasonId),
+    count = args.id && list('entries').filter(entry => entry.raceId === args.id),
+    locked = count && count.some(entry => entry.lock);
   return {
-    title: a.id ? raceName(r) : 'Add race',
-    extra: a.id && !n.length && btn('delrace', 'Delete', { id: a.id }, 'text bad'),
+    title: args.id ? raceName(race) : 'Add race',
+    extra: args.id && !count.length && btn('delrace', 'Delete', { id: args.id }, 'text bad'),
     body: html`<div class="grid">
-        ${field('code', 'Race code', r.code, { req: 1, hint: 'Same as in Sailwave, such as 06O1' })}${field('name', 'Name', r.name, { req: 1 })}${field('series', 'Series', r.series, { options: Object.entries(SERIES) })}${field(
+        ${field('code', 'Race code', race.code, { req: 1, hint: 'Same as in Sailwave, such as 06O1' })}${field('name', 'Name', race.name, { req: 1 })}${field('series', 'Series', race.series, { options: Object.entries(SERIES) })}${field(
           'status',
           'Status',
-          r.status,
+          race.status,
           {
             options: [
               ['scheduled', 'Scheduled'],
@@ -886,74 +947,74 @@ DLG.race = a => {
               ['cancelled', 'Cancelled'],
             ],
           },
-        )}${field('date', 'Date', r.date, { type: 'date', req: 1 })}${field('time', 'First warning', r.time, { type: 'time' })}${field('from', 'From', r.from)}${field('to', 'To', r.to)}${field('miles', 'Distance, miles', r.miles, { type: 'number', min: 0, step: '0.1' })}${field('weight', 'Points weighting', r.weight, { type: 'number', min: 0, step: '0.05' })}${field('fee', 'Fee for this race', r.fee, { type: 'number', min: 0, step: '0.01', hint: 'Leave empty to use the season fee' })}${!PLUG.raceDocs && field('siUrl', 'Sailing Instructions link', r.siUrl, { type: 'url' })}
+        )}${field('date', 'Date', race.date, { type: 'date', req: 1 })}${field('time', 'First warning', race.time, { type: 'time' })}${field('from', 'From', race.from)}${field('to', 'To', race.to)}${field('miles', 'Distance, miles', race.miles, { type: 'number', min: 0, step: '0.1' })}${field('weight', 'Points weighting', race.weight, { type: 'number', min: 0, step: '0.05' })}${field('fee', 'Fee for this race', race.fee, { type: 'number', min: 0, step: '0.01', hint: 'Leave empty to use the season fee' })}${!PLUG.raceDocs && field('siUrl', 'Sailing Instructions link', race.siUrl, { type: 'url' })}
       </div>
-      ${PLUG.raceDocs?.(r)}<h3>Deadlines, Irish and UK time</h3>
-      <p>Leave empty to use the season defaults.${s.hours.decl == null ? ' Declarations then stay open until you close them.' : ''}</p>${locked && html`<p class="note">Ratings have been captured for this race. Moving the rating deadline does not change them.</p>`}
+      ${PLUG.raceDocs?.(race)}<h3>Deadlines, Irish and UK time</h3>
+      <p>Leave empty to use the season defaults.${season.hours.decl == null ? ' Declarations then stay open until you close them.' : ''}</p>${locked && html`<p class="note">Ratings have been captured for this race. Moving the rating deadline does not change them.</p>`}
       <div class="grid three">
-        ${field('entryBy', 'Entries close', r.entryBy, { type: 'datetime-local' })}${field('ratingBy', 'Rating and certificate', r.ratingBy, { type: 'datetime-local' })}${field('declBy', 'Declarations close', r.declBy, { type: 'datetime-local' })}${PLUG.raceForm?.(r, s)}
+        ${field('entryBy', 'Entries close', race.entryBy, { type: 'datetime-local' })}${field('ratingBy', 'Rating and certificate', race.ratingBy, { type: 'datetime-local' })}${field('declBy', 'Declarations close', race.declBy, { type: 'datetime-local' })}${PLUG.raceForm?.(race, season)}
       </div>
-      ${field('notes', 'Notes for competitors', r.notes, { area: 3, wide: 1 })}${check('declClosed', 'Declarations closed: competitors can no longer sign for this race', r.declClosed)}${check('published', 'Show this race to competitors', r.published)}`,
-    save: async v => {
-      const k = L.raceKey(v.code) || v.code,
-        id = a.id || r.seasonId + '-' + L.slug(k);
-      if (!a.id && get('races', id)) return 'That race code is already in this season.';
+      ${field('notes', 'Notes for competitors', race.notes, { area: 3, wide: 1 })}${check('declClosed', 'Declarations closed: competitors can no longer sign for this race', race.declClosed)}${check('published', 'Show this race to competitors', race.published)}`,
+    save: async values => {
+      const key = Rules.raceKey(values.code) || values.code,
+        id = args.id || race.seasonId + '-' + Rules.slug(key);
+      if (!args.id && get('races', id)) return 'That race code is already in this season.';
       const moved =
-          a.id &&
-          (v.date !== r.date || v.time !== (r.time || '')) &&
-          v.entryBy === r.entryBy &&
-          v.ratingBy === r.ratingBy &&
-          v.declBy === r.declBy,
-        d = deadlines(v, s.hours);
+          args.id &&
+          (values.date !== race.date || values.time !== (race.time || '')) &&
+          values.entryBy === race.entryBy &&
+          values.ratingBy === race.ratingBy &&
+          values.declBy === race.declBy,
+        byDefault = deadlines(values, season.hours);
       await Store.set('races', id, {
-        ...r,
-        ...v,
-        fee: L.num(v.fee),
-        miles: L.num(v.miles),
-        weight: L.num(v.weight),
-        entryBy: moved ? d.entryBy : v.entryBy || d.entryBy,
-        ratingBy: moved ? d.ratingBy : v.ratingBy || d.ratingBy,
-        declBy: moved ? d.declBy : v.declBy || d.declBy,
-        declClosed: !!v.declClosed,
-        published: !!v.published,
-        crewBy: moved && v.crewBy === (r.crewBy || '') ? '' : v.crewBy,
+        ...race,
+        ...values,
+        fee: Rules.num(values.fee),
+        miles: Rules.num(values.miles),
+        weight: Rules.num(values.weight),
+        entryBy: moved ? byDefault.entryBy : values.entryBy || byDefault.entryBy,
+        ratingBy: moved ? byDefault.ratingBy : values.ratingBy || byDefault.ratingBy,
+        declBy: moved ? byDefault.declBy : values.declBy || byDefault.declBy,
+        declClosed: !!values.declClosed,
+        published: !!values.published,
+        crewBy: moved && values.crewBy === (race.crewBy || '') ? '' : values.crewBy,
       });
-      PLUG.raceSaved?.(r, v);
+      PLUG.raceSaved?.(race, values);
       toast(moved ? 'Race saved, deadlines moved with it' : 'Race saved');
     },
   };
 };
 // Button action "delrace" (data-act="delrace").
-ACT.delrace = async (d, el) => {
-  if (!twice(el, 'Press again to delete')) return;
-  await Store.del('races', d.id);
+ACT.delrace = async (data, element) => {
+  if (!twice(element, 'Press again to delete')) return;
+  await Store.del('races', data.id);
   $('#dlg').close();
   toast('Race deleted');
 };
 // Dialog "copyraces": returns its title, body and what Save does.
-DLG.copyraces = a => {
-  const to = get('seasons', a.sid),
+DLG.copyraces = args => {
+  const to = get('seasons', args.sid),
     from = list('seasons')
-      .filter(x => x.id !== a.sid && aRaces(x.id).length)
+      .filter(x => x.id !== args.sid && aRaces(x.id).length)
       .sort((x, y) => y.year - x.year);
   return {
     title: 'Copy races',
     cta: 'Copy as hidden races',
     body: html`<p>Races keep their weekday, moved to the same week of ${to.year}. They stay hidden until you check and publish them.</p>
       <div class="grid">
-        ${field('from', 'Copy from', from[0].id, { options: from.map(x => [x.id, x.name]) })}
+        ${field('from', 'Copy from', from[0].id, { options: from.map(season => [season.id, season.name]) })}
       </div>`,
-    save: async v => {
-      const f = get('seasons', v.from),
-        days = Math.round((Date.UTC(to.year, 0, 1) - Date.UTC(f.year, 0, 1)) / 864e5 / 7) * 7;
+    save: async values => {
+      const from = get('seasons', values.from),
+        days = Math.round((Date.UTC(to.year, 0, 1) - Date.UTC(from.year, 0, 1)) / 864e5 / 7) * 7;
       const made = [];
-      for (const r of aRaces(v.from)) {
-        const id = a.sid + '-' + L.slug(L.raceKey(r.code) || r.code);
+      for (const race of aRaces(values.from)) {
+        const id = args.sid + '-' + Rules.slug(Rules.raceKey(race.code) || race.code);
         if (get('races', id)) continue;
-        const x = {
-          ...r,
-          seasonId: a.sid,
-          date: L.shiftDays(r.date, days),
+        const raceBody = {
+          ...race,
+          seasonId: args.sid,
+          date: Rules.shiftDays(race.date, days),
           status: 'scheduled',
           published: false,
           declClosed: false,
@@ -961,7 +1022,7 @@ DLG.copyraces = a => {
           notes: '',
           crewBy: '',
         };
-        made.push(['races', id, { ...x, ...deadlines(x, to.hours) }]);
+        made.push(['races', id, { ...raceBody, ...deadlines(raceBody, to.hours) }]);
       }
       await Store.many(made);
       toast(`${made.length} races copied`);
@@ -971,72 +1032,81 @@ DLG.copyraces = a => {
 
 /* entries */
 VIEW['admin-entries'] = () => {
-  const s = season();
-  if (!s) return desk('Entries', noSeason());
-  const races = aRaces(s.id);
-  if (S.f.erace == null) S.f.erace = nextRace(races)?.id || '';
+  const season = currentSeason();
+  if (!season) return desk('Entries', noSeason());
+  const races = aRaces(season.id);
+  if (State.filters.erace == null) State.filters.erace = nextRace(races)?.id || '';
   const rows = Admin.entries(
-    e => e.seasonId === s.id && (!S.f.erace || e.raceId === S.f.erace) && (!S.f.ecls || e.cls === S.f.ecls),
-  ).filter(e => {
-    const b = get('boats', e.boatId) || {},
-      m = Admin.need(e),
-      f = S.f.eneed;
+    entry =>
+      entry.seasonId === season.id &&
+      (!State.filters.erace || entry.raceId === State.filters.erace) &&
+      (!State.filters.ecls || entry.cls === State.filters.ecls),
+  ).filter(entry => {
+    const boat = get('boats', entry.boatId) || {},
+      need = Admin.need(entry),
+      wanted = State.filters.eneed;
     return (
-      (!S.f.est || e.status === S.f.est) &&
-      hit(S.f.eq, b.name, b.sail, b.club, skipperOf(e).name) &&
-      (!f || (L.active(e) && (f === 'any' ? m.open : f === 'none' ? !m.open : ['bad', 'warn'].includes(m[f]?.[0]))))
+      (!State.filters.est || entry.status === State.filters.est) &&
+      hit(State.filters.eq, boat.name, boat.sail, boat.club, skipperOf(entry).name) &&
+      (!wanted ||
+        (Rules.active(entry) &&
+          (wanted === 'any'
+            ? need.open
+            : wanted === 'none'
+              ? !need.open
+              : ['bad', 'warn'].includes(need[wanted]?.[0]))))
     );
   });
   return desk(
     'Entries',
     html`<div class="bar">
-        ${filter('erace', 'Race', [['', 'All races'], ...races.map(r => [r.id, `${r.code} ${L.fDay(r.date)}`])])}${filter('ecls', 'Class', [['', 'All classes'], ...CLASSES])}${filter('est', 'Entry', [['', 'Any status'], ...Object.entries(L.entryStatus).filter(x => x[0] !== 'pending')])}${filter('eneed', 'Outstanding', [['', 'Everything'], ['any', 'Anything outstanding'], ['rating', 'Rating'], ['cert', 'Certificate'], ['decl', 'Declaration'], ...(PLUG.steps ? [['crew', 'Crew list']] : []), ['fee', 'Fee'], ['none', 'Ready to race']])}${search('eq', 'Search')}
+        ${filter('erace', 'Race', [['', 'All races'], ...races.map(race => [race.id, `${race.code} ${Rules.fDay(race.date)}`])])}${filter('ecls', 'Class', [['', 'All classes'], ...CLASSES])}${filter('est', 'Entry', [['', 'Any status'], ...Object.entries(Rules.entryStatus).filter(x => x[0] !== 'pending')])}${filter('eneed', 'Outstanding', [['', 'Everything'], ['any', 'Anything outstanding'], ['rating', 'Rating'], ['cert', 'Certificate'], ['decl', 'Declaration'], ...(PLUG.steps ? [['crew', 'Crew list']] : []), ['fee', 'Fee'], ['none', 'Ready to race']])}${search('eq', 'Search')}
       </div>
       <p class="count">${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}</p>
   ${table(
     'ae',
-    entryCols.filter(c => !S.f.erace || c[0] !== 'race'),
+    entryCols.filter(col => !State.filters.erace || col[0] !== 'race'),
     rows,
     'No entries match.',
   )}`,
-    html`${races.length > 0 && btn('open', 'Add entries', { d: 'addentries', rid: S.f.erace || '' }, 'primary')}${rows.length > 0 && btn('csventries', 'Export for Sailwave')}${S.f.erace && rows.length > 0 && PLUG.raceTools?.(S.f.erace)}`,
+    html`${races.length > 0 && btn('open', 'Add entries', { dialog: 'addentries', rid: State.filters.erace || '' }, 'primary')}${rows.length > 0 && btn('csventries', 'Export for Sailwave')}${State.filters.erace && rows.length > 0 && PLUG.raceTools?.(State.filters.erace)}`,
   );
 };
 // Dialog "addentries": returns its title, body and what Save does.
-DLG.addentries = a => {
-  const s = season(),
-    races = aRaces(s.id),
-    bs = list('boats').sort((x, y) => x.name.localeCompare(y.name));
-  if (!bs.length) return { title: 'Add entries', body: html`<p>Add boats first, on the Boats page.</p>` };
+DLG.addentries = args => {
+  const season = currentSeason(),
+    races = aRaces(season.id),
+    boats = list('boats').sort((x, y) => x.name.localeCompare(y.name));
+  if (!boats.length) return { title: 'Add entries', body: html`<p>Add boats first, on the Boats page.</p>` };
   return {
     title: 'Add entries',
     cta: 'Add entries',
     body: html`<div class="grid">
-        ${field('race', 'Race', a.rid || nextRace(races)?.id, { options: races.map(r => [r.id, `${raceName(r)}, ${L.fDay(r.date)}`]) })}
+        ${field('race', 'Race', args.rid || nextRace(races)?.id, { options: races.map(race => [race.id, `${raceName(race)}, ${Rules.fDay(race.date)}`]) })}
       </div>
       <fieldset>
         <legend>Boats</legend>
         <div class="picks">
-          ${bs.map(b => check('boats', html`<b>${b.name}</b> ${b.sail}`, false, b.id))}
+          ${boats.map(boat => check('boats', html`<b>${boat.name}</b> ${boat.sail}`, false, boat.id))}
         </div>
       </fieldset>`,
-    save: async (v, fd) => {
-      const ids = fd.getAll('boats');
+    save: async (values, formData) => {
+      const ids = formData.getAll('boats');
       if (!ids.length) return 'Choose at least one boat.';
       const made = [];
       for (const bid of ids) {
-        const id = v.race + '__' + bid,
-          b = get('boats', bid);
+        const id = values.race + '__' + bid,
+          boat = get('boats', bid);
         if (get('entries', id)) continue;
         made.push([
           'entries',
           id,
           {
-            raceId: v.race,
-            seasonId: s.id,
+            raceId: values.race,
+            seasonId: season.id,
             boatId: bid,
-            cls: b.cls,
-            skipperId: b.skipperId || '',
+            cls: boat.cls,
+            skipperId: boat.skipperId || '',
             status: 'accepted',
             certs: [],
             decl: null,
@@ -1045,44 +1115,46 @@ DLG.addentries = a => {
         ]);
       }
       await Store.many(made);
-      const n = made.length;
-      toast(`${n} ${n === 1 ? 'entry' : 'entries'} added${ids.length > n ? `, ${ids.length - n} already there` : ''}`);
+      const count = made.length;
+      toast(
+        `${count} ${count === 1 ? 'entry' : 'entries'} added${ids.length > count ? `, ${ids.length - count} already there` : ''}`,
+      );
     },
   };
 };
 // Dialog "entry": returns its title, body and what Save does.
-DLG.entry = a => {
-  const base = get('entries', a.id),
-    e = Admin.full(base),
-    r = get('races', e.raceId),
-    b = get('boats', e.boatId) || {},
-    m = Admin.need(e),
-    c = currentRating(b),
-    passed = now() >= L.toMs(r.ratingBy),
-    t = now();
-  const said = L.latest(e.certs, Infinity);
+DLG.entry = args => {
+  const base = get('entries', args.id),
+    entry = Admin.full(base),
+    race = get('races', entry.raceId),
+    boat = get('boats', entry.boatId) || {},
+    need = Admin.need(entry),
+    current = currentRating(boat),
+    passed = now() >= Rules.toMs(race.ratingBy),
+    time = now();
+  const said = Rules.latest(entry.certs, Infinity);
   return {
-    title: `${b.name}, ${raceName(r)}`,
-    extra: btn('delentry', 'Delete', { id: a.id }, 'text bad'),
+    title: `${boat.name}, ${raceName(race)}`,
+    extra: btn('delentry', 'Delete', { id: args.id }, 'text bad'),
     body: html`<dl class="need">
-        ${[['Rating', m.rating], ['Certificate', m.cert], ['Declaration', m.decl], ...(m.crew ? [['Crew list', m.crew]] : []), ...(PLUG.officeDay ? [['Race day', PLUG.officeDay(e, r)]] : []), ['Fee', m.fee]].map(([l, s]) => html`<div><dt>${l}</dt><dd>${chip(...s)}</dd></div>`)}
+        ${[['Rating', need.rating], ['Certificate', need.cert], ['Declaration', need.decl], ...(need.crew ? [['Crew list', need.crew]] : []), ...(PLUG.officeDay ? [['Race day', PLUG.officeDay(entry, race)]] : []), ['Fee', need.fee]].map(([label, state]) => html`<div><dt>${label}</dt><dd>${chip(...state)}</dd></div>`)}
       </dl>
   <div class="grid">
-        ${field('status', 'Entry status', base.status, { options: Object.entries(L.entryStatus) })}${field('cls', 'Class', e.cls, { options: classOptions(e.cls) })}${field(
+        ${field('status', 'Entry status', base.status, { options: Object.entries(Rules.entryStatus) })}${field('cls', 'Class', entry.cls, { options: classOptions(entry.cls) })}${field(
           'skipperId',
           'Owner',
-          e.skipperId,
+          entry.skipperId,
           {
             options: [
               ['', 'Not set'],
               ...list('skippers')
                 .sort((x, y) => x.name.localeCompare(y.name))
-                .map(x => [x.id, x.name]),
+                .map(person => [person.id, person.name]),
             ],
           },
         )}
       </div>
-  <h3>Certificate and rating</h3>${PLUG.entryRating?.(e, r, b) || html`<p>On file now: primary ${L.tcc(c.tcc) || 'none'}, secondary ${L.tcc(c.tcc2) || 'none'}. Deadline ${L.fDT(r.ratingBy)}.</p>`}
+  <h3>Certificate and rating</h3>${PLUG.entryRating?.(entry, race, boat) || html`<p>On file now: primary ${Rules.tcc(current.tcc) || 'none'}, secondary ${Rules.tcc(current.tcc2) || 'none'}. Deadline ${Rules.fDT(race.ratingBy)}.</p>`}
   ${
     !passed &&
     html`<div class="grid">
@@ -1096,145 +1168,165 @@ DLG.entry = a => {
         </div>`
   }
   ${
-    passed || L.byList
+    passed || Rules.byList
       ? html`${
-          L.byList &&
-          html`<details class="over" ${e.lock?.by === 'office' || (passed && !e.lock) ? raw('open') : ''}>
-              <summary>${e.lock?.by === 'office' ? 'Change the override' : 'Set the rating yourself'}</summary>`
+          Rules.byList &&
+          html`<details class="over" ${entry.lock?.by === 'office' || (passed && !entry.lock) ? raw('open') : ''}>
+              <summary>${entry.lock?.by === 'office' ? 'Change the override' : 'Set the rating yourself'}</summary>`
         }
           <div class="grid">
-            ${field('otcc', 'Rating for this race', e.lock ? L.tcc(e.lock.tcc) : '', { type: 'number', step: '0.001', min: 0.3, max: 3 })}${field(
+            ${field('otcc', 'Rating for this race', entry.lock ? Rules.tcc(entry.lock.tcc) : '', { type: 'number', step: '0.001', min: 0.3, max: 3 })}${field(
               'ocert',
               'Certificate',
-              e.lock?.cert || m.rs.cert,
+              entry.lock?.cert || need.rate.cert,
               {
                 options: [
                   ['primary', 'Primary'],
                   ['secondary', 'Secondary'],
                 ],
               },
-            )}${field('why', L.byList ? 'Reason' : 'Reason for a change after the deadline', '', { wide: 1 })}
+            )}${field('why', Rules.byList ? 'Reason' : 'Reason for a change after the deadline', '', { wide: 1 })}
           </div>
           ${
-            L.byList &&
-            html`<p class="sub">Your rating stays, whatever a later look-up finds.</p>${e.lock?.by === 'office' && btn('relook', 'Use the list instead', { id: a.id })}
+            Rules.byList &&
+            html`<p class="sub">Your rating stays, whatever a later look-up finds.</p>${entry.lock?.by === 'office' && btn('relook', 'Use the list instead', { id: args.id })}
               </details>`
           }`
       : ''
   }
   <h3>Declaration</h3>${
-    e.decl
-      ? html`<p>Signed by <b>${e.decl.name}</b>, ${L.fDT(e.decl.at)}${e.decl.by === 'portal' ? ', through the portal' : `, recorded by the race office (${e.decl.how})`}. Wording version ${e.decl.ver}.</p>`
+    entry.decl
+      ? html`<p>Signed by <b>${entry.decl.name}</b>, ${Rules.fDT(entry.decl.at)}${entry.decl.by === 'portal' ? ', through the portal' : `, recorded by the race office (${entry.decl.how})`}. Wording version ${entry.decl.ver}.</p>`
       : html`<p>If the owner signed on paper or by email, record it here.</p>
       <div class="grid">
         ${field('dname', 'Signed by', '')}${field('how', 'How it was received', 'Paper', { options: ['Paper', 'Email', 'Entry form'] })}
       </div>`
   }
-  ${field('note', 'Note to the competitor', e.note, { area: 2, wide: 1 })}
+  ${field('note', 'Note to the competitor', entry.note, { area: 2, wide: 1 })}
       <details>
         <summary>History</summary>
         <ul class="log">
-          ${[...(e.log || [])].reverse().map(l => html`<li>${L.fDT(l.at)}: ${l.msg}</li>`)}
+          ${[...(entry.log || [])].reverse().map(line => html`<li>${Rules.fDT(line.at)}: ${line.msg}</li>`)}
         </ul>
       </details>`,
-    save: async v => {
-      const p = { status: v.status, cls: v.cls, skipperId: v.skipperId, note: v.note };
+    save: async values => {
+      const changes = { status: values.status, cls: values.cls, skipperId: values.skipperId, note: values.note };
       let log = base,
         say = x => (log = { log: note(log, x) });
-      if (v.status !== base.status) say('Status set to ' + L.entryStatus[v.status]);
-      if (!passed && now() >= L.toMs(r.ratingBy))
+      if (values.status !== base.status) say('Status set to ' + Rules.entryStatus[values.status]);
+      if (!passed && now() >= Rules.toMs(race.ratingBy))
         return 'The rating deadline passed while this was open. Close it and open it again.';
-      if (!passed && v.cert && v.cert !== said?.v) {
-        p.certs = [...(base.certs || []), { v: v.cert, at: now(), by: 'office' }];
-        say(`${v.cert === 'secondary' ? 'Secondary' : 'Primary'} certificate recorded`);
+      if (!passed && values.cert && values.cert !== said?.v) {
+        changes.certs = [...(base.certs || []), { v: values.cert, at: now(), by: 'office' }];
+        say(`${values.cert === 'secondary' ? 'Secondary' : 'Primary'} certificate recorded`);
       }
-      if (passed || L.byList) {
-        const n = L.num(v.otcc);
-        if (n != null && (n !== e.lock?.tcc || v.ocert !== e.lock?.cert)) {
-          if (!v.why)
-            return L.byList
+      if (passed || Rules.byList) {
+        const amount = Rules.num(values.otcc);
+        if (amount != null && (amount !== entry.lock?.tcc || values.ocert !== entry.lock?.cert)) {
+          if (!values.why)
+            return Rules.byList
               ? 'Give a reason for setting the rating yourself.'
               : 'Give a reason for changing the rating after the deadline.';
-          p.lock = { tcc: n, cert: v.ocert, at: now(), deadline: L.toMs(r.ratingBy), by: 'office', why: v.why };
-          say(`Rating set to ${L.tcc(n)} (${v.ocert}) by the race office: ${v.why}`);
+          changes.lock = {
+            tcc: amount,
+            cert: values.ocert,
+            at: now(),
+            deadline: Rules.toMs(race.ratingBy),
+            by: 'office',
+            why: values.why,
+          };
+          say(`Rating set to ${Rules.tcc(amount)} (${values.ocert}) by the race office: ${values.why}`);
         }
       }
-      if (v.dname) {
-        p.decl = { name: v.dname, at: now(), how: v.how, by: 'office', ver: get('seasons', e.seasonId).declVer || 1 };
-        say(`Declaration by ${v.dname} recorded (${v.how})`);
+      if (values.dname) {
+        changes.decl = {
+          name: values.dname,
+          at: now(),
+          how: values.how,
+          by: 'office',
+          ver: get('seasons', entry.seasonId).declVer || 1,
+        };
+        say(`Declaration by ${values.dname} recorded (${values.how})`);
       }
-      await Store.patch('entries', a.id, { ...p, log: log.log || [] });
+      await Store.patch('entries', args.id, { ...changes, log: log.log || [] });
       toast('Entry saved');
     },
   };
 };
 // Button action "delentry" (data-act="delentry").
-ACT.delentry = async (d, el) => {
-  if (!twice(el, 'Press again to delete')) return;
-  await Store.del('entries', d.id);
+ACT.delentry = async (data, element) => {
+  if (!twice(element, 'Press again to delete')) return;
+  await Store.del('entries', data.id);
   $('#dlg').close();
   toast('Entry deleted');
 };
 // Button action "csventries" (data-act="csventries").
 ACT.csventries = () => {
-  const s = season(),
-    r = get('races', S.f.erace),
-    es = Admin.entries(e => e.seasonId === s.id && (!r || e.raceId === r.id)).filter(L.active),
+  const season = currentSeason(),
+    race = get('races', State.filters.erace),
+    entries = Admin.entries(entry => entry.seasonId === season.id && (!race || entry.raceId === race.id)).filter(
+      Rules.active,
+    ),
     seen = new Set(),
     rows = [];
-  for (const e of es) {
-    const b = get('boats', e.boatId);
-    if (!b || (!r && seen.has(b.id))) continue;
-    seen.add(b.id);
-    const t = r ? Admin.need(e).rs.tcc : L.byList ? L.listed(b, e.cls, 'primary') : currentRating(b).tcc;
+  for (const entry of entries) {
+    const boat = get('boats', entry.boatId);
+    if (!boat || (!race && seen.has(boat.id))) continue;
+    seen.add(boat.id);
+    const rating = race
+      ? Admin.need(entry).rate.tcc
+      : Rules.byList
+        ? Rules.listed(boat, entry.cls, 'primary')
+        : currentRating(boat).tcc;
     rows.push([
-      e.cls,
-      b.name,
-      b.sail,
-      b.design,
-      b.club,
-      skipperOf(e).name,
-      L.tcc(t),
-      L.ircClass(s, e.cls, L.num(t)) || '',
+      entry.cls,
+      boat.name,
+      boat.sail,
+      boat.design,
+      boat.club,
+      skipperOf(entry).name,
+      Rules.tcc(rating),
+      Rules.ircClass(season, entry.cls, Rules.num(rating)) || '',
     ]);
   }
   return save(
-    `isora-${r ? L.slug(r.code) : s.year}-sailwave.csv`,
-    L.csv([['Fleet', 'Boat', 'SailNo', 'Division', 'Club', 'HelmName', 'Rating', 'Class'], ...rows]),
+    `isora-${race ? Rules.slug(race.code) : season.year}-sailwave.csv`,
+    Rules.csv([['Fleet', 'Boat', 'SailNo', 'Division', 'Club', 'HelmName', 'Rating', 'Class'], ...rows]),
     'Sailwave competitor list',
   );
 };
 
 /* fees */
 VIEW['admin-fees'] = () => {
-  const s = season();
-  if (!s) return desk('Fees', noSeason());
+  const season = currentSeason();
+  if (!season) return desk('Fees', noSeason());
   const ids = [
     ...new Set([
       ...list('entries')
-        .filter(e => e.seasonId === s.id)
-        .map(e => e.boatId),
+        .filter(entry => entry.seasonId === season.id)
+        .map(entry => entry.boatId),
       ...list('accounts')
-        .filter(a => a.id.startsWith(s.id + '__'))
-        .map(a => a.id.split('__')[1]),
+        .filter(account => account.id.startsWith(season.id + '__'))
+        .map(account => account.id.split('__')[1]),
     ]),
   ];
-  const all = ids.map(b => Admin.account(s.id, b)),
+  const all = ids.map(boatId => Admin.account(season.id, boatId)),
     rows = all.filter(
-      a =>
-        hit(S.f.fq, boatName(a.bid), get('boats', a.bid)?.sail) &&
-        (!S.f.fst || (S.f.fst === 'due' ? a.paid < a.due : a.paid >= a.due)),
+      account =>
+        hit(State.filters.fq, boatName(account.bid), get('boats', account.bid)?.sail) &&
+        (!State.filters.fst ||
+          (State.filters.fst === 'due' ? account.paid < account.due : account.paid >= account.due)),
     ),
-    sum = k => all.reduce((t, a) => t + a[k], 0);
+    sum = key => all.reduce((sum, account) => sum + account[key], 0);
   return desk(
     'Fees',
-    html`${PLUG.feesTop?.(s)}
+    html`${PLUG.feesTop?.(season)}
       <div class="figs">
         ${[
-          [L.money(sum('due'), s.currency), 'due in all'],
-          [L.money(sum('paid'), s.currency), 'received'],
-          [all.filter(a => a.paid < a.due).length, 'boats still to pay'],
-        ].map(([n, l]) => html`<div><b>${n}</b>${l}</div>`)}
+          [Rules.money(sum('due'), season.currency), 'due in all'],
+          [Rules.money(sum('paid'), season.currency), 'received'],
+          [all.filter(account => account.paid < account.due).length, 'boats still to pay'],
+        ].map(([count, label]) => html`<div><b>${count}</b>${label}</div>`)}
       </div>
       <div class="bar">
         ${search('fq', 'Search boats')}${filter('fst', 'Payment', [
@@ -1249,47 +1341,53 @@ VIEW['admin-fees'] = () => {
       [
         'b',
         'Boat',
-        a =>
+        account =>
           btn(
             'open',
-            html`<b>${boatName(a.bid)}</b> ${get('boats', a.bid)?.sail}`,
-            { d: 'account', sid: s.id, bid: a.bid },
+            html`<b>${boatName(account.bid)}</b> ${get('boats', account.bid)?.sail}`,
+            { dialog: 'account', sid: season.id, bid: account.bid },
             'text',
           ),
       ],
       [
         'c',
         'Entry type',
-        a => html`${CAT[a.cat]}${a.capped && html` <span class="sub">capped at the block fee</span>`}`,
+        account =>
+          html`${CAT[account.cat]}${account.capped && html` <span class="sub">capped at the block fee</span>`}`,
       ],
-      ['r', 'Races', a => a.races.length, a => a.races.length, 1],
-      ['d', 'Due', a => L.money(a.due, s.currency), a => a.due],
-      ['p', 'Paid', a => L.money(a.paid, s.currency), a => a.paid],
+      ['r', 'Races', account => account.races.length, account => account.races.length, 1],
+      ['d', 'Due', account => Rules.money(account.due, season.currency), account => account.due],
+      ['p', 'Paid', account => Rules.money(account.paid, season.currency), account => account.paid],
       [
         's',
         'Balance',
-        a =>
-          a.refund
-            ? chip('bad', L.money(a.refund, s.currency) + ' refund due')
-            : a.paid >= a.due
-              ? chip('ok', a.paid > a.due ? L.money(a.paid - a.due, s.currency) + ' over' : 'Settled')
-              : chip('warn', L.money(a.due - a.paid, s.currency) + ' due'),
-        a => a.due - a.paid,
+        account =>
+          account.refund
+            ? chip('bad', Rules.money(account.refund, season.currency) + ' refund due')
+            : account.paid >= account.due
+              ? chip(
+                  'ok',
+                  account.paid > account.due
+                    ? Rules.money(account.paid - account.due, season.currency) + ' over'
+                    : 'Settled',
+                )
+              : chip('warn', Rules.money(account.due - account.paid, season.currency) + ' due'),
+        account => account.due - account.paid,
       ],
     ],
     rows,
     'No boats have entered this season yet.',
-  )}${PLUG.feesExtra?.(s)}`,
+  )}${PLUG.feesExtra?.(season)}`,
   );
 };
 // Dialog "account": returns its title, body and what Save does.
-DLG.account = d => {
-  const s = get('seasons', d.sid),
-    a = Admin.account(d.sid, d.bid);
+DLG.account = data => {
+  const season = get('seasons', data.sid),
+    account = Admin.account(data.sid, data.bid);
   return {
-    title: `${boatName(d.bid)}, ${s.name} fees`,
+    title: `${boatName(data.bid)}, ${season.name} fees`,
     body: html`<div class="grid">
-        ${field('cat', 'Entry type', a.cat, {
+        ${field('cat', 'Entry type', account.cat, {
           options: [
             ['single', 'Per race'],
             ['block', 'Block entry'],
@@ -1297,39 +1395,43 @@ DLG.account = d => {
           ],
         })}
       </div>
-      <p>${a.races.length} ${a.races.length === 1 ? 'race' : 'races'}, ${L.money(a.due, s.currency)} due, ${L.money(a.paid, s.currency)} received.</p>${
-        (a.payments || []).length > 0 &&
+      <p>${account.races.length} ${account.races.length === 1 ? 'race' : 'races'}, ${Rules.money(account.due, season.currency)} due, ${Rules.money(account.paid, season.currency)} received.</p>${
+        (account.payments || []).length > 0 &&
         html`<ul class="log">
-          ${a.payments.map(p => html`<li>${L.fFull(p.date)}: ${L.money(p.amt, s.currency)}, ${p.method}${p.ref ? ', ' + p.ref : ''}</li>`)}
+          ${account.payments.map(payment => html`<li>${Rules.fFull(payment.date)}: ${Rules.money(payment.amt, season.currency)}, ${payment.method}${payment.ref ? ', ' + payment.ref : ''}</li>`)}
         </ul>`
-      }${PLUG.onlineList?.(d.sid, d.bid)}<h3>Record a payment</h3>
+      }${PLUG.onlineList?.(data.sid, data.bid)}<h3>Record a payment</h3>
       <div class="grid">
-        ${field('amt', 'Amount', '', { type: 'number', step: '0.01', hint: 'Use a minus figure for a refund' })}${field('date', 'Date', L.toLocal(now()).slice(0, 10), { type: 'date' })}${field('method', 'Method', 'PayPal', { options: ['PayPal', 'Card', 'Bank transfer', 'Cash', 'Other'] })}${field('ref', 'Reference')}
+        ${field('amt', 'Amount', '', { type: 'number', step: '0.01', hint: 'Use a minus figure for a refund' })}${field('date', 'Date', Rules.toLocal(now()).slice(0, 10), { type: 'date' })}${field('method', 'Method', 'PayPal', { options: ['PayPal', 'Card', 'Bank transfer', 'Cash', 'Other'] })}${field('ref', 'Reference')}
       </div>`,
-    save: async v => {
-      const n = L.num(v.amt),
-        b = get('boats', d.bid)?.portal,
-        asked = b && get('portal', b.uid)?.cats?.[d.sid + '_' + b.bid];
-      await Store.set('accounts', a.id, {
-        cat: v.cat,
-        ...(v.cat !== a.cat && asked ? { asked } : a.asked && { asked: a.asked }),
-        payments: [...(a.payments || []), ...(n ? [{ amt: n, date: v.date, method: v.method, ref: v.ref }] : [])],
+    save: async values => {
+      const amount = Rules.num(values.amt),
+        boat = get('boats', data.bid)?.portal,
+        asked = boat && get('portal', boat.uid)?.cats?.[data.sid + '_' + boat.bid];
+      await Store.set('accounts', account.id, {
+        cat: values.cat,
+        ...(values.cat !== account.cat && asked ? { asked } : account.asked && { asked: account.asked }),
+        payments: [
+          ...(account.payments || []),
+          ...(amount ? [{ amt: amount, date: values.date, method: values.method, ref: values.ref }] : []),
+        ],
       });
-      toast(n ? 'Payment recorded' : 'Saved');
+      toast(amount ? 'Payment recorded' : 'Saved');
     },
   };
 };
 
 /* boats, skippers, clubs */
-const rateOf = (b, cert = 'primary') =>
-  L.byList ? L.listed(b, b.cls, cert) : currentRating(b)[cert === 'secondary' ? 'tcc2' : 'tcc'];
+const rateOf = (boat, cert = 'primary') =>
+  Rules.byList ? Rules.listed(boat, boat.cls, cert) : currentRating(boat)[cert === 'secondary' ? 'tcc2' : 'tcc'];
 // Page #admin-boats.
 VIEW['admin-boats'] = () => {
   const rows = list('boats').filter(
-    b =>
-      hit(S.f.bq, b.name, b.sail, b.design, b.club, get('skippers', b.skipperId)?.name) &&
-      (!S.f.bcls || b.cls === S.f.bcls) &&
-      (!S.f.brat || (S.f.brat === 'none' ? rateOf(b) == null : rateOf(b, 'secondary') != null)),
+    boat =>
+      hit(State.filters.bq, boat.name, boat.sail, boat.design, boat.club, get('skippers', boat.skipperId)?.name) &&
+      (!State.filters.bcls || boat.cls === State.filters.bcls) &&
+      (!State.filters.brat ||
+        (State.filters.brat === 'none' ? rateOf(boat) == null : rateOf(boat, 'secondary') != null)),
   );
   return desk(
     'Boats',
@@ -1339,7 +1441,7 @@ VIEW['admin-boats'] = () => {
           'Ratings',
           [
             ['', 'All'],
-            ['none', L.byList ? 'No rating from the list' : 'No rating on file'],
+            ['none', Rules.byList ? 'No rating from the list' : 'No rating on file'],
             ['two', 'Has a secondary certificate'],
           ],
         )}
@@ -1348,66 +1450,76 @@ VIEW['admin-boats'] = () => {
   ${PLUG.lists?.()}${table(
     'boats',
     [
-      ['n', 'Boat', b => btn('open', html`<b>${b.name}</b>`, { d: 'boat', id: b.id }, 'text')],
-      ['s', 'Sail number', b => b.sail],
-      ['d', 'Design', b => b.design, , 1],
-      ['c', 'Class', b => b.cls],
-      ['cl', 'Club', b => b.club, , 1],
-      ['sk', 'Owner', b => get('skippers', b.skipperId)?.name],
+      ['n', 'Boat', boat => btn('open', html`<b>${boat.name}</b>`, { dialog: 'boat', id: boat.id }, 'text')],
+      ['s', 'Sail number', boat => boat.sail],
+      ['d', 'Design', boat => boat.design, , 1],
+      ['c', 'Class', boat => boat.cls],
+      ['cl', 'Club', boat => boat.club, , 1],
+      ['sk', 'Owner', boat => get('skippers', boat.skipperId)?.name],
       [
         'p',
         'Primary',
-        b => L.tcc(rateOf(b)) || (b.list ? chip('bad', L.LOOK[b.list.st] || L.LOOK.nocert) : chip('warn', 'None')),
-        b => rateOf(b) || 0,
+        boat =>
+          Rules.tcc(rateOf(boat)) ||
+          (boat.list ? chip('bad', Rules.LOOK[boat.list.st] || Rules.LOOK.nocert) : chip('warn', 'None')),
+        boat => rateOf(boat) || 0,
       ],
-      ['r2', 'Secondary', b => L.tcc(rateOf(b, 'secondary')), b => rateOf(b, 'secondary') || 0],
+      ['r2', 'Secondary', boat => Rules.tcc(rateOf(boat, 'secondary')), boat => rateOf(boat, 'secondary') || 0],
     ],
     [...rows].sort((a, b) => a.name.localeCompare(b.name)),
     list('boats').length ? 'No boat matches.' : 'No boats yet. Add one, or import a list on the Sailwave results page.',
   )}`,
-    btn('open', 'Add boat', { d: 'boat' }, 'primary'),
+    btn('open', 'Add boat', { dialog: 'boat' }, 'primary'),
   );
 };
 // Dialog "boat": returns its title, body and what Save does.
-DLG.boat = a => {
-  const b = get('boats', a.id) || {},
-    used = a.id && list('entries').some(e => e.boatId === a.id);
+DLG.boat = args => {
+  const boat = get('boats', args.id) || {},
+    used = args.id && list('entries').some(entry => entry.boatId === args.id);
   return {
-    title: a.id ? b.name : 'Add boat',
-    extra: a.id && !used && btn('del', 'Delete', { c: 'boats', id: a.id }, 'text bad'),
+    title: args.id ? boat.name : 'Add boat',
+    extra: args.id && !used && btn('del', 'Delete', { collection: 'boats', id: args.id }, 'text bad'),
     body: html`${boatFields(
-      { ...b, ...currentRating(b) },
-      list('clubs').map(c => c.name),
+      { ...boat, ...currentRating(boat) },
+      list('clubs').map(club => club.name),
     )}
       <div class="grid">
-        ${field('skipperId', 'Owner', b.skipperId, {
+        ${field('skipperId', 'Owner', boat.skipperId, {
           options: [
             ['', 'Not set'],
             ...list('skippers')
               .sort((x, y) => x.name.localeCompare(y.name))
-              .map(x => [x.id, x.name]),
+              .map(person => [person.id, person.name]),
           ],
         })}
       </div>
-      ${PLUG.boatRating?.(b)}${
-        (b.ratings || []).length > 0 &&
-        html`<h3>${L.byList ? 'Ratings the owner gave' : 'Rating history'}</h3>${!L.byList && html`<p>Each race uses the last rating recorded at or before its deadline.</p>`}
+      ${PLUG.boatRating?.(boat)}${
+        (boat.ratings || []).length > 0 &&
+        html`<h3>${Rules.byList ? 'Ratings the owner gave' : 'Rating history'}</h3>${!Rules.byList && html`<p>Each race uses the last rating recorded at or before its deadline.</p>`}
         <ul class="log">
-          ${[...b.ratings].reverse().map(r => html`<li>${L.fFull(L.toLocal(r.at))} ${L.toLocal(r.at).slice(11)}: primary ${L.tcc(r.p) || 'none'}, secondary ${L.tcc(r.s) || 'none'} (${r.src})</li>`)}
+          ${[...boat.ratings].reverse().map(rating => html`<li>${Rules.fFull(Rules.toLocal(rating.at))} ${Rules.toLocal(rating.at).slice(11)}: primary ${Rules.tcc(rating.p) || 'none'}, secondary ${Rules.tcc(rating.s) || 'none'} (${rating.src})</li>`)}
         </ul>`
       }`,
-    save: async v => {
-      const { tcc, tcc2, ...x } = readBoat(v),
-        dup = list('boats').find(o => o.id !== a.id && L.normSail(o.sail) === L.normSail(v.sail));
+    save: async values => {
+      const { tcc, tcc2, ...boatBody } = readBoat(values),
+        dup = list('boats').find(
+          other => other.id !== args.id && Rules.normSail(other.sail) === Rules.normSail(values.sail),
+        );
       if (dup) return `${dup.name} already has that sail number.`;
-      await Store.set('boats', a.id || L.uid(), { ...b, ...x, ratings: addRating(b, tcc, tcc2, now(), 'race office') });
+      await Store.set('boats', args.id || Rules.uid(), {
+        ...boat,
+        ...boatBody,
+        ratings: addRating(boat, tcc, tcc2, now(), 'race office'),
+      });
       toast('Boat saved');
     },
   };
 };
 // Page #admin-skippers.
 VIEW['admin-skippers'] = () => {
-  const rows = list('skippers').filter(s => hit(S.f.kq, s.name, s.email, s.club, s.mobile));
+  const rows = list('skippers').filter(owner =>
+    hit(State.filters.kq, owner.name, owner.email, owner.club, owner.mobile),
+  );
   return desk(
     'Owners',
     html`<div class="bar">
@@ -1416,53 +1528,56 @@ VIEW['admin-skippers'] = () => {
       <p class="count">${rows.length} ${rows.length === 1 ? 'owner' : 'owners'}</p>${table(
         'sk',
         [
-          ['n', 'Owner', s => btn('open', html`<b>${s.name}</b>`, { d: 'skipper', id: s.id }, 'text')],
+          ['n', 'Owner', owner => btn('open', html`<b>${owner.name}</b>`, { dialog: 'skipper', id: owner.id }, 'text')],
           [
             'b',
             'Boats',
-            s =>
+            owner =>
               list('boats')
-                .filter(b => b.skipperId === s.id)
-                .map(b => b.name)
+                .filter(boat => boat.skipperId === owner.id)
+                .map(boat => boat.name)
                 .join(', '),
           ],
-          ['c', 'Club', s => s.club, , 1],
-          ['e', 'Email', s => s.email],
-          ['m', 'Mobile', s => s.mobile],
-          ['sh', 'Shore contact', s => [s.shoreName, s.shorePhone].filter(Boolean).join(', ')],
+          ['c', 'Club', owner => owner.club, , 1],
+          ['e', 'Email', owner => owner.email],
+          ['m', 'Mobile', owner => owner.mobile],
+          ['sh', 'Shore contact', owner => [owner.shoreName, owner.shorePhone].filter(Boolean).join(', ')],
         ],
         [...rows].sort((a, b) => a.name.localeCompare(b.name)),
         'No owners match.',
       )}`,
-    btn('open', 'Add owner', { d: 'skipper' }, 'primary'),
+    btn('open', 'Add owner', { dialog: 'skipper' }, 'primary'),
   );
 };
 // Dialog "skipper": returns its title, body and what Save does.
-DLG.skipper = a => {
-  const s = get('skippers', a.id) || {},
-    used = a.id && (list('boats').some(b => b.skipperId === a.id) || list('entries').some(e => e.skipperId === a.id));
+DLG.skipper = args => {
+  const owner = get('skippers', args.id) || {},
+    used =
+      args.id &&
+      (list('boats').some(boat => boat.skipperId === args.id) ||
+        list('entries').some(entry => entry.skipperId === args.id));
   return {
-    title: a.id ? s.name : 'Add owner',
-    extra: a.id && !used && btn('del', 'Delete', { c: 'skippers', id: a.id }, 'text bad'),
+    title: args.id ? owner.name : 'Add owner',
+    extra: args.id && !used && btn('del', 'Delete', { collection: 'skippers', id: args.id }, 'text bad'),
     body: html`<div class="grid">
-        ${field('name', 'Full name', s.name, { req: 1 })}${clubField(
-          s.club,
-          list('clubs').map(c => c.name),
-        )}${field('email', 'Email', s.email, { type: 'email' })}${field('mobile', 'Mobile', s.mobile, { type: 'tel' })}${field('address', 'Postal address', s.address, { area: 2, wide: 1 })}
+        ${field('name', 'Full name', owner.name, { req: 1 })}${clubField(
+          owner.club,
+          list('clubs').map(club => club.name),
+        )}${field('email', 'Email', owner.email, { type: 'email' })}${field('mobile', 'Mobile', owner.mobile, { type: 'tel' })}${field('address', 'Postal address', owner.address, { area: 2, wide: 1 })}
       </div>
       <h3>Shore contact</h3>
       <div class="grid">
-        ${field('shoreName', 'Name', s.shoreName)}${field('shoreRel', 'Relationship', s.shoreRel, { options: REL })}${field('shorePhone', 'Phone', s.shorePhone, { type: 'tel' })}${field('shoreEmail', 'Email', s.shoreEmail, { type: 'email' })}
+        ${field('shoreName', 'Name', owner.shoreName)}${field('shoreRel', 'Relationship', owner.shoreRel, { options: REL })}${field('shorePhone', 'Phone', owner.shorePhone, { type: 'tel' })}${field('shoreEmail', 'Email', owner.shoreEmail, { type: 'email' })}
       </div>`,
-    save: async v => {
-      await Store.set('skippers', a.id || L.uid(), { ...s, ...v });
+    save: async values => {
+      await Store.set('skippers', args.id || Rules.uid(), { ...owner, ...values });
       toast('Owner saved');
     },
   };
 };
 // Page #admin-clubs.
 VIEW['admin-clubs'] = () => {
-  const rows = list('clubs').filter(c => hit(S.f.cq, c.name, c.short, c.place));
+  const rows = list('clubs').filter(club => hit(State.filters.cq, club.name, club.short, club.place));
   return desk(
     'Clubs',
     html`<div class="bar">
@@ -1471,40 +1586,46 @@ VIEW['admin-clubs'] = () => {
       ${table(
         'clubs',
         [
-          ['n', 'Club', c => btn('open', html`<b>${c.name}</b>`, { d: 'club', id: c.id }, 'text')],
-          ['s', 'Short name', c => c.short],
-          ['p', 'Country', c => c.place],
+          ['n', 'Club', club => btn('open', html`<b>${club.name}</b>`, { dialog: 'club', id: club.id }, 'text')],
+          ['s', 'Short name', club => club.short],
+          ['p', 'Country', club => club.place],
           [
             'b',
             'Boats',
-            c => list('boats').filter(b => b.club === c.name).length,
-            c => list('boats').filter(b => b.club === c.name).length,
+            club => list('boats').filter(boat => boat.club === club.name).length,
+            club => list('boats').filter(boat => boat.club === club.name).length,
           ],
-          ['w', 'Website', c => web(c.url) && html`<a href="${web(c.url)}">${c.url.replace(/^https:\/\//, '')}</a>`],
+          [
+            'w',
+            'Website',
+            club => web(club.url) && html`<a href="${web(club.url)}">${club.url.replace(/^https:\/\//, '')}</a>`,
+          ],
         ],
         [...rows].sort((a, b) => a.name.localeCompare(b.name)),
         'No clubs match.',
       )}`,
-    btn('open', 'Add club', { d: 'club' }, 'primary'),
+    btn('open', 'Add club', { dialog: 'club' }, 'primary'),
   );
 };
 // Dialog "club": returns its title, body and what Save does.
-DLG.club = a => {
-  const c = get('clubs', a.id) || {};
+DLG.club = args => {
+  const club = get('clubs', args.id) || {};
   return {
-    title: a.id ? c.name : 'Add club',
+    title: args.id ? club.name : 'Add club',
     extra:
-      a.id && !list('boats').some(b => b.club === c.name) && btn('del', 'Delete', { c: 'clubs', id: a.id }, 'text bad'),
+      args.id &&
+      !list('boats').some(boat => boat.club === club.name) &&
+      btn('del', 'Delete', { collection: 'clubs', id: args.id }, 'text bad'),
     body: html`<div class="grid">
-        ${field('name', 'Name', c.name, { req: 1 })}${field('short', 'Short name', c.short, { hint: 'As Sailwave may show it, such as CHPSC' })}${field('place', 'Country', c.place, { options: ['', 'Ireland', 'Northern Ireland', 'Wales', 'England', 'Isle of Man', 'Scotland', 'Other'] })}${field('url', 'Website', c.url, { type: 'url', hint: 'Starts with https://' })}
+        ${field('name', 'Name', club.name, { req: 1 })}${field('short', 'Short name', club.short, { hint: 'As Sailwave may show it, such as CHPSC' })}${field('place', 'Country', club.place, { options: ['', 'Ireland', 'Northern Ireland', 'Wales', 'England', 'Isle of Man', 'Scotland', 'Other'] })}${field('url', 'Website', club.url, { type: 'url', hint: 'Starts with https://' })}
       </div>`,
-    save: async v => {
+    save: async values => {
       await Store.many([
-        ['clubs', a.id || L.slug(v.name), { ...c, ...v }],
-        ...(a.id && c.name !== v.name
+        ['clubs', args.id || Rules.slug(values.name), { ...club, ...values }],
+        ...(args.id && club.name !== values.name
           ? list('boats')
-              .filter(b => b.club === c.name)
-              .map(b => ['boats', b.id, { ...b, club: v.name }])
+              .filter(boat => boat.club === club.name)
+              .map(boat => ['boats', boat.id, { ...boat, club: values.name }])
           : []),
       ]);
       toast('Club saved');
@@ -1512,110 +1633,132 @@ DLG.club = a => {
   };
 };
 // Button action "del" (data-act="del").
-ACT.del = async (d, el) => {
-  if (!twice(el, 'Press again to delete')) return;
-  await Store.del(d.c, d.id);
+ACT.del = async (data, element) => {
+  if (!twice(element, 'Press again to delete')) return;
+  await Store.del(data.collection, data.id);
   $('#dlg').close();
   toast('Deleted');
 };
-const clubName = t =>
-  list('clubs').find(c => L.sameName(c.name, t) || (c.short && L.sameName(c.short, t)))?.name || t || '';
+const clubName = clubText =>
+  list('clubs').find(
+    club => Rules.sameName(club.name, clubText) || (club.short && Rules.sameName(club.short, clubText)),
+  )?.name ||
+  clubText ||
+  '';
 
 /* ---------- Sailwave: read, review, save as draft, publish ---------- */
-Admin.pubDoc = w => {
-  const { id, source, at, ...d } = w;
-  return d;
+Admin.pubDoc = published => {
+  const { id, source, at, ...doc } = published;
+  return doc;
 };
-Admin.isPublished = (pid, w) => {
-  const { id, ...p } = get('public', pid) || {};
-  return L.canon(p) === L.canon(Admin.pubDoc(w));
+Admin.isPublished = (pid, published) => {
+  const { id, ...current } = get('public', pid) || {};
+  return Rules.canon(current) === Rules.canon(Admin.pubDoc(published));
 };
 Admin.findBoat = sail => {
-  const k = L.normSail(sail),
+  const sailKey = Rules.normSail(sail),
     all = list('boats'),
-    exact = all.find(b => L.normSail(b.sail) === k);
+    exact = all.find(boat => Rules.normSail(boat.sail) === sailKey);
   if (exact) return exact;
-  const tail = x => L.normSail(x).replace(/^(GBR|IRL|FRA|NED|GER|BEL|USA)/, ''),
-    near = all.filter(b => tail(b.sail) === tail(k));
+  const tail = x => Rules.normSail(x).replace(/^(GBR|IRL|FRA|NED|GER|BEL|USA)/, ''),
+    near = all.filter(boat => tail(boat.sail) === tail(sailKey));
   return near.length === 1 ? near[0] : null;
 };
 Admin.read = (text, name) => {
-  const p = L.parseSailwave(text, name),
-    s = season(),
-    races = aRaces(s.id);
-  if (!p.kind || (p.kind === 'page' && !p.races.length && !p.standings.length)) return null;
-  p.source = name;
-  p.provisional = !/final/i.test(p.note);
-  for (const r of p.races) {
-    const m =
-      races.find(x => r.key && L.raceKey(x.code) === r.key) || (r.no && races.find(x => L.raceNo(x.code) === r.no));
-    r.raceId = m?.id || '';
+  const imported = Rules.parseSailwave(text, name),
+    season = currentSeason(),
+    races = aRaces(season.id);
+  if (!imported.kind || (imported.kind === 'page' && !imported.races.length && !imported.standings.length)) return null;
+  imported.source = name;
+  imported.provisional = !/final/i.test(imported.note);
+  for (const race of imported.races) {
+    const match =
+      races.find(x => race.key && Rules.raceKey(x.code) === race.key) ||
+      (race.no && races.find(x => Rules.raceNo(x.code) === race.no));
+    race.raceId = match?.id || '';
   }
-  p.boats = L.boatsIn(p).map(b => {
-    const m = Admin.findBoat(b.sail);
-    return { ...b, to: m ? m.id : 'new' };
+  imported.boats = Rules.boatsIn(imported).map(boat => {
+    const match = Admin.findBoat(boat.sail);
+    return { ...boat, to: match ? match.id : 'new' };
   });
-  return p;
+  return imported;
 };
-Admin.warnings = p => {
-  const w = [],
+Admin.warnings = imported => {
+  const warnings = [],
     used = {};
-  for (const r of p.races) {
-    const race = get('races', r.raceId);
+  for (const parsed of imported.races) {
+    const race = get('races', parsed.raceId);
     if (!race) {
-      if (r.raceId !== 'skip')
-        w.push([r.label, 'does not match a race in this season. Choose one below or it will be left out.']);
+      if (parsed.raceId !== 'skip')
+        warnings.push([parsed.label, 'does not match a race in this season. Choose one below or it will be left out.']);
       continue;
     }
-    if (used[race.id]) w.push([r.label, `goes to the same race as ${used[race.id]}.`]);
-    used[race.id] = r.label;
-    if (r.date && r.date !== race.date)
-      w.push([race.code, `is dated ${L.fFull(r.date)} in Sailwave and ${L.fFull(race.date)} in the schedule.`]);
-    const es = Admin.entries(e => e.raceId === race.id).filter(L.active),
+    if (used[race.id]) warnings.push([parsed.label, `goes to the same race as ${used[race.id]}.`]);
+    used[race.id] = parsed.label;
+    if (parsed.date && parsed.date !== race.date)
+      warnings.push([
+        race.code,
+        `is dated ${Rules.fFull(parsed.date)} in Sailwave and ${Rules.fFull(race.date)} in the schedule.`,
+      ]);
+    const entries = Admin.entries(entry => entry.raceId === race.id).filter(Rules.active),
       seen = new Set();
-    for (const t of r.tables) {
-      const ix = L.columns(t.cols),
+    for (const table of parsed.tables) {
+      const columns = Rules.columns(table.cols),
         here = new Set();
-      for (const { c } of t.rows) {
-        const k = L.normSail(c[ix.sail]),
-          b = p.boats.find(x => x.key === k),
-          bid = b?.to;
-        if (here.has(k)) w.push([race.code, `${c[ix.sail]} appears twice in ${t.title}.`]);
-        here.add(k);
-        if (!es.length) continue;
+      for (const { c: cells } of table.rows) {
+        const sailKey = Rules.normSail(cells[columns.sail]),
+          boat = imported.boats.find(x => x.key === sailKey),
+          bid = boat?.to;
+        if (here.has(sailKey)) warnings.push([race.code, `${cells[columns.sail]} appears twice in ${table.title}.`]);
+        here.add(sailKey);
+        if (!entries.length) continue;
         seen.add(bid);
-        const e = es.find(x => x.boatId === bid),
-          n = ix.rating != null ? L.num(c[ix.rating]) : null;
-        if (!e) {
-          if (!/DNC/.test(c.join(' '))) w.push([race.code, `${c[ix.boat] || c[ix.sail]} has a result but no entry.`]);
+        const entry = entries.find(x => x.boatId === bid),
+          amount = columns.rating != null ? Rules.num(cells[columns.rating]) : null;
+        if (!entry) {
+          if (!/DNC/.test(cells.join(' ')))
+            warnings.push([race.code, `${cells[columns.boat] || cells[columns.sail]} has a result but no entry.`]);
         } else {
-          const rs = Admin.need(e).rs;
-          if (n != null && rs.tcc != null && Math.abs(n - rs.tcc) > 0.0005)
-            w.push([
+          const rating = Admin.need(entry).rate;
+          if (amount != null && rating.tcc != null && Math.abs(amount - rating.tcc) > 0.0005)
+            warnings.push([
               race.code,
-              `${boatName(e.boatId)} was scored on ${L.tcc(n)}, but ${L.tcc(rs.tcc)} (${rs.cert}) ${rs.locked ? 'was captured' : 'is on file'}.`,
+              `${boatName(entry.boatId)} was scored on ${Rules.tcc(amount)}, but ${Rules.tcc(rating.tcc)} (${rating.cert}) ${rating.locked ? 'was captured' : 'is on file'}.`,
             ]);
         }
       }
     }
-    for (const e of es)
-      if (!seen.has(e.boatId)) w.push([race.code, `${boatName(e.boatId)} entered but is not in the results.`]);
+    for (const entry of entries)
+      if (!seen.has(entry.boatId))
+        warnings.push([race.code, `${boatName(entry.boatId)} entered but is not in the results.`]);
   }
-  return w;
+  return warnings;
 };
 // Page #admin-results.
 VIEW['admin-results'] = () => {
-  const s = season();
-  if (!s) return desk('Sailwave results', noSeason());
-  const p = S.imp;
-  if (p) return review(p);
-  const races = aRaces(s.id),
-    st = list('standings').filter(x => x.seasonId === s.id),
+  const season = currentSeason();
+  if (!season) return desk('Sailwave results', noSeason());
+  const imported = State.importing;
+  if (imported) return review(imported);
+  const races = aRaces(season.id),
+    standings = list('standings').filter(x => x.seasonId === season.id),
     sets = [
-      ...st.map(w => ({ w, pid: 's_' + w.id, c: 'standings', name: w.title, d: '' })),
+      ...standings.map(published => ({
+        doc: published,
+        pid: 's_' + published.id,
+        collection: 'standings',
+        name: published.title,
+        date: '',
+      })),
       ...races
-        .filter(r => get('results', r.id))
-        .map(r => ({ w: get('results', r.id), pid: 'r_' + r.id, c: 'results', name: raceName(r), d: r.date })),
+        .filter(race => get('results', race.id))
+        .map(race => ({
+          doc: get('results', race.id),
+          pid: 'r_' + race.id,
+          collection: 'results',
+          name: raceName(race),
+          date: race.date,
+        })),
     ];
   return desk(
     'Sailwave results',
@@ -1624,287 +1767,310 @@ VIEW['admin-results'] = () => {
           <h2>Import from Sailwave</h2>
           <p>Use the results page Sailwave publishes (.htm), or a CSV export of a race, a series or a competitor list. You check everything before it is saved, and nothing reaches competitors until you publish it.</p>
         </div>
-        <div><label class="filebtn"><input type="file" id="swfile" accept=".htm,.html,.csv,.txt" data-act-change="swfile"><span>Choose a file</span></label>${btn('open', 'Paste instead', { d: 'paste' })}
+        <div><label class="filebtn"><input type="file" id="swfile" accept=".htm,.html,.csv,.txt" data-act-change="swfile"><span>Choose a file</span></label>${btn('open', 'Paste instead', { dialog: 'paste' })}
         </div>
       </div>
-  <h2>Result sets for ${s.name}</h2>${table(
+  <h2>Result sets for ${season.name}</h2>${table(
     'sets',
     [
       ['n', 'Set', x => html`<b>${x.name}</b>`],
-      ['d', 'Race date', x => x.d && L.fDay(x.d), x => x.d],
+      ['d', 'Race date', row => row.date && Rules.fDay(row.date), row => row.date],
       [
         'b',
         'Boats',
-        x => x.w.tables.reduce((n, t) => n + t.rows.length, 0),
-        x => x.w.tables.reduce((n, t) => n + t.rows.length, 0),
+        x => x.doc.tables.reduce((sum, table) => sum + table.rows.length, 0),
+        x => x.doc.tables.reduce((sum, table) => sum + table.rows.length, 0),
       ],
-      ['i', 'Imported', x => html`${L.fDT(x.w.at)} <span class="sub">${x.w.source}</span>`, x => x.w.at],
-      ['k', 'Standing', x => btn('provis', x.w.provisional ? 'Provisional' : 'Final', { c: x.c, id: x.w.id }, 'text')],
+      ['i', 'Imported', x => html`${Rules.fDT(x.doc.at)} <span class="sub">${x.doc.source}</span>`, x => x.doc.at],
+      [
+        'k',
+        'Standing',
+        row =>
+          btn(
+            'provis',
+            row.doc.provisional ? 'Provisional' : 'Final',
+            { collection: row.collection, id: row.doc.id },
+            'text',
+          ),
+      ],
       [
         'p',
         'Status',
-        x =>
-          Admin.isPublished(x.pid, x.w)
+        row =>
+          Admin.isPublished(row.pid, row.doc)
             ? chip('ok', 'Published')
-            : get('public', x.pid)
+            : get('public', row.pid)
               ? chip('warn', 'Changed since publishing')
               : chip('warn', 'Draft'),
       ],
       [
         'a',
         '',
-        x =>
-          html`${!Admin.isPublished(x.pid, x.w) && btn('pubset', 'Publish', { c: x.c, id: x.w.id, pid: x.pid }, 'primary')}${get('public', x.pid) ? btn('unpub', 'Take down', { pid: x.pid }) : btn('delset', 'Delete', { c: x.c, id: x.w.id })}`,
+        row =>
+          html`${!Admin.isPublished(row.pid, row.doc) && btn('pubset', 'Publish', { collection: row.collection, id: row.doc.id, pid: row.pid }, 'primary')}${get('public', row.pid) ? btn('unpub', 'Take down', { pid: row.pid }) : btn('delset', 'Delete', { collection: row.collection, id: row.doc.id })}`,
       ],
     ],
     sets,
     'No results have been imported for this season.',
   )}`,
-    sets.some(x => !Admin.isPublished(x.pid, x.w)) && btn('puball', 'Publish all drafts', {}, 'primary'),
+    sets.some(row => !Admin.isPublished(row.pid, row.doc)) && btn('puball', 'Publish all drafts', {}, 'primary'),
   );
 };
-const review = p => {
-  const s = season(),
-    races = aRaces(s.id),
-    warn = Admin.warnings(p),
-    fresh = p.boats.filter(b => b.to === 'new');
+const review = imported => {
+  const season = currentSeason(),
+    races = aRaces(season.id),
+    warn = Admin.warnings(imported),
+    fresh = imported.boats.filter(boat => boat.to === 'new');
   return desk(
     'Check the import',
-    html`<p><b>${p.title || (p.source === 'pasted' ? 'Pasted rows' : p.source)}</b>${p.note && ', ' + p.note.charAt(0).toLowerCase() + p.note.slice(1)}. ${[p.races.length && `${p.races.length} ${p.races.length === 1 ? 'race' : 'races'}`, p.standings.length && `${p.standings.length} series ${p.standings.length === 1 ? 'table' : 'tables'}`, `${p.boats.length} boats`].filter(Boolean).join(', ')}, going into <b>${s.name}</b>.</p>
+    html`<p><b>${imported.title || (imported.source === 'pasted' ? 'Pasted rows' : imported.source)}</b>${imported.note && ', ' + imported.note.charAt(0).toLowerCase() + imported.note.slice(1)}. ${[imported.races.length && `${imported.races.length} ${imported.races.length === 1 ? 'race' : 'races'}`, imported.standings.length && `${imported.standings.length} series ${imported.standings.length === 1 ? 'table' : 'tables'}`, `${imported.boats.length} boats`].filter(Boolean).join(', ')}, going into <b>${season.name}</b>.</p>
   ${
     warn.length
       ? html`<div class="note"><b>${warn.length} ${warn.length === 1 ? 'thing' : 'things'} to check</b><ul>
-          ${warn.slice(0, 40).map(([a, b]) => html`<li><b>${a}</b> ${b}</li>`)}
+          ${warn.slice(0, 40).map(([title, detail]) => html`<li><b>${title}</b> ${detail}</li>`)}
         </ul>
         ${warn.length > 40 && html`<p>And ${warn.length - 40} more.</p>`}
       </div>`
       : html`<p>${chip('ok', 'No problems found')}</p>`
   }
-  ${p.standings.length > 0 && html`<h2>Series tables</h2><label class="field"><span>Published as</span><input id="imptitle" data-act-change="imptitle" value="${p.stTitle}"></label><p class="sub">${p.standings.map(t => `${t.title} (${t.rows.length})`).join(', ')}</p>`}
+  ${imported.standings.length > 0 && html`<h2>Series tables</h2><label class="field"><span>Published as</span><input id="imptitle" data-act-change="imptitle" value="${imported.stTitle}"></label><p class="sub">${imported.standings.map(table => `${table.title} (${table.rows.length})`).join(', ')}</p>`}
   ${
-    p.races.length > 0 &&
+    imported.races.length > 0 &&
     html`<h2>Races</h2>${table(
       'impr',
       [
         [
           'l',
           'In Sailwave',
-          r => html`<b>${r.label}</b>${r.date && html` <span class="sub">${L.fDay(r.date)}</span>`}`,
+          race => html`<b>${race.label}</b>${race.date && html` <span class="sub">${Rules.fDay(race.date)}</span>`}`,
         ],
-        ['t', 'Classes', r => r.tables.map(t => `${t.title} (${t.rows.length})`).join(', ')],
+        ['t', 'Classes', race => race.tables.map(table => `${table.title} (${table.rows.length})`).join(', ')],
         [
           'to',
           'Goes to',
-          r =>
-            html`<select id="imp-r-${p.races.indexOf(r)}" aria-label="Race for ${r.label}" data-act-change="imprace" data-n="${p.races.indexOf(r)}">
-                    ${opts([['', 'Choose a race'], ['skip', 'Leave out'], ...races.map(x => [x.id, raceName(x)])], r.raceId)}
+          race =>
+            html`<select id="imp-r-${imported.races.indexOf(race)}" aria-label="Race for ${race.label}" data-act-change="imprace" data-index="${imported.races.indexOf(race)}">
+                    ${opts([['', 'Choose a race'], ['skip', 'Leave out'], ...races.map(x => [x.id, raceName(x)])], race.raceId)}
                   </select>`,
         ],
       ],
-      p.races,
+      imported.races,
       '',
     )}`
   }
   <h2>Boats</h2>
-      <p>${p.boats.length - fresh.length} already on file. ${fresh.length} not found by sail number: they will be added unless you match or skip them.${p.kind === 'boats' ? ' Ratings in this list are recorded for every matched boat.' : ' Ratings already on file are not changed.'}</p>
+      <p>${imported.boats.length - fresh.length} already on file. ${fresh.length} not found by sail number: they will be added unless you match or skip them.${imported.kind === 'boats' ? ' Ratings in this list are recorded for every matched boat.' : ' Ratings already on file are not changed.'}</p>
   ${table(
     'impb',
     [
-      ['b', 'Boat', b => html`<b>${b.name || b.sail}</b> <span class="sub">${b.sail}</span>`],
-      ['d', 'Design', b => b.design],
-      ['s', 'Owner', b => b.skipper],
-      ['r', 'Rating', b => L.tcc(b.rating), b => b.rating || 0],
+      ['b', 'Boat', boat => html`<b>${boat.name || boat.sail}</b> <span class="sub">${boat.sail}</span>`],
+      ['d', 'Design', boat => boat.design],
+      ['s', 'Owner', boat => boat.skipper],
+      ['r', 'Rating', boat => Rules.tcc(boat.rating), boat => boat.rating || 0],
       [
         'to',
         'On file as',
-        b =>
-          html`<select id="imp-b-${b.key}" aria-label="Match for ${b.name || b.sail}" data-act-change="impboat" data-k="${b.key}">
+        event =>
+          html`<select id="imp-b-${event.key}" aria-label="Match for ${event.name || event.sail}" data-act-change="impboat" data-key="${event.key}">
                 ${opts(
                   [
                     ['new', 'Add as a new boat'],
                     ['skip', 'Do not add'],
                     ...list('boats')
                       .sort((x, y) => x.name.localeCompare(y.name))
-                      .map(x => [x.id, `${x.name} ${x.sail}`]),
+                      .map(boat => [boat.id, `${boat.name} ${boat.sail}`]),
                   ],
-                  b.to,
+                  event.to,
                 )}
               </select>`,
       ],
     ],
-    p.kind === 'boats' ? p.boats : fresh.concat(p.boats.filter(b => b.touched && b.to !== 'new')),
+    imported.kind === 'boats'
+      ? imported.boats
+      : fresh.concat(imported.boats.filter(boat => boat.touched && boat.to !== 'new')),
     'Every boat is already on file.',
   )}
   <div class="act">
-        ${btn('impsave', p.saving ? 'Saving' : p.kind === 'boats' ? 'Save boats' : 'Save as draft', {}, 'primary')}${btn('impcancel', 'Discard import')}
+        ${btn('impsave', imported.saving ? 'Saving' : imported.kind === 'boats' ? 'Save boats' : 'Save as draft', {}, 'primary')}${btn('impcancel', 'Discard import')}
       </div>`,
   );
 };
 Admin.take = (text, name) => {
-  const p = Admin.read(text, name);
-  if (!p) {
+  const imported = Admin.read(text, name);
+  if (!imported) {
     toast(
       'That file has no Sailwave results or sail numbers in it. Use the published .htm page or a CSV export.',
       true,
     );
     return false;
   }
-  p.stTitle = (p.title || season().name + ' series').replace(/\s+-\s+/, ' ');
-  S.imp = p;
+  imported.stTitle = (imported.title || currentSeason().name + ' series').replace(/\s+-\s+/, ' ');
+  State.importing = imported;
   render();
   scrollTo(0, 0);
   return true;
 };
 // Button action "swfile" (data-act="swfile").
-ACT.swfile = async (d, el) => {
-  const f = el.files[0];
-  if (!f) return;
-  if (/\.blw$/i.test(f.name))
+ACT.swfile = async (data, element) => {
+  const file = element.files[0];
+  if (!file) return;
+  if (/\.blw$/i.test(file.name))
     return toast(
       'That is the Sailwave working file. Publish the results from Sailwave and import the .htm page.',
       true,
     );
-  Admin.take(L.decode(await f.arrayBuffer()), f.name);
+  Admin.take(Rules.decode(await file.arrayBuffer()), file.name);
 };
-for (const t of ['dragover', 'drop'])
-  ROOT.addEventListener(t, async ev => {
+for (const type of ['dragover', 'drop'])
+  ROOT.addEventListener(type, async event => {
     if (!$('#drop')) return;
-    ev.preventDefault();
-    if (t === 'drop' && ev.dataTransfer.files[0]) ACT.swfile({}, { files: ev.dataTransfer.files });
+    event.preventDefault();
+    if (type === 'drop' && event.dataTransfer.files[0]) ACT.swfile({}, { files: event.dataTransfer.files });
   });
 // Dialog "paste": returns its title, body and what Save does.
 DLG.paste = () => ({
   title: 'Paste from Sailwave',
   cta: 'Check it',
   body: html`${field('text', 'CSV rows with their heading line, or the source of a results page', '', { area: 12, wide: 1, req: 1 })}`,
-  save: v => (Admin.take(v.text, 'pasted') ? '' : 'No sail number column was found.'),
+  save: values => (Admin.take(values.text, 'pasted') ? '' : 'No sail number column was found.'),
 });
 // Button action "imprace" (data-act="imprace").
-ACT.imprace = d => {
-  S.imp.races[d.n].raceId = d.value;
+ACT.imprace = data => {
+  State.importing.races[data.index].raceId = data.value;
   render();
 };
 // Button action "impboat" (data-act="impboat").
-ACT.impboat = d => {
-  const b = S.imp.boats.find(x => x.key === d.k);
-  b.to = d.value;
-  b.touched = true;
+ACT.impboat = data => {
+  const boat = State.importing.boats.find(x => x.key === data.key);
+  boat.to = data.value;
+  boat.touched = true;
   render();
 };
 // Button action "imptitle" (data-act="imptitle").
-ACT.imptitle = d => {
-  S.imp.stTitle = d.value;
+ACT.imptitle = data => {
+  State.importing.stTitle = data.value;
 };
 // Button action "impcancel" (data-act="impcancel").
 ACT.impcancel = () => {
-  S.imp = null;
+  State.importing = null;
   render();
 };
 // Button action "impsave" (data-act="impsave").
-ACT.impsave = async (d, el) => {
-  const p = S.imp,
-    s = season();
-  if (p.saving) return;
-  p.saving = true;
-  el.disabled = true;
+ACT.impsave = async (data, element) => {
+  const imported = State.importing,
+    season = currentSeason();
+  if (imported.saving) return;
+  imported.saving = true;
+  element.disabled = true;
   let added = 0;
   const batch = [],
     placed = [];
   try {
-    for (const b of p.boats) {
-      if (b.to === 'skip') continue;
-      const cur = get('boats', b.to);
-      if (cur && p.kind !== 'boats') continue;
+    for (const boat of imported.boats) {
+      if (boat.to === 'skip') continue;
+      const cur = get('boats', boat.to);
+      if (cur && imported.kind !== 'boats') continue;
       if (cur) {
-        if (b.rating != null) {
-          const c = currentRating(cur),
-            n = addRating(cur, b.rating, b.rating2 ?? c.tcc2, now(), 'import');
-          if (n !== cur.ratings) batch.push(['boats', cur.id, { ...cur, ratings: n }]);
+        if (boat.rating != null) {
+          const current = currentRating(cur),
+            added = addRating(cur, boat.rating, boat.rating2 ?? current.tcc2, now(), 'import');
+          if (added !== cur.ratings) batch.push(['boats', cur.id, { ...cur, ratings: added }]);
         }
         continue;
       }
-      const id = L.uid(),
-        sk = await Admin.skipper(b.skipper, null, null, batch),
-        cls = /ytc/i.test(b.fleet) ? 'YTC' : /2|two/i.test(b.fleet) && /hand/i.test(b.fleet) ? 'IRC 2-Handed' : 'IRC';
+      const id = Rules.uid(),
+        owner = await Admin.skipper(boat.skipper, null, null, batch),
+        cls = /ytc/i.test(boat.fleet)
+          ? 'YTC'
+          : /2|two/i.test(boat.fleet) && /hand/i.test(boat.fleet)
+            ? 'IRC 2-Handed'
+            : 'IRC';
       const doc = {
-        name: b.name || b.sail,
-        sail: b.sail,
-        design: b.design,
-        club: clubName(b.club),
+        name: boat.name || boat.sail,
+        sail: boat.sail,
+        design: boat.design,
+        club: clubName(boat.club),
         cls,
-        skipperId: sk,
-        ratings: b.rating != null || b.rating2 != null ? [{ p: b.rating, s: b.rating2, at: now(), src: 'import' }] : [],
+        skipperId: owner,
+        ratings:
+          boat.rating != null || boat.rating2 != null
+            ? [{ p: boat.rating, s: boat.rating2, at: now(), src: 'import' }]
+            : [],
       };
-      S.all.boats.set(id, { ...doc, id });
+      State.all.boats.set(id, { ...doc, id });
       batch.push(['boats', id, doc]);
-      placed.push([b, id]);
+      placed.push([boat, id]);
       added++;
     }
     if (batch.length) {
       toast('Saving boats');
       await Store.many(batch);
     }
-    for (const [b, id] of placed) b.to = id;
-    const base = { provisional: p.provisional, note: p.note, source: p.source, at: now() },
-      strip = t => ({ title: t.title, caption: t.caption, cols: t.cols, rows: t.rows });
+    for (const [boat, id] of placed) boat.to = id;
+    const base = { provisional: imported.provisional, note: imported.note, source: imported.source, at: now() },
+      strip = table => ({ title: table.title, caption: table.caption, cols: table.cols, rows: table.rows });
     await Store.many(
-      p.races
-        .filter(r => get('races', r.raceId))
-        .map(r => ['results', r.raceId, { ...base, seasonId: s.id, raceId: r.raceId, tables: r.tables.map(strip) }])
+      imported.races
+        .filter(race => get('races', race.raceId))
+        .map(race => [
+          'results',
+          race.raceId,
+          { ...base, seasonId: season.id, raceId: race.raceId, tables: race.tables.map(strip) },
+        ])
         .concat(
-          p.standings.length
+          imported.standings.length
             ? [
                 [
                   'standings',
-                  s.id + '-' + L.slug(p.stTitle),
-                  { ...base, seasonId: s.id, title: p.stTitle, tables: p.standings.map(strip) },
+                  season.id + '-' + Rules.slug(imported.stTitle),
+                  { ...base, seasonId: season.id, title: imported.stTitle, tables: imported.standings.map(strip) },
                 ],
               ]
             : [],
         ),
     );
-    S.imp = null;
-    toast(p.kind === 'boats' ? `${added} boats added` : 'Saved as draft. Publish when you are happy with it.');
+    State.importing = null;
+    toast(imported.kind === 'boats' ? `${added} boats added` : 'Saved as draft. Publish when you are happy with it.');
     render();
-  } catch (e) {
-    p.saving = false;
+  } catch (error) {
+    imported.saving = false;
     render();
-    throw e;
+    throw error;
   }
 };
 // Button action "pubset" (data-act="pubset").
-ACT.pubset = async d => {
-  await Store.set('public', d.pid, Admin.pubDoc(get(d.c, d.id)));
+ACT.pubset = async data => {
+  await Store.set('public', data.pid, Admin.pubDoc(get(data.collection, data.id)));
   toast('Published');
 };
 // Button action "unpub" (data-act="unpub").
-ACT.unpub = async (d, el) => {
-  if (!twice(el, 'Press again to take down')) return;
-  await Store.del('public', d.pid);
+ACT.unpub = async (data, element) => {
+  if (!twice(element, 'Press again to take down')) return;
+  await Store.del('public', data.pid);
   toast('Taken down');
 };
 // Button action "delset" (data-act="delset").
-ACT.delset = async (d, el) => {
-  if (!twice(el, 'Press again to delete')) return;
-  await Store.del(d.c, d.id);
+ACT.delset = async (data, element) => {
+  if (!twice(element, 'Press again to delete')) return;
+  await Store.del(data.collection, data.id);
   toast('Deleted');
 };
 // Button action "provis" (data-act="provis").
-ACT.provis = async d => {
-  await Store.patch(d.c, d.id, { provisional: !get(d.c, d.id).provisional });
+ACT.provis = async data => {
+  await Store.patch(data.collection, data.id, { provisional: !get(data.collection, data.id).provisional });
 };
 // Button action "puball" (data-act="puball").
-ACT.puball = async (d, el) => {
-  el.disabled = true;
-  const s = season();
+ACT.puball = async (data, element) => {
+  element.disabled = true;
+  const season = currentSeason();
   await Store.many(
     [
       ['standings', 's_'],
       ['results', 'r_'],
-    ].flatMap(([c, x]) =>
-      list(c)
-        .filter(w => w.seasonId === s.id && !Admin.isPublished(x + w.id, w))
-        .map(w => ['public', x + w.id, Admin.pubDoc(w)]),
+    ].flatMap(([collection, prefix]) =>
+      list(collection)
+        .filter(result => result.seasonId === season.id && !Admin.isPublished(prefix + result.id, result))
+        .map(doc => ['public', prefix + doc.id, Admin.pubDoc(doc)]),
     ),
   );
   toast('Published');
@@ -1916,27 +2082,27 @@ const plain = (cols, rows) =>
     html`<table class="table">
         <thead>
           <tr>
-            ${cols.map(c => html`<th>${c}</th>`)}
+            ${cols.map(col => html`<th>${col}</th>`)}
           </tr>
         </thead>
         <tbody>
-          ${rows.map(r => html`<tr>${r.map(c => html`<td>${c}</td>`)}</tr>`)}
+          ${rows.map(row => html`<tr>${row.map(cell => html`<td>${cell}</td>`)}</tr>`)}
         </tbody>
       </table>`,
   );
 // Page #admin-share.
 VIEW['admin-share'] = () => {
-  const s = season();
-  if (!s) return desk('Website links', noSeason());
-  const base = get('settings', 'site')?.url || S.host || '',
-    races = pubRaces(s.id),
+  const season = currentSeason();
+  if (!season) return desk('Website links', noSeason());
+  const base = get('settings', 'site')?.url || State.host || '',
+    races = pubRaces(season.id),
     pages = [
       ['Race schedule', 'schedule'],
       ['Entry lists', 'entries'],
       ['Results', 'results'],
       ['Enter a race', 'enter'],
       ...(PLUG.pages || []),
-      ...races.map(r => [raceName(r), 'race-' + r.id]),
+      ...races.map(race => [raceName(race), 'race-' + race.id]),
     ];
   return desk(
     'Website links',
@@ -1956,9 +2122,9 @@ VIEW['admin-share'] = () => {
         '',
       )}
   <h2>Copies for a Joomla article</h2>
-      <p>Published information as an HTML table. Paste it in the editor's code view. Anyone can read it on isora.org${S.host ? '' : ', without signing in here'}. It is a copy, so paste again after a change.</p>
+      <p>Published information as an HTML table. Paste it in the editor's code view. Anyone can read it on isora.org${State.host ? '' : ', without signing in here'}. It is a copy, so paste again after a change.</p>
   <div class="tools">
-        ${btn('snip', 'Race schedule', { k: 'schedule' })}${btn('snip', 'Entry list for the next race', { k: 'entries' })}${btn('snip', 'Series standings', { k: 'standings' })}
+        ${btn('snip', 'Race schedule', { key: 'schedule' })}${btn('snip', 'Entry list for the next race', { key: 'entries' })}${btn('snip', 'Series standings', { key: 'standings' })}
       </div>
   <h2>Data feed</h2>
       <p>All published data as JSON, in the same shape this app uses: seasons, races, entries, results and standings. No contact details are in it.</p>
@@ -1969,61 +2135,67 @@ VIEW['admin-share'] = () => {
   );
 };
 // Button action "siteurl" (data-act="siteurl").
-ACT.siteurl = async d => {
-  if (d.value && !web(d.value)) return toast('The address must start with https://', true);
-  await Store.set('settings', 'site', { url: d.value.replace(/#.*$/, '') });
+ACT.siteurl = async data => {
+  if (data.value && !web(data.value)) return toast('The address must start with https://', true);
+  await Store.set('settings', 'site', { url: data.value.replace(/#.*$/, '') });
   toast('Address saved');
 };
 // Button action "copylink" (data-act="copylink").
-ACT.copylink = d => copy((get('settings', 'site')?.url || S.host || '') + '#' + d.to, 'Link');
+ACT.copylink = data => copy((get('settings', 'site')?.url || State.host || '') + '#' + data.to, 'Link');
 // Button action "snip" (data-act="snip").
-ACT.snip = d => {
-  const s = season(),
-    races = pubRaces(s.id),
-    n = nextRace(races) || races.at(-1);
-  if (!n) return toast('No races are published in this season', true);
-  if (d.k === 'schedule')
+ACT.snip = data => {
+  const season = currentSeason(),
+    races = pubRaces(season.id),
+    next = nextRace(races) || races.at(-1);
+  if (!next) return toast('No races are published in this season', true);
+  if (data.key === 'schedule')
     return copy(
       plain(
         ['Race', 'Name', 'Date', 'Course', 'Entries close'],
-        races.map(r => [r.code, r.name, L.fFull(r.date), route(r) || SERIES[r.series], L.fDT(r.entryBy)]),
+        races.map(race => [
+          race.code,
+          race.name,
+          Rules.fFull(race.date),
+          route(race) || SERIES[race.series],
+          Rules.fDT(race.entryBy),
+        ]),
       ),
       'Schedule',
     );
-  if (d.k === 'entries')
+  if (data.key === 'entries')
     return copy(
-      `<h3>${esc(raceName(n))}</h3>` +
+      `<h3>${esc(raceName(next))}</h3>` +
         plain(
           ['Boat', 'Sail number', 'Class', 'IRC class', 'Club', 'Owner', 'Rating', 'Double-handed'],
-          (get('public', 'e_' + n.id)?.items || [])
-            .filter(L.active)
-            .map(e => [
-              e.boat,
-              e.sail,
-              e.cls,
-              e.band ?? (e.band === null ? 'Not known yet' : ''),
-              e.club,
-              e.skipper,
-              L.tcc(e.rating),
-              e.two ? 'Yes' : '',
+          (get('public', 'e_' + next.id)?.items || [])
+            .filter(Rules.active)
+            .map(entry => [
+              entry.boat,
+              entry.sail,
+              entry.cls,
+              entry.band ?? (entry.band === null ? 'Not known yet' : ''),
+              entry.club,
+              entry.skipper,
+              Rules.tcc(entry.rating),
+              entry.two ? 'Yes' : '',
             ]),
         ),
       'Entry list',
     );
-  const st = list('public').filter(x => x.id.startsWith('s_') && x.seasonId === s.id);
-  if (!st.length) return toast('No standings are published in this season', true);
+  const standings = list('public').filter(doc => doc.id.startsWith('s_') && doc.seasonId === season.id);
+  if (!standings.length) return toast('No standings are published in this season', true);
   return copy(
-    st
+    standings
       .map(
-        x =>
-          `<h2>${esc(x.title)}</h2>` +
-          x.tables
+        standing =>
+          `<h2>${esc(standing.title)}</h2>` +
+          standing.tables
             .map(
-              t =>
-                `<h3>${esc(t.title)}</h3>` +
+              table =>
+                `<h3>${esc(table.title)}</h3>` +
                 plain(
-                  t.cols,
-                  t.rows.map(r => r.c),
+                  table.cols,
+                  table.rows.map(row => row.c),
                 ),
             )
             .join(''),
@@ -2034,10 +2206,12 @@ ACT.snip = d => {
 };
 // Button action "feed" (data-act="feed").
 ACT.feed = () => {
-  const g = p =>
+  const withPrefix = prefix =>
     list('public')
-      .filter(d => d.id.startsWith(p))
-      .map(({ id, ...d }) => (p === 'e_' ? { ...d, items: d.items.map(({ ref, ...x }) => x) } : d));
+      .filter(doc => doc.id.startsWith(prefix))
+      .map(({ id, ...doc }) =>
+        prefix === 'e_' ? { ...doc, items: doc.items.map(({ ref, ...publicItem }) => publicItem) } : doc,
+      );
   return save(
     'isora-feed.json',
     JSON.stringify(
@@ -2046,9 +2220,9 @@ ACT.feed = () => {
         generated: new Date().toISOString(),
         seasons: site().seasons,
         races: site().races,
-        entries: g('e_'),
-        results: g('r_'),
-        standings: g('s_'),
+        entries: withPrefix('e_'),
+        results: withPrefix('r_'),
+        standings: withPrefix('s_'),
       },
       null,
       1,

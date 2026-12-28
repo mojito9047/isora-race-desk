@@ -2,16 +2,16 @@
 /* Registering, and the crew finder: crew looking for a boat, and boats with places to offer. Who may see what is decided in inc/finder.php. */
 {
   const NONE = { ready: false, sees: false, races: [], boats: [], seek: null, crew: [], places: [], asks: [] },
-    AS = 'rd-as';
+    ACCOUNT_KEY = 'rd-as';
   const LEVEL = {
     new: 'New to sailing',
     some: 'Some experience',
     regular: 'Regular racing crew',
     offshore: 'Experienced offshore',
   };
-  let f = NONE;
+  let finder = NONE;
   Host.part('finder', x => {
-    f = { ...NONE, ...x };
+    finder = { ...NONE, ...x };
     changed();
   });
   const me = () => Host.me().id,
@@ -19,19 +19,19 @@
       await Host.api('finder', body);
       if (said) toast(said);
     };
-  const told = async w => {
+  const told = async work => {
     try {
-      return await w();
-    } catch (e) {
-      toast(e.text || why(e), true);
+      return await work();
+    } catch (error) {
+      toast(error.text || why(error), true);
     }
   };
   const sent = (body, said) =>
     act(body, said).then(
       () => '',
-      e => e.text || why(e),
+      error => error.text || why(error),
     ); // for a dialog: '' or what is wrong
-  const waiting = () => f.asks.filter(a => !a.mine && a.state === 'asked');
+  const waiting = () => finder.asks.filter(ask => !ask.mine && ask.state === 'asked');
 
   /* ---------- the menu: what a visitor needs, or what someone signed in needs ---------- */
   PLUG.tabs = all =>
@@ -40,7 +40,7 @@
           ...all,
           ['finder', html`Crew finder${waiting().length > 0 && html` <span class="n">${waiting().length}</span>`}`],
         ]
-      : [...all.filter(t => t[0] !== 'enter'), ['register', 'Register']];
+      : [...all.filter(tab => tab[0] !== 'enter'), ['register', 'Register']];
   // Hook "pages": the pages call it if it is there.
   PLUG.pages = [
     ['Register', 'register'],
@@ -53,24 +53,28 @@
   const closed = () => globalThis.RACEDESK && !RACEDESK.register;
   const signin = () => (globalThis.RACEDESK ? html`<a href="${RACEDESK.login}">Sign in</a>` : link('enter', 'Sign in'));
   // Button action "join" (data-act="join").
-  ACT.join = d => {
-    localStorage.setItem(AS, d.as);
+  ACT.join = data => {
+    localStorage.setItem(ACCOUNT_KEY, data.as);
     globalThis.RACEDESK ? location.assign(RACEDESK.register) : Host.join();
   };
   const start = Host.start;
   Host.start = async sign => {
     await start(sign);
-    const as = me() && localStorage.getItem(AS);
-    if (!as) return;
-    localStorage.removeItem(AS);
-    if (as === 'crew' && !localStorage.getItem('rd-invite')) location.hash = '#finder';
+    const role = me() && localStorage.getItem(ACCOUNT_KEY);
+    if (!role) return;
+    localStorage.removeItem(ACCOUNT_KEY);
+    if (role === 'crew' && !localStorage.getItem('rd-invite')) location.hash = '#finder';
   };
   // Page #register.
   VIEW.register = () => {
-    const go = (as, label) =>
+    const go = (role, label) =>
       me()
-        ? link(as === 'crew' ? 'finder' : 'enter', as === 'crew' ? 'Go to the crew finder' : 'Go to my entries', 'cta')
-        : !closed() && btn('join', label, { as }, 'primary');
+        ? link(
+            role === 'crew' ? 'finder' : 'enter',
+            role === 'crew' ? 'Go to the crew finder' : 'Go to my entries',
+            'cta',
+          )
+        : !closed() && btn('join', label, { as: role }, 'primary');
     return html`<section class="band hero slim">
         <div class="wrap">
           <h1>Register</h1>
@@ -111,50 +115,52 @@
   };
 
   /* ---------- the crew finder ---------- */
-  const raceOf = id => site().races.find(r => r.id === id);
-  const when = l => {
-    const rs = l.map(raceOf).filter(Boolean).sort(byDate);
-    return rs.length ? rs.map(r => html`<li>${link('race-' + r.id, raceName(r))}, ${L.fDay(r.date)}</li>`) : '';
+  const raceOf = id => site().races.find(race => race.id === id);
+  const when = ids => {
+    const races = ids.map(raceOf).filter(Boolean).sort(byDate);
+    return races.length
+      ? races.map(race => html`<li>${link('race-' + race.id, raceName(race))}, ${Rules.fDay(race.date)}</li>`)
+      : '';
   };
-  const races = x =>
+  const racesText = x =>
     x.races.length ? html`<ul class="log">${when(x.races)}</ul>` : html`<p>Any race this season.</p>`;
-  const openAsk = (ref, mine) => f.asks.find(a => a.ref === ref && (!mine || a.mine));
-  const asked = a =>
-    a.state === 'yes'
+  const openAsk = (ref, mine) => finder.asks.find(ask => ask.ref === ref && (!mine || ask.mine));
+  const asked = ask =>
+    ask.state === 'yes'
       ? chip('ok', 'In touch, see above')
-      : a.state === 'no'
+      : ask.state === 'no'
         ? chip('', 'No thanks')
-        : chip('warn', a.mine ? 'You have asked' : 'Has asked you, see above');
-  const office = x => S.admin && btn('fremove', 'Remove listing', { ref: x.ref }, 'text bad');
-  const inRace = x => !S.f.frace || !x.races.length || x.races.includes(S.f.frace);
+        : chip('warn', ask.mine ? 'You have asked' : 'Has asked you, see above');
+  const office = x => State.admin && btn('fremove', 'Remove listing', { ref: x.ref }, 'text bad');
+  const inRace = x => !State.filters.frace || !x.races.length || x.races.includes(State.filters.frace);
   const live = x => (x.live ? chip('ok', 'Showing') : chip('warn', 'Not showing'));
 
-  const ask = a => {
-    const who = a.skipper ? a.name : `${a.name}, owner of ${a.boat}`,
-      c = a.contact;
+  const ask = ask => {
+    const who = ask.skipper ? ask.name : `${ask.name}, owner of ${ask.boat}`,
+      contact = ask.contact;
     const text =
-      a.state === 'yes'
+      ask.state === 'yes'
         ? ''
-        : a.mine
-          ? a.state === 'no'
+        : ask.mine
+          ? ask.state === 'no'
             ? 'Said no thanks.'
             : 'You asked. They have not answered yet.'
-          : a.state === 'no'
+          : ask.state === 'no'
             ? 'You said no thanks.'
-            : a.skipper
-              ? `Would like to sail on ${a.boat}.`
-              : `Would like you to crew on ${a.boat}.`;
+            : ask.skipper
+              ? `Would like to sail on ${ask.boat}.`
+              : `Would like you to crew on ${ask.boat}.`;
     return html`<article class="entry">
         <header>
           <div>
             <h3>${who}</h3>
-            <p>${text || (a.skipper ? `For ${a.boat}.` : '')}</p>
+            <p>${text || (ask.skipper ? `For ${ask.boat}.` : '')}</p>
           </div>
-          ${a.state === 'asked' && !a.mine ? chip('warn', 'Answer') : a.state === 'yes' ? chip('ok', 'In touch') : ''}
+          ${ask.state === 'asked' && !ask.mine ? chip('warn', 'Answer') : ask.state === 'yes' ? chip('ok', 'In touch') : ''}
         </header>
-      ${a.msg && html`<p class="notes">${a.mine ? 'You wrote' : 'They wrote'}: ${a.msg}</p>`}${c && html`<p><a href="tel:${c.mobile.replace(/[^+\d]/g, '')}">${c.mobile}</a><br><a href="mailto:${c.email}">${c.email}</a></p>`}
+      ${ask.msg && html`<p class="notes">${ask.mine ? 'You wrote' : 'They wrote'}: ${ask.msg}</p>`}${contact && html`<p><a href="tel:${contact.mobile.replace(/[^+\d]/g, '')}">${contact.mobile}</a><br><a href="mailto:${contact.email}">${contact.email}</a></p>`}
       <footer>
-          ${a.state === 'asked' && !a.mine ? html`${btn('fyes', 'Yes, share my number and email', { id: a.id }, 'primary')}${btn('fno', 'No thanks', { id: a.id })}` : ''}${a.state === 'yes' && a.skipper && (a.aboard ? chip('', 'Invited to the crew') : btn('finvite', `Invite to ${a.boat}'s crew`, { id: a.id }, 'primary'))}${a.state !== 'no' && (a.mine || a.state === 'yes') && btn('fdrop', a.state === 'yes' ? 'Stop sharing my details' : 'Take back', { id: a.id }, 'text')}
+          ${ask.state === 'asked' && !ask.mine ? html`${btn('fyes', 'Yes, share my number and email', { id: ask.id }, 'primary')}${btn('fno', 'No thanks', { id: ask.id })}` : ''}${ask.state === 'yes' && ask.skipper && (ask.aboard ? chip('', 'Invited to the crew') : btn('finvite', `Invite to ${ask.boat}'s crew`, { id: ask.id }, 'primary'))}${ask.state !== 'no' && (ask.mine || ask.state === 'yes') && btn('fdrop', ask.state === 'yes' ? 'Stop sharing my details' : 'Take back', { id: ask.id }, 'text')}
         </footer>
       </article>`;
   };
@@ -175,35 +181,35 @@
           </div>
           <p>Registered already? ${signin()}.</p>
         </section>`;
-    const asks = f.asks.filter(a => a.state !== 'no' || a.mine),
-      s = f.seek,
-      rs = f.races.map(raceOf).filter(Boolean).sort(byDate),
-      places = f.places.filter(inRace),
-      crew = f.crew.filter(inRace);
+    const asks = finder.asks.filter(ask => ask.state !== 'no' || ask.mine),
+      seeking = finder.seek,
+      races = finder.races.map(raceOf).filter(Boolean).sort(byDate),
+      places = finder.places.filter(inRace),
+      crew = finder.crew.filter(inRace);
     return html`${head}
       <section class="wrap sec">
-    ${!f.ready && html`<p class="note">Add your own details before you list yourself or get in touch with anyone. ${btn('open', S.mine.profile ? 'Complete your details' : 'Add your details', { d: 'profile' }, 'text')}</p>`}
+    ${!finder.ready && html`<p class="note">Add your own details before you list yourself or get in touch with anyone. ${btn('open', State.mine.profile ? 'Complete your details' : 'Add your details', { dialog: 'profile' }, 'text')}</p>`}
     ${asks.length > 0 && html`<h2>Getting in touch</h2>${asks.map(ask)}`}
     <div class="cards two-up">
           <article>
             <h2>Looking for a boat?</h2>${
-              s
-                ? html`<p>${live(s)} ${LEVEL[s.level]}</p>${races(s)}${!s.live && html`<p>Your races have passed or your listing has run out. Edit it to show it again.</p>`}
+              seeking
+                ? html`<p>${live(seeking)} ${LEVEL[seeking.level]}</p>${racesText(seeking)}${!seeking.live && html`<p>Your races have passed or your listing has run out. Edit it to show it again.</p>`}
         <div class="act">
-          ${btn('open', 'Edit my listing', { d: 'seek' })}${btn('funseek', 'Take it down', {}, 'text')}
+          ${btn('open', 'Edit my listing', { dialog: 'seek' })}${btn('funseek', 'Take it down', {}, 'text')}
         </div>`
-                : html`<p>List yourself, and owners with an accepted entry can ask to get in touch.</p>${f.ready && html`<div class="act">${btn('open', 'List myself as crew', { d: 'seek' }, 'primary')}</div>`}`
+                : html`<p>List yourself, and owners with an accepted entry can ask to get in touch.</p>${finder.ready && html`<div class="act">${btn('open', 'List myself as crew', { dialog: 'seek' }, 'primary')}</div>`}`
             }
           </article>
     <article>
             <h2>Places on your boat?</h2>${
-              f.boats.length
-                ? f.boats.map(
-                    b =>
-                      html`<p><b>${b.name}</b> ${b.place ? live(b.place) : ''}</p>${b.place && html`<p>${b.place.n} ${b.place.n === 1 ? 'place' : 'places'}</p>${races(b.place)}`}${
-                        b.races.length
+              finder.boats.length
+                ? finder.boats.map(
+                    boat =>
+                      html`<p><b>${boat.name}</b> ${boat.place ? live(boat.place) : ''}</p>${boat.place && html`<p>${boat.place.n} ${boat.place.n === 1 ? 'place' : 'places'}</p>${racesText(boat.place)}`}${
+                        boat.races.length
                           ? html`<div class="act">
-            ${f.ready && btn('open', b.place ? 'Edit' : 'Offer a place', { d: 'offer', bid: b.bid }, b.place ? '' : 'primary')}${b.place && btn('funoffer', 'Take it down', { bid: b.bid }, 'text')}
+            ${finder.ready && btn('open', boat.place ? 'Edit' : 'Offer a place', { dialog: 'offer', bid: boat.bid }, boat.place ? '' : 'primary')}${boat.place && btn('funoffer', 'Take it down', { bid: boat.bid }, 'text')}
           </div>`
                           : html`<p>No accepted race ahead.</p>`
                       }`,
@@ -213,42 +219,42 @@
           </article>
         </div>
     ${
-      rs.length > 0 &&
-      (f.places.length > 0 || f.crew.length > 0) &&
+      races.length > 0 &&
+      (finder.places.length > 0 || finder.crew.length > 0) &&
       html`<div class="bar">
-          ${filter('frace', 'Race', [['', 'All races'], ...rs.map(r => [r.id, `${raceName(r)}, ${L.fDay(r.date)}`])])}
+          ${filter('frace', 'Race', [['', 'All races'], ...races.map(race => [race.id, `${raceName(race)}, ${Rules.fDay(race.date)}`])])}
         </div>`
     }
-    <h2>Boats with a place</h2>${places.map(p => {
-      const a = openAsk(p.ref, true);
+    <h2>Boats with a place</h2>${places.map(place => {
+      const ask = openAsk(place.ref, true);
       return html`<article class="entry">
             <header>
               <div>
-                <h3>${p.boat} <span class="sub">${p.sail}</span></h3>
-                <p>${[p.design, p.club, 'owner ' + p.skipper].filter(Boolean).join(', ')}</p>
+                <h3>${place.boat} <span class="sub">${place.sail}</span></h3>
+                <p>${[place.design, place.club, 'owner ' + place.skipper].filter(Boolean).join(', ')}</p>
               </div>
-              ${chip('', `${p.n} ${p.n === 1 ? 'place' : 'places'}`)}
+              ${chip('', `${place.n} ${place.n === 1 ? 'place' : 'places'}`)}
             </header>
-            ${races(p)}${p.note && html`<p class="notes">${p.note}</p>`}
+            ${racesText(place)}${place.note && html`<p class="notes">${place.note}</p>`}
             <footer>
-              ${a ? asked(a) : f.ready && btn('open', 'Ask about this place', { d: 'fask', ref: p.ref }, 'primary')}${office(p)}
+              ${ask ? asked(ask) : finder.ready && btn('open', 'Ask about this place', { dialog: 'fask', ref: place.ref }, 'primary')}${office(place)}
             </footer>
           </article>`;
     })}${!places.length && html`<p class="none">No boat is offering a place just now.</p>`}
     ${
-      f.sees &&
-      html`<h2>Crew looking for a boat</h2>${crew.map(c => {
-        const a = f.boats.length < 2 ? openAsk(c.ref, true) : null;
+      finder.sees &&
+      html`<h2>Crew looking for a boat</h2>${crew.map(person => {
+        const ask = finder.boats.length < 2 ? openAsk(person.ref, true) : null;
         return html`<article class="entry">
                 <header>
                   <div>
-                    <h3>${c.name}</h3>
-                    <p>${LEVEL[c.level]}${c.where ? `. Can join at ${c.where}` : ''}</p>
+                    <h3>${person.name}</h3>
+                    <p>${LEVEL[person.level]}${person.where ? `. Can join at ${person.where}` : ''}</p>
                   </div>
                 </header>
-                ${races(c)}${c.note && html`<p class="notes">${c.note}</p>`}
+                ${racesText(person)}${person.note && html`<p class="notes">${person.note}</p>`}
                 <footer>
-                  ${a ? asked(a) : f.boats.length > 0 && f.ready && btn('open', 'Ask to get in touch', { d: 'fask', ref: c.ref }, 'primary')}${office(c)}
+                  ${ask ? asked(ask) : finder.boats.length > 0 && finder.ready && btn('open', 'Ask to get in touch', { dialog: 'fask', ref: person.ref }, 'primary')}${office(person)}
                 </footer>
               </article>`;
       })}${!crew.length && html`<p class="none">Nobody is looking just now.</p>`}`
@@ -262,62 +268,68 @@
           .map(raceOf)
           .filter(Boolean)
           .sort(byDate)
-          .map(r => check('races', html`<b>${raceName(r)}</b> ${L.fDay(r.date)}`, on.includes(r.id), r.id))}
+          .map(race =>
+            check('races', html`<b>${raceName(race)}</b> ${Rules.fDay(race.date)}`, on.includes(race.id), race.id),
+          )}
       </fieldset>`;
   // Dialog "seek": returns its title, body and what Save does.
   DLG.seek = () => {
-    const s = f.seek || { races: [] };
+    const seeking = finder.seek || { races: [] };
     return {
       title: 'Looking for a boat',
       cta: 'Show my listing',
       body: html`<p>Owners with an accepted entry, and the race office, see this and your name. They do not see your phone number or email unless you say yes to them.</p>
         <div class="grid">
-          ${field('level', 'Your sailing', s.level, { req: 1, options: [['', 'Choose'], ...Object.entries(LEVEL)] })}${field('where', 'Where you can join a boat', s.where, { hint: 'For example Pwllheli or Dun Laoghaire' })}${field('note', 'About you', s.note, { area: 4, wide: 1, hint: 'What you do on board, courses and longer passages. Leave out phone numbers and emails.' })}
+          ${field('level', 'Your sailing', seeking.level, { req: 1, options: [['', 'Choose'], ...Object.entries(LEVEL)] })}${field('where', 'Where you can join a boat', seeking.where, { hint: 'For example Pwllheli or Dun Laoghaire' })}${field('note', 'About you', seeking.note, { area: 4, wide: 1, hint: 'What you do on board, courses and longer passages. Leave out phone numbers and emails.' })}
         </div>
-        ${f.races.length ? html`${ticks(f.races, s.races, 'Races you can do')}<p class="sub">Tick none if you could do any of them. The listing comes down by itself after your last race, or after 90 days if you tick none.</p>` : html`<p class="sub">No race is open yet, so this says any race. It comes down by itself after 90 days.</p>`}`,
-      save: (v, fd) => sent({ do: 'seek', ...v, races: fd.getAll('races') }, 'Owners can now see your listing'),
+        ${finder.races.length ? html`${ticks(finder.races, seeking.races, 'Races you can do')}<p class="sub">Tick none if you could do any of them. The listing comes down by itself after your last race, or after 90 days if you tick none.</p>` : html`<p class="sub">No race is open yet, so this says any race. It comes down by itself after 90 days.</p>`}`,
+      save: (values, formData) =>
+        sent({ do: 'seek', ...values, races: formData.getAll('races') }, 'Owners can now see your listing'),
     };
   };
   // Dialog "offer": returns its title, body and what Save does.
-  DLG.offer = a => {
-    const b = f.boats.find(x => x.bid === a.bid),
-      p = b.place || { races: [], n: 1 };
+  DLG.offer = args => {
+    const boat = finder.boats.find(x => x.bid === args.bid),
+      place = boat.place || { races: [], n: 1 };
     return {
-      title: `Places on ${b.name}`,
+      title: `Places on ${boat.name}`,
       cta: 'Show this',
       body: html`<p>Everyone with an account sees the boat, your name and what you write here. They do not see your phone number or email unless you say yes to them.</p>
         <div class="grid">
-          ${field('n', 'Places', p.n, { type: 'number', min: 1, max: 20, req: 1 })}${field('note', 'What you are looking for', p.note, { area: 3, wide: 1, hint: 'Experience, positions, where the boat is kept, what crew share in costs' })}
+          ${field('n', 'Places', place.n, { type: 'number', min: 1, max: 20, req: 1 })}${field('note', 'What you are looking for', place.note, { area: 3, wide: 1, hint: 'Experience, positions, where the boat is kept, what crew share in costs' })}
         </div>
-        ${ticks(b.races, p.races, 'Races with a place')}`,
-      save: (v, fd) => sent({ do: 'offer', bid: a.bid, ...v, races: fd.getAll('races') }, 'Crew can now see the place'),
+        ${ticks(boat.races, place.races, 'Races with a place')}`,
+      save: (values, formData) =>
+        sent({ do: 'offer', bid: args.bid, ...values, races: formData.getAll('races') }, 'Crew can now see the place'),
     };
   };
   // Dialog "fask": returns its title, body and what Save does.
-  DLG.fask = a => {
-    const p = f.places.find(x => x.ref === a.ref),
-      c = f.crew.find(x => x.ref === a.ref);
-    if (!p && !c) return null;
+  DLG.fask = args => {
+    const place = finder.places.find(x => x.ref === args.ref),
+      person = finder.crew.find(x => x.ref === args.ref);
+    if (!place && !person) return null;
     return {
-      title: p ? `Ask about ${p.boat}` : `Ask ${c.name}`,
+      title: place ? `Ask about ${place.boat}` : `Ask ${person.name}`,
       cta: 'Send',
-      body: html`<p>${p ? p.skipper : c.name} sees your name and message. If they say yes, you see each other's mobile number and email.</p>${c && (f.boats.length > 1 ? field('bid', 'Boat', f.boats[0].bid, { options: f.boats.map(b => [b.bid, b.name]) }) : html`<input type="hidden" name="bid" value="${f.boats[0].bid}">`)}${field('msg', 'Message', '', { area: 4, hint: p ? 'What you have sailed, and which race you are asking about' : 'About the boat and the races' })}`,
-      save: v => sent({ do: 'ask', ref: a.ref, ...v }, 'Sent'),
+      body: html`<p>${place ? place.skipper : person.name} sees your name and message. If they say yes, you see each other's mobile number and email.</p>${person && (finder.boats.length > 1 ? field('bid', 'Boat', finder.boats[0].bid, { options: finder.boats.map(boat => [boat.bid, boat.name]) }) : html`<input type="hidden" name="bid" value="${finder.boats[0].bid}">`)}${field('msg', 'Message', '', { area: 4, hint: place ? 'What you have sailed, and which race you are asking about' : 'About the boat and the races' })}`,
+      save: values => sent({ do: 'ask', ref: args.ref, ...values }, 'Sent'),
     };
   };
   // Button action "fyes" (data-act="fyes").
-  ACT.fyes = d => told(() => act({ do: 'yes', id: d.id }, 'You can now see how to reach each other'));
+  ACT.fyes = data => told(() => act({ do: 'yes', id: data.id }, 'You can now see how to reach each other'));
   // Button action "fno" (data-act="fno").
-  ACT.fno = d => told(() => act({ do: 'no', id: d.id }));
+  ACT.fno = data => told(() => act({ do: 'no', id: data.id }));
   // Button action "fdrop" (data-act="fdrop").
-  ACT.fdrop = (d, el) => twice(el, 'Press again to confirm') && told(() => act({ do: 'drop', id: d.id }, 'Done'));
+  ACT.fdrop = (data, element) =>
+    twice(element, 'Press again to confirm') && told(() => act({ do: 'drop', id: data.id }, 'Done'));
   // Button action "finvite" (data-act="finvite").
-  ACT.finvite = d => told(() => act({ do: 'invite', id: d.id }, 'Invited. They accept on their My entries page.'));
+  ACT.finvite = data =>
+    told(() => act({ do: 'invite', id: data.id }, 'Invited. They accept on their My entries page.'));
   // Button action "funseek" (data-act="funseek").
   ACT.funseek = () => told(() => act({ do: 'unseek' }, 'Your listing is down'));
   // Button action "funoffer" (data-act="funoffer").
-  ACT.funoffer = d => told(() => act({ do: 'unoffer', bid: d.bid }, 'The listing is down'));
+  ACT.funoffer = data => told(() => act({ do: 'unoffer', bid: data.bid }, 'The listing is down'));
   // Button action "fremove" (data-act="fremove").
-  ACT.fremove = (d, el) =>
-    twice(el, 'Press again to remove') && told(() => act({ do: 'remove', ref: d.ref }, 'Listing removed'));
+  ACT.fremove = (data, element) =>
+    twice(element, 'Press again to remove') && told(() => act({ do: 'remove', ref: data.ref }, 'Listing removed'));
 }
