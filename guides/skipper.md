@@ -6,6 +6,18 @@ On the ISORA website you enter and pay for races, choose your rating certificate
 
 You sign in with your ISORA website account. If you do not have one, you can create it yourself from the Register page. One account covers all your boats, and you can crew on another boat with it too. Each of your crew needs their own account. Anyone can see the schedule, entry lists and results without one.
 
+## Use it on your phone
+
+On a phone the race desk fills the whole screen. Press **ISORA website** at the top to go to the main website.
+
+To open it quickly, put it on your home screen:
+
+1. Open the race desk in your phone’s browser.
+2. Open the browser’s menu. On an iPhone, press the Share button.
+3. Choose **Add to Home Screen**.
+
+The icon is a gold compass called ISORA races.
+
 ## Dates to remember
 
 - **Entry:** Normally 7 days before the start.
