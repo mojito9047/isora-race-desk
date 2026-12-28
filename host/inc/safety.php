@@ -61,7 +61,7 @@ trait Safety
             }
             $rows[] = ['boat' => self::word($b->name ?? null), 'sail' => self::word($b->sail ?? null), 'design' => self::word($b->design ?? null), 'colour' => self::word($b->colour ?? null),
                 'callsign' => self::word($b->callsign ?? null), 'mmsi' => self::word($b->mmsi ?? null), 'epirb' => self::hexId($b->epirb ?? null),
-                'skipper' => self::word($skippers[$e->skipperId ?? '']->name ?? null), 'list' => $list ? (($list->confirmed ?? false) ? 'confirmed' : 'draft') : 'none', 'people' => $people,
+                'skipper' => self::word($skippers[$e->skipperId ?? '']->name ?? null), 'list' => $list ? (($list->confirmed ?? false) ? 'confirmed' : 'draft') : 'none', 'people' => $people, 'two' => (bool) ($list->two ?? false),
                 'starting' => (($days[$uid !== '' ? "$uid~$eid" : "office~$key"]->start->v ?? '') === 'no') ? 'no' : ''];
         }
         usort($rows, fn ($x, $y) => strcasecmp($x['boat'], $y['boat']) ?: strcasecmp($x['sail'], $y['sail']));

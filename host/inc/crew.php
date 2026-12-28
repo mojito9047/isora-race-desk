@@ -143,7 +143,7 @@ trait Crew
                 : ['id' => $c['id'], 'name' => $c['name'], 'email' => $c['email'], 'joined' => false, 'expired' => $c['expires'] < $this->now()];
         }
         foreach ($this->lists($me) as $l) {
-            $out['lists']->{$l->eid} = ['at' => $l->at, 'confirmed' => $l->confirmed, 'pic' => !isset($l->pic) ? '' : ($l->pic === $me ? 'me' : ($row[$l->bid][$l->pic] ?? '')), 'people' => array_map(fn ($p) => ['id' => $p->uid === $me ? 'me' : ($row[$l->bid][$p->uid] ?? ''), 'name' => $p->name, 'ready' => self::ready($this->profile($p->uid))], $l->people)];
+            $out['lists']->{$l->eid} = ['at' => $l->at, 'confirmed' => $l->confirmed, 'two' => (bool) ($l->two ?? false), 'pic' => !isset($l->pic) ? '' : ($l->pic === $me ? 'me' : ($row[$l->bid][$l->pic] ?? '')), 'people' => array_map(fn ($p) => ['id' => $p->uid === $me ? 'me' : ($row[$l->bid][$p->uid] ?? ''), 'name' => $p->name, 'ready' => self::ready($this->profile($p->uid))], $l->people)];
         }
         foreach ($this->q('SELECT * FROM {crew} WHERE user_id = ?', [$me]) as $c) {
             $boat = $this->doc('portal', $c['owner'])->boats->{$c['bid']} ?? null;
@@ -151,7 +151,7 @@ trait Crew
             foreach ($this->lists($c['owner']) as $l) {
                 $entry = $this->doc('portal', $c['owner'])->entries->{$l->eid} ?? null;
                 if ($l->bid === $c['bid'] && !($entry->withdrawn ?? true) && in_array($me, array_column($l->people, 'uid'), true)) {
-                    $races[] = ['eid' => $l->eid, 'raceId' => $l->raceId, 'confirmed' => $l->confirmed, 'pic' => ($l->pic ?? '') === $me];
+                    $races[] = ['eid' => $l->eid, 'raceId' => $l->raceId, 'confirmed' => $l->confirmed, 'two' => (bool) ($l->two ?? false), 'pic' => ($l->pic ?? '') === $me];
                 }
             }
             $out['aboard'][] = ['id' => $c['id'], 'boat' => $boat->name ?? '', 'sail' => $boat->sail ?? '', 'skipper' => $this->personName($c['owner']), 'races' => $races];
@@ -265,7 +265,7 @@ trait Crew
                     return [];
                 });
             case 'list':
-                return $this->change(fn (int $rev) => $this->putList($rev, $user, $s('owner'), $s('eid'), $in->people ?? null, $s('pic')));
+                return $this->change(fn (int $rev) => $this->putList($rev, $user, $s('owner'), $s('eid'), $in->people ?? null, $s('pic'), isset($in->two) ? (bool) $in->two : null));
         }
         throw new Refused('invalid_argument');
     }
@@ -290,6 +290,12 @@ trait Crew
         return ['link' => $url, 'mailed' => (bool) $can];
     }
 
+    /** Whether a boat's crew list for one race says it sails double-handed. */
+    protected function twoUp(?stdClass $entry): bool
+    {
+        return isset($entry->portal->uid) && ($this->doc('crewlists', "{$entry->portal->uid}~" . ($entry->portal->eid ?? ''))->two ?? false) === true;
+    }
+
     /** Who is in charge of a boat for one race: the person named on its crew list, otherwise the owner. */
     protected function picOf(string $owner, string $eid): string
     {
@@ -297,7 +303,7 @@ trait Crew
         return is_string($pic) && $pic !== '' ? $pic : $owner;
     }
 
-    private function putList(int $rev, array $user, string $owner, string $eid, mixed $ids, string $pic = ''): array
+    private function putList(int $rev, array $user, string $owner, string $eid, mixed $ids, string $pic = '', ?bool $two = null): array
     {
         $office = $user['role'] === 'admin' && $owner !== '';
         $owner = $office ? $owner : $user['id'];
@@ -326,6 +332,15 @@ trait Crew
         $l = $was ?? (object) ['owner' => $owner, 'eid' => $eid, 'raceId' => $entry->raceId, 'bid' => $entry->bid];
         $l->people = array_values($people);
         $l->confirmed = true;
+        // Sailing double-handed is said for each race, and then two people is the most the list can hold. Nobody is dropped for the owner.
+        $two = $two ?? (bool) ($l->two ?? false);
+        if ($two && count($people) > 2) {
+            throw new Refused('two', 400, 'A boat sailing double-handed has two people aboard. Untick it, or choose the two who are sailing.');
+        }
+        if ($two !== (bool) ($l->two ?? false)) {
+            $diff[] = $two ? 'Sailing double-handed' : 'No longer double-handed';
+        }
+        $l->two = $two;
         // One person aboard is in charge for the race: the owner unless someone else is named.
         $picUid = $pic !== '' ? ($known[$pic]['uid'] ?? '') : (isset($people[$l->pic ?? '']) ? $l->pic : (isset($people[$owner]) ? $owner : (count($people) === 1 ? array_key_first($people) : '')));
         if ($picUid === '' || !isset($people[$picUid])) {

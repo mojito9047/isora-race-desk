@@ -45,6 +45,7 @@ Only accepted entries are sent. Withdrawn and declined boats drop out, so replac
 | `certificate_issued` | Issue date of that certificate on the published list. Null if the rating was set by the race office |
 | `certificate_number` | Its number on the published list. Null if the rating was set by the race office |
 | `secondary_available` | Whether the boat has a secondary certificate on the list |
+| `double_handed` | true when the owner's crew list for this race says the boat sails double-handed |
 | `starting` | `yes`, `no`, or null if the skipper has not said |
 | `retired_at`, `finished_at` | As the skipper declared them. Null if they have not |
 

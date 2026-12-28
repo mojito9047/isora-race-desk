@@ -74,7 +74,7 @@ trait Fleet
                         break;
                     }
                 }
-                if (preg_match('/2[\s-]*hand|two[\s-]*hand|double[\s-]*hand/i', (string) $e->cls)) {
+                if (preg_match('/2[\s-]*hand|two[\s-]*hand|double[\s-]*hand/i', (string) $e->cls) || $this->twoUp($e)) {
                     $groups[] = 'IRC 2-Handed';
                 }
             }

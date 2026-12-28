@@ -237,7 +237,7 @@ trait Accept
                 $rate = $this->raceRating($e, $b, $r, $p, $now);
                 $items[] = ['id' => (string) $id, 'boat' => $b->name ?? '', 'sail' => $b->sail ?? '', 'design' => $b->design ?? '', 'club' => $b->club ?? '', 'cls' => $e->cls, 'skipper' => $people[$e->skipperId ?? '']->name ?? '',
                     'rating' => $rate->tcc, 'cert' => $rate->cert, 'decl' => isset($e->decl) || isset($p->decl),
-                    'status' => ($p->withdrawn ?? false) ? 'withdrawn' : $e->status, 'ref' => isset($e->portal->uid) ? "{$e->portal->uid}/{$e->portal->eid}" : ''];
+                    'status' => ($p->withdrawn ?? false) ? 'withdrawn' : $e->status, 'ref' => isset($e->portal->uid) ? "{$e->portal->uid}/{$e->portal->eid}" : ''] + ($this->twoUp($e) ? ['two' => true] : []);
             }
             usort($items, fn ($a, $b) => strcasecmp($a['boat'], $b['boat']));
             $doc = ['raceId' => $rid, 'items' => $items];

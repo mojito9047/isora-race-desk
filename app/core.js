@@ -134,6 +134,9 @@ const field = (name, label, value = '', o = {}) => html`<label class="field ${o.
   ? html`<select id="d-${name}" name="${name}" ${o.req && raw('required')}>${opts(o.options, value)}</select>`
   : o.area ? html`<textarea id="d-${name}" name="${name}" rows="${o.area}" ${o.req && raw('required')}>${value}</textarea>`
   : html`<input id="d-${name}" name="${name}" type="${o.type || 'text'}" value="${value}" ${o.req && raw('required')} ${o.step && raw(`step="${o.step}"`)} ${o.min != null && raw(`min="${o.min}"`)} ${o.max != null && raw(`max="${o.max}"`)} ${o.list && raw(`list="${o.list}"`)} autocomplete="${o.ac || 'off'}">`}${o.hint && html`<small>${o.hint}</small>`}</label>`;
+// A club is chosen from the race office's list. A club that is not on it is typed after choosing "Not listed", and a club already on file stays as it is.
+const clubField = (value, clubs) => { const names = [...new Set(clubs.filter(Boolean))].sort((x, y) => x.localeCompare(y)), kept = value && !names.includes(value);
+  return html`<label class="field club"><span>Club</span><select id="d-club" name="club">${opts([['', 'Choose a club'], ...names, ...(kept ? [value] : []), ['__other', 'Not listed']], value || '')}</select><input id="d-clubOther" name="clubOther" type="text" placeholder="Club name" aria-label="Club name, if not listed" autocomplete="off"></label>`; };
 const check = (name, label, on, val = 'on') => html`<label class="check"><input type="checkbox" id="d-${name}-${L.slug(val)}" name="${name}" value="${val}" ${on && raw('checked')}><span>${label}</span></label>`;
 let dlg = null;
 function openDlg(name, args = {}, values) {
@@ -204,6 +207,7 @@ addEventListener('DOMContentLoaded', () => {
   $('#dlg-form').addEventListener('submit', async ev => {
     ev.preventDefault(); if (!dlg?.save) return;
     const b = $('#dlg-save'), fd = new FormData(ev.target), v = Object.fromEntries([...fd.keys()].map(k => [k, typeof fd.get(k) === 'string' ? fd.get(k).trim() : fd.get(k)]));
+    if ('clubOther' in v) { if (v.club === '__other') v.club = v.clubOther; delete v.clubOther; }
     b.disabled = true; $('#dlg-err').textContent = '';
     try { const err = await dlg.save(v, fd); if (err) $('#dlg-err').textContent = err; else $('#dlg').close(); }
     catch (e) { console.error(e); $('#dlg-err').textContent = why(e); }

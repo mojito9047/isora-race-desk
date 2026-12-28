@@ -287,6 +287,7 @@ trait RaceDay
                 'certificate_issued' => $rate->issued,
                 'certificate_number' => $rate->no,
                 'secondary_available' => ($b->list->st ?? '') === 'ok' ? $b->list->s !== null : (self::latest($b->ratings ?? [], $now)->s ?? null) !== null,
+                'double_handed' => $this->twoUp($e),
                 'starting' => $d->start->v ?? null,
                 'retired_at' => isset($d->retired) ? self::utc($this->irish($d->retired->time)) : null,
                 'finished_at' => isset($d->finish) ? self::utc($this->irish($d->finish->time)) : null,
