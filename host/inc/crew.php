@@ -333,6 +333,9 @@ trait Crew
             foreach (array_keys($this->lists($uid)) as $id) {
                 $this->store($rev, 'crewlists', $id, null);
             }
+            foreach ($this->q("SELECT id FROM {docs} WHERE col = 'raceday' AND gone = 0 AND id LIKE ?", [$uid . '~%'])->fetchAll(App::COLUMN) as $id) {
+                $this->store($rev, 'raceday', (string) $id, null); // what they said about starting and finishing
+            }
             $this->q('DELETE FROM {crew} WHERE owner = ? OR user_id = ?', [$uid, $uid]);
             $this->finderForget($rev, $uid);
             $this->photoForget($rev, $uid);

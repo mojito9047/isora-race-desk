@@ -44,7 +44,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAHgAAABQCAIAAABd+SbeAAAAzElEQVR
   const a = await open(desk, P.races); await signIn(a, acc.office); await a.goto(B + P.office, { waitUntil: 'domcontentloaded' }); await wait(a, 4000);
   assert.equal((await api(a, 'me')).j?.role, 'admin', `${acc.office.u} has no race office access yet.`);
   const docs = async () => (await api(a, 'sync&since=0')).j.docs, mineOf = d => d[0] === 'races' && d[1] === RID || d[0] === 'entries' && d[2]?.raceId === RID || d[0] === 'boats' && d[2]?.name === BOAT || d[0] === 'skippers' && d[2]?.name === acc.skipper.name || d[0] === 'public' && [`e_${RID}`, `r_${RID}`].includes(d[1]);
-  const clean = async () => { let n = 0; const all = await docs(), race = all.find(d => d[0] === 'races' && d[1] === RID)?.[2];
+  const clean = async () => { let n = 0; const all = await docs(), race = all.find(d => d[0] === 'races' && d[1] === RID)?.[2]; const boatIds = all.filter(d => d[0] === 'boats' && d[2]?.name === BOAT).map(d => d[1]); for (const d of all.filter(d => d[0] === 'accounts' && d[2] && boatIds.some(b => d[1].endsWith('__' + b)) && !(d[2].payments || []).length)) { await api(a, 'write', { path: 'accounts/' + d[1], delete: true }); n++; }
     for (const k of ['siFile', 'raFile']) if (race?.[k]) await api(a, 'paperdrop', { id: race[k] });
     for (const col of ['entries', 'public', 'races', 'boats', 'skippers']) for (const d of all.filter(d => d[0] === col && d[2] && mineOf(d))) { assert.equal((await api(a, 'write', { path: `${d[0]}/${d[1]}`, delete: true })).s, 200); n++; await wait(a, 600); }
     await a.goto(B + P.office, { waitUntil: 'domcontentloaded' }); await wait(a, 5000); await poke(a); // the open race office page publishes the schedule again
