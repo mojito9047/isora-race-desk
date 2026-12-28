@@ -36,6 +36,7 @@ You need Node.js with Playwright, PHP 8.1 or newer with pdo_mysql, zip and dom, 
 | `t9.js` | Entries accepted automatically with no race office page open, and paying without PayPal |
 | `t10.js` | Rating look-up, with `lists.js` standing in for the published lists |
 | `t11.js` | Register, crew finder, guides, fleet sheet, photos |
+| `site.js` | Signed-in checks on an installed test website: race office, skipper and crew on an invented race, then clean-up. Never for a live site |
 | `phone.js`, `width.js` | Every screen at phone and tablet widths |
 
 `t3.js`, `t5.js` and `t11.js` share a database and a port, so run them one at a time. Do not point the tests at the real rating lists more than about once a day.

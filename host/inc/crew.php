@@ -35,7 +35,7 @@ trait Crew
         }
     }
 
-    private function doc(string $col, string $id): ?stdClass
+    protected function doc(string $col, string $id): ?stdClass
     {
         $b = $this->q('SELECT body FROM {docs} WHERE col = ? AND id = ? AND gone = 0', [$col, $id])->fetchColumn();
         return is_string($b) ? json_decode($b) : null;
