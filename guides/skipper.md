@@ -87,7 +87,7 @@ You only need this if your boat has a secondary certificate.
 2. Choose primary or secondary and press **Save**.
 3. Do the same for each race.
 
-You can change your choice until the rating deadline. If you say nothing, the primary certificate is used.
+You can also press **Choose certificate** in the gold panel for your next race. You can change your choice until the rating deadline. If you say nothing, the primary certificate is used.
 
 ### 7. Sign the skipper declaration
 
@@ -130,7 +130,7 @@ If your plans change, press **Change start**. You can do this until the start.
 
 ## Check you are ready to race
 
-The quickest way is the gold panel at the top of **Schedule** and **My entries** when you are signed in. It shows your next race, how many things are outstanding, and buttons for the declaration, whether you will start, and the crew list. On **Schedule**, press **Everything for this race** for the rest. If you have more than one boat in the race, each has its own panel.
+The quickest way is the gold panel at the top of **Schedule** and **My entries** when you are signed in. It shows your next race, how many things are outstanding, the certificate and rating for the race, and buttons for the declaration, whether you will start, and the crew list. On **Schedule**, press **Everything for this race** for the rest. If you have more than one boat in the race, each has its own panel.
 
 Each race on **My entries** says **Ready to race** when nothing is outstanding and the race office has accepted your entry. Until they accept it, it says Awaiting acceptance. Otherwise, look for these:
 
