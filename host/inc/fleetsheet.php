@@ -45,6 +45,7 @@ trait Fleet
         } catch (\Throwable $e) {
             error_log('ISORA Race Desk: ratings could not be looked up: ' . $e->getMessage());
         }
+        $season = $this->doc('seasons', (string) ($r->seasonId ?? ''));
         $boats = $this->all('boats');
         $people = $this->all('skippers');
         $portals = $this->all('portal');
@@ -68,11 +69,9 @@ trait Fleet
             $groups = ['Line Honours'];
             if ($irc) {
                 $groups[] = 'IRC Overall';
-                foreach ($tcc === null ? [] : self::FLEET_BANDS as [$label, $from]) {
-                    if ($tcc >= $from) {
-                        $groups[] = $label;
-                        break;
-                    }
+                $band = $this->ircClass($season, (string) $e->cls, $tcc === null ? null : (float) $tcc);
+                if ($band) {
+                    $groups[] = $band;
                 }
                 if (preg_match('/2[\s-]*hand|two[\s-]*hand|double[\s-]*hand/i', (string) $e->cls) || $this->twoUp($e)) {
                     $groups[] = 'IRC 2-Handed';

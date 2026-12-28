@@ -40,6 +40,10 @@ const L = {};
   L.slug = s => String(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'x';
   L.uid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => (b % 36).toString(36)).join('');
   L.normSail = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  // IRC classes by rating: Class 0 from the first number, Class 1 from the second, Class 2 below. Set for each season.
+  L.BANDS = [1.07, 1.01];
+  L.bands = s => { const b = (s?.bands || []).map(Number); return b.length === 2 && b[0] > b[1] && b[1] > 0 ? b : L.BANDS; };
+  L.ircClass = (s, cls, tcc) => /^YTC/i.test(cls || '') ? '' : tcc == null ? null : 'IRC Class ' + (tcc >= L.bands(s)[0] ? 0 : tcc >= L.bands(s)[1] ? 1 : 2);
   L.num = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : null; };
   L.tcc = n => n == null ? '' : Number(n).toFixed(3);
   L.sameName = (a, b) => L.slug(a) === L.slug(b);

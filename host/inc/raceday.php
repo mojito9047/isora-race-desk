@@ -287,7 +287,9 @@ trait RaceDay
                 'certificate_issued' => $rate->issued,
                 'certificate_number' => $rate->no,
                 'secondary_available' => ($b->list->st ?? '') === 'ok' ? $b->list->s !== null : (self::latest($b->ratings ?? [], $now)->s ?? null) !== null,
-                'double_handed' => $this->twoUp($e),
+                // "IRC Class 0", 1 or 2 from the season's rating bands; null while the boat has no rating or is not rated under IRC
+                'irc_class' => $this->ircClass($this->doc('seasons', (string) ($r->seasonId ?? '')), (string) $e->cls, $rate->tcc === null ? null : (float) $rate->tcc) ?: null,
+                'double_handed' => $this->twoUp($e) || (bool) preg_match('/2[\s-]*hand/i', (string) $e->cls),
                 'starting' => $d->start->v ?? null,
                 'retired_at' => isset($d->retired) ? self::utc($this->irish($d->retired->time)) : null,
                 'finished_at' => isset($d->finish) ? self::utc($this->irish($d->finish->time)) : null,

@@ -13,7 +13,7 @@
   /* ---------- the menu: what a visitor needs, or what someone signed in needs ---------- */
   PLUG.tabs = all => me() ? [...all, ['finder', html`Crew finder${waiting().length > 0 && html` <span class="n">${waiting().length}</span>`}`]] : [...all.filter(t => t[0] !== 'enter'), ['register', 'Register']];
   PLUG.pages = [['Register', 'register'], ['Crew finder', 'finder']];
-  PLUG.hero = () => !me() && html`<p>${link('register', 'Register to race or crew', 'cta')}</p>`;
+  PLUG.hero = () => !me() && html`<p>${link('register', 'Register to race', 'cta')}</p>`;
 
   /* ---------- registering ---------- */
   const closed = () => globalThis.RACEDESK && !RACEDESK.register;

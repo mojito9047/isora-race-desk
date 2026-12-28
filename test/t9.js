@@ -27,7 +27,7 @@ Lists.start({ irc: Lists.SEABHAC });
 
   await send('sk', { name: 'Séabhac', sail: 'IRL 9999' }, ['r1']); assert.equal(await mineOf('sk'), ''); ok('off by default: waits');
   await season({ auto: 'now' }); assert.equal(await mineOf('sk'), 'r1 accepted'); await send('sk', { name: 'Séabhac', sail: 'IRL 9999' }, ['r1', 'r2', 'late']); assert.equal(await mineOf('sk'), 'r1 accepted,r2 accepted');
-  await eve('ratings', {}); assert.deepEqual((({ id, ref, ...x }) => x)((await anonList('r1'))[0]), { boat: 'Séabhac', sail: 'IRL 9999', design: 'J/109', club: '', cls: 'IRC', skipper: 'Alex Test', rating: 1.012, cert: 'primary', decl: false, status: 'accepted' });
+  await eve('ratings', {}); assert.deepEqual((({ id, ref, ...x }) => x)((await anonList('r1'))[0]), { boat: 'Séabhac', sail: 'IRL 9999', design: 'J/109', club: '', cls: 'IRC', skipper: 'Alex Test', rating: 1.012, cert: 'primary', band: 'IRC Class 1', decl: false, status: 'accepted' });
   assert.equal((await sk('sync&since=0')).j.docs.find(d => d[0] === 'feedback')[2].entries.r1__b1.status, 'accepted'); assert.equal(Object.keys(await docs(adm, 'skippers')).length > 0, true); ok('straight away: accepted, public and told to the skipper, late entry waits, no office page open');
   await send('sk', { name: 'Séabhac', sail: 'IRL 9999' }, ['r1'], { e: { withdrawn: true } }); assert.equal((await anonList('r1'))[0].status, 'accepted'); assert.equal((await anonList('r2')).length, 1); await send('sk', { name: 'Séabhac', sail: 'IRL 9999' }, ['r1']); assert.equal((await anonList('r1'))[0].status, 'accepted'); ok('a withdrawal sent by a skipper is ignored: the entry stands');
 

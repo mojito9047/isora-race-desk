@@ -487,6 +487,23 @@ trait Ratings
         return (object) ['k' => $list->k, 'st' => $list->st, 'p' => $list->p, 's' => $list->s];
     }
 
+    /**
+     * A boat's IRC class for a race, from the season's rating bands. The same rule as L.ircClass in lib.js:
+     * '' for a boat that is not rated under IRC, null while it has no rating.
+     */
+    protected function ircClass(?stdClass $season, string $cls, ?float $tcc): ?string
+    {
+        if (preg_match('/^YTC/i', $cls)) {
+            return '';
+        }
+        if ($tcc === null) {
+            return null;
+        }
+        $b = array_map('floatval', (array) ($season->bands ?? []));
+        $b = count($b) === 2 && $b[0] > $b[1] && $b[1] > 0 ? array_values($b) : [1.07, 1.01];
+        return 'IRC Class ' . ($tcc >= $b[0] ? 0 : ($tcc >= $b[1] ? 1 : 2));
+    }
+
     /** The rating a race uses for a boat now. The same rule as L.ratingState in lib.js. */
     private function raceRating(stdClass $e, stdClass $b, stdClass $r, ?stdClass $p, int $now): stdClass
     {

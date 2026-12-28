@@ -61,7 +61,7 @@ VIEW.schedule = () => {
 };
 
 const pubCols = [
-  ['boat', 'Boat', e => html`<b>${e.boat}</b> <span class="sub">${e.sail}</span>`], ['design', 'Design', e => e.design, , 1], ['cls', 'Class', e => html`${e.cls}${e.two && html` <span class="sub">double-handed</span>`}`], ['club', 'Club', e => e.club], ['skipper', 'Owner', e => e.skipper],
+  ['boat', 'Boat', e => html`<b>${e.boat}</b> <span class="sub">${e.sail}</span>`], ['design', 'Design', e => e.design, , 1], ['cls', 'Class', e => html`${e.band || e.cls}${e.band && e.cls !== 'IRC' && html` <span class="sub">${e.cls.replace(/^IRC /, '')}</span>`}${e.band === null && html` <span class="sub">class not known yet</span>`}${e.two && html` <span class="sub">double-handed</span>`}`], ['club', 'Club', e => e.club], ['skipper', 'Owner', e => e.skipper],
   ['rating', 'Rating', e => e.rating != null ? html`<span class="num">${L.tcc(e.rating)}</span>${e.cert === 'secondary' ? ' secondary' : ''}` : L.byList ? 'To be confirmed' : 'Not on file', e => e.rating ?? 0],
   ['decl', 'Declaration', e => e.decl ? chip('ok', 'Signed') : e.old ? '' : chip('', 'Due')], ['st', 'Entry', e => chip(e.status === 'accepted' ? 'ok' : e.status === 'pending' ? 'warn' : '', L.entryStatus[e.status])]];
 
