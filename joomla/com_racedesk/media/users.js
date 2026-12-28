@@ -1,0 +1,18 @@
+/* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
+/* On a phone, Joomla's sign-in and registration pages reached from the race desk fill the screen as the race desk does. */
+(() => {
+  const o = Joomla.getOptions('com_racedesk.users') || {}, html = document.documentElement, mq = matchMedia('(max-width:760px)');
+  const box = document.querySelector('.com-users-login,.com-users-registration,.com-users-reset,.com-users-remind,.com-users-reset-confirm,.com-users-reset-complete,.com-users-profile');
+  if (!box) return html.classList.remove('rd-full');
+  const frame = document.createElement('div'), bar = document.createElement('div'), body = document.createElement('div'), marks = new Map();
+  const a = (text, href) => { const x = document.createElement('a'); x.textContent = text; x.href = href; return x; };
+  frame.id = 'racedesk-users'; bar.className = 'rd-bar'; body.className = 'rd-body';
+  bar.append(a('ISORA race desk', o.desk || '/'), a('ISORA website', o.site || '/')); frame.append(bar, body);
+  const parts = [document.getElementById('system-message-container'), box].filter(Boolean);
+  const fit = () => {
+    const full = mq.matches; html.classList.toggle('rd-full', full);
+    if (full && !frame.isConnected) { for (const p of parts) { const m = document.createComment('racedesk'); p.before(m); marks.set(p, m); body.append(p); } document.body.append(frame); }
+    if (!full && frame.isConnected) { for (const [p, m] of marks) m.replaceWith(p); marks.clear(); frame.remove(); }
+  };
+  mq.addEventListener('change', fit); fit();
+})();

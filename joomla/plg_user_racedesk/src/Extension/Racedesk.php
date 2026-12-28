@@ -9,7 +9,11 @@ namespace Isora\Plugin\User\Racedesk\Extension;
 \defined('_JEXEC') or die;
 
 use Isora\Component\Racedesk\Administrator\Desk\JoomlaApp;
+use Isora\Component\Racedesk\Site\View\Desk\HtmlView;
+use Joomla\CMS\Document\HtmlDocument;
+use Joomla\CMS\Factory;
 use Joomla\CMS\Plugin\CMSPlugin;
+use Joomla\CMS\Uri\Uri;
 use Joomla\Event\Event;
 use Joomla\Event\SubscriberInterface;
 
@@ -17,7 +21,41 @@ final class Racedesk extends CMSPlugin implements SubscriberInterface
 {
     public static function getSubscribedEvents(): array
     {
-        return ['onUserAfterDelete' => 'forget'];
+        return ['onUserAfterDelete' => 'forget', 'onContentPrepareForm' => 'frame'];
+    }
+
+    /** Joomla's own sign-in, registration and password pages, when reached from the race desk, fill a phone's screen as the race desk does. */
+    public function frame(Event $event): void
+    {
+        try {
+            $app  = Factory::getApplication();
+            $form = method_exists($event, 'getForm') ? $event->getForm() : ($event->getArguments()[0] ?? null);
+            $name = \is_object($form) && method_exists($form, 'getName') ? (string) $form->getName() : '';
+
+            if (!$app->isClient('site') || !str_starts_with($name, 'com_users.') || !class_exists(HtmlView::class)) {
+                return;
+            }
+
+            $active = $app->getMenu()->getActive();
+            $doc    = $app->getDocument();
+
+            // after a wrong password or a form with a mistake, Joomla shows its page again away from the race desk's menu item
+            $back = (string) (((array) $app->getUserState('users.login.form.data', []))['return'] ?? '');
+            $desk = JoomlaApp::address('enter');
+            $ours = ($active && $active->component === 'com_racedesk') || ($back !== '' && (str_starts_with($back, $desk) || str_starts_with((string) base64_decode($back, true), $desk)));
+
+            if (!$ours || !$doc instanceof HtmlDocument) {
+                return;
+            }
+
+            $doc->addScriptOptions('com_racedesk.users', ['desk' => $desk, 'site' => Uri::root()]);
+            HtmlView::phone($doc);
+            $doc->getWebAssetManager()
+                ->registerAndUseStyle('com_racedesk.page', 'media/com_racedesk/page.css', ['version' => 'auto'])
+                ->registerAndUseScript('com_racedesk.users', 'media/com_racedesk/users.js', ['version' => 'auto'], ['defer' => true], ['core']);
+        } catch (\Throwable $e) { // never stop Joomla showing its form
+            error_log('ISORA race desk: ' . $e->getMessage());
+        }
     }
 
     public function forget(Event $event): void

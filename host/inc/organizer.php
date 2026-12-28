@@ -221,7 +221,7 @@ Skippers say beforehand whether they will start. After the start, they declare a
 3. After the start, watch **not accounted for**. It counts boats that have not declared a finish or retirement. Each skipper’s mobile is in the table.
 4. If a skipper tells you directly, open the boat and press **Going to start**, **Finish** or **Retirement** to record it. **Clear finish** removes a finish or retirement recorded by mistake.
 5. Look for boats marked “penalty taken” or “authority instructions”. Open the boat to read its finish declaration, with the penalties, the instructions and any engine use, before you score the race.
-6. Press **Export finish times** for a CSV file with each boat’s sail number, finish time and any RET or DNC code. It does not include penalties or instructions.
+6. Press **Export finish times** for a CSV file with each boat’s sail number, finish time and any RET or DNC code. It also gives any penalties taken and any authority instructions.
 
 These are the skippers’ own reports. They do not replace the radio or phone calls your sailing instructions ask for. A missing report is only marked, so you decide what it means for the result.
 

@@ -5,7 +5,7 @@
 	<creationDate>2026-12</creationDate>
 	<copyright>(C) 2026 ISORA (Irish Sea Offshore Racing Association)</copyright>
 	<license>GPL-2.0-or-later</license>
-	<version>0.8.0</version>
+	<version>0.9.0</version>
 	<description>COM_RACEDESK_XML_DESCRIPTION</description>
 	<namespace path="src">Isora\Component\Racedesk</namespace>
 
@@ -27,9 +27,12 @@
 
 	<media destination="com_racedesk" folder="media">
 		<folder>fonts</folder>
+		<folder>icons</folder>
 		<filename>app.css</filename>
 		<filename>app.js</filename>
+		<filename>manifest.webmanifest</filename>
 		<filename>page.css</filename>
+		<filename>users.js</filename>
 	</media>
 
 	<administration>
