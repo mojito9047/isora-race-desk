@@ -1,0 +1,2 @@
+-- Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE.
+-- No change to the tables.

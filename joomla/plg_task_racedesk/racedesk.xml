@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension type="plugin" group="task" method="upgrade">
+	<name>plg_task_racedesk</name>
+	<author>ISORA</author>
+	<creationDate>2026-12</creationDate>
+	<copyright>(C) 2026 ISORA (Irish Sea Offshore Racing Association)</copyright>
+	<license>GPL-2.0-or-later</license>
+	<version>0.5.2</version>
+	<description>PLG_TASK_RACEDESK_XML_DESCRIPTION</description>
+	<namespace path="src">Isora\Plugin\Task\Racedesk</namespace>
+	<files>
+		<folder plugin="racedesk">services</folder>
+		<folder>src</folder>
+		<folder>language</folder>
+	</files>
+</extension>

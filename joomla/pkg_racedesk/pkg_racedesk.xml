@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension type="package" method="upgrade">
+	<name>ISORA Race Desk</name>
+	<packagename>racedesk</packagename>
+	<author>ISORA</author>
+	<creationDate>2026-12</creationDate>
+	<copyright>(C) 2026 ISORA (Irish Sea Offshore Racing Association)</copyright>
+	<license>GPL-2.0-or-later</license>
+	<version>0.5.2</version>
+	<description>ISORA Race Desk: race entries, crew lists, ratings, declarations, fees and results. After installing, open Components, ISORA Race Desk, to finish setting up.</description>
+	<scriptfile>script.php</scriptfile>
+	<files folder="packages">
+		<file type="component" id="com_racedesk">com_racedesk.zip</file>
+		<file type="plugin" id="racedesk" group="user">plg_user_racedesk.zip</file>
+		<file type="plugin" id="racedesk" group="task">plg_task_racedesk.zip</file>
+	</files>
+</extension>

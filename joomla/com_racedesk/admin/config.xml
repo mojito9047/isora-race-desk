@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. -->
+<config>
+	<fieldset name="paypal" label="COM_RACEDESK_CONFIG_PAYPAL" description="COM_RACEDESK_CONFIG_PAYPAL_DESC">
+		<field name="paypal_mode" type="list" default="sandbox" label="COM_RACEDESK_CONFIG_MODE" validate="options">
+			<option value="sandbox">COM_RACEDESK_CONFIG_MODE_SANDBOX</option>
+			<option value="live">COM_RACEDESK_CONFIG_MODE_LIVE</option>
+		</field>
+		<field name="paypal_client_id" type="text" label="COM_RACEDESK_CONFIG_CLIENT" filter="raw" />
+		<field name="paypal_secret" type="password" label="COM_RACEDESK_CONFIG_SECRET" filter="raw" autocomplete="off" />
+	</fieldset>
+	<fieldset name="ratings" label="COM_RACEDESK_CONFIG_RATINGS" description="COM_RACEDESK_CONFIG_RATINGS_DESC">
+		<field name="ratings_irc" type="url" label="COM_RACEDESK_CONFIG_RATINGS_IRC" filter="url" default="https://www.topyacht.com.au/rorc/data/ClubListing.csv" />
+		<field name="ratings_ytc" type="url" label="COM_RACEDESK_CONFIG_RATINGS_YTC" filter="url" default="https://docs.google.com/spreadsheets/d/1Se2j64wyx_61Ux8GB08i4gK1M2TezDe8uhZQtZhhtkQ/edit" />
+	</fieldset>
+	<fieldset name="permissions" label="JCONFIG_PERMISSIONS_LABEL" description="JCONFIG_PERMISSIONS_DESC">
+		<field name="rules" type="rules" label="JCONFIG_PERMISSIONS_LABEL" validate="rules" filter="rules" component="com_racedesk" section="component" />
+	</fieldset>
+</config>

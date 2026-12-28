@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. -->
+<metadata>
+	<layout title="COM_RACEDESK_DESK_VIEW_DEFAULT_TITLE">
+		<message><![CDATA[COM_RACEDESK_DESK_VIEW_DEFAULT_DESC]]></message>
+	</layout>
+	<fields name="params">
+		<fieldset name="basic">
+			<field name="page" type="list" default="schedule" label="COM_RACEDESK_PAGE" validate="options">
+				<option value="schedule">COM_RACEDESK_PAGE_SCHEDULE</option>
+				<option value="entries">COM_RACEDESK_PAGE_ENTRIES</option>
+				<option value="results">COM_RACEDESK_PAGE_RESULTS</option>
+				<option value="enter">COM_RACEDESK_PAGE_ENTER</option>
+				<option value="register">COM_RACEDESK_PAGE_REGISTER</option>
+				<option value="finder">COM_RACEDESK_PAGE_FINDER</option>
+				<option value="admin">COM_RACEDESK_PAGE_ADMIN</option>
+			</field>
+		</fieldset>
+	</fields>
+</metadata>

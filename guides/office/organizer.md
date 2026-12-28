@@ -1,0 +1,270 @@
+# ISORA race desk: guide for race organizers
+
+The race desk runs an ISORA season in one place: the schedule, entries, ratings, crew lists, declarations, fees, race day and published results. It is part of the ISORA website, and people sign in with their website account.
+
+## Who can do what
+
+- **Anyone** (no sign-in needed): See the published schedule, entry lists and results.
+- **Skipper** (website account): Add boats, enter and pay for races, choose a certificate, confirm crew lists, sign declarations, declare a finish or retirement.
+- **Crew member** (website account): Find a boat, join its crew, keep their own contact details, say they are not sailing.
+- **Race office** (website account with permission): Everything in this guide, from the **Race office** tab.
+
+The app does not score races, which you still do in Sailwave. The only emails it sends are crew invitations and crew finder messages, so you need to tell competitors about deadlines and decisions yourself.
+
+On a phone, press **Race office menu** to move between the pages. Lists show as blocks, with a **Sort by** box above them.
+
+## The season in order
+
+1. Set up the season, its fees, default deadlines and declaration.
+2. Add the races, check them, publish them and open the season for entry.
+3. Accept boats and entries as they arrive, and follow up unpaid fees.
+4. Chase what is outstanding before the rating deadline.
+5. Before the start, check who is starting and the crew lists. Print the emergency sheets if you need them.
+6. Export the entry list to Sailwave.
+7. On race day, follow finishes and retirements, then score the race in Sailwave.
+8. Chase missing declarations, then close them.
+9. Import the results from Sailwave, check them and publish them.
+
+## Set up a season
+
+1. Open **Race office**, then **Season and races**.
+2. Press **New season**, or **Edit season** for one that exists. The 2027 season is already there as a draft.
+3. Fill in the four entry fees and the Notice of Race link.
+4. Set the default deadlines. Entries and ratings start at 7 days before the start. Declarations stay open until you close them, unless you set a time. Crew lists are due at 12:00 on the Thursday before each race. Skippers say whether they will start by the same time. Pick another day and time, or Not collected here to stop collecting crew lists.
+5. Check the wording of the skipper declaration. Changing it later marks a new version, and signed declarations keep the version they were signed against.
+6. Under Accept entries automatically, choose whether you accept each entry yourself, or the app accepts them once the fees are paid or as soon as they are sent. It starts as No.
+7. Choose the status and press **Save**.
+
+The season status decides what competitors see:
+
+- **Draft:** Nothing.
+- **Published:** The schedule, but they cannot enter.
+- **Open for entry:** The schedule, and they can enter.
+- **Closed:** The schedule, entry lists and results.
+
+Keep one season open for entry at a time.
+
+## Add and publish races
+
+1. On **Season and races**, press **Copy races from another season** to start from last year. Races keep their weekday and arrive hidden. For a single race, press **Add race**.
+2. Open each race and check the date, first warning time, course, distance and points weighting. Use the same race code as in Sailwave, such as 06O1.
+3. Leave the deadlines empty to use the season defaults, or type your own. All times are Irish and UK time.
+4. Add the Sailing Instructions link and any notes for competitors.
+5. Tick **Show this race to competitors**, or press **Publish all races** once they are all checked.
+
+Always give a first warning time. Without one, the app treats the race as started at midnight and works out deadlines from 09:00.
+
+**To change a race:** open it and edit the date. If you leave the deadlines alone, they move with it. Set the status to Postponed or Cancelled where that applies. A cancelled race is not charged for.
+
+**To change a default deadline:** edit the season. Upcoming races still on the old default move with it. Races with their own deadline, or with ratings already set, stay as they are.
+
+## Deal with submissions
+
+New boats, changed boat details, new entries and changes of entry type wait for you under **Submissions**. The number beside it shows how many. Each entry also shows whether its fees are paid, and you can accept one that is not.
+
+1. Read each one. For a boat already on file, the app lists what changed.
+2. Press **Accept** or **Decline**, or **Accept all** when everything looks right. Boat details can only be accepted.
+3. To tell a competitor why, open the entry under **Entries** and fill in **Note to the competitor**. They see it on My entries.
+
+**Accept all** saves everything together. If it fails, nothing has been accepted, so press it again.
+
+**If the season accepts entries automatically,** these still wait for you:
+
+- Entries sent or paid after entries close
+- Entries you have declined or deleted
+- The first entry of a boat or skipper you already have on file, because anyone can type a sail number
+- Changed boat details
+- Unpaid entries, if you chose to accept them once the fees are paid
+
+Without PayPal, choosing “once the fees are paid” means you accept a boat’s first entry yourself, then record its payment under **Fees**.
+
+Certificate choices, declarations and withdrawals on accepted entries need no approval.
+
+“After entries closed” beside an entry means it came in late.
+
+## Add an entry yourself
+
+1. Under **Entries**, press **Add entries**.
+2. Choose the race, tick the boats and press **Add entries**. The boat must already be under **Boats**.
+3. Open the new entry to record the certificate in use, or a declaration signed on paper, by email or on an entry form.
+
+**To take an entry out,** set its status to Withdrawn or Declined. Delete is only for entries you added yourself. A competitor’s deleted entry comes back under **Submissions**.
+
+## Check ratings and certificates
+
+The app looks up each boat’s rating on the published IRC or YTC list, just after the race’s rating deadline. It uses the certificate the skipper chose by then, or the primary if they chose none. A certificate issued after the day of the deadline does not count. The rating a skipper types in is only for information.
+
+1. Before the deadline, open **Entries** and choose the race.
+2. Set **Outstanding** to Rating. Use the list below to put each boat right.
+3. Set **Outstanding** to Certificate, and ask those skippers which certificate they are using.
+4. After the deadline, open the race’s entries again. Each rating should say “final”, or “set by office” if you set it.
+
+What a missing rating says, and what to do:
+
+- **Not on the list:** Neither the boat name nor the sail number is there. Check the class, name and sail number under **Boats**, or ask the skipper about the certificate.
+- **No exact match:** Only the name or only the sail number matches. Open the entry to see the near matches. If one is the boat, correct the name or sail number under **Boats**.
+- **Listed more than once:** The boat has certificates with different ratings. Find out which applies and set the rating yourself.
+- **Certificate not listed:** The boat is there, but not the certificate chosen, or it has no rating for its class. Check the certificate choice and class with the skipper.
+- **Certificate too late:** It was issued after the rating deadline. Decide whether to set a rating yourself.
+
+After you correct a boat, the app looks it up again by itself, even after the deadline. If the skipper sends the correction, accept it under Submissions first.
+
+**To set a rating yourself,** open the entry and then **Set the rating yourself**. Type the rating, choose the certificate, give a reason and press **Save**. Later look-ups do not change it. To go back, open the entry, press **Use the list instead**, then press it again.
+
+**The lists** are read once a day and just after each rating deadline. **Boats** shows when each was last read. Press **Read the lists now** to read them straight away. If a list cannot be read, the app tries again by itself.
+
+**For the administrator:** installing the app adds a task in Joomla called “ISORA Race Desk: look up ratings”, under System, Scheduled Tasks. It runs every 15 minutes. The website’s server must be able to reach www.topyacht.com.au and docs.google.com.
+
+**The 2026 entries** were worked out from the race results. Their ratings say “from results”, and their certificates and declarations say “Not recorded”. There is nothing to chase for them.
+
+## Keep a race office page open
+
+Your changes to seasons and races reach the public pages only while someone has a race office page open, so leave it open for a moment after a change. Ratings, and the entries and withdrawals that competitors send, reach the public entry lists without it.
+
+**If you see “The website is busy”,** wait. The server has briefly refused a request, and the page tries again after about ten seconds. Everyone on one club Wi-Fi counts together, so if it happens often, ask the hosting company to raise the limit.
+
+## Check crew lists
+
+Skippers invite their crew, then confirm who is sailing in each race. Each person looks after their own contact details.
+
+1. Open **Crew lists** and choose the race. You see who is aboard each boat and when the list last changed.
+2. Contact skippers whose list is not Confirmed. You can also find them under **Entries** by setting **Outstanding** to Crew list.
+3. For the contact details, press **Emergency sheets**, then **Print**. Each boat’s sheet gives everyone’s mobile, shore contact and, if under 25, date of birth.
+4. Destroy printed copies after the race.
+
+What each crew list status means:
+
+- **Not confirmed:** The skipper has not confirmed a list.
+- **Overdue:** Still not confirmed, and the due time has passed.
+- **Some details missing:** The list is confirmed, but someone has not completed their details.
+- **Changed, confirm again:** Someone on the list has dropped out, so the skipper needs to confirm it again.
+- **Confirmed:** The list is confirmed and everyone’s details are complete.
+- **Not collected here:** The race office entered this boat, so collect its crew details from the skipper.
+
+Skippers can change a list until the start. Changes after the due time are marked “After the deadline”.
+
+**To correct a list,** including after the start, open the boat on **Crew lists**, tick who is sailing and press **Save crew list**. You can choose only people who have joined that boat’s crew. **History** shows who changed what.
+
+**To give one race its own due time,** open the race and fill in **Crew lists due**.
+
+## Look after the crew finder
+
+**Crew finder** puts crew who want a boat in touch with skippers who have a place. People arrange it between themselves, so you only need to watch the listings.
+
+- **Who sees what:** everyone signed in sees the boats with a place. Only the race office and skippers with an accepted entry see the crew who are looking.
+- **Phone numbers and emails:** two people see each other’s only after one asks and the other says yes. Listings do not show them, but people can type anything in their own description, so look out for that.
+- **Races to choose from:** these appear only when a season is open for entry and its races are published.
+- **Age:** it is for people of 18 and over.
+- **Remove a listing:** on **Crew finder**, press **Remove listing**, then press it again. The person is not told, and can list again.
+
+Listings come down by themselves after the last race chosen. A crew listing with no race chosen comes down after 90 days.
+
+## Follow fees and payments
+
+Payment is due when a skipper enters. Once PayPal is switched on, they get a **Pay** button and can use a card or a PayPal account. Those payments record themselves.
+
+1. Open **Fees** to see what each boat owes, what it has paid and the list of PayPal payments.
+2. For a payment made any other way, open the boat and enter the amount, date, method and reference.
+3. Press **Save**. The skipper sees the new balance on My entries.
+
+**To tell skippers how else to pay,** press **Say how to pay** on the Fees page and write a note, such as the bank details and the reference to use. Skippers see it with the amount due when they send an entry, and on My entries. Only people signed in to the website see it. If you leave it empty and PayPal is off, they are told to contact the race office.
+
+**To refund a PayPal payment,** make the refund in PayPal, then press **Check with PayPal** beside the payment. If you decline an entry that was paid for, Fees shows “refund due”. Nothing is refunded automatically.
+
+**To switch PayPal on,** an administrator opens Components, ISORA Race Desk, Options, PayPal in Joomla. The Fees page links there while PayPal is not set up. They add ISORA’s PayPal keys. Leave it in test mode until you have tried it. In test mode no real money is taken.
+
+To refund or correct a payment you recorded yourself, record a minus figure. A block or sponsor entry is one fixed fee, whatever the number of races.
+
+Accepting an entry also applies the entry type sent with it. If a competitor only changes the type, or you decline the entry, the type waits under Submissions as its own item. The fee changes when you accept it. If you decline it, the fee stays as it was and the competitor is not told, so let them know.
+
+## Follow race day
+
+Skippers say beforehand whether they will start. After the start, they declare a finish or a retirement.
+
+1. Open **Race day** and choose the race. The totals show who is starting, not starting, finished and retired.
+2. After the due time, contact skippers who have not said whether they will start.
+3. After the start, watch **not accounted for**. It counts boats that have not declared a finish or retirement. Each skipper’s mobile is in the table.
+4. If a skipper tells you directly, open the boat and press **Going to start**, **Finish** or **Retirement** to record it. **Clear finish** removes a finish or retirement recorded by mistake.
+5. Press **Export finish times** for a CSV file with each boat’s sail number, finish time and any RET or DNC code.
+
+These are the skippers’ own reports. They do not replace the radio or phone calls your sailing instructions ask for. A missing report is only marked, so you decide what it means for the result.
+
+## Collect skipper declarations
+
+This is the declaration covering insurance, rules and risk. It is separate from the finish declaration on **Race day**.
+
+1. After the start, open **Entries** and set **Outstanding** to Declaration.
+2. Contact those skippers. They can still sign on My entries.
+3. To stop further signing, open the race and tick **Declarations closed**.
+
+**Overview** counts the declarations still missing for races that have started.
+
+## Send entries to Sailwave
+
+1. Under **Entries**, choose the race.
+2. Press **Export for Sailwave**. The CSV file has fleet, boat, sail number, design, club, skipper and rating.
+3. Import that file into Sailwave as competitors.
+
+If you leave the race on **All races**, you get each boat once with its primary rating on the list today.
+
+## Make the YB Tracking fleet sheet
+
+1. Open **Race day** and choose the race. You can also choose one race under **Entries**.
+2. Press **YB fleet sheet**. An Excel file downloads in YB Tracking’s own layout.
+3. Check it and fill in the gaps before you send it to YB Tracking.
+
+The sheet lists every entry that is accepted or still waiting, by boat name. So check for boats you have not accepted yet.
+
+- **Tracker ID:** filled in only for boats set to Own YB tracker.
+- **Country/Flag:** filled in only for Ireland, the UK and Wales, from the skipper’s country.
+- **Image:** the web address of the boat’s photo, or empty if there is none. It uses the photo under **Boats**. A skipper’s new photo gets there once the change is accepted under **Submissions**.
+
+## Publish results
+
+1. In Sailwave, publish the results as a web page (.htm), or export a CSV. The .blw working file cannot be read.
+2. Open **Sailwave results** and press **Choose a file**.
+3. Read the list of things to check. It covers boats with a result but no entry, entries with no result, ratings that differ from the race’s own, and dates that do not match.
+4. Check which race each result goes to. Match any unknown boat to one on file, add it or skip it.
+5. Press **Save as draft**. Competitors see nothing yet.
+6. Press **Publish**.
+
+Results count as provisional unless the Sailwave file says they are final. To switch, press **Provisional** or **Final** beside the result set, then **Publish** again. **Take down** removes results from the public pages.
+
+You can also import a competitor list. That adds new boats. The ratings in it are kept for information only.
+
+## Look after boats, skippers and clubs
+
+Each has its own page with search and an **Add** button. A boat’s page shows its rating on the published list today and any the skipper gave. You can add, change or remove the boat’s photo there too. You can delete a boat or skipper only when nothing uses them. A boat’s class and skipper are copied when it enters, so change an existing entry under **Entries**.
+
+## Manage accounts
+
+Skippers and crew create their own website accounts from the **Register** page, which visitors see until they sign in. New accounts have no race office access. An administrator looks after accounts in Joomla.
+
+- **Allow sign-up:** open Users, Manage, Options, User Options, and set Allow User Registration to Yes. Set New User Registration Group to Registered. While sign-up is off, an administrator has to add each person.
+- **Confirm email addresses:** in the same place, set New User Account Activation to Self. People then confirm their address from an email before they can sign in, so the website must be able to send email. Add a captcha too, or expect spam accounts.
+- **Give someone race office access:** open Components, ISORA Race Desk, Options, Permissions, and allow “Work in the race office” for their user group. They can then see every competitor’s contact details and fees. Super Users always have access.
+- **Delete a person:** deleting them in Joomla also removes their contact details, crew places, crew lists and crew finder listings. Accepted entries and payments stay.
+
+Competitors should use one account per boat. If a second account adds the same boat, you get a duplicate.
+
+## Link from the ISORA website
+
+**For the website menu,** add a menu item in Joomla of type ISORA Race Desk, Race desk, and choose the page it opens. Register and Crew finder can each have their own menu item.
+
+**For articles and emails,** open **Website links** to copy the address of any page or single race. The same page gives tables to paste into an article, which you need to paste again after a change.
+
+## Send entries to another race office
+
+Another race office, such as Pwllheli, can read each race’s accepted entries into its own software. It gets the boats, skippers, certificates and ratings, whether each rating was looked up or set by you, whether each boat is starting, and any finish or retirement. It gets no contact or crew details.
+
+1. Open **Website links** and press **Make a key**.
+2. Copy the key straight away, because it is shown only once.
+3. Give the key and the address shown there to the other race office privately.
+
+Making a new key stops the old one. **Switch off** ends access.
+
+## What the public can see
+
+Entry lists show boat, sail number, design, class, club, skipper, rating, certificate in use, entry status and whether the declaration is signed. Crew names, phone numbers, emails, addresses, dates of birth and shore contacts are never public. Skippers see their crew’s names and whether each person’s details are complete, nothing more.
+
+© 2026 ISORA

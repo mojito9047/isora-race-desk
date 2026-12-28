@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension type="component" method="upgrade">
+	<name>com_racedesk</name>
+	<author>ISORA</author>
+	<creationDate>2026-12</creationDate>
+	<copyright>(C) 2026 ISORA (Irish Sea Offshore Racing Association)</copyright>
+	<license>GPL-2.0-or-later</license>
+	<version>0.5.2</version>
+	<description>COM_RACEDESK_XML_DESCRIPTION</description>
+	<namespace path="src">Isora\Component\Racedesk</namespace>
+
+	<install>
+		<sql>
+			<file driver="mysql" charset="utf8">sql/install.mysql.utf8.sql</file>
+		</sql>
+	</install>
+	<update>
+		<schemas>
+			<schemapath type="mysql">sql/updates/mysql</schemapath>
+		</schemas>
+	</update>
+
+	<files folder="site">
+		<folder>src</folder>
+		<folder>tmpl</folder>
+	</files>
+
+	<media destination="com_racedesk" folder="media">
+		<folder>fonts</folder>
+		<filename>app.css</filename>
+		<filename>app.js</filename>
+		<filename>page.css</filename>
+	</media>
+
+	<administration>
+		<menu>COM_RACEDESK</menu>
+		<files folder="admin">
+			<filename>access.xml</filename>
+			<filename>config.xml</filename>
+			<folder>language</folder>
+			<folder>lib</folder>
+			<folder>services</folder>
+			<folder>sql</folder>
+			<folder>src</folder>
+			<folder>tmpl</folder>
+		</files>
+	</administration>
+</extension>

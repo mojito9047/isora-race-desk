@@ -1,0 +1,236 @@
+<?php
+/**
+ * @copyright  Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association).
+ * @license    GPL-2.0-or-later, see LICENSE.
+ */
+declare(strict_types=1);
+
+namespace Isora\RaceDesk;
+
+use DOMDocument;
+use DOMElement;
+use DOMXPath;
+use RuntimeException;
+use stdClass;
+use ZipArchive;
+
+/**
+ * The YB Tracking fleet information sheet for one race, laid out as the ISORA Race Office extension made it.
+ *
+ * The workbook is YB's own sheet with the boat rows emptied (yb-fleetsheet-template.xlsx). Only the boat rows and
+ * the leaderboard group headings are written. Tracker ID is filled in for boats that use their own tracker;
+ * otherwise Serial and Tracker ID stay empty for whoever hands out the trackers.
+ */
+trait Fleet
+{
+    private const FLEET_TYPE = 'MEDIUM MONOHULL';
+    /** IRC class bands: heading and lowest TCC, highest band first. */
+    private const FLEET_BANDS = [['IRC Class 0', 1.070], ['IRC Class 1', 1.010], ['IRC Class 2', 0.0]];
+    /** Country as people type it, in lower case, and the flag code YB uses. Any other country is left empty. */
+    private const FLEET_FLAGS = ['ireland' => 'IE', 'republic of ireland' => 'IE', 'eire' => 'IE', 'irl' => 'IE', 'ie' => 'IE',
+        'northern ireland' => 'GB', 'england' => 'GB', 'uk' => 'GB', 'united kingdom' => 'GB', 'great britain' => 'GB', 'gb' => 'GB', 'gbr' => 'GB',
+        'wales' => 'XW', 'cymru' => 'XW'];
+    private const FLEET_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+    private const FLEET_SHEET = 'xl/worksheets/sheet1.xml';
+    private const FLEET_HEADER = 5; // the row of column headings
+    private const FLEET_FIRST = 7;  // the first boat's row
+    private const FLEET_GROUP = 18; // the first leaderboard group column, R
+
+    /** The file's name and its bytes. Every boat entered and not declined or withdrawn, by boat name, then sail number. */
+    public function fleetSheet(string $raceId): array
+    {
+        $r = $this->doc('races', $raceId) ?? throw new Refused('race', 404, 'That race is not on file.');
+        try {
+            $this->ratingsDue() && $this->ratingsRun();
+        } catch (\Throwable $e) {
+            error_log('ISORA race desk: ratings could not be looked up: ' . $e->getMessage());
+        }
+        $boats = $this->all('boats');
+        $people = $this->all('skippers');
+        $portals = $this->all('portal');
+        $now = $this->now();
+        $rows = [];
+        foreach ($this->all('entries') as $e) {
+            $b = $boats[$e->boatId] ?? null;
+            $portal = isset($e->portal->uid) ? ($portals[$e->portal->uid] ?? null) : null;
+            $p = $portal->entries->{$e->portal->eid ?? ''} ?? null;
+            if ($e->raceId !== $raceId || !$b || !in_array($e->status, ['accepted', 'pending'], true) || ($p->withdrawn ?? false)) {
+                continue;
+            }
+            $sk = $people[$e->skipperId ?? ''] ?? null;
+            $irc = ($e->cls ?? '') !== 'YTC';
+            $tcc = $irc ? $this->raceRating($e, $b, $r, $p, $now)->tcc : null;
+            $groups = ['Line Honours'];
+            if ($irc) {
+                $groups[] = 'IRC Overall';
+                foreach ($tcc === null ? [] : self::FLEET_BANDS as [$label, $from]) {
+                    if ($tcc >= $from) {
+                        $groups[] = $label;
+                        break;
+                    }
+                }
+                if (preg_match('/2[\s-]*hand|two[\s-]*hand|double[\s-]*hand/i', (string) $e->cls)) {
+                    $groups[] = 'IRC 2-Handed';
+                }
+            }
+            $name = self::word($sk->name ?? null);
+            $country = self::word($sk->country ?? null) ?: self::word($portal->profile->country ?? null);
+            $rows[] = [
+                'tracker' => ($b->tracker ?? '') === 'Own YB tracker' ? self::word($b->trackerNo ?? null) : '',
+                'name' => self::word($b->name ?? null), 'handicap' => $tcc === null ? null : (float) $tcc, 'owner' => $name, 'skipper' => $name, 'type' => self::FLEET_TYPE,
+                'model' => self::word($b->design ?? null), 'flag' => self::FLEET_FLAGS[mb_strtolower($country)] ?? '', 'sail' => self::word($b->sail ?? null), 'groups' => $groups,
+                'image' => $this->photoUrl(self::word($b->photo ?? null)),
+            ];
+        }
+        usort($rows, fn ($a, $b) => [mb_strtolower($a['name']), mb_strtolower($a['sail'])] <=> [mb_strtolower($b['name']), mb_strtolower($b['sail'])]);
+        $name = trim((string) preg_replace('/[^A-Za-z0-9]+/', '_', trim(($r->code ?? '') . ' ' . ($r->name ?? ''))), '_') ?: 'race';
+        return [substr((string) ($r->date ?? ''), 0, 4) . "_ISORA_{$name}_Fleetsheet.xlsx", $this->fleetBuild($rows)];
+    }
+
+    private function fleetBuild(array $rows): string
+    {
+        if (!class_exists(ZipArchive::class) || !class_exists(DOMDocument::class)) {
+            throw new Refused('zip', 500, 'The web server needs the PHP zip and xml extensions to make the fleet sheet.');
+        }
+        if (!is_file(__DIR__ . '/yb-fleetsheet-template.xlsx')) {
+            throw new Refused('template', 500, 'YB Tracking\'s fleet sheet workbook is not installed. See THIRD-PARTY.md.');
+        }
+        $file = tempnam(sys_get_temp_dir(), 'ybfleet');
+        if (!$file || !copy(__DIR__ . '/yb-fleetsheet-template.xlsx', $file)) {
+            throw new RuntimeException('Could not prepare the fleet sheet template.');
+        }
+        try {
+            $zip = new ZipArchive();
+            if ($zip->open($file) !== true) {
+                throw new RuntimeException('Could not open the fleet sheet template.');
+            }
+            $zip->addFromString(self::FLEET_SHEET, $this->fleetFill((string) $zip->getFromName(self::FLEET_SHEET), $rows));
+            $zip->close();
+            return (string) file_get_contents($file);
+        } finally {
+            @unlink($file);
+        }
+    }
+
+    private function fleetFill(string $xml, array $rows): string
+    {
+        $dom = new DOMDocument();
+        $dom->preserveWhiteSpace = true;
+        if ($xml === '' || !$dom->loadXML($xml)) {
+            throw new RuntimeException('The fleet sheet template is damaged.');
+        }
+        $xpath = new DOMXPath($dom);
+        $xpath->registerNamespace('m', self::FLEET_NS);
+        $sheet = $xpath->query('//m:sheetData')->item(0);
+        $header = $sheet ? $xpath->query('m:row[@r="' . self::FLEET_HEADER . '"]', $sheet)->item(0) : null;
+        $proto = $sheet ? $xpath->query('m:row[@r="' . self::FLEET_FIRST . '"]', $sheet)->item(0) : null;
+        if (!$header || !$proto) {
+            throw new RuntimeException('The fleet sheet template does not have the expected rows.');
+        }
+        $groups = ['Line Honours', 'IRC Overall', ...array_column(self::FLEET_BANDS, 0), 'IRC 2-Handed'];
+        $last = self::FLEET_GROUP + count($groups) - 1;
+        $styles = function (DOMElement $row) use ($xpath): array {
+            $out = [];
+            foreach ($xpath->query('m:c', $row) as $c) {
+                if ($c->hasAttribute('s')) {
+                    $out[self::fleetColumn($c->getAttribute('r'))] = $c->getAttribute('s');
+                }
+            }
+            return $out;
+        };
+        $head = $styles($header);
+        $body = $styles($proto);
+        $templateLast = max(array_keys($body));
+        foreach (iterator_to_array($xpath->query('m:c', $header)) as $c) {
+            if (self::fleetColumn($c->getAttribute('r')) > self::FLEET_GROUP) {
+                $header->removeChild($c);
+            }
+        }
+        foreach ($groups as $i => $label) {
+            if ($i > 0) { // the template's own "Line Honours" heading stays
+                $col = self::FLEET_GROUP + $i;
+                $header->appendChild($this->fleetCell($dom, $col, self::FLEET_HEADER, $label, $col === $last ? ($head[$templateLast] ?? $head[self::FLEET_GROUP + 1] ?? null) : ($head[self::FLEET_GROUP + 1] ?? null)));
+            }
+        }
+        // boat rows replace the template's single blank row
+        $after = $proto->nextSibling;
+        $sheet->removeChild($proto);
+        $count = max(1, count($rows));
+        for ($i = 0; $i < $count; $i++) {
+            $n = self::FLEET_FIRST + $i;
+            $d = $rows[$i] ?? null;
+            $row = $dom->createElementNS(self::FLEET_NS, 'row');
+            $row->setAttribute('r', (string) $n);
+            foreach (['spans', 'ht', 'customHeight'] as $k) {
+                if ($proto->hasAttribute($k)) {
+                    $row->setAttribute($k, $proto->getAttribute($k));
+                }
+            }
+            if ($i === 0 && $proto->hasAttribute('thickTop')) {
+                $row->setAttribute('thickTop', $proto->getAttribute('thickTop'));
+            }
+            $v = $d ? [2 => $d['tracker'], 3 => $d['name'], 4 => $d['handicap'], 7 => $d['owner'], 8 => $d['skipper'], 9 => $d['type'], 10 => $d['model'], 11 => $d['flag'], 12 => $d['sail'], 13 => $d['image']] : [];
+            foreach ($groups as $g => $label) {
+                $v[self::FLEET_GROUP + $g] = $d && in_array($label, $d['groups'], true) ? 'X' : null;
+            }
+            for ($col = 1; $col <= $last; $col++) {
+                $style = $col >= self::FLEET_GROUP ? ($col === $last ? ($body[$templateLast] ?? null) : ($body[self::FLEET_GROUP] ?? null)) : ($body[$col] ?? null);
+                $row->appendChild($this->fleetCell($dom, $col, $n, $v[$col] ?? null, $style));
+            }
+            $sheet->insertBefore($row, $after);
+        }
+        $dimension = $xpath->query('//m:dimension')->item(0);
+        if ($dimension instanceof DOMElement) {
+            $dimension->setAttribute('ref', 'A1:' . self::fleetLetters(max($last, 25)) . (self::FLEET_FIRST + $count - 1));
+        }
+        return (string) $dom->saveXML();
+    }
+
+    private function fleetCell(DOMDocument $dom, int $col, int $row, mixed $value, ?string $style): DOMElement
+    {
+        $cell = $dom->createElementNS(self::FLEET_NS, 'c');
+        $cell->setAttribute('r', self::fleetLetters($col) . $row);
+        if ($style !== null && $style !== '') {
+            $cell->setAttribute('s', $style);
+        }
+        if ($value === null || $value === '') {
+            return $cell;
+        }
+        if (is_float($value) || is_int($value)) {
+            $cell->appendChild($dom->createElementNS(self::FLEET_NS, 'v', (string) $value));
+            return $cell;
+        }
+        // characters that XML does not allow are left out
+        $text = (string) preg_replace('/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', '', (string) $value);
+        $cell->setAttribute('t', 'inlineStr');
+        $is = $dom->createElementNS(self::FLEET_NS, 'is');
+        $t = $dom->createElementNS(self::FLEET_NS, 't');
+        $t->appendChild($dom->createTextNode($text));
+        $t->setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+        $is->appendChild($t);
+        $cell->appendChild($is);
+        return $cell;
+    }
+
+    /** The column number of a cell such as "R5". */
+    private static function fleetColumn(string $ref): int
+    {
+        $n = 0;
+        foreach (str_split((string) preg_replace('/[^A-Z]/', '', strtoupper($ref))) as $l) {
+            $n = $n * 26 + ord($l) - 64;
+        }
+        return $n;
+    }
+
+    /** Column letters for a column number, 1 being A. */
+    private static function fleetLetters(int $n): string
+    {
+        $out = '';
+        while ($n > 0) {
+            $n--;
+            $out = chr(65 + $n % 26) . $out;
+            $n = intdiv($n, 26);
+        }
+        return $out;
+    }
+}

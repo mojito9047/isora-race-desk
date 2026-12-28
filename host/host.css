@@ -1,0 +1,12 @@
+/* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
+@font-face{font-family:Barlow;font-weight:400;src:url(fonts/barlow-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Barlow;font-weight:600;src:url(fonts/barlow-600.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Barlow;font-weight:700;src:url(fonts/barlow-700.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Barlow Condensed";font-weight:500;src:url(fonts/barlow-condensed-500.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Barlow Condensed";font-weight:600;src:url(fonts/barlow-condensed-600.woff2) format("woff2");font-display:swap}
+#acct a,#acct button{color:var(--on);border:0;font-weight:400;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:11px 0;display:inline-flex;align-items:center}#acct button:hover{background:none}
+.sign{max-width:440px;display:grid;gap:14px;justify-items:start}.sign .field{width:100%}.sign p{margin:0}
+@media(max-width:640px){#acct{order:1;margin-left:auto}#nav{order:2}}
+.crew{list-style:none;padding:0;margin:10px 0}.crew li{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.sheet{border-top:2px solid var(--ink);padding-block:14px}.sheet h2{margin:0}.sheet h2 span{font-weight:500}.sheet p{margin:4px 0;max-width:none}
+@media print{body>header,.noprint,#toast{display:none!important}:root{color-scheme:light}.wrap{padding:0;max-width:none}.sheet{break-after:page;border:0}.sheet:last-of-type{break-after:auto}}

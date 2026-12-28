@@ -1,0 +1,198 @@
+# ISORA race desk: guide for skippers
+
+On the ISORA website you enter and pay for races, choose your rating certificate, sign the skipper declaration, confirm your crew and declare your finish. This guide is for the skipper, or whoever manages the boat’s entry. Crew have their own guide.
+
+## Your account
+
+You sign in with your ISORA website account. If you do not have one, you can create it yourself from the Register page. One account covers all your boats, and you can crew on another boat with it too. Each of your crew needs their own account. Anyone can see the schedule, entry lists and results without one.
+
+## Dates to remember
+
+- **Entry:** Normally 7 days before the start.
+- **Entry fee:** When you enter.
+- **Rating certificate issued, and choice of certificate:** Normally 7 days before the start.
+- **Crew list, and whether you will start:** Normally 12:00 on the Thursday before the race. You can still change both until the start.
+- **Skipper declaration:** Normally stays open after the start, until the race office closes it.
+- **Finish or retirement:** After the start, as soon as you can.
+
+A race can have its own deadlines, so check its page under **Schedule**. Times are Irish and UK time. The site does not send reminders.
+
+## Enter a race
+
+Have your rating certificates to hand, and the name and phone number of a shore contact who will not be sailing.
+
+### 1. Create your account and sign in
+
+1. Open **Register**. If you already have an ISORA website account, press **Sign in** and go to step 4.
+2. If not, press **Register as a skipper**. Give your name, a username, a password and your email address, then send the form.
+3. If you are emailed a link to confirm your address, open it. Look in your junk folder if it does not arrive.
+4. Sign in with your username and password. **My entries** is in the menu once you are signed in.
+
+### 2. Add your details
+
+1. On **My entries**, press **Add your details**.
+2. Fill in your name, email, mobile, age group and shore contact. If you are under 25, add your date of birth. Then press **Save**.
+
+The shore contact must be someone who is not sailing and can be reached during the race. Contact details go to the race office and are never on the public pages. Nobody else sees them, unless you agree to share your mobile and email with someone in the crew finder.
+
+### 3. Add your boat
+
+1. Press **Add your boat**.
+2. Give the boat name and sail number exactly as on the rating certificate, then the model and class.
+3. Enter your primary certificate rating, and the secondary one if you have it. These are for information only.
+4. Add your SSS base number, call sign, MMSI and tracker. If you have your own YB tracker, choose Own YB tracker and give its serial number.
+5. If you like, press **Choose a photo** to add a picture of the boat for the race tracker. Anyone following the race can see it. Then press **Save**.
+
+Your boat is kept for later races. Each race uses your rating on the published IRC or YTC list, looked up just after the race’s rating deadline. The name and sail number both have to match the list. Once the race office has accepted your boat, My entries shows what the list says.
+
+### 4. Choose your races
+
+1. Press **Choose races**.
+2. Check the boat and the skipper’s name.
+3. Choose the entry type: pay per race, block entry or sponsor entry.
+4. Tick every race you want to enter. A block or sponsor entry does not tick them for you.
+5. Check the total and press **Send entry**.
+
+The race office then accepts or declines your entry. For some seasons entries are accepted automatically, either straight away or once the fees are paid. Late entries always wait for the race office. You will not get an email, so look at **My entries** for the answer.
+
+### 5. Pay your entry fees
+
+1. After you send your entry, you see the amount due. Press **Pay**. You go to PayPal’s own page, where you can use a card or a PayPal account.
+2. When you come back, the site tells you whether PayPal has confirmed the payment.
+
+To pay later, press **Pay** under **Entry fees** on My entries. Until then the race office sees your entry as unpaid. The amount covers everything your boat owes for the season.
+
+If there is no Pay button, or you want to pay another way, follow the race office’s note under How to pay or Other ways to pay. It is shown with the amount due. If there is no note, contact the race office. They record the payment and it then shows as paid.
+
+If you see “Do not pay again”, PayPal has not answered yet. Look again in a few minutes.
+
+### 6. Say which certificate you are using
+
+You only need this if your boat has a secondary certificate.
+
+1. On **My entries**, find the race and press **Certificate in use**.
+2. Choose primary or secondary and press **Save**.
+3. Do the same for each race.
+
+You can change your choice until the rating deadline. If you say nothing, the primary certificate is used.
+
+### 7. Sign the skipper declaration
+
+1. On **My entries**, find the race and press **Sign declaration**.
+2. Read it in full. It covers insurance, safety rules, risk and what you must tell your crew.
+3. Tick both statements. You can also tick the box to sign for all your other unsigned races this season.
+4. Type your full name and press **Sign**.
+
+The skipper should sign it personally. It cannot be undone on the site.
+
+### 8. Invite your crew
+
+You do this once for each person, not for every race.
+
+1. On **My entries**, press **Crew** beside your boat.
+2. Type the person’s name. Add their email to have the invitation sent to them, or leave it empty to get a link you can send yourself.
+3. Press **Invite**. The link works once, for 60 days. Press **New link** if they need another.
+
+You see each person’s name and whether their details are complete. You do not see the details themselves.
+
+If you are short of crew, offer a place in the crew finder. See “Find crew” below.
+
+### 9. Confirm your crew list
+
+Do this for each race, once your crew have joined.
+
+1. On **My entries**, find the race and press **Crew list**.
+2. Tick everyone who is sailing, including yourself. People who have not accepted their invitation cannot be chosen yet.
+3. Tick **These are all the people who will be aboard**.
+4. Press **Confirm crew list**.
+
+If your crew changes, open the list, correct it and confirm it again. After the start, only the race office can change it, so contact them straight away if it is wrong.
+
+### 10. Say whether you will start
+
+1. On **My entries**, find the race and press **Going to start?**
+2. Choose yes or no and press **Save**.
+
+If your plans change, press **Change start**. You can do this until the start.
+
+## Check you are ready to race
+
+Each race on **My entries** says **Ready to race** when nothing is outstanding and the race office has accepted your entry. Until they accept it, it says Awaiting acceptance. Otherwise, look for these:
+
+- **Entry: With the race office:** Nothing. They have not decided yet.
+- **Entry fee: an amount due:** Press **Pay** under **Entry fees**, or follow the note there about how to pay.
+- **Entry fee: Payment clearing:** Nothing. PayPal is still clearing it, so do not pay again.
+- **Rating: No match on the IRC list, or the YTC list:** Press **Edit boat** and make the name and sail number the same as on your certificate. If they already are, contact the race office.
+- **Rating: Not found, contact the race office:** The deadline has passed and no rating was found for the certificate you chose. The race office can set it.
+- **Certificate in use: Say which one:** Press **Certificate in use**.
+- **Declaration: Not signed:** Press **Sign declaration**.
+- **Crew list: Not confirmed, or Overdue:** Press **Crew list** and confirm it. You can still do this after the due time, up to the start.
+- **Crew list: Some details missing:** Press **Crew** beside your boat to see who, and ask them to complete their details.
+- **Crew list: Changed, confirm again:** Someone has dropped out. Press **Crew list**, check it and confirm it again.
+- **Going to start: Not said, or Overdue:** Press **Going to start?**
+
+Any note from the race office appears under the race.
+
+## Finish or retire
+
+Once the race has started, tell the race office here how it ended. This does not replace calling the race office or the Coastguard as the sailing instructions ask.
+
+**You finished**
+
+1. On **My entries**, find the race and press **Declare finish**.
+2. Give your finish time in hours, minutes and seconds.
+3. Tick to say that you completed the course correctly.
+4. Type the full name of the person in charge and press **Send declaration**.
+
+**You retired**
+
+1. Press **We have retired**.
+2. Give the time, the reason and where you are heading, then press **Send**.
+
+To correct either one, press **Change finish** or **Change retirement**. The finish declaration is separate from the skipper declaration, and you need both.
+
+**After the race,** open **Results** and choose the race or the series standings. Results marked Provisional can still change. In the series tables, scores in brackets are discarded.
+
+## Change something
+
+- **Boat details:** press **Edit boat**. The race office checks the change. You can change or remove the photo there too.
+- **A new certificate:** you do not need to send the rating. It is taken from the published list. For it to count for a race, it must be issued no later than the day of that race’s rating deadline.
+- **More races, or a different entry type:** press **Choose races** again, tick the races or pick the new type, and send it. The race office has to accept a change of type.
+- **Pull out:** press **Withdraw**, then press it again to confirm. You can do this until the start. You can re-enter while entries are open. If you have already paid, ask the race office about a refund.
+- **Skipper or class on an entry you have already sent:** contact the race office.
+- **Anything after a deadline:** contact the race office.
+
+## Find crew
+
+**Crew finder** is in the menu once you are signed in. Complete your own details first. It is for people of 18 and over.
+
+### Offer a place
+
+You can do this once the race office has accepted an entry for your boat.
+
+1. On **Crew finder**, press **Offer a place** under your boat.
+2. Give the number of places and what you are looking for.
+3. Tick at least one race and press **Show this**.
+
+Everyone signed in sees the boat, your name and what you wrote. You can also look under **Crew looking for a boat** and press **Ask to get in touch**.
+
+### Get in touch
+
+1. When someone asks, their message appears at the top of **Crew finder**. Check there, even if you get no email.
+2. Press **Yes, share my number and email**, or **No thanks**. Only after a yes do you see each other’s mobile and email.
+3. Talk to each other and agree the arrangements.
+4. Press the button to invite them to your boat’s crew. They accept on their own My entries page. Then add them to the crew list for each race.
+
+To end it, press **Stop sharing my details**, then press it again. To remove a listing, press **Take it down**. It also comes down by itself after the last race you ticked.
+
+## If something goes wrong
+
+- **You cannot sign in:** If you have just registered, open the confirmation link in your email first. Otherwise try the forgotten password link on the website’s sign-in page, then ask the race office.
+- **A crew member’s invitation does not work:** It has been used or has run out. Press **New link** under **Crew** and send them the new one.
+- **The race is not in the list to enter:** Entries have closed, or it is not published yet. Check **Schedule**, then ask the race office.
+- **The payment did not go through:** The site says whether anything was charged. If it says nothing was, try again or contact ISORA.
+- **It says “The website is busy”:** Wait with the page open. It tries again by itself after about ten seconds.
+- **Someone else already added your boat:** Do not add it again. Ask them to invite you as crew, or agree who manages the entry.
+- **You cannot use the site:** The race office can record your entry, certificate choice, declaration and finish for you. Give them your crew’s details too.
+
+© 2026 ISORA
