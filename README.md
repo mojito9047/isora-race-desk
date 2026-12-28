@@ -4,6 +4,8 @@ Race entry and race management for ISORA, the Irish Sea Offshore Racing Associat
 
 Status: under test on a copy of the ISORA website. It has not been installed on isora.org.
 
+**To install it**, download `pkg_racedesk.zip` from the [Releases page](https://github.com/mojito9047/isora-race-desk/releases) and follow [joomla/INSTALL.md](joomla/INSTALL.md). No building is needed.
+
 ## What it does
 
 **For everyone**
@@ -55,7 +57,17 @@ Status: under test on a copy of the ISORA website. It has not been installed on 
 
 More detail is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Build and install
+## Install
+
+Most people should install a release and do not need to build anything:
+
+1. Download `pkg_racedesk.zip` from the newest entry on the [Releases page](https://github.com/mojito9047/isora-race-desk/releases), under Assets.
+2. In Joomla's administrator area, open System, Install, Extensions and upload the file.
+3. Follow [joomla/INSTALL.md](joomla/INSTALL.md) for the menu items, permissions, accounts, updating and checking that it worked.
+
+It needs Joomla 5, PHP 8.1 or newer and MySQL or MariaDB. Take a backup first, and try it on a test copy of the website.
+
+## Build from source
 
 You need Python 3 for the Joomla package and a POSIX shell for the other build.
 
@@ -65,7 +77,7 @@ python3 joomla/build.py     # makes dist/pkg_racedesk.zip
 sh host/build.sh            # makes dist/racedesk, the build without Joomla
 ```
 
-- Joomla 5, PHP 8.1 or newer, MySQL or MariaDB: install `dist/pkg_racedesk.zip` under System, Install, Extensions, then follow [joomla/INSTALL.md](joomla/INSTALL.md).
+- The Joomla package is then `dist/pkg_racedesk.zip`. Install it as above.
 - Without Joomla: follow [INSTALL.md](INSTALL.md), which goes into that build.
 - The YB fleet sheet fills in YB Tracking's own workbook, which is theirs and not under this project's licence. See [THIRD-PARTY.md](THIRD-PARTY.md).
 

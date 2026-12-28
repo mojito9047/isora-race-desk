@@ -1,15 +1,64 @@
 # Installing the ISORA race desk in Joomla
 
-`pkg_racedesk.zip` is one file to upload. It needs Joomla 5, PHP 8.1 or newer and MySQL or MariaDB. Tested on Joomla 5.4.10.
+You do not need to build anything. The race desk comes as one file, `pkg_racedesk.zip`, which Joomla installs like any other extension.
 
-1. **Back up** the website's files and database first.
-2. **Install.** In the administrator area, open System, Install, Extensions, and upload `pkg_racedesk.zip`. A newer version is uploaded the same way and keeps the data.
-3. **Menu items.** In Menus, add an item of type ISORA Race Desk, Race desk, and choose the page it opens: Race schedule, Entry lists, Results, My entries or Race office. Leave out the Race office item, or limit who sees it, if you like: the page itself only works for people with permission.
-4. **Who is in the race office.** Super Users always are. For others, open Components, ISORA Race Desk, Options, Permissions, and allow "Work in the race office" for a user group. They can see every competitor's contact details and fees.
-5. **Accounts.** Competitors and crew use the website's own logins, and can create their own once you allow it. See below. While it is off, an administrator has to add each person.
-6. **First visit.** Sign in on the website and open the race office. The clubs, the 2026 season and the hidden draft of 2027 load by themselves.
+**You need:** Joomla 5, PHP 8.1 or newer, MySQL or MariaDB, and a Super User login for the website. Tested on Joomla 5.4.
 
-Components, ISORA Race Desk, shows which of these are still to do.
+**Try it on a test copy of the website first.** The releases are marked as pre-releases while the race desk is still under test.
+
+## 1. Download a release
+
+1. Open the [Releases page](https://github.com/mojito9047/isora-race-desk/releases).
+2. Find the newest release at the top. Under **Assets**, click `pkg_racedesk.zip` to download it.
+3. Leave the file as it is. Do not unzip it. Do not use the "Source code" downloads: those are for developers and Joomla cannot install them.
+
+## 2. Install it for the first time
+
+1. **Back up the website**, both its files and its database, with the tool you normally use, such as Akeeba Backup or your hosting control panel.
+2. Sign in to the website's administrator area, at `/administrator`.
+3. Open **System**, then under Install choose **Extensions**.
+4. On the **Upload Package File** tab, drag `pkg_racedesk.zip` into the box, or browse for it.
+5. Wait for the message that the installation was successful. Nothing shows on the public website yet.
+
+## 3. Set it up
+
+1. **Add the pages to a menu.** Open **Menus** and choose the menu to add to. Press **New**, then for Menu Item Type choose **ISORA Race Desk**, **Race desk**. Give it a title and choose the page it opens. Save, and repeat for each page you want:
+
+   | Page | Who it is for | Suggested access |
+   |---|---|---|
+   | Race schedule | Everyone | Public |
+   | Entry lists | Everyone | Public |
+   | Results | Everyone | Public |
+   | Register | Visitors who have no account yet | Guest |
+   | My entries | Skippers and crew, once signed in | Registered |
+   | Crew finder | Everyone | Public |
+   | Race office | The race office | Special, or a level of your own |
+
+   The Race office page only works for people with permission, whatever the menu shows.
+2. **Say who is in the race office.** Super Users always are. For anyone else, open **Components**, **ISORA Race Desk**, **Options**, **Permissions**, choose their user group and set "Work in the race office" to Allowed. They can see every competitor's contact details and fees, so keep the group small.
+3. **Let people create accounts.** Skippers and crew sign in with ordinary website accounts. See "Letting people create their own accounts" below. Until that is on, an administrator has to add each person under Users.
+4. **Open the race office once.** Sign in on the public website as a Super User and open the Race office page. The clubs, the 2026 season and a hidden draft of the 2027 season load by themselves the first time.
+
+**Components**, **ISORA Race Desk** in the administrator area shows which of these steps are still to do.
+
+## 4. Check that it worked
+
+- **Version:** in the administrator area open **System**, then under Manage choose **Extensions**, and search for "race desk". The package, the component and the two plugins should all show the version you downloaded, and be enabled.
+- **Public pages:** sign out, or use a private browser window, and open the Race schedule page. It should show the schedule in the website's own design.
+- **Race office:** sign in as a Super User and open the Race office page. It should show an Overview with a "To do" list.
+- **Guides:** on the Register page, each choice links to a guide. The Race office has a Guide page for organizers.
+
+If a page stays empty or shows an error, see "If something goes wrong" at the end.
+
+## Updating to a newer release
+
+1. Back up the website.
+2. Download the newer `pkg_racedesk.zip` from the Releases page.
+3. Install it exactly as in step 2. Do not uninstall the old version first.
+4. If the website caches its pages, clear the cache: **System**, **Clear Cache**, select all, **Delete**.
+5. Check the version as in step 4.
+
+An update keeps all the data, the menu items, the permissions and the options.
 
 ## Letting people create their own accounts
 
@@ -59,3 +108,12 @@ Installing adds a scheduled task, "ISORA Race Desk: look up ratings", every 15 m
 ## If the web server has anti-flood protection
 
 Some servers block a browser for a few seconds when it asks for the same address several times in a second (Apache's mod_evasive allows two by default). The race desk sends at most two requests a second, and waits out a block before trying again. The limit is counted for each internet address, so many people on one club Wi-Fi share it. If they see "The website is busy", ask the hosting company to raise the limit for one page.
+
+## If something goes wrong
+
+- **"The file could not be installed" or an unzip error:** check that you downloaded `pkg_racedesk.zip` from Assets and not "Source code", and that the web server allows uploads of at least 1 MB.
+- **The page is empty:** open the browser's developer tools and look at the Console for an error, and check that the menu item's type is ISORA Race Desk, Race desk.
+- **"The website is busy":** see the section on anti-flood protection above.
+- **The fleet sheet will not download:** the web server's PHP needs the zip and xml (DOM) extensions.
+- **To go back:** restore the backup you took before installing. Uninstalling the extension alone leaves the race desk's data in place.
+- The reason for a server error is in the web server's PHP error log, on a line that starts "ISORA race desk".
