@@ -83,7 +83,7 @@ trait Pay
                 } else {
                     foreach (array_keys($on) as $rid) {
                         $r = $races[$rid] ?? null;
-                        $due += !$r || $r->status === 'cancelled' ? 0 : (float) ($r->fee ?? ($r->series === 'O' ? $s->fees->offshore ?? 0 : $s->fees->coastal ?? 0));
+                        $due += !$r ? 0 : (float) ($r->fee ?? ($r->series === 'O' ? $s->fees->offshore ?? 0 : $s->fees->coastal ?? 0));
                     }
                 }
                 $paid = array_sum(array_map(fn ($p) => (float) $p->amt, $a->payments ?? []));

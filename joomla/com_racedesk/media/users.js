@@ -10,6 +10,8 @@
   bar.append(a('ISORA Race Desk', o.desk || '/'), a('ISORA website', o.site || '/')); frame.append(bar, body);
   // Joomla's links to its other account pages leave the race desk's menu item behind, and with it the phone view
   if (o.item) for (const x of box.querySelectorAll('a[href]')) { const m = /[?&]view=(registration|reset|remind|login)\b|\/component\/users\/(registration|reset|remind|login)\b/.exec(x.getAttribute('href')); if (m) x.href = (o.base || '') + '/index.php?option=com_users&view=' + (m[1] || m[2]) + '&Itemid=' + o.item; }
+  // On a phone people expect to stay signed in, so Joomla's "Remember me" starts ticked there. They can still untick it, and Sign out ends it.
+  if (mq.matches) { const keep = box.querySelector('input[type=checkbox][name=remember]'); if (keep) keep.checked = true; }
   const parts = [document.getElementById('system-message-container'), box].filter(Boolean);
   const fit = () => {
     const full = mq.matches; html.classList.toggle('rd-full', full);

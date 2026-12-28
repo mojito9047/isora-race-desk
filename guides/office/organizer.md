@@ -54,7 +54,7 @@ Keep one season open for entry at a time.
 
 Always give a first warning time. Without one, the app treats the race as started at midnight and works out deadlines from 09:00.
 
-**To change a race:** open it and edit the date. If you leave the deadlines alone, they move with it. Set the status to Postponed or Cancelled where that applies. A cancelled race is not charged for.
+**To change a race:** open it and edit the date. If you leave the deadlines alone, they move with it. Set the status to Postponed or Cancelled where that applies. The entry fee for a cancelled race is still due.
 
 **To change a default deadline:** edit the season. Upcoming races still on the old default move with it. Races with their own deadline, or with ratings already set, stay as they are.
 
@@ -90,7 +90,7 @@ New boats, changed boat details, new entries and changes of entry type wait for 
 
 Without PayPal, choosing “once the fees are paid” means you accept a boat’s first entry yourself, then record its payment under **Fees**.
 
-Certificate choices, declarations and withdrawals on accepted entries need no approval.
+Certificate choices and declarations on accepted entries need no approval.
 
 “After entries closed” beside an entry means it came in late.
 
@@ -100,7 +100,7 @@ Certificate choices, declarations and withdrawals on accepted entries need no ap
 2. Choose the race, tick the boats and press **Add entries**. The boat must already be under **Boats**.
 3. Open the new entry to record the certificate in use, or a declaration signed on paper, by email or on an entry form.
 
-**To take an entry out,** set its status to Withdrawn or Declined. Delete is only for entries you added yourself. A competitor’s deleted entry comes back under **Submissions**.
+**To take out an entry made by mistake,** set its status to Withdrawn or Declined. Delete is only for entries you added yourself. A competitor’s deleted entry comes back under **Submissions**. If a boat will not race, leave its entry in and record that it is not starting on **Race day**.
 
 ## Check ratings and certificates
 
@@ -131,7 +131,7 @@ After you correct a boat, the app looks it up again by itself, even after the de
 
 ## Keep a race office page open
 
-Your changes to seasons and races reach the public pages only while someone has a race office page open, so leave it open for a moment after a change. Ratings, and the entries and withdrawals that competitors send, reach the public entry lists without it.
+Your changes to seasons and races reach the public pages only while someone has a race office page open, so leave it open for a moment after a change. Ratings, and the entries that competitors send, reach the public entry lists without it.
 
 **If you see “The website is busy”,** wait. The server has briefly refused a request, and the page tries again after about ten seconds. Everyone on one club Wi-Fi counts together, so if it happens often, ask the hosting company to raise the limit.
 
@@ -168,7 +168,7 @@ The safety list helps you match a distress signal to a boat or a person. For eac
 2. Press **Safety list**. Press **Refresh** for the latest details.
 3. To print it, press **Print** and allow pop-up windows.
 
-Giving device numbers is optional, so a gap does not mean that nobody carries one. The list also says where a boat has no crew list or has not confirmed it.
+Giving device numbers is optional, so a gap does not mean that nobody carries one. The list also says where a boat has no crew list or has not confirmed it. A boat that is not starting stays on the list, marked NOT STARTING.
 
 The EPIRB comes from the boat’s page under **Boats**. A number the skipper adds gets there once the change is accepted under **Submissions**.
 
@@ -196,6 +196,8 @@ Payment is due when a skipper enters. Once PayPal is switched on, they get a **P
 
 **To tell skippers how else to pay,** press **Say how to pay** on the Fees page and write a note, such as the bank details and the reference to use. Skippers see it with the amount due when they send an entry, and on My entries. Only people signed in to the website see it. If you leave it empty and PayPal is off, they are told to contact the race office.
 
+**Entry fees are due once a boat has entered.** They are not refunded if the boat does not start or the race is cancelled.
+
 **To refund a PayPal payment,** make the refund in PayPal, then press **Check with PayPal** beside the payment. If you decline an entry that was paid for, Fees shows “refund due”. Nothing is refunded automatically.
 
 **To switch PayPal on,** an administrator opens Components, ISORA Race Desk, Options, PayPal in Joomla. The Fees page links there while PayPal is not set up. They add ISORA’s PayPal keys. Leave it in test mode until you have tried it. In test mode no real money is taken.
@@ -213,7 +215,7 @@ Skippers say beforehand whether they will start. After the start, they declare a
 3. After the start, watch **not accounted for**. It counts boats that have not declared a finish or retirement. Each skipper’s mobile is in the table.
 4. If a skipper tells you directly, open the boat and press **Going to start**, **Finish** or **Retirement** to record it. **Clear finish** removes a finish or retirement recorded by mistake.
 5. Look for boats marked “penalty taken” or “authority instructions”. Open the boat to read its finish declaration, with the penalties, the instructions and any engine use, before you score the race.
-6. Press **Export finish times** for a CSV file with each boat’s sail number, finish time and any RET or DNC code. It also gives any penalties taken and any authority instructions.
+6. Press **Export finish times** for a CSV file with each boat’s sail number, finish time and any RET or DNS code. DNS means the boat did not start. Enter it in Sailwave yourself. It also gives any penalties taken and any authority instructions.
 
 These are the skippers’ own reports. They do not replace the radio or phone calls your sailing instructions ask for. A missing report is only marked, so you decide what it means for the result.
 
@@ -241,7 +243,7 @@ If you leave the race on **All races**, you get each boat once with its primary 
 2. Press **YB fleet sheet**. An Excel file downloads in YB Tracking’s own layout.
 3. Check it and fill in the gaps before you send it to YB Tracking.
 
-The sheet lists every entry that is accepted or still waiting, by boat name. So check for boats you have not accepted yet.
+The sheet lists every entry that is accepted or still waiting, by boat name. Boats marked as not starting are left off. If a boat changes its mind after you have sent the sheet, send YB Tracking a new one. Check for boats you have not accepted yet too.
 
 - **Tracker ID:** filled in only for boats set to Own YB tracker.
 - **Country/Flag:** filled in only for Ireland, the UK and Wales, from the skipper’s country.

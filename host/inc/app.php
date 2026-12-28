@@ -276,7 +276,8 @@ class App
             } else {
                 unset($e->decl);
             }
-            $e->withdrawn = (bool) ($e->withdrawn ?? false);
+            // An entry stands once made, and so does its fee: a skipper who will not race says so as "not starting". Only an old withdrawal is kept.
+            $e->withdrawn = (bool) ($e->withdrawn ?? false) && (bool) ($old->withdrawn ?? false);
             $e->at = $old && self::plain($old, ['at', 'certs', 'decl']) === self::plain($e, ['at', 'certs', 'decl']) ? $old->at : $now;
             $out->entries->$k = $e;
         }

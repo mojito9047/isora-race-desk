@@ -43,7 +43,8 @@ trait Safety
         $skippers = $this->all('skippers');
         $portals = $this->all('portal');
         $rows = [];
-        foreach ($this->all('entries') as $e) {
+        $days = $this->all('raceday');
+        foreach ($this->all('entries') as $key => $e) {
             $b = $boats[$e->boatId] ?? null;
             $uid = is_string($e->portal->uid ?? null) ? $e->portal->uid : '';
             $eid = is_string($e->portal->eid ?? null) ? $e->portal->eid : '';
@@ -60,7 +61,8 @@ trait Safety
             }
             $rows[] = ['boat' => self::word($b->name ?? null), 'sail' => self::word($b->sail ?? null), 'design' => self::word($b->design ?? null), 'colour' => self::word($b->colour ?? null),
                 'callsign' => self::word($b->callsign ?? null), 'mmsi' => self::word($b->mmsi ?? null), 'epirb' => self::hexId($b->epirb ?? null),
-                'skipper' => self::word($skippers[$e->skipperId ?? '']->name ?? null), 'list' => $list ? (($list->confirmed ?? false) ? 'confirmed' : 'draft') : 'none', 'people' => $people];
+                'skipper' => self::word($skippers[$e->skipperId ?? '']->name ?? null), 'list' => $list ? (($list->confirmed ?? false) ? 'confirmed' : 'draft') : 'none', 'people' => $people,
+                'starting' => (($days[$uid !== '' ? "$uid~$eid" : "office~$key"]->start->v ?? '') === 'no') ? 'no' : ''];
         }
         usort($rows, fn ($x, $y) => strcasecmp($x['boat'], $y['boat']) ?: strcasecmp($x['sail'], $y['sail']));
         return ['race' => ['id' => $raceId, 'code' => self::word($r->code ?? null), 'name' => self::word($r->name ?? null), 'date' => self::word($r->date ?? null), 'time' => self::word($r->time ?? null)], 'at' => $this->now(), 'boats' => $rows];

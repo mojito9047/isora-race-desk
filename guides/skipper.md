@@ -18,6 +18,8 @@ To open it quickly, put it on your home screen:
 
 The icon is a gold compass labelled Race Desk.
 
+To stay signed in, leave **Remember me** ticked when you sign in. **Sign out** ends it. On a shared phone, untick it.
+
 ## Dates to remember
 
 - **Entry:** Normally 7 days before the start.
@@ -64,7 +66,7 @@ Your boat is kept for later races. Each race uses your rating on the published I
 2. Check the boat and the skipper’s name.
 3. Choose the entry type: pay per race, block entry or sponsor entry.
 4. Tick every race you want to enter. A block or sponsor entry does not tick them for you.
-5. Check the total and press **Send entry**.
+5. Check the total and press **Send entry**. The fee is due from then on, even if you do not race.
 
 The race office then accepts or declines your entry. For some seasons entries are accepted automatically, either straight away or once the fees are paid. Late entries always wait for the race office. You will not get an email, so look at **My entries** for the answer.
 
@@ -78,6 +80,8 @@ To pay later, press **Pay** under **Entry fees** on My entries. Until then the r
 If there is no Pay button, or you want to pay another way, follow the race office’s note under How to pay or Other ways to pay. It is shown with the amount due. If there is no note, contact the race office. They record the payment and it then shows as paid.
 
 If you see “Do not pay again”, PayPal has not answered yet. Look again in a few minutes.
+
+Entry fees are not refunded, even if you do not start or the race is cancelled.
 
 ### 6. Say which certificate you are using
 
@@ -127,6 +131,8 @@ If your crew changes, open the list, correct it and confirm it again. After the 
 2. Choose yes or no and press **Save**.
 
 If your plans change, press **Change start**. You can do this until the start.
+
+If you will not race, choose no. You do not need to do anything else. You will be scored DNS, which means did not start, and the entry fee is still due.
 
 ## Check you are ready to race
 
@@ -180,7 +186,7 @@ To correct either one, press **Change finish** or **Change retirement**. The fin
 - **Boat details:** press **Edit boat**. The race office checks the change. You can change or remove the photo there too.
 - **A new certificate:** you do not need to send the rating. It is taken from the published list. For it to count for a race, it must be issued no later than the day of that race’s rating deadline.
 - **More races, or a different entry type:** press **Choose races** again, tick the races or pick the new type, and send it. The race office has to accept a change of type.
-- **Pull out:** press **Withdraw**, then press it again to confirm. You can do this until the start. You can re-enter while entries are open. If you have already paid, ask the race office about a refund.
+- **Not racing after all:** press **Going to start?** or **Change start**, and choose no. You can change this until the start. The entry fee is still due.
 - **Skipper or class on an entry you have already sent:** contact the race office.
 - **Anything after a deadline:** contact the race office.
 

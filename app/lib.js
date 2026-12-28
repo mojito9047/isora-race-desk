@@ -97,7 +97,7 @@ const L = {};
     const f = season?.fees || {};
     if (cat === 'block') return f.block || 0;
     if (cat === 'sponsor') return f.sponsor || 0;
-    return races.reduce((t, r) => t + (r.status === 'cancelled' ? 0 : (r.fee ?? (r.series === 'O' ? f.offshore : f.coastal)) || 0), 0);
+    return races.reduce((t, r) => t + ((r.fee ?? (r.series === 'O' ? f.offshore : f.coastal)) || 0), 0); // a cancelled race is still charged: the fee is due once entered
   };
   L.money = (n, cur) => new Intl.NumberFormat('en-IE', { style: 'currency', currency: cur || 'EUR', minimumFractionDigits: n % 1 ? 2 : 0 }).format(n || 0);
 

@@ -36,7 +36,7 @@ trait Fleet
     private const FLEET_FIRST = 7;  // the first boat's row
     private const FLEET_GROUP = 18; // the first leaderboard group column, R
 
-    /** The file's name and its bytes. Every boat entered and not declined or withdrawn, by boat name, then sail number. */
+    /** The file's name and its bytes. Every boat entered and not declined, withdrawn or marked as not starting, by boat name, then sail number. */
     public function fleetSheet(string $raceId): array
     {
         $r = $this->doc('races', $raceId) ?? throw new Refused('race', 404, 'That race is not on file.');
@@ -50,11 +50,16 @@ trait Fleet
         $portals = $this->all('portal');
         $now = $this->now();
         $rows = [];
-        foreach ($this->all('entries') as $e) {
+        $days = $this->all('raceday');
+        foreach ($this->all('entries') as $eid => $e) {
             $b = $boats[$e->boatId] ?? null;
             $portal = isset($e->portal->uid) ? ($portals[$e->portal->uid] ?? null) : null;
             $p = $portal->entries->{$e->portal->eid ?? ''} ?? null;
             if ($e->raceId !== $raceId || !$b || !in_array($e->status, ['accepted', 'pending'], true) || ($p->withdrawn ?? false)) {
+                continue;
+            }
+            $day = $days[isset($e->portal->uid) ? "{$e->portal->uid}~" . ($e->portal->eid ?? '') : "office~$eid"] ?? null;
+            if (($day->start->v ?? '') === 'no') { // said they are not starting: no tracker to set up; back on the sheet if they change their mind
                 continue;
             }
             $sk = $people[$e->skipperId ?? ''] ?? null;
