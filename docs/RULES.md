@@ -64,7 +64,7 @@ A race page tells a signed-in owner "Already entered" and the schedule ticks the
 - The class comes from the rating used for that race. Until the rating deadline that is today's rating on the list, so the class is provisional and can move.
 - A YTC boat has no IRC class. A boat with no rating yet shows "class not known yet".
 - Example: *Kittiwake* rates 1.012, so she is in IRC Class 1. If the season's second number were raised to 1.020 she would be in Class 2 in every race of that season.
-- The race office changes the numbers by editing the season. There are no separate numbers for a single race. *Open.*
+- The race office changes the numbers by editing the season. There are no separate numbers for a single race. *Peter's decision, December 2026: wait until a race needs them.*
 - Code: `L.ircClass` in `app/lib.js` and `ircClass` in `host/inc/ratings.php` hold the same rule and must change together.
 
 **Double-handed.** A tick on the crew list, for one boat in one race. With it ticked the list holds two people at most, counting the owner if they sail. The server refuses a longer list; it never drops anyone. It does not change the IRC class or the rating. The race office can set or clear it. Code: `putList` in `host/inc/crew.php`.
@@ -91,7 +91,7 @@ The class and the double-handed tick appear on the public entry list, in the rac
 - An owner pays in one of three ways for a boat and season: per race (coastal or offshore fee, or a race's own fee), a block entry for the whole season, or a sponsor entry.
 - Paying per race never costs more than the block entry. The total is counted over the whole season, all races included.
 - Example with fees of 75 (coastal), 150 (offshore) and 650 (block): four offshore races cost 600; a fifth brings the total to 650, not 750, and every further race that season adds nothing.
-- Only entries that are awaiting review or accepted count. An entry the race office declined or withdrew is not charged. *Race Desk: check this is what the committee wants.*
+- Only entries that are awaiting review or accepted count. An entry the race office declined or withdrew is not charged. *Peter's decision, December 2026.*
 - Payment is by PayPal when its keys are set, or as the season's "how to pay" note says. The race office records other payments by hand. An unpaid entry still reaches the race office, unless the season accepts only paid entries automatically.
 - Code: `L.feeDue` in `app/lib.js` (what the page shows) and `feesOf` in `host/inc/pay.php` (what is charged). They must agree.
 
@@ -134,8 +134,6 @@ The Person In Charge named for a race can do four things for that boat in that r
 
 ## Not yet decided
 
-- Whether rating bands are needed for a single race, as well as for the season.
 - The final 2027 Notice of Race: the entry declaration's wording, when it must be signed, and the penalty for a missing finish declaration.
 - Whether the race desk becomes ISORA's way of collecting crew details.
-- Whether a declined or office-withdrawn entry should still be charged.
 - The crew finder's rules, PayPal's live keys, and which system takes 2027 entries.
