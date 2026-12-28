@@ -107,14 +107,17 @@
       ),
   };
   const enter = VIEW.enter;
+  // Page #enter.
   VIEW.enter = () => (Host.me().id && mode !== 'reset' ? enter() : FORMS[mode]());
   const wait = offline;
   offline = () => (S.off === 'setup' ? esc(FORMS.setup()) : wait());
+  // Button action "mode" (data-act="mode").
   ACT.mode = d => {
     mode = d.m;
     notice = '';
     render();
   };
+  // Button action "logout" (data-act="logout").
   ACT.logout = async () => {
     await Host.api('logout', {});
     location.hash = '#schedule';
@@ -156,6 +159,7 @@
     render();
   };
   DESK.push(['accounts', 'Accounts']);
+  // Page #admin-accounts.
   VIEW['admin-accounts'] = () => {
     if (S.admin && !people) {
       people = [];
@@ -169,43 +173,46 @@
           ${search('uq', 'Search name or email')}
         </div>
         ${table(
-        'users',
-        [
-          ['n', 'Name', u => html`<b>${u.name}</b>`],
-          ['e', 'Email', u => u.email],
+          'users',
           [
-            'r',
-            'Access',
-            u =>
-              u.role === 'admin'
-                ? chip('ok', 'Race office')
-                : +u.verified
-                  ? chip('', 'Competitor')
-                  : chip('warn', 'Not confirmed'),
+            ['n', 'Name', u => html`<b>${u.name}</b>`],
+            ['e', 'Email', u => u.email],
+            [
+              'r',
+              'Access',
+              u =>
+                u.role === 'admin'
+                  ? chip('ok', 'Race office')
+                  : +u.verified
+                    ? chip('', 'Competitor')
+                    : chip('warn', 'Not confirmed'),
+            ],
+            ['s', 'Last signed in', u => (+u.seen ? L.fDT(+u.seen) : 'Never'), u => +u.seen],
+            [
+              'a',
+              '',
+              u =>
+                html`${btn('ulink', 'Copy password link', { id: u.id })}${u.id !== Host.me().id && html`${+u.verified ? btn('urole', u.role === 'admin' ? 'Remove from race office' : 'Add to race office', { id: u.id, do: u.role === 'admin' ? 'competitor' : 'admin' }) : ''}${btn('udel', 'Delete', { id: u.id })}`}`,
+            ],
           ],
-          ['s', 'Last signed in', u => (+u.seen ? L.fDT(+u.seen) : 'Never'), u => +u.seen],
-          [
-            'a',
-            '',
-            u =>
-              html`${btn('ulink', 'Copy password link', { id: u.id })}${u.id !== Host.me().id && html`${+u.verified ? btn('urole', u.role === 'admin' ? 'Remove from race office' : 'Add to race office', { id: u.id, do: u.role === 'admin' ? 'competitor' : 'admin' }) : ''}${btn('udel', 'Delete', { id: u.id })}`}`,
-          ],
-        ],
-        rows,
-        'No accounts match.',
-      )}`,
+          rows,
+          'No accounts match.',
+        )}`,
     );
   };
+  // Button action "ulink" (data-act="ulink").
   ACT.ulink = async d => {
     const r = await Host.api('manage', { id: d.id, do: 'link' });
     await copy(r.link, 'Password link');
   };
+  // Button action "urole" (data-act="urole").
   ACT.urole = async (d, el) => {
     if (!twice(el, 'Press again to change')) return;
     await Host.api('manage', { id: d.id, do: d.do });
     await load();
     toast('Access changed');
   };
+  // Button action "udel" (data-act="udel").
   ACT.udel = async (d, el) => {
     if (!twice(el, 'Press again to delete')) return;
     await Host.api('manage', { id: d.id, do: 'delete' });

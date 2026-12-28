@@ -141,6 +141,10 @@ Lists.start({ irc: Lists.SEABHAC });
       [...names.slice(1, -1)].sort((x, y) => x.localeCompare(y)),
     );
     assert(!(await g.isVisible('#d-clubOther')));
+    assert.deepEqual(await g.locator('#d-cls option').allInnerTexts(), ['IRC', 'IRC Non-Spinnaker', 'YTC']);
+    assert(
+      /tick "Sailing double-handed"/.test(await g.locator('label.field', { hasText: 'Class' }).first().innerText()),
+    );
     await g.selectOption('#d-club', '__other');
     assert(await g.isVisible('#d-clubOther'));
     await g.fill('#d-clubOther', 'Test Harbour SC');

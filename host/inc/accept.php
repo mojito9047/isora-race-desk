@@ -172,6 +172,7 @@ trait Accept
         return $id;
     }
 
+    /** Whether two names are the same once case, accents, spaces and punctuation are ignored. */
     private function sameName(string $a, string $b): bool
     {
         $slug = function (string $s): string {
@@ -181,6 +182,7 @@ trait Accept
         return $slug($a) === $slug($b);
     }
 
+    /** Stores a document from an array, encoded the one way every part of the system expects. */
     private function keep(int $rev, string $col, string $id, array $doc): void
     {
         $this->store($rev, $col, $id, json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR));
@@ -214,6 +216,29 @@ trait Accept
         }
     }
 
+    /** Raise this when the published entry lists gain or change a field, so that every site rewrites them after the update. */
+    private const LISTS_FORMAT = 2;
+
+    /**
+     * Rewrites every published entry list once after an update that changed what a list holds, so nobody has to open
+     * the race office first. Costs one small query on every other request.
+     */
+    public function republish(): void
+    {
+        $v = $this->q("SELECT v FROM {meta} WHERE k = 'listsfmt'")->fetchColumn();
+        if ($v !== false && (int) $v >= self::LISTS_FORMAT) {
+            return;
+        }
+        $this->change(function (int $rev) use ($v): void {
+            $this->publishRaces($rev, array_map('strval', array_keys($this->all('races'))), $this->all('entries'));
+            $this->q($v === false ? "INSERT INTO {meta} (k, v) VALUES ('listsfmt', ?)" : "UPDATE {meta} SET v = ? WHERE k = 'listsfmt'", [self::LISTS_FORMAT]);
+        });
+    }
+
+    /**
+     * Rewrites the published entry list (public/e_<race>) of each race given: what visitors see, with no contact
+     * details. The race office's page writes the same list from admin.js; keep the two in step.
+     */
     private function publishRaces(int $rev, array $ids, array $entries): void
     {
         $now = $this->now();

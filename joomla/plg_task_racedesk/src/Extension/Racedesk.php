@@ -26,11 +26,13 @@ final class Racedesk extends CMSPlugin implements SubscriberInterface
 
     protected $autoloadLanguage = true;
 
+    /** The Joomla scheduler events this plugin answers. */
     public static function getSubscribedEvents(): array
     {
         return ['onTaskOptionsList' => 'advertiseRoutines', 'onExecuteTask' => 'standardRoutineHandler', 'onContentPrepareForm' => 'enhanceTaskItemForm'];
     }
 
+    /** The scheduled task: read the rating lists if they are due. */
     private function ratings(ExecuteTaskEvent $event): int
     {
         if (!class_exists(JoomlaApp::class)) {

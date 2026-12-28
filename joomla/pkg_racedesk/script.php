@@ -11,6 +11,7 @@ use Joomla\Database\DatabaseInterface;
 
 class Pkg_RacedeskInstallerScript
 {
+    /** Stops the install on a PHP that is too old. */
     public function preflight($type, $parent)
     {
         if ($type !== 'uninstall' && PHP_VERSION_ID < 80100) {

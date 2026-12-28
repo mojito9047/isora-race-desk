@@ -97,6 +97,7 @@ trait Fleet
         return [substr((string) ($r->date ?? ''), 0, 4) . "_ISORA_{$name}_Fleetsheet.xlsx", $this->fleetBuild($rows)];
     }
 
+    /** Copies YB's workbook and replaces its Fleet Info sheet with this race's rows. */
     private function fleetBuild(array $rows): string
     {
         if (!class_exists(ZipArchive::class) || !class_exists(DOMDocument::class)) {
@@ -122,6 +123,7 @@ trait Fleet
         }
     }
 
+    /** Writes the rows into the sheet's XML, keeping YB's own header rows, column styles and validation. */
     private function fleetFill(string $xml, array $rows): string
     {
         $dom = new DOMDocument();
@@ -196,6 +198,7 @@ trait Fleet
         return (string) $dom->saveXML();
     }
 
+    /** One spreadsheet cell holding a number or text, in the style of the cell it replaces. */
     private function fleetCell(DOMDocument $dom, int $col, int $row, mixed $value, ?string $style): DOMElement
     {
         $cell = $dom->createElementNS(self::FLEET_NS, 'c');

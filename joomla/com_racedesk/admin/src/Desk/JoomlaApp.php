@@ -32,6 +32,7 @@ class JoomlaApp extends App
     /** @var array<string, ?array> */
     private array $people = [];
 
+    /** Uses Joomla's own database connection and site settings in place of config.php. */
     public function __construct()
     {
         $this->joomla = Factory::getContainer()->get(DatabaseInterface::class);
@@ -65,6 +66,7 @@ class JoomlaApp extends App
         ];
     }
 
+    /** Runs one query through Joomla's database driver. {name} becomes #__racedesk_name. */
     public function q(string $sql, array $args = []): Rows
     {
         $n   = 0;
@@ -92,6 +94,7 @@ class JoomlaApp extends App
         return new Rows([], $this->joomla->getAffectedRows());
     }
 
+    /** One change inside a Joomla transaction, with the next revision number, as App::change does. */
     protected function change(callable $work): mixed
     {
         $this->joomla->transactionStart();
@@ -147,6 +150,7 @@ class JoomlaApp extends App
         ];
     }
 
+    /** A Joomla account as the race desk sees it. Race desk ids are 'j' and the Joomla user id. */
     public function userById(string $id): ?array
     {
         if (!\array_key_exists($id, $this->people)) {
@@ -171,6 +175,7 @@ class JoomlaApp extends App
         });
     }
 
+    /** Sends through Joomla's mailer, so the site's own mail settings (and its off switch) apply. */
     protected function mail(string $to, string $subject, string $text): void
     {
         try {
@@ -188,6 +193,7 @@ class JoomlaApp extends App
         }
     }
 
+    /** The public address of a boat photo on this site, for the YB fleet sheet. */
     protected function photoUrl(string $id): string
     {
         return preg_match('/^[0-9a-f]{32}$/', $id) && $this->doc('photos', $id) ? \Joomla\CMS\Uri\Uri::root() . 'index.php?option=com_racedesk&format=json&task=api.call&a=photo&id=' . $id : '';

@@ -19,6 +19,7 @@ use Joomla\Event\SubscriberInterface;
 
 final class Racedesk extends CMSPlugin implements SubscriberInterface
 {
+    /** Joomla events this plugin answers: an account deleted, and a sign-in or registration form being built. */
     public static function getSubscribedEvents(): array
     {
         return ['onUserAfterDelete' => 'forget', 'onContentPrepareForm' => 'frame'];
@@ -58,6 +59,7 @@ final class Racedesk extends CMSPlugin implements SubscriberInterface
         }
     }
 
+    /** When Joomla deletes an account, remove that person's race desk details too. */
     public function forget(Event $event): void
     {
         $id = (int) ($event->getArgument('subject')['id'] ?? 0);

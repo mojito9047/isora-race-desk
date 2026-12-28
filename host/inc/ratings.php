@@ -36,6 +36,7 @@ trait Ratings
     private const LIST_DAY = 86400000;
     private const LIST_KEEP = 60 * 86400000;
 
+    /** Where to read one rating list from: the settings' own address if given, else the published one. */
     private function listUrl(string $scheme): string
     {
         $url = trim((string) ($this->config['ratings'][$scheme] ?? self::LISTS[$scheme]['url']));
@@ -46,11 +47,13 @@ trait Ratings
         return $url;
     }
 
+    /** Which list a class is rated on: 'ytc' or 'irc'. */
     private static function schemeOf(?string $class): string
     {
         return stripos(trim((string) $class), 'YTC') === 0 ? 'ytc' : 'irc';
     }
 
+    /** Makes the rating list tables the first time they are needed. */
     private function listTable(): void
     {
         if ($this->q("SELECT v FROM {meta} WHERE k = 'ratenext'")->fetch()) {
@@ -295,6 +298,7 @@ trait Ratings
         return $v === null ? null : (object) ['tcc' => $v, 'no' => $row->no, 'issued' => $row->issued];
     }
 
+    /** The parts of a list match that are kept with a boat: ratings, certificate numbers and dates. */
     private static function brief(array $m, string $scheme): array
     {
         $row = fn (?array $r) => $r ? ['tcc' => $r['tcc'], 'nsp' => $r['nsp'], 'no' => $r['no'], 'issued' => $r['issued']] : null;
@@ -447,6 +451,7 @@ trait Ratings
         return $n;
     }
 
+    /** Adds a line to an entry's history and stores the entry. */
     private function noted(int $rev, string $id, stdClass $e, int $now, string $msg): void
     {
         $e->log = array_slice([...($e->log ?? []), (object) ['at' => $now, 'msg' => $msg]], -30);
@@ -482,6 +487,7 @@ trait Ratings
         }
     }
 
+    /** The parts of a boat's list match that the owner's pages may see. */
     private static function shown(stdClass $list): stdClass
     {
         return (object) ['k' => $list->k, 'st' => $list->st, 'p' => $list->p, 's' => $list->s];

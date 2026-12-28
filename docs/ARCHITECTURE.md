@@ -21,14 +21,13 @@ The pages are one small single-page app with no framework and no bundler.
 
 Words: the screens say "owner" for the account that manages a boat's entries. The code, the data (`skippers`, `skipperId`) and some addresses (`#guide-skipper`) were written when that was called "skipper" and keep the old word, so that saved data and links keep working.
 
-Five registries hold the app together:
+Four registries hold the app together (race office pages are ordinary `VIEW` entries named `admin-...`, listed for the race office's menu in `DESK` in `app/admin.js`):
 
 | Name | Holds |
 | --- | --- |
 | `VIEW` | A function per page, by its `#hash` name |
 | `DLG` | A function per dialog |
 | `ACT` | A function per button action (`data-act="name"`) |
-| `DESK` | A function per race office page, by the part of its `#admin-...` name |
 | `PLUG` | Optional hooks the pages call if present, for example `PLUG.boatForm` adds the photo section to the boat form |
 
 A later script may wrap a function an earlier one registered: `host/raceday.js` wraps `VIEW.schedule` and `VIEW.enter` to put the "your race" panel on top. The order of the script list in `host/build.sh` and `joomla/build.py` therefore matters.

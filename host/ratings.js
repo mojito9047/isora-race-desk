@@ -43,18 +43,19 @@ L.byList = true;
     if (l.st !== 'ok') return why(l.st, b.cls, l.near);
     return html`<dl class="need">
         ${[
-      ['Primary', l.p, t.primary],
-      ['Secondary', l.s, t.secondary],
-    ]
-      .filter(x => x[1] || x[2] != null)
-      .map(
-        ([k, r, own]) =>
-          html`<div>
+          ['Primary', l.p, t.primary],
+          ['Secondary', l.s, t.secondary],
+        ]
+          .filter(x => x[1] || x[2] != null)
+          .map(
+            ([k, r, own]) =>
+              html`<div>
                 <dt>${k}</dt>
                 <dd>${r ? html`<b>${L.tcc(L.listed(b, b.cls, k.toLowerCase())) || 'No rating for this class'}</b>` : 'Not listed'}</dd><small>${[r?.no && 'certificate ' + r.no, r?.issued && 'issued ' + L.fFull(r.issued), own != null && L.tcc(own) !== L.tcc(L.listed(b, b.cls, k.toLowerCase())) && 'owner gave ' + L.tcc(own)].filter(Boolean).join(', ')}</small></div>`,
-      )}
+          )}
       </dl>`;
   };
+  // Hook "boatRating": the pages call it if it is there.
   PLUG.boatRating = b =>
     b.id &&
     html`<h3>On the ${NAME[scheme(b.cls)]} list today</h3>${says(b)}<p class="sub">Each race uses this list as it stands at the race's rating deadline. The ratings typed above are only for information.</p>`;
@@ -90,18 +91,20 @@ L.byList = true;
   /* The state of the lists, on the Boats page and, when something is wrong, under To do. */
   const state = () => get('settings', 'ratings') || {},
     used = () => [...new Set(list('boats').map(b => scheme(b.cls)))];
+  // Hook "lists": the pages call it if it is there.
   PLUG.lists = () =>
     html`<div class="facts lists">
         <div>
           ${used().map(k => {
-      const s = state()[k];
-      return html`<p><b>${NAME[k]} list</b> ${s?.at ? `read ${L.fDT(s.at)}, ${s.n.toLocaleString('en-GB')} certificates${s.published ? `, published ${L.fDay(L.toLocal(s.published).slice(0, 10))}` : ''}.` : 'not read yet.'}${s?.error && html` ${chip('bad', 'Last try failed')} ${s.error}. It is tried again by itself.`}</p>`;
-    })}<p class="sub">Read once a day, and again just after each rating deadline.</p>
+            const s = state()[k];
+            return html`<p><b>${NAME[k]} list</b> ${s?.at ? `read ${L.fDT(s.at)}, ${s.n.toLocaleString('en-GB')} certificates${s.published ? `, published ${L.fDay(L.toLocal(s.published).slice(0, 10))}` : ''}.` : 'not read yet.'}${s?.error && html` ${chip('bad', 'Last try failed')} ${s.error}. It is tried again by itself.`}</p>`;
+          })}<p class="sub">Read once a day, and again just after each rating deadline.</p>
         </div>
         <div class="act">
           ${btn('looknow', 'Read the lists now')}
         </div>
       </div>`;
+  // Button action "looknow" (data-act="looknow").
   ACT.looknow = async (d, el) => {
     el.disabled = true;
     try {
@@ -112,6 +115,7 @@ L.byList = true;
     }
     el.disabled = false;
   };
+  // Button action "relook" (data-act="relook").
   ACT.relook = async (d, el) => {
     if (!twice(el, 'Press again to drop the override')) return;
     const e = get('entries', d.id);
@@ -124,6 +128,7 @@ L.byList = true;
     toast('The rating is looked up again');
   };
   const todo = PLUG.todo;
+  // Hook "todo": the pages call it if it is there.
   PLUG.todo = s => {
     const t = now(),
       open = Admin.entries(e => e.seasonId === s.id).filter(e => {

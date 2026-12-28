@@ -29,6 +29,7 @@ require_once __DIR__ . '/safety.php';
 /** The race desk server: documents, accounts and who may touch what. */
 final class Refused extends Exception
 {
+    /** A refusal the person is told about: a short reason for the page, the HTTP status, and the sentence to show. */
     public function __construct(public string $reason, public int $status = 400, string $text = '')
     {
         parent::__construct($text ?: $reason);
@@ -58,6 +59,7 @@ class App
     /** @var callable|null */
     public $mailer = null;
 
+    /** Opens the database named in the settings. The table prefix lets several sites share one database. */
     public function __construct(public array $config)
     {
         $this->db = new PDO($config['dsn'], $config['user'] ?? null, $config['password'] ?? null, [
@@ -68,6 +70,7 @@ class App
         $this->p = preg_replace('/\W/', '', $config['prefix'] ?? 'racedesk_');
     }
 
+    /** Runs one query. {name} in the SQL becomes that table's real name, with this site's prefix. */
     public function q(string $sql, array $args = []): PDOStatement|Rows
     {
         $s = $this->db->prepare(preg_replace('/\{(\w+)\}/', $this->p . '$1', $sql));
@@ -75,6 +78,7 @@ class App
         return $s;
     }
 
+    /** The time in milliseconds, as the pages count it. */
     public function now(): int
     {
         return (int) floor(microtime(true) * 1000);
@@ -94,6 +98,7 @@ class App
         }
     }
 
+    /** True on a new site: no tables yet, or nobody with the race office role. */
     public function needsSetup(): bool
     {
         try {
@@ -107,6 +112,10 @@ class App
         }
     }
 
+    /**
+     * First run of the version without Joomla: makes the tables, the first race office account and the starting
+     * data. Needs the set-up phrase from config.php, so a stranger who finds a new site cannot claim it.
+     */
     public function setup(string $key, string $name, string $email, string $pass, string $seed): array
     {
         $want = (string) ($this->config['setup_key'] ?? '');
@@ -156,6 +165,7 @@ class App
         }
     }
 
+    /** Writes one document at this revision. A null body marks it deleted, so other browsers learn that it went. */
     protected function store(int $rev, string $col, string $id, ?string $body): void
     {
         $has = $this->q('SELECT id FROM {docs} WHERE col = ? AND id = ?', [$col, $id])->fetch();
@@ -167,6 +177,7 @@ class App
         }
     }
 
+    /** Writes one document in a change of its own. */
     public function put(string $path, ?string $body): void
     {
         [$c, $id] = self::split($path);
@@ -187,6 +198,10 @@ class App
         });
     }
 
+    /**
+     * One write asked for by a browser. Decides here, never in the page, whether this person may write that
+     * document.
+     */
     private function writeOne(int $rev, array $user, string $path, mixed $doc, bool $delete): void
     {
         [$c, $id] = self::split($path);
@@ -209,11 +224,13 @@ class App
         $this->store($rev, $c, $id, $body);
     }
 
+    /** The value if it is an object, otherwise an empty one: saved JSON may lack a part. */
     private static function obj(mixed $v): stdClass
     {
         return $v instanceof stdClass ? $v : new stdClass();
     }
 
+    /** A record as text without its time stamps, to tell whether anything really changed. */
     private static function plain(stdClass $o, array $drop = ['at']): string
     {
         $a = (array) $o;
@@ -287,6 +304,11 @@ class App
     /** Everything this person may read that changed after $since, as raw JSON. */
     public function changes(?array $user, int $since): string
     {
+        try {
+            $this->republish();
+        } catch (\Throwable $e) {
+            error_log('ISORA Race Desk: the entry lists could not be rewritten: ' . $e->getMessage());
+        }
         $top = (int) $this->q("SELECT v FROM {meta} WHERE k = 'rev'")->fetchColumn();
         if ($since > $top) {
             $since = 0; // the database was restored from an older copy
@@ -331,6 +353,11 @@ class App
      */
     public function everything(?array $user, int $since): string
     {
+        try {
+            $this->republish();
+        } catch (\Throwable $e) {
+            error_log('ISORA Race Desk: the entry lists could not be rewritten: ' . $e->getMessage());
+        }
         $out = ['me' => ['id' => $user['id'] ?? null, 'name' => $user['name'] ?? null, 'email' => $user['email'] ?? null, 'role' => $user['role'] ?? null]];
         if ($user) {
             $out += ['crew' => $this->crewView($user), 'fees' => $this->payView($user), 'day' => $this->dayView($user), 'finder' => $this->finderView($user)];
@@ -354,6 +381,7 @@ class App
         return $out;
     }
 
+    /** Routes one request of the version without Joomla to the method that answers it. */
     private function reply(?array $user, string $a, array $get, ?stdClass $in): string|array
     {
         $office = ($user['role'] ?? '') === 'admin';
@@ -433,6 +461,7 @@ class App
         $this->q('INSERT INTO {tries} (k, at) VALUES (?, ?)', [$k, $now]);
     }
 
+    /** A tidy, valid email address, or a refusal. */
     private static function email(string $e): string
     {
         $e = mb_strtolower(trim($e));
@@ -442,6 +471,7 @@ class App
         return $e;
     }
 
+    /** The stored form of a password, after checking its length. */
     private static function hash(string $pass): string
     {
         if (mb_strlen($pass) < 10) {
@@ -453,16 +483,19 @@ class App
         return password_hash($pass, PASSWORD_BCRYPT, ['cost' => 11]);
     }
 
+    /** One account by id, or null. */
     public function userById(string $id): ?array
     {
         return $this->q('SELECT * FROM {users} WHERE id = ?', [$id])->fetch() ?: null;
     }
 
+    /** One account by email address, or null. */
     private function byEmail(string $e): ?array
     {
         return $this->q('SELECT * FROM {users} WHERE email = ?', [$e])->fetch() ?: null;
     }
 
+    /** Creates an account. The caller has already decided that this is allowed. */
     public function addUser(string $name, string $email, string $pass, string $role, int $verified): array
     {
         $name = trim($name);
@@ -474,6 +507,7 @@ class App
         return $this->userById($id);
     }
 
+    /** Signs in by email and password. Tries are limited by address and by email, to slow guessing. */
     public function login(string $email, string $pass, string $ip): array
     {
         $email = mb_strtolower(trim($email));
@@ -492,6 +526,10 @@ class App
         return $u;
     }
 
+    /**
+     * Someone creates their own account. The answer is the same whether or not the address has one already, so
+     * the page never reveals who is registered.
+     */
     public function register(string $name, string $email, string $pass, string $ip): void
     {
         $this->limit("register $ip", 10, 3600);
@@ -519,6 +557,10 @@ class App
         $this->sendLink($this->userById($id), 'verify');
     }
 
+    /**
+     * Makes a single-use link token of one kind (such as confirming an address or resetting a password) for an account, replacing any older
+     * one.
+     */
     public function link(array $u, string $kind): string
     {
         $t = bin2hex(random_bytes(32));
@@ -527,6 +569,7 @@ class App
         return $this->page("$kind=$t");
     }
 
+    /** Emails that link, at most a few times an hour per address. */
     private function sendLink(array $u, string $kind): void
     {
         try {
@@ -540,6 +583,7 @@ class App
             : $this->mail($u['email'], 'Reset your ISORA Race Desk password', "Hello,\n\nOpen this link to choose a new password. It works once, for two hours.\n\n$url\n\nIf you did not ask for this, ignore this email and your password stays as it is.\n");
     }
 
+    /** Sends a password link if the address has an account, and says nothing either way. */
     public function forgot(string $email, string $ip): void
     {
         $this->limit("forgot $ip", 10, 3600);
@@ -564,6 +608,7 @@ class App
         return $this->userById($t['user_id']);
     }
 
+    /** Every account, for the race office's Accounts page. */
     public function users(): array
     {
         return $this->q('SELECT id, email, name, role, verified, created, seen FROM {users} ORDER BY name')->fetchAll();
@@ -598,6 +643,7 @@ class App
         return [];
     }
 
+    /** Sends one plain-text email. The Joomla version replaces this with Joomla's mailer. */
     protected function mail(string $to, string $subject, string $text): void
     {
         if ($this->mailer) {

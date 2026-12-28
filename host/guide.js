@@ -55,7 +55,9 @@
   };
   const NAME = { skipper: 'Owner guide', crew: 'Crew guide' };
   const OTHER = { skipper: ['Sailing as crew?', 'crew'], crew: ['Entering a boat of your own?', 'skipper'] };
+  // Hook "guide": the pages call it if it is there.
   PLUG.guide = k => GUIDES[k] && link('guide-' + k, 'Read the ' + NAME[k].toLowerCase());
+  // Hook "pages": the pages call it if it is there.
   PLUG.pages = [
     ...(PLUG.pages || []),
     ...Object.keys(GUIDES)
@@ -64,13 +66,17 @@
   ];
   const page = (g, back) => {
     const heads = g.blocks.filter(b => b.h === 2);
-    return html`${heads.length > 3 && html`<nav aria-label="In this guide">
+    return html`${
+      heads.length > 3 &&
+      html`<nav aria-label="In this guide">
           <ul>
             ${heads.map(b => html`<li><button type="button" class="text" data-act="gjump" data-to="g-${slug(b.t)}">${b.t}</button></li>`)}
           </ul>
-        </nav>`}
+        </nav>`
+    }
     ${g.blocks.map(b => (b.h === 2 ? html`<h2 id="g-${slug(b.t)}" tabindex="-1">${b.t}</h2>` : b.h ? html`<h3>${b.t}</h3>` : b.items ? (b.ol ? html`<ol>${b.items.map(i => html`<li>${inline(i)}</li>`)}</ol>` : html`<ul>${b.items.map(i => html`<li>${inline(i)}</li>`)}</ul>`) : html`<p>${inline(b.p)}</p>`))}${back}`;
   };
+  // Page #guide.
   VIEW.guide = () => {
     const text = Object.hasOwn(GUIDES, S.arg) ? GUIDES[S.arg] : null;
     if (text == null)
@@ -95,6 +101,7 @@
   let office = null;
   DESK.push(['guide', 'Guide']);
   NO_SEASON.add('admin-guide');
+  // Page #admin-guide.
   VIEW['admin-guide'] = () => {
     if (S.admin && office == null) {
       office = '';
@@ -116,6 +123,7 @@
         </div>`,
     );
   };
+  // Button action "gjump" (data-act="gjump").
   ACT.gjump = d => {
     const e = ROOT.getElementById(d.to);
     e?.scrollIntoView({ block: 'start' });

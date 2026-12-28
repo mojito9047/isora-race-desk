@@ -24,11 +24,13 @@
   };
   PLUG.menuHelp =
     'In Joomla, add a menu item of type ISORA Race Desk, Race desk, and choose the page it opens. The addresses below are for links from articles and emails.';
+  // Hook "payHelp": the pages call it if it is there.
   PLUG.payHelp = 'an administrator adds the keys in Joomla, under Components, ISORA Race Desk, Options, PayPal';
   PLUG.payLink =
     RACEDESK.api.split('index.php')[0] +
     'administrator/index.php?option=com_config&view=component&component=com_racedesk';
   const enter = VIEW.enter;
+  // Page #enter.
   VIEW.enter = () =>
     Host.me().id
       ? enter()

@@ -47,10 +47,12 @@ Fit.push(el => {
   }
   at.innerHTML = esc(
     html`<div class="months">
-        ${months.map(([m, rs]) => html`<div><b>${m}</b><div class="dates">
+        ${months.map(
+          ([m, rs]) => html`<div><b>${m}</b><div class="dates">
             ${rs.map(r => html`<a href="#race-${r.id}" class="${boardClass(r, next)}" aria-label="${raceName(r)}, ${L.fDay(r.date)}"><em>${L.fDay(r.date).split(' ')[1]}</em>${r.code.replace(/^\d+/, '')}</a>`)}
           </div>
-        </div>`)}
+        </div>`,
+        )}
       </div>`,
   );
 });
@@ -79,6 +81,7 @@ const steps = r => {
     </ol>`;
 };
 
+// Page #schedule.
 VIEW.schedule = () => {
   const s = season();
   if (!s)
@@ -140,19 +143,19 @@ VIEW.schedule = () => {
   <section class="field-band">
       <div class="wrap fees">
         <h2>Entry fees</h2>${
-    s.fees
-      ? html`<dl>
+          s.fees
+            ? html`<dl>
             ${[
-          ['Coastal race', s.fees.coastal],
-          ['Offshore race', s.fees.offshore],
-          ['Block entry, every race', s.fees.block],
-          ['Sponsor entry, every race', s.fees.sponsor],
-        ]
-          .filter(x => x[1])
-          .map(([l, n]) => html`<div><dt>${l}</dt><dd>${L.money(n, s.currency)}</dd></div>`)}
+              ['Coastal race', s.fees.coastal],
+              ['Offshore race', s.fees.offshore],
+              ['Block entry, every race', s.fees.block],
+              ['Sponsor entry, every race', s.fees.sponsor],
+            ]
+              .filter(x => x[1])
+              .map(([l, n]) => html`<div><dt>${l}</dt><dd>${L.money(n, s.currency)}</dd></div>`)}
           </dl>`
-      : ''
-  }${!s.fees || !Object.values(s.fees).some(Boolean) ? html`<p>Fees for this season are not listed here.</p>` : ''}${web(s.norUrl) && html`<p><a href="${web(s.norUrl)}">Notice of Race</a></p>`}
+            : ''
+        }${!s.fees || !Object.values(s.fees).some(Boolean) ? html`<p>Fees for this season are not listed here.</p>` : ''}${web(s.norUrl) && html`<p><a href="${web(s.norUrl)}">Notice of Race</a></p>`}
       </div>
     </section>`;
 };
@@ -187,6 +190,7 @@ const pubCols = [
   ],
 ];
 
+// Page #race.
 VIEW.race = () => {
   const r = site().races.find(x => x.id === S.arg);
   if (!r)
@@ -226,6 +230,7 @@ VIEW.race = () => {
     </section>`;
 };
 
+// Page #entries.
 VIEW.entries = () => {
   const s = season(),
     races = s ? pubRaces(s.id) : [],
@@ -244,10 +249,10 @@ VIEW.entries = () => {
       </div>
   <div class="bar">
         ${filter(
-    'race',
-    'Race',
-    races.map(r => [r.id, `${raceName(r)}, ${L.fDay(r.date)}`]),
-  )}${filter('pcls', 'Class', [['', 'All classes'], ...CLASSES])}${search('pq', 'Search boat, sail number, owner or club')}
+          'race',
+          'Race',
+          races.map(r => [r.id, `${raceName(r)}, ${L.fDay(r.date)}`]),
+        )}${filter('pcls', 'Class', [['', 'All classes'], ...CLASSES])}${search('pq', 'Search boat, sail number, owner or club')}
       </div>
   <p class="count">${es.length} ${es.length === 1 ? 'boat' : 'boats'}</p>${table('plist', pubCols, es, 'No entries are listed for this race.')}
     </section>`;
@@ -286,21 +291,27 @@ function resultTables(tables, id) {
               </tr>
             </thead>
             <tbody>
-              ${rows.map(r => html`<tr class="p${parseInt(r.c[ix.rank]) || ''}">
+              ${rows.map(
+                r => html`<tr class="p${parseInt(r.c[ix.rank]) || ''}">
             ${order.map(i => html`<td class="${i === ix.boat ? 'name' : ''} ${/^\(/.test(r.c[i]) ? 'disc' : ''}">${i === ix.boat ? btn('resrow', r.c[i], { k: rowKey(r) }, 'text') : r.c[i]}</td>`)}
           </tr>
-          ${S.f.resrow === rowKey(r) && html`<tr class="more">
+          ${
+            S.f.resrow === rowKey(r) &&
+            html`<tr class="more">
               <td colspan="99">
                 <dl class="need">
                   ${t.cols.map((c, i) => r.c[i] && html`<div><dt>${/^(Race \S+)/.exec(c)?.[1] || c}</dt><dd>${r.c[i]}</dd></div>`)}
                 </dl>
               </td>
-            </tr>`}`)}
+            </tr>`
+          }`,
+              )}
             </tbody>
           </table>
         </div>`;
   })}`;
 }
+// Page #results.
 VIEW.results = () => {
   const s = season(),
     races = s ? pubRaces(s.id).filter(r => get('public', 'r_' + r.id)) : [],
@@ -324,10 +335,12 @@ VIEW.results = () => {
   }
     </section>`;
 };
+// Button action "resrow" (data-act="resrow").
 ACT.resrow = d => {
   S.f.resrow = S.f.resrow === d.k ? '' : d.k;
   render();
 };
+// Button action "allcols" (data-act="allcols").
 ACT.allcols = (d, el) => {
   S.f.allcols = el.checked;
   render();
@@ -336,11 +349,8 @@ ACT.allcols = (d, el) => {
 /* ---------- my entries ---------- */
 const REL = ['', 'Spouse or partner', 'Family', 'Friend', 'Club officer', 'Other'];
 const myBoats = () => Object.entries(S.mine.boats || {}).map(([id, b]) => ({ ...b, id }));
-const boatFields = (
-  b,
-  clubs,
-) => html`<div class="grid">
-    ${field('name', 'Boat name', b.name, { req: 1 })}${field('sail', 'Sail number', b.sail, { req: 1, hint: 'As on the rating certificate' })}${field('design', 'Manufacturer and model', b.design, { req: 1 })}${field('cls', 'Class', b.cls || 'IRC', { options: CLASSES })}${clubField(b.club, clubs)}${field('colour', 'Hull colour', b.colour)}${field('age', 'Age of boat', b.age)}${field('sssn', 'SSS base number', b.sssn, { type: 'number', min: 0, hint: 'ISORA asks for at least 20' })}
+const boatFields = (b, clubs) => html`<div class="grid">
+    ${field('name', 'Boat name', b.name, { req: 1 })}${field('sail', 'Sail number', b.sail, { req: 1, hint: 'As on the rating certificate' })}${field('design', 'Manufacturer and model', b.design, { req: 1 })}${field('cls', 'Class', b.cls || 'IRC', { options: classOptions(b.cls), hint: TWO_NOTE })}${clubField(b.club, clubs)}${field('colour', 'Hull colour', b.colour)}${field('age', 'Age of boat', b.age)}${field('sssn', 'SSS base number', b.sssn, { type: 'number', min: 0, hint: 'ISORA asks for at least 20' })}
   </div>
   <h3>Rating</h3>${L.byList && html`<p>For information only. Each race uses the rating on the published IRC or YTC list, so the boat name and sail number have to be written as on the certificate.</p>`}
   <div class="grid">
@@ -470,17 +480,23 @@ const entryCard = e => {
         ${PLUG.head?.(e, past) || (past ? (e.decl ? chip('', 'Sailed') : chip('warn', 'Sailed, declaration missing')) : m.said === 'rejected' ? chip('bad', 'Declined') : m.open ? chip('warn', m.open + ' outstanding') : m.said === 'accepted' ? chip('ok', 'Ready to race') : chip('', 'Awaiting acceptance'))}
       </header>
     <dl class="need">
-        ${m.items.map(([l, st, by]) => html`<div>
+        ${m.items.map(
+          ([l, st, by]) => html`<div>
           <dt>${l}</dt>
           <dd>${chip(...st)}</dd>${by && ['bad', 'warn'].includes(st[0]) && html`<small>by ${L.fDT(by)}</small>`}
-        </div>`)}
+        </div>`,
+        )}
       </dl>
       ${m.note && html`<p class="notes">Race office: ${m.note}</p>`}
-    ${(!past || PLUG.after || (!e.decl && L.declOpen(e.race, now()))) && html`<footer>
+    ${
+      (!past || PLUG.after || (!e.decl && L.declOpen(e.race, now()))) &&
+      html`<footer>
           ${past ? PLUG.after?.(e) : PLUG.act?.(e)}${!m.locked && has2(b) && btn('open', 'Certificate in use', { d: 'mycert', eid: e.id })}${!e.decl && L.declOpen(e.race, now()) && btn('open', 'Sign declaration', { d: 'sign', eid: e.id }, 'primary')}
-        </footer>`}
+        </footer>`
+    }
     </article>`;
 };
+// Page #enter.
 VIEW.enter = () => {
   const s = pubSeasons().find(x => x.status === 'open'),
     head = html`<section class="band hero slim">
@@ -516,10 +532,12 @@ VIEW.enter = () => {
           <h2>Your details</h2>${p ? html`<p><b>${p.name}</b><br>${p.email}<br>${p.mobile}</p><p>Shore contact: ${p.shoreName}, ${p.shorePhone}</p>` : html`<p>How to reach you, and who to call ashore.</p>`}${btn('open', p ? 'Edit' : 'Add your details', { d: 'profile' }, p ? '' : 'primary')}
         </article>
   <article class="${stage === 1 ? 'todo' : ''}">
-          <h2>Your ${bs.length > 1 ? 'boats' : 'boat'}</h2>${bs.map(b => html`<p>${PLUG.boatPhoto?.(b)}<b>${b.name}</b> ${b.sail}<br>${b.cls}, ${boatRating(b)}</p>
+          <h2>Your ${bs.length > 1 ? 'boats' : 'boat'}</h2>${bs.map(
+            b => html`<p>${PLUG.boatPhoto?.(b)}<b>${b.name}</b> ${b.sail}<br>${b.cls}, ${boatRating(b)}</p>
       <div class="act">
         ${btn('open', 'Edit boat', { d: 'myboat', bid: b.id })}${PLUG.boat?.(b)}
-      </div>`)}${!bs.length && html`<p>Boat, rating certificates and tracker. Saved for the next race too.</p>`}${p && btn('open', bs.length ? 'Add another boat' : 'Add your boat', { d: 'myboat' }, bs.length ? '' : 'primary')}
+      </div>`,
+          )}${!bs.length && html`<p>Boat, rating certificates and tracker. Saved for the next race too.</p>`}${p && btn('open', bs.length ? 'Add another boat' : 'Add your boat', { d: 'myboat' }, bs.length ? '' : 'primary')}
         </article>
   <article class="${stage === 2 && !up.length ? 'todo' : ''}">
           <h2>Races</h2>
@@ -534,6 +552,7 @@ VIEW.enter = () => {
   })()}
     </section>`;
 };
+// Dialog "profile": returns its title, body and what Save does.
 DLG.profile = () => {
   const p = S.mine.profile || {};
   return {
@@ -553,6 +572,7 @@ DLG.profile = () => {
       }),
   };
 };
+// Dialog "myboat": returns its title, body and what Save does.
 DLG.myboat = a => {
   const b = S.mine.boats?.[a.bid] || {};
   return {
@@ -564,6 +584,7 @@ DLG.myboat = a => {
       }),
   };
 };
+// Dialog "choose": returns its title, body and what Save does.
 DLG.choose = a => {
   const s = pubSeasons().find(x => x.id === a.sid),
     bs = myBoats(),
@@ -601,17 +622,17 @@ DLG.choose = a => {
     cta: 'Send entry',
     body: html`<div class="grid">
         ${field('bid', 'Boat', bs[0].id, { options: bs.map(b => [b.id, `${b.name} ${b.sail}`]) })}${field('skipper', 'Owner', S.mine.profile?.name, { req: 1 })}${field(
-      'cat',
-      'Entry type',
-      'single',
-      {
-        options: [
-          ['single', 'Pay per race'],
-          ['block', `Block entry, ${L.money(s.fees.block, s.currency)}`],
-          ['sponsor', `Sponsor entry, ${L.money(s.fees.sponsor, s.currency)}`],
-        ],
-      },
-    )}
+          'cat',
+          'Entry type',
+          'single',
+          {
+            options: [
+              ['single', 'Pay per race'],
+              ['block', `Block entry, ${L.money(s.fees.block, s.currency)}`],
+              ['sponsor', `Sponsor entry, ${L.money(s.fees.sponsor, s.currency)}`],
+            ],
+          },
+        )}
       </div>
       <fieldset>
         <legend>Races open for entry</legend>${open.map(r => check('races', html`<b>${raceName(r)}</b> ${L.fDay(r.date)}, closes ${L.fDT(r.entryBy)}`, false, r.id))}${!open.length && html`<p>No race is open for entry just now.</p>`}
@@ -650,6 +671,7 @@ DLG.choose = a => {
 };
 const mineEntry = (eid, p) =>
   Store.setMine({ entries: { ...S.mine.entries, [eid]: { ...S.mine.entries[eid], ...p } } });
+// Dialog "mycert": returns its title, body and what Save does.
 DLG.mycert = a => {
   const e = S.mine.entries[a.eid],
     r = site().races.find(x => x.id === e.raceId),
@@ -660,12 +682,12 @@ DLG.mycert = a => {
     body: html`<p>For ${raceName(r)}. You can change this until ${L.fDT(r.ratingBy)}. If you say nothing, the primary certificate is used.</p>
       <fieldset class="pick">
         ${[
-      ['primary', L.byList ? onList(b) : b.tcc],
-      ['secondary', L.byList ? onList(b, 'secondary') : b.tcc2],
-    ].map(
-      ([k, n]) =>
-        html`<label class="check"><input type="radio" id="d-v-${k}" name="v" value="${k}" required ${c === k && raw('checked')}><span><b>${k === 'primary' ? 'Primary' : 'Secondary'} certificate</b> ${L.tcc(n)}</span></label>`,
-    )}
+          ['primary', L.byList ? onList(b) : b.tcc],
+          ['secondary', L.byList ? onList(b, 'secondary') : b.tcc2],
+        ].map(
+          ([k, n]) =>
+            html`<label class="check"><input type="radio" id="d-v-${k}" name="v" value="${k}" required ${c === k && raw('checked')}><span><b>${k === 'primary' ? 'Primary' : 'Secondary'} certificate</b> ${L.tcc(n)}</span></label>`,
+        )}
       </fieldset>`,
     save: v =>
       now() >= L.toMs(r.ratingBy)
@@ -675,6 +697,7 @@ DLG.mycert = a => {
           }),
   };
 };
+// Dialog "sign": returns its title, body and what Save does.
 DLG.sign = a => {
   const e = S.mine.entries[a.eid],
     r = site().races.find(x => x.id === e.raceId),

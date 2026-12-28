@@ -12,6 +12,8 @@ Conventions:
 
 - No framework and no bundler. Keep it that way unless there is a strong reason.
 - Layout: run `npx prettier --write "app/*.js" "host/*.js" "joomla/js/*.js" "test/*.js"` (settings in `.prettierrc.json`), then `node tools/layout-templates.js app/*.js host/*.js`. Prettier does not touch the inside of an `html` template, because white space there can show on the page; the second tool breaks long templates only where a browser ignores the break. Its list of row and grid classes has to match `app/app.css`.
+- Every page, dialog, button action and hook has a one-line comment above it saying what it is. Say why, not what, in any comment you add inside.
+- A change to what a published entry list holds needs `LISTS_FORMAT` in `host/inc/accept.php` raised by one, so that installed sites rewrite their lists after the update.
 - Short names used everywhere: `S` is the page's state, `L` the shared rules in `lib.js`, `r` a race, `e` an entry, `b` a boat, `s` a season, `d` a race day record, `v` the values of a submitted form, `a` the arguments a dialog was opened with.
 - Build HTML only with the `html` tagged template, so values are escaped.
 - Decide who may see or change something in PHP. The page only reflects it.

@@ -28,6 +28,7 @@
       return { ...d, body: more ? html`${d.body}${more(a)}` : d.body, save: async v => fix(v) || save(v) };
     };
   };
+  // Hook "boatSafety": the pages call it if it is there.
   PLUG.boatSafety = b => field('epirb', 'EPIRB hex ID', b.epirb, { hint: 'On the beacon label, 15 characters' });
   wrap('myboat', fixBoat);
   wrap('boat', fixBoat);
@@ -39,6 +40,7 @@
         ${field('plb', 'PLB hex ID', p.plb, { hint: 'On the beacon label, 15 characters' })}${field('aisMob', 'AIS MOB device number', p.aisMob, { hint: 'Nine digits, starting 972', mode: 'numeric' })}
       </div>`;
   });
+  // Hook "crewDevices": the pages call it if it is there.
   PLUG.crewDevices = p =>
     (p.plb || p.mob) &&
     html`<br><small>${[p.plb && 'PLB ' + p.plb, p.mob && 'AIS MOB ' + p.mob].filter(Boolean).join(', ')}</small>`;
@@ -47,6 +49,7 @@
   let data = null,
     asked = '';
   const formerTools = PLUG.raceTools;
+  // Hook "raceTools": the pages call it if it is there.
   PLUG.raceTools = rid => html`${formerTools?.(rid)}${link('admin-safety-' + rid, 'Safety list', 'cta ghost')}`;
   const LIST = { confirmed: 'Crew list confirmed', draft: 'Crew list not confirmed', none: 'No crew list' };
   const sheet = d =>
@@ -65,20 +68,19 @@
           </tr>
         </thead>
         <tbody>
-          ${d.boats.map(
-      b => {
-        const n = Math.max(1, b.people.length),
-          who = i => {
-            const p = b.people[i];
-            return p
-              ? html`<td>${p.name}${p.pic && html`<br><b>Person In Charge</b>`}</td>
+          ${d.boats.map(b => {
+            const n = Math.max(1, b.people.length),
+              who = i => {
+                const p = b.people[i];
+                return p
+                  ? html`<td>${p.name}${p.pic && html`<br><b>Person In Charge</b>`}</td>
                   <td>${p.mobile}</td>
                   <td>${p.plb}</td>
                   <td>${p.mob}</td>
                   <td>${p.shore}</td>`
-              : html`<td colspan="5">${LIST[b.list]}${b.skipper && `. Owner: ${b.skipper}`}</td>`;
-          };
-        return html`<tr class="first">
+                  : html`<td colspan="5">${LIST[b.list]}${b.skipper && `. Owner: ${b.skipper}`}</td>`;
+              };
+            return html`<tr class="first">
               <td rowspan="${n}"><b>${b.boat}</b> ${b.sail}${b.starting === 'no' && html`<br><b>NOT STARTING</b>`}${b.two && html`<br>Double-handed`}<br>${[b.design, b.colour].filter(Boolean).join(', ')}${b.people.length > 0 && b.list !== 'confirmed' && html`<br><i>${LIST[b.list]}</i>`}
               </td>
               <td rowspan="${n}">${b.callsign}
@@ -90,11 +92,11 @@
               ${who(0)}
             </tr>
             ${b.people.slice(1).map((p, i) => html`<tr>${who(i + 1)}</tr>`)}`;
-      },
-    )}
+          })}
         </tbody>
       </table>`;
   const title = d => `${d.race.code} ${d.race.name}, ${L.fFull(d.race.date)}`;
+  // Page #admin-safety.
   VIEW['admin-safety'] = () => {
     const rid = S.arg;
     if (S.admin && asked !== rid) {
@@ -122,10 +124,12 @@
       html`${btn('safetyprint', 'Print')}${btn('safetyagain', 'Refresh')}`,
     );
   };
+  // Button action "safetyagain" (data-act="safetyagain").
   ACT.safetyagain = () => {
     asked = '';
     render();
   };
+  // Button action "safetyprint" (data-act="safetyprint").
   ACT.safetyprint = () => {
     if (!data) return;
     const w = window.open('', '_blank');

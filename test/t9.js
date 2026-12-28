@@ -147,6 +147,13 @@ Lists.start({ irc: Lists.SEABHAC });
     decl: false,
     status: 'accepted',
   });
+  // an update that changes what a list holds rewrites the published lists by itself, with no race office page open
+  sql(
+    `UPDATE racedesk_docs SET body = REPLACE(body, '"band":"IRC Class 1",', '') WHERE col='public' AND id='e_r1'; UPDATE racedesk_meta SET v=1 WHERE k='listsfmt'`,
+  );
+  assert.equal((await anonList('r1'))[0].band, 'IRC Class 1');
+  assert.equal(+sql("SELECT v FROM racedesk_meta WHERE k='listsfmt'"), 2);
+  console.log('ok published lists are rewritten once after an update');
   assert.equal((await sk('sync&since=0')).j.docs.find(d => d[0] === 'feedback')[2].entries.r1__b1.status, 'accepted');
   assert.equal(Object.keys(await docs(adm, 'skippers')).length > 0, true);
   ok('straight away: accepted, public and told to the skipper, late entry waits, no office page open');

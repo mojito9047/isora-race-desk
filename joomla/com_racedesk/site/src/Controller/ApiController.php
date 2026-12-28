@@ -24,6 +24,7 @@ use Joomla\CMS\MVC\Controller\BaseController;
  */
 class ApiController extends BaseController
 {
+    /** Every request from the pages: task=api.call&a=<what>. */
     public function call()
     {
         $this->answer(function (JoomlaApp $desk) {
@@ -62,6 +63,7 @@ class ApiController extends BaseController
         }, false);
     }
 
+    /** The entries feed's list of races, for another race office's software. */
     public function races()
     {
         $this->answer(function (JoomlaApp $desk) {
@@ -71,6 +73,7 @@ class ApiController extends BaseController
         }, true);
     }
 
+    /** The entries feed's boats for one race. */
     public function entries()
     {
         $this->answer(function (JoomlaApp $desk) {
@@ -80,6 +83,7 @@ class ApiController extends BaseController
         }, true);
     }
 
+    /** The feed key from the request: the X-API-Key header, or "Authorization: Bearer ...". */
     private function key(): string
     {
         $server = $this->input->server;
@@ -89,6 +93,7 @@ class ApiController extends BaseController
         return trim($server->getString('HTTP_X_API_KEY', '') ?: preg_replace('/^Bearer\s+/i', '', $bearer));
     }
 
+    /** Runs the work and sends its result as JSON, turning a refusal into its status and message. */
     private function answer(callable $work, bool $feed): void
     {
         ini_set('display_errors', '0'); // a warning in the middle would spoil the answer

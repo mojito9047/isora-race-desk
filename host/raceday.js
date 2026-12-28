@@ -79,8 +79,10 @@
       ['Finish declaration', begun(r) ? after(d, r) : ['', 'Due after the race']],
     ];
   };
+  // Hook "act": the pages call it if it is there.
   PLUG.act = e =>
     html`${btn('open', days[e.id]?.start ? 'Change start' : 'Going to start?', { d: 'daystart', eid: e.id })}${act(e)}`;
+  // Hook "head": the pages call it if it is there.
   PLUG.head = (e, past) => {
     const d = days[e.id];
     return !past
@@ -89,6 +91,7 @@
         ? e.decl && chip(...after(d, e.race))
         : chip('warn', 'Finish not declared');
   };
+  // Hook "after": the pages call it if it is there.
   PLUG.after = e => {
     const d = days[e.id];
     if (d?.start?.v === 'no') return '';
@@ -135,11 +138,14 @@
     if (!es.length && !cs.length) return '';
     return html`<section class="mynow" aria-label="Your race">
         <div class="wrap">
-          ${cs}${es.map(e => html`<div class="full"><small>${begun(e.race) ? 'Your race now' : 'Your next race'}</small>${other(e.id) && html`<p class="sub">Person In Charge: <b>${other(e.id)}</b>, who can also sign and declare for this race.</p>`}${entryCard(e)}
-        </div>`)}
+          ${cs}${es.map(
+            e => html`<div class="full"><small>${begun(e.race) ? 'Your race now' : 'Your next race'}</small>${other(e.id) && html`<p class="sub">Person In Charge: <b>${other(e.id)}</b>, who can also sign and declare for this race.</p>`}${entryCard(e)}
+        </div>`,
+          )}
         </div>
       </section>`;
   };
+  // Hook "nowIds": the pages call it if it is there.
   PLUG.nowIds = () => {
     try {
       return S.route === 'enter' ? current().map(e => e.id) : [];
@@ -176,6 +182,7 @@
             </div>
           </article>`;
       });
+  // Dialog "picsign": returns its title, body and what Save does.
   DLG.picsign = a => {
     const c = charge.find(x => x.owner === a.owner && x.eid === a.eid),
       r = raceOf(c),
@@ -258,13 +265,14 @@
   const startForm = d =>
     html`<fieldset class="pick">
         ${[
-      ['yes', 'Yes, we intend to start'],
-      ['no', 'No, we will not start'],
-    ].map(
-      ([v, l]) =>
-        html`<label class="check"><input type="radio" id="d-v-${v}" name="v" value="${v}" required ${d?.start?.v === v && raw('checked')}><span>${l}</span></label>`,
-    )}
+          ['yes', 'Yes, we intend to start'],
+          ['no', 'No, we will not start'],
+        ].map(
+          ([v, l]) =>
+            html`<label class="check"><input type="radio" id="d-v-${v}" name="v" value="${v}" required ${d?.start?.v === v && raw('checked')}><span>${l}</span></label>`,
+        )}
       </fieldset>`;
+  // Dialog "daystart": returns its title, body and what Save does.
   DLG.daystart = a => {
     const { r, b, d, to } = asked(a),
       u = due(r);
@@ -277,12 +285,12 @@
   const yesNo = (k, legend, on, no, yes) =>
     html`<fieldset class="pick">
         <legend>${legend}</legend>${[
-      ['no', no],
-      ['yes', yes],
-    ].map(
-      ([v, l]) =>
-        html`<label class="check"><input type="radio" id="d-${k}-${v}" name="${k}" value="${k === 'pen' && v === 'no' ? 'none' : v}" data-act-change="dayshow" data-k="${k}" ${on === v && raw('checked')}><span>${l}</span></label>`,
-    )}
+          ['no', no],
+          ['yes', yes],
+        ].map(
+          ([v, l]) =>
+            html`<label class="check"><input type="radio" id="d-${k}-${v}" name="${k}" value="${k === 'pen' && v === 'no' ? 'none' : v}" data-act-change="dayshow" data-k="${k}" ${on === v && raw('checked')}><span>${l}</span></label>`,
+        )}
       </fieldset>`;
   const finishForm = f => {
     const a = f?.authority;
@@ -300,6 +308,7 @@
         ${field('conditions', 'Weather, tide and visibility at the time', a?.conditions, { area: 2, wide: 1 })}${field('other', 'Anything else that bears on it', a?.other, { area: 2, wide: 1 })}
       </div>`;
   };
+  // Button action "dayshow" (data-act="dayshow").
   ACT.dayshow = d => {
     const on = $(`#d-${d.k}-yes`)?.checked,
       more = $(`#d-${d.k}-more`);
@@ -322,8 +331,8 @@
           <dd>${f.penalties ? (f.penalties === 'none' ? 'None' : f.penalties) : 'Not asked (declared before this was added)'}</dd>
         </div>
         ${
-      f.authority
-        ? html`<div>
+          f.authority
+            ? html`<div>
               <dt>Instructions from</dt>
               <dd>${f.authority.who}</dd>
             </div>
@@ -332,14 +341,15 @@
               <dd>${f.authority.what}</dd>
             </div>
             ${[
-            ['engineOn', 'Engine started'],
-            ['engineOff', 'Engine stopped'],
-            ['conditions', 'Weather, tide, visibility'],
-            ['other', 'Other'],
-          ].map(([k, l]) => f.authority[k] && html`<div><dt>${l}</dt><dd>${f.authority[k]}</dd></div>`)}`
-        : f.penalties && html`<div><dt>Instructions from an authority</dt><dd>None</dd></div>`
-    }${f.note && html`<div><dt>Note</dt><dd>${f.note}</dd></div>`}
+              ['engineOn', 'Engine started'],
+              ['engineOff', 'Engine stopped'],
+              ['conditions', 'Weather, tide, visibility'],
+              ['other', 'Other'],
+            ].map(([k, l]) => f.authority[k] && html`<div><dt>${l}</dt><dd>${f.authority[k]}</dd></div>`)}`
+            : f.penalties && html`<div><dt>Instructions from an authority</dt><dd>None</dd></div>`
+        }${f.note && html`<div><dt>Note</dt><dd>${f.note}</dd></div>`}
       </dl>`;
+  // Dialog "dayfinish": returns its title, body and what Save does.
   DLG.dayfinish = a => {
     const { r, b, d, to } = asked(a);
     return {
@@ -391,6 +401,7 @@
                     ),
     };
   };
+  // Dialog "dayretire": returns its title, body and what Save does.
   DLG.dayretire = a => {
     const { r, b, d, to } = asked(a);
     return {
@@ -409,12 +420,15 @@
   const dayOf = e =>
     S.all.raceday.get(e.portal ? e.portal.uid + '~' + e.portal.eid : 'office~' + e.id) ||
     (e.src === 'results' ? { old: true } : undefined);
+  // Hook "officeNeed": the pages call it if it is there.
   PLUG.officeNeed = (e, r) => (dayOf(e)?.start?.v === 'no' ? null : officeNeed(e, r));
+  // Hook "officeDay": the pages call it if it is there.
   PLUG.officeDay = (e, r) => {
     const d = dayOf(e),
       a = after(d, r);
     return begun(r) ? a : intent(d, r);
   };
+  // Hook "todo": the pages call it if it is there.
   PLUG.todo = s => [
     ...todo(s),
     ...aRaces(s.id)
@@ -451,10 +465,12 @@
       .map(e => ({ ...e, d: dayOf(e) }));
   const fleetLink = r =>
     html`<a class="cta ghost" href="${Host.url('fleetsheet')}&race=${encodeURIComponent(r.id)}" download>YB fleet sheet</a>`;
+  // Hook "raceTools": the pages call it if it is there.
   PLUG.raceTools = rid => {
     const r = get('races', rid);
     return r && fleetLink(r);
   };
+  // Page #admin-day.
   VIEW['admin-day'] = () => {
     const s = season();
     if (!s) return desk('Race day', noSeason());
@@ -473,10 +489,10 @@
       html`<p>What owners have said about ${raceName(r)}. ${due(r) ? `They say whether they will start by ${L.fDT(due(r))}. ` : ''}A missing declaration is only marked here: you decide what it means for the result.</p>
         <div class="bar">
           ${filter(
-        'drace',
-        'Race',
-        races.map(x => [x.id, `${x.code} ${L.fDay(x.date)}`]),
-      )}${search('dq', 'Search boat or owner')}
+            'drace',
+            'Race',
+            races.map(x => [x.id, `${x.code} ${L.fDay(x.date)}`]),
+          )}${search('dq', 'Search boat or owner')}
         </div>
     <div class="figs">
           ${[[n(e => e.d?.start?.v === 'yes'), 'starting'], [n(e => e.d?.start?.v === 'no'), 'not starting'], [n(e => e.d?.finish), 'finished'], [n(e => e.d?.retired), 'retired'], ...(begun(r) ? [[n(e => after(e.d, r)[0] === 'warn'), 'not accounted for']] : [])].map(([x, l]) => html`<div><b>${x}</b>${l}</div>`)}
@@ -515,6 +531,7 @@
       html`${fleetLink(r)}${es.some(e => e.d?.finish || e.d?.retired) && btn('daycsv', 'Export finish times')}`,
     );
   };
+  // Button action "daycsv" (data-act="daycsv").
   ACT.daycsv = () => {
     const r = get('races', S.f.drace);
     return save(
@@ -566,6 +583,7 @@
       'Finish times',
     );
   };
+  // Dialog "dayoffice": returns its title, body and what Save does.
   DLG.dayoffice = a => {
     const e = Admin.full(get('entries', a.id)),
       r = get('races', e.raceId),
@@ -576,22 +594,24 @@
       extra: (d?.finish || d?.retired) && btn('dayclear', 'Clear finish', { id: a.id }, 'text bad'),
       body: html`<dl class="need">
           ${[
-        ['Going to start', intent(d, r)],
-        ['Finish declaration', b ? after(d, r) : ['', 'Due after the race']],
-      ].map(
-        ([l, s]) => html`<div><dt>${l}</dt><dd>${chip(...s)}</dd></div>`,
-      )}
+            ['Going to start', intent(d, r)],
+            ['Finish declaration', b ? after(d, r) : ['', 'Due after the race']],
+          ].map(([l, s]) => html`<div><dt>${l}</dt><dd>${chip(...s)}</dd></div>`)}
         </dl>
         ${PLUG.officePic?.(e) && html`<p>Person In Charge: <b>${PLUG.officePic(e)}</b></p>`}${PLUG.officeTwo?.(e) && html`<p>${chip('', 'Double-handed')}</p>`}${declared(d?.finish)}<p>Record something the owner or the Person In Charge told you:</p>
         <div class="act">
           ${btn('open', 'Going to start', { d: 'daystart', entry: a.id })}${b && btn('open', 'Finish', { d: 'dayfinish', entry: a.id })}${b && btn('open', 'Retirement', { d: 'dayretire', entry: a.id })}
         </div>
-        ${d?.log && html`<h3>History</h3>
+        ${
+          d?.log &&
+          html`<h3>History</h3>
           <ul class="log">
             ${[...d.log].reverse().map(x => html`<li>${L.fDT(x.at)}, ${x.who}: ${x.msg}</li>`)}
-          </ul>`}`,
+          </ul>`
+        }`,
     };
   };
+  // Button action "dayclear" (data-act="dayclear").
   ACT.dayclear = async (d, el) => {
     if (!twice(el, 'Press again to clear')) return;
     const err = await send({ entry: d.id, do: 'clear' }, 'Cleared');
@@ -609,6 +629,7 @@
         ${btn('feedkey', k ? 'Make a new key' : 'Make a key', { on: 1 })}${k && btn('feedkey', 'Switch off', {}, 'text bad')}
       </div>`;
   };
+  // Button action "feedkey" (data-act="feedkey").
   ACT.feedkey = async (d, el) => {
     if (
       get('settings', 'feedkey') &&

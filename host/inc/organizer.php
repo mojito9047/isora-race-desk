@@ -40,9 +40,10 @@ On a phone, press **Race office menu** to move between the pages. Lists show as 
 2. Press **New season**, or **Edit season** for one that exists. The 2027 season is already there as a draft.
 3. Fill in the four entry fees and the Notice of Race link.
 4. Set the default deadlines. Entries and ratings start at 7 days before the start. Declarations stay open until you close them, unless you set a time. Crew lists are due at 12:00 on the Thursday before each race. Owners say whether they will start by the same time. Pick another day and time, or Not collected here to stop collecting crew lists.
-5. Check the wording of the declaration. Changing it later marks a new version, and signed declarations keep the version they were signed against.
-6. Under Accept entries automatically, choose whether you accept each entry yourself, or the app accepts them once the fees are paid or as soon as they are sent. It starts as No.
-7. Choose the status and press **Save**.
+5. Check the two ratings under **IRC classes**. See “Set the IRC classes” below.
+6. Check the wording of the declaration. Changing it later marks a new version, and signed declarations keep the version they were signed against.
+7. Under Accept entries automatically, choose whether you accept each entry yourself, or the app accepts them once the fees are paid or as soon as they are sent. It starts as No.
+8. Choose the status and press **Save**.
 
 The season status decides what competitors see:
 
@@ -52,6 +53,18 @@ The season status decides what competitors see:
 - **Closed:** The schedule, entry lists and results.
 
 Keep one season open for entry at a time.
+
+### Set the IRC classes
+
+Each boat’s IRC class for a race comes from the rating used for that race. You set where the classes start, once for the season:
+
+- **Class 0: rating at or above:** 1.070 unless you change it.
+- **Class 1: rating at or above:** 1.010 unless you change it. It has to be lower than the figure for Class 0.
+- **Class 2:** every rating below Class 1.
+
+Changing these figures changes every race in the season straight away, including past ones. You cannot set different figures for one race.
+
+A boat’s class can change until the rating deadline, because its rating can. It also changes if you set the rating yourself. A boat with no rating yet says “class not known yet” on the public entry list. YTC boats have no IRC class.
 
 ## Add and publish races
 
@@ -230,7 +243,7 @@ Owners say beforehand whether they will start. After the start, they declare a f
 3. After the start, watch **not accounted for**. It counts boats that have not declared a finish or retirement. Each owner’s mobile is in the table, and the name of the Person In Charge when it is someone else.
 4. If the owner or the Person In Charge tells you directly, open the boat and press **Going to start**, **Finish** or **Retirement** to record it. **Clear finish** removes a finish or retirement recorded by mistake.
 5. Look for boats marked “penalty taken” or “authority instructions”. Open the boat to read its finish declaration, with the penalties, the instructions and any engine use, before you score the race.
-6. Press **Export finish times** for a CSV file with each boat’s sail number, finish time and any RET or DNS code. DNS means the boat did not start. Enter it in Sailwave yourself. It also gives any penalties taken and any authority instructions, and says which boats are double-handed.
+6. Press **Export finish times** for a CSV file with each boat’s sail number, finish time and any RET or DNS code. DNS means the boat did not start. Enter it in Sailwave yourself. It also gives any penalties taken and any authority instructions, and says each boat’s IRC class and which boats are double-handed.
 
 These are the boats’ own reports. They do not replace the radio or phone calls your sailing instructions ask for. A missing report is only marked, so you decide what it means for the result.
 
@@ -247,7 +260,7 @@ This is the declaration covering insurance, rules and risk. The owner or the Per
 ## Send entries to Sailwave
 
 1. Under **Entries**, choose the race.
-2. Press **Export for Sailwave**. The CSV file has fleet, boat, sail number, design, club, owner and rating.
+2. Press **Export for Sailwave**. The CSV file has fleet, boat, sail number, design, club, owner, rating and IRC class.
 3. Import that file into Sailwave as competitors.
 
 If you leave the race on **All races**, you get each boat once with its primary rating on the list today.
@@ -262,6 +275,7 @@ The sheet lists every entry that is accepted or still waiting, by boat name. Boa
 
 - **Tracker ID:** filled in only for boats set to Own YB tracker.
 - **Skipper and owner:** the skipper column gives the Person In Charge, and the owner column gives the owner.
+- **IRC classes:** each IRC boat with a rating is put in the group for its class.
 - **Double-handed boats:** an IRC boat whose crew list says it is sailing double-handed is also put in the group IRC 2-Handed.
 - **Country/Flag:** filled in only for Ireland, the UK and Wales, from the owner’s country.
 - **Image:** the web address of the boat’s photo, or empty if there is none. It uses the photo under **Boats**. An owner’s new photo gets there once the change is accepted under **Submissions**.
@@ -305,7 +319,7 @@ Competitors should use one account per boat. If a second account adds the same b
 
 ## Send entries to another race office
 
-Another race office, such as Pwllheli, can read each race’s accepted entries into its own software. It gets the boats, owners, certificates and ratings, whether each rating was looked up or set by you, whether each boat is starting or sailing double-handed, and any finish or retirement. It gets no contact or crew details.
+Another race office, such as Pwllheli, can read each race’s accepted entries into its own software. It gets the boats, owners, certificates, ratings and IRC classes, whether each rating was looked up or set by you, whether each boat is starting or sailing double-handed, and any finish or retirement. It gets no contact or crew details.
 
 1. Open **Website links** and press **Make a key**.
 2. Copy the key straight away, because it is shown only once.

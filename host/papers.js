@@ -20,6 +20,7 @@
         html`<a class="cta ghost" href="${href}" target="_blank" rel="noopener">${label}${r[k + 'File'] && ' (PDF)'}</a>`
       );
     }).filter(Boolean);
+  // Hook "racePapers": the pages call it if it is there.
   PLUG.racePapers = r => {
     const l = paperLinks(r);
     return l.length > 0 && html`<h2>Race documents</h2><div class="act papers">${l}</div>`;
@@ -27,10 +28,11 @@
   const formerTools = PLUG.raceTools;
   const box = (r, k) =>
     html`<span id="d-${k}box">${r[k + 'File'] ? html`<a href="${src(r[k + 'File'])}" target="_blank" rel="noopener">${r[k + 'Name'] || 'PDF file'}</a>` : 'No file'}</span>`;
+  // Hook "raceDocs": the pages call it if it is there.
   PLUG.raceDocs = r =>
     html`<h3>Race documents</h3>
       <p>Shown on the race's page. For each, upload a PDF or give a web link. If both are given, the PDF is used.</p>${PAPERS.map(
-      ([k, label]) => html`<div class="paper"><b>${label}</b>
+        ([k, label]) => html`<div class="paper"><b>${label}</b>
     <input type="hidden" id="d-${k}File" name="${k}File" value="${r[k + 'File'] || ''}"><input type="hidden" id="d-${k}Name" name="${k}Name" value="${r[k + 'Name'] || ''}">
     <p>${box(r, k)}</p>
             <div class="act">
@@ -39,7 +41,8 @@
             </div>
     ${field(k + 'Url', label + ' link', r[k + 'Url'], { type: 'url', wide: 1 })}
           </div>`,
-    )}`;
+      )}`;
+  // Button action "paperpick" (data-act="paperpick").
   ACT.paperpick = async (d, el) => {
     const f = el.files[0],
       k = d.k,
@@ -79,6 +82,7 @@
     el.disabled = false;
     el.value = '';
   };
+  // Button action "paperdrop" (data-act="paperdrop").
   ACT.paperdrop = d => {
     $(`#d-${d.k}File`).value = '';
     $(`#d-${d.k}Name`).value = '';
@@ -90,6 +94,7 @@
       if (was[k + 'File'] && was[k + 'File'] !== v[k + 'File'])
         Host.api('paperdrop', { id: was[k + 'File'] }).catch(() => {});
   };
+  // Hook "raceTools": the pages call it if it is there.
   PLUG.raceTools = rid => {
     const r = get('races', rid);
     return html`${formerTools?.(rid)}${r && paperLinks(r)}`;

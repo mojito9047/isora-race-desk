@@ -1,4 +1,5 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
+// The whole race office workflow in the browser, on the in-memory store: season, races, entries, results.
 const H = require('./harness'),
   L = require('../app/lib.js'),
   fs = require('fs'),

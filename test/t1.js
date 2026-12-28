@@ -1,4 +1,5 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
+// Importing a real Sailwave results page (ISORA's 2026 results) into the race office, on the in-memory store.
 const H = require('./harness'),
   seed = require('./seed'),
   fs = require('fs');

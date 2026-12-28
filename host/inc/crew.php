@@ -21,6 +21,10 @@ trait Crew
 {
     private const INVITE_DAYS = 60;
 
+    /**
+     * Makes the crew table the first time it is needed, so an older install gains it without a separate update
+     * step.
+     */
     private function crewTable(): void
     {
         if ($this->q("SELECT v FROM {meta} WHERE k = 'crew'")->fetch()) {
@@ -35,18 +39,21 @@ trait Crew
         }
     }
 
+    /** One document, decoded, or null if it does not exist or was deleted. */
     protected function doc(string $col, string $id): ?stdClass
     {
         $b = $this->q('SELECT body FROM {docs} WHERE col = ? AND id = ? AND gone = 0', [$col, $id])->fetchColumn();
         return is_string($b) ? json_decode($b) : null;
     }
 
+    /** A person's own details from their record, or null. */
     private function profile(string $uid): ?stdClass
     {
         $p = $this->doc('portal', $uid)->profile ?? null;
         return $p instanceof stdClass ? $p : null;
     }
 
+    /** A trimmed string, or '' for anything that is not a string: saved JSON can hold anything. */
     private static function word(mixed $v): string
     {
         return is_string($v) ? trim($v) : '';
@@ -64,11 +71,13 @@ trait Crew
         return $age === 'over' || ($age === 'under' && self::word($p->dob ?? null) !== '');
     }
 
+    /** The name a person gave in their details, else their account's name. */
     private function personName(string $uid): string
     {
         return self::word($this->profile($uid)->name ?? null) ?: (string) ($this->userById($uid)['name'] ?? 'Unknown');
     }
 
+    /** One of an owner's boats, or a refusal if it is not theirs. */
     private function boatOf(string $owner, string $bid): stdClass
     {
         $b = $this->doc('portal', $owner)->boats->$bid ?? null;
@@ -88,6 +97,7 @@ trait Crew
         return $this->now() >= (new DateTimeImmutable("{$race->date} $time", new DateTimeZone('Europe/Dublin')))->getTimestamp() * 1000;
     }
 
+    /** One row of a boat's crew, or a refusal if it has gone. */
     private function crewRow(string $id): array
     {
         return $this->q('SELECT * FROM {crew} WHERE id = ?', [$id])->fetch() ?: throw new Refused('crew', 404, 'That person is no longer on this list.');
@@ -103,6 +113,7 @@ trait Crew
         return $out;
     }
 
+    /** Stores a crew list with a line in its history saying who changed what. The history keeps its last 60 lines. */
     private function saveList(int $rev, string $id, stdClass $l, string $who, string $msg): void
     {
         $l->at = $this->now();
@@ -162,11 +173,13 @@ trait Crew
         return $out;
     }
 
+    /** What an invited person is shown before they accept: the boat and its owner, nothing more. */
     private function inviteText(array $c): array
     {
         return ['id' => $c['id'], 'boat' => $this->doc('portal', $c['owner'])->boats->{$c['bid']}->name ?? '', 'skipper' => $this->personName($c['owner'])];
     }
 
+    /** The invitation a link token belongs to, if it is unused and has not expired. */
     private function byToken(string $token): array
     {
         $c = $token === '' ? null : $this->q("SELECT * FROM {crew} WHERE hash = ? AND user_id = '' AND expires > ?", [hash('sha256', $token), $this->now()])->fetch();
@@ -270,6 +283,7 @@ trait Crew
         throw new Refused('invalid_argument');
     }
 
+    /** Gives a crew row a fresh single-use invitation link, and emails it when asked to. */
     private function invite(string $id, array $user, string $boat, bool $mail): array
     {
         $t = bin2hex(random_bytes(32));
@@ -303,6 +317,10 @@ trait Crew
         return is_string($pic) && $pic !== '' ? $pic : $owner;
     }
 
+    /**
+     * Saves who is sailing in one race: the people, the Person In Charge and whether the boat sails double-
+     * handed. Used by the owner, and by the race office for any boat.
+     */
     private function putList(int $rev, array $user, string $owner, string $eid, mixed $ids, string $pic = '', ?bool $two = null): array
     {
         $office = $user['role'] === 'admin' && $owner !== '';

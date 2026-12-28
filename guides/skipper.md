@@ -62,6 +62,8 @@ The shore contact must be someone who is not sailing and can be reached during t
 
 Your boat is kept for later races. Each race uses your rating on the published IRC or YTC list, looked up just after the race’s rating deadline. The name and sail number both have to match the list. Once the race office has accepted your boat, My entries shows what the list says.
 
+In IRC, that rating also decides your class for the race: IRC Class 0, 1 or 2. The entry list shows it. It can change until the rating deadline. YTC boats have no IRC class.
+
 ### 4. Choose your races
 
 1. Press **Choose races**.
@@ -95,7 +97,7 @@ You only need this if your boat has a secondary certificate.
 2. Choose primary or secondary and press **Save**.
 3. Do the same for each race.
 
-You can also press **Choose certificate** in the gold panel for your next race. You can change your choice until the rating deadline. If you say nothing, the primary certificate is used.
+The same button is in the gold panel for your next race. You can change your choice until the rating deadline. If you say nothing, the primary certificate is used.
 
 ### 7. Sign the declaration
 
@@ -146,7 +148,7 @@ If you will not race, choose no. You do not need to do anything else. You will b
 
 ## Check you are ready to race
 
-The quickest way is the gold panel at the top of **Schedule** and **My entries** when you are signed in. It shows your next race, how many things are outstanding, the certificate and rating for the race, and buttons for the declaration, whether you will start, and the crew list. On **Schedule**, press **Everything for this race** for the rest. If you have more than one boat in the race, each has its own panel.
+The quickest way is the gold panel at the top of **Schedule** and **My entries** when you are signed in. It shows everything for your next race: how many things are outstanding, where each one stands, and the buttons to deal with them. If you have more than one boat in the race, each has its own panel.
 
 Each race on **My entries** says **Ready to race** when nothing is outstanding and the race office has accepted your entry. Until they accept it, it says Awaiting acceptance. Otherwise, look for these:
 
@@ -173,7 +175,7 @@ Once the race has started, tell the race office here how it ended. This does not
 
 **You finished**
 
-1. Press **Declare finish** in the gold panel, under **Your race now**. It is also beside the race on **My entries**.
+1. Press **Declare finish** in the gold panel, under **Your race now**. For any other race, the button is beside it on **My entries**.
 2. Give your finish time in hours, minutes and seconds.
 3. Say whether you took any penalties while racing. If you did, describe each one: what it was for, what you did, where and when.
 4. Say whether the Coastguard, a harbour authority or similar gave you instructions. If they did, say who gave them and what you were told to do. If you used the engine, give the position and time when it started and stopped.
@@ -197,7 +199,7 @@ To correct either one, press **Change finish** or **Change retirement**. The fin
 - **A new certificate:** you do not need to send the rating. It is taken from the published list. For it to count for a race, it must be issued no later than the day of that race’s rating deadline.
 - **More races, or a different entry type:** press **Choose races** again, tick the races or pick the new type, and send it. The race office has to accept a change of type.
 - **Not racing after all:** press **Going to start?** or **Change start**, and choose no. You can change this until the start. The entry fee is still due.
-- **Owner or class on an entry you have already sent:** contact the race office.
+- **Owner, or a change between IRC and YTC, on an entry you have already sent:** contact the race office.
 - **Anything after a deadline:** contact the race office.
 
 ## Find crew

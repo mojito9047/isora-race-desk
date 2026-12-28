@@ -338,9 +338,9 @@ function table(id, cols, rows, none, cls = 'stack') {
   return html`<div class="scroll" id="t-${id}"><label class="f sorter"><span>Sort by</span><select id="so-${id}" data-act-change="sortby" data-t="${id}">
           <option value="">As listed</option>
           ${opts(
-    cols.filter(x => x[1]).map(x => [x[0], x[1]]),
-    s?.k,
-  )}
+            cols.filter(x => x[1]).map(x => [x[0], x[1]]),
+            s?.k,
+          )}
         </select></label><table class="${cls}">
         <thead>
           <tr>
@@ -348,18 +348,22 @@ function table(id, cols, rows, none, cls = 'stack') {
           </tr>
         </thead>
   <tbody>
-          ${rows.map(r => html`<tr>
+          ${rows.map(
+            r => html`<tr>
         ${cols.map(([k, l, f, , x]) => html`<td data-l="${l}" class="${x && 'x'} ${TOP.has(l) && 'state'}">${f(r)}</td>`)}
-      </tr>`)}
+      </tr>`,
+          )}
         </tbody>
       </table>
     </div>`;
 }
+// Button action "sortby" (data-act="sortby").
 ACT.sortby = d => {
   if (d.value) S.sort[d.t] = { k: d.value, d: 1 };
   else delete S.sort[d.t];
   render();
 };
+// Button action "sort" (data-act="sort").
 ACT.sort = d => {
   const s = S.sort[d.t];
   S.sort[d.t] = { k: d.k, d: s?.k === d.k ? -s.d : 1 };
@@ -404,9 +408,11 @@ function openDlg(name, args = {}, values) {
   if (!$('#dlg').open) $('#dlg').showModal();
   d.after?.();
 }
+// Button action "close" (data-act="close").
 ACT.close = () => {
   $('#dlg').close();
 };
+// Button action "open" (data-act="open").
 ACT.open = d => openDlg(d.d, { ...d });
 let sure = null;
 /* A second press confirms anything that removes data. */
@@ -439,6 +445,7 @@ const copy = async (text, what) => {
     openDlg('text', { text, what });
   }
 };
+// Dialog "text": returns its title, body and what Save does.
 DLG.text = a => ({
   title: a.what,
   body: html`<p>Select the text and copy it.</p><textarea id="d-copytext" readonly rows="12">${a.text}</textarea>`,
@@ -474,7 +481,12 @@ const pubRaces = sid =>
     .races.filter(r => r.seasonId === sid)
     .sort(byDate);
 const SERIES = { CI: 'Irish coastal', CW: 'Welsh coastal', O: 'Offshore' };
-const CLASSES = ['IRC', 'IRC 2-Handed', 'IRC Non-Spinnaker', 'YTC'];
+// The classes a boat can be entered in. "IRC 2-Handed" was a class until 0.11.1: double-handed is now a tick on each
+// race's crew list. A boat or entry saved with an older class keeps it, and classOptions still offers it for that one.
+const CLASSES = ['IRC', 'IRC Non-Spinnaker', 'YTC'];
+const classOptions = current => (!current || CLASSES.includes(current) ? CLASSES : [...CLASSES, current]);
+const TWO_NOTE =
+  'Sailing double-handed? Enter as IRC, then tick "Sailing double-handed" on the crew list for each race.';
 const route = r => (r.from && r.to && r.from !== r.to ? `${r.from} to ${r.to}` : r.from || r.to || '');
 const raceName = r => `${r.code} ${r.name}`;
 const nextRace = l => l.find(r => r.status !== 'cancelled' && L.start(r) > now());
@@ -482,9 +494,9 @@ const seasonPick = l =>
   l.length > 1
     ? html`<label class="f"><span>Season</span><select id="season" data-act-change="season">
           ${opts(
-        [...l].sort((a, b) => b.year - a.year).map(s => [s.id, s.name]),
-        season()?.id,
-      )}
+            [...l].sort((a, b) => b.year - a.year).map(s => [s.id, s.name]),
+            season()?.id,
+          )}
         </select></label>`
     : '';
 const web = u => (/^https:\/\//.test(u || '') ? u : '');
@@ -532,6 +544,7 @@ ROOT.addEventListener('change', ev => {
   }
   if (t.dataset?.actChange) ACT[t.dataset.actChange]({ ...t.dataset, value: t.value }, t);
 });
+// Button action "season" (data-act="season").
 ACT.season = d => {
   S.season = d.value;
   for (const k of ['race', 'erace', 'rrace']) delete S.f[k];

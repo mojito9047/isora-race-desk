@@ -47,6 +47,7 @@
       setTimeout(() => openDlg('payresult', { text }), 900);
     }
   };
+  // Dialog "payresult": returns its title, body and what Save does.
   DLG.payresult = a => ({ title: 'Entry fees', body: html`<p>${a.text}</p>` });
 
   /* ---------- the owner ---------- */
@@ -75,9 +76,13 @@
   };
   const notes = sid =>
     html`${test() ? html`<p class="note">PayPal is in test mode. No real money is taken.</p>` : ''}${pay.mode && html`<p class="sub">You pay on PayPal's own page, by card or with a PayPal account. If you pay another way, the race office records it here.</p>`}${howTo(sid)}`;
+  // Hook "mine": the pages call it if it is there.
   PLUG.mine = () => {
     const fs = Object.values(pay.fees);
-    return html`${fs.length > 0 && html`<h2>Entry fees</h2>${fs.map(f => html`<article class="entry">
+    return html`${
+      fs.length > 0 &&
+      html`<h2>Entry fees</h2>${fs.map(
+        f => html`<article class="entry">
             <header>
               <div>
                 <h3>${f.boat}</h3>
@@ -86,8 +91,11 @@
               ${amount(f)}
             </header>
             ${button(f) && html`<footer>${button(f)}</footer>`}
-          </article>`)}${[...new Set(fs.map(f => f.sid))].map(notes)}`}${mine()}`;
+          </article>`,
+      )}${[...new Set(fs.map(f => f.sid))].map(notes)}`
+    }${mine()}`;
   };
+  // Hook "fee": the pages call it if it is there.
   PLUG.fee = (e, r) => {
     const f = pay.fees[r.seasonId + '_' + e.bid];
     return f
@@ -98,13 +106,17 @@
           : ['ok', 'Paid']
       : ['ok', 'Nothing due'];
   };
+  // Hook "payText": the pages call it if it is there.
   PLUG.payText = sid =>
     html`${pay.mode ? 'You can pay as soon as you send the entry.' : 'How to pay is shown once you send the entry.'}${seasonBy(sid)?.auto === 'paid' ? ' Your entry is accepted once it is paid.' : ''}`;
+  // Hook "waiting": the pages call it if it is there.
   PLUG.waiting = r => seasonBy(r.seasonId)?.auto === 'paid' && 'Accepted once paid';
+  // Hook "sentEntry": the pages call it if it is there.
   PLUG.sentEntry = async (sid, bid) => {
     const f = pay.fees[sid + '_' + bid];
     if (f && left(f) > 0 && !f.waiting) setTimeout(() => openDlg('paynow', { key: sid + '_' + bid }), 60);
   };
+  // Dialog "paynow": returns its title, body and what Save does.
   DLG.paynow = a => {
     const f = pay.fees[a.key];
     return {
@@ -113,6 +125,7 @@
       body: html`<p>Your entry has been sent. <b>${L.money(left(f), f.currency)}</b> is due now for ${f.boat}.</p>${notes(f.sid)}<p class="sub">${pay.mode ? 'You can also pay later from My entries.' : 'My entries shows this again.'} ${seasonBy(f.sid)?.auto === 'paid' ? 'The entry is accepted once it is paid.' : 'Until then the race office sees the entry as unpaid.'}</p>`,
     };
   };
+  // Button action "pay" (data-act="pay").
   ACT.pay = async (d, el) => {
     el.disabled = true;
     try {
@@ -131,6 +144,7 @@
   const counts = p => p.mode === 'live' || test();
   const online = (sid, uid, bid) =>
     [...S.all.payments.values()].filter(p => p.sid === sid && p.uid === uid && p.bid === bid && counts(p));
+  // Hook "online": the pages call it if it is there.
   PLUG.online = (sid, b) =>
     b?.portal ? online(sid, b.portal.uid, b.portal.bid).reduce((t, p) => t + p.amt - p.refunded, 0) : 0;
   const STATE = p =>
@@ -156,14 +170,20 @@
       ps,
       '',
     );
+  // Hook "onlineList": the pages call it if it is there.
   PLUG.onlineList = (sid, bid) => {
     const b = get('boats', bid),
       l = b?.portal ? online(sid, b.portal.uid, b.portal.bid) : [];
     return l.length > 0 && html`<h3>Paid through PayPal</h3>${rows('payone', l)}`;
   };
+  // Hook "feesTop": the pages call it if it is there.
   PLUG.feesTop = s =>
-    html`${!pay.mode && html`<div class="note"><b>PayPal is not set up, so owners cannot pay online.</b> To switch it on, ${PLUG.payHelp || 'fill in the paypal settings in inc/config.php on the server'}.${PLUG.payLink && html` <a href="${PLUG.payLink}" target="_blank" rel="noopener">Open those settings</a>`}
-        </div>`}<p>${s.payNote ? html`Owners are told how to pay: "${s.payNote}"` : pay.mode ? 'No other way to pay is described to owners.' : html`<b>Owners are not told how to pay.</b> They are asked to contact the race office.`} ${btn('open', s.payNote ? 'Change this' : 'Say how to pay', { d: 'paynote', sid: s.id }, 'text')}</p>`;
+    html`${
+      !pay.mode &&
+      html`<div class="note"><b>PayPal is not set up, so owners cannot pay online.</b> To switch it on, ${PLUG.payHelp || 'fill in the paypal settings in inc/config.php on the server'}.${PLUG.payLink && html` <a href="${PLUG.payLink}" target="_blank" rel="noopener">Open those settings</a>`}
+        </div>`
+    }<p>${s.payNote ? html`Owners are told how to pay: "${s.payNote}"` : pay.mode ? 'No other way to pay is described to owners.' : html`<b>Owners are not told how to pay.</b> They are asked to contact the race office.`} ${btn('open', s.payNote ? 'Change this' : 'Say how to pay', { d: 'paynote', sid: s.id }, 'text')}</p>`;
+  // Dialog "paynote": returns its title, body and what Save does.
   DLG.paynote = a => {
     const s = get('seasons', a.sid);
     return {
@@ -178,13 +198,16 @@
   const form = PLUG.seasonForm,
     saved = PLUG.seasonSave,
     todo = PLUG.todo;
+  // Hook "seasonForm": the pages call it if it is there.
   PLUG.seasonForm = s =>
     html`${form(s)}<h3>Accepting entries</h3>
       <div class="grid">
         ${field('auto', 'Accept entries automatically', s.auto || 'off', { options: Object.entries(AUTO), wide: 1 })}
       </div>
       <p class="sub">Works at any time, without the race office. Still left for you: entries sent or paid after entries close, entries you have declined, and the first entry of a boat or owner you already have on file, because anyone can make an account and type a sail number. Changed boat details and ratings also wait for you.${!pay.mode && ' PayPal is not set up, so with "once the fees are paid" you accept a boat\'s first entry yourself, then record its payments under Fees.'}</p>`;
+  // Hook "seasonSave": the pages call it if it is there.
   PLUG.seasonSave = v => ({ ...saved(v), auto: v.auto });
+  // Hook "inboxNote": the pages call it if it is there.
   PLUG.inboxNote = () => {
     const s = season();
     return (
@@ -192,6 +215,7 @@
       html`<p class="note">${s.name} accepts entries automatically${s.auto === 'paid' ? ' once they are paid' : ''}. Entries listed here are ${s.auto === 'paid' ? 'unpaid, ' : ''}late, or for a boat or owner already on file, and need your decision.</p>`
     );
   };
+  // Hook "todo": the pages call it if it is there.
   PLUG.todo = s =>
     [
       ...todo(s),
@@ -199,6 +223,7 @@
         !s.payNote &&
         s.status === 'open' && ['PayPal is not set up, and owners are not told how to pay', 'admin-fees'],
     ].filter(Boolean);
+  // Hook "feesExtra": the pages call it if it is there.
   PLUG.feesExtra = s => {
     const l = [...S.all.payments.values()].filter(p => p.sid === s.id).sort((a, b) => b.at - a.at);
     return (
@@ -206,6 +231,7 @@
       html`<h2>PayPal payments</h2>${test() && html`<p class="note">PayPal is in test mode. No real money is taken.</p>`}${l.length ? html`<p>Refunds are made in PayPal. Then press "Check with PayPal" to record them here.</p>${rows('payall', l)}` : pay.mode && html`<p class="none">No payments yet.</p>`}`
     );
   };
+  // Button action "paycheck" (data-act="paycheck").
   ACT.paycheck = async (d, el) => {
     el.disabled = true;
     try {

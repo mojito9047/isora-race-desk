@@ -14,11 +14,13 @@ use stdClass;
 /** Race day: intent to start, retirement and finish, and the read-only entries feed for other race software. */
 trait RaceDay
 {
+    /** A local date and time as typed on the pages (Irish time) in milliseconds. */
     private function irish(string $local): int
     {
         return (new DateTimeImmutable($local, new DateTimeZone('Europe/Dublin')))->getTimestamp() * 1000;
     }
 
+    /** Milliseconds as a UTC time for the entries feed. */
     private static function utc(int $ms): string
     {
         return gmdate('Y-m-d\TH:i:s\Z', intdiv($ms, 1000));
@@ -59,6 +61,7 @@ trait RaceDay
         return $out;
     }
 
+    /** The signed-in person's race day records, and the boats they are Person In Charge of. */
     public function dayView(array $user): array
     {
         $out = [];
@@ -204,6 +207,7 @@ trait RaceDay
         return $on ? ['key' => $key] : [];
     }
 
+    /** Refuses the entries feed unless it is switched on and the key matches. */
     public function feedAllowed(string $key): void
     {
         $k = $this->doc('settings', 'feedkey');
@@ -215,6 +219,7 @@ trait RaceDay
         }
     }
 
+    /** The newest item of a dated list that is not after the given time. */
     private static function latest(array $list, int $at): ?stdClass
     {
         $best = null;

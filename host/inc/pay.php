@@ -29,6 +29,7 @@ trait Pay
         return $p->mode === 'live' || $this->payMode() === 'sandbox';
     }
 
+    /** Every document of one collection, decoded and keyed by id. */
     private function all(string $col): array
     {
         $out = [];
@@ -108,6 +109,7 @@ trait Pay
         return $out;
     }
 
+    /** What the signed-in person owes and has paid, and how to pay, for their pages. */
     public function payView(array $user): array
     {
         $this->payTable();
@@ -117,6 +119,7 @@ trait Pay
             'unsure' => $this->q("SELECT id FROM {pay} WHERE owner = ? AND status = 'capturing' AND mode = ?", [$user['id'], $this->payMode()])->fetchAll(App::COLUMN)];
     }
 
+    /** Makes the payments table the first time it is needed. */
     private function payTable(): void
     {
         if ($this->q("SELECT v FROM {meta} WHERE k = 'pay'")->fetch()) {
@@ -145,6 +148,7 @@ trait Pay
         return [$text === false ? 0 : $code, json_decode((string) $text)];
     }
 
+    /** One call to PayPal's API, in test or live mode as the settings say. $once makes a repeated call harmless. */
     private function paypal(string $method, string $path, ?array $body = null, string $once = ''): array
     {
         $c = $this->config['paypal'];
@@ -236,6 +240,7 @@ trait Pay
         return $this->payRecord($p, $o);
     }
 
+    /** Reads what PayPal says about an order into our own record: amount received, refunded, state and reference. */
     private function payRecord(array $p, stdClass $o): array
     {
         $got = $back = 0.0;

@@ -22,6 +22,7 @@ trait Finder
     private const FINDER_LEVELS = ['new', 'some', 'regular', 'offshore'];
     private const FINDER_DAYS = 90; // how long a listing with no race ticked stays up
 
+    /** Free text from a form, with runs of spaces collapsed and cut to a length. */
     private static function text(string $s, int $max): string
     {
         return mb_substr(trim((string) preg_replace('/[^\S\n]+/u', ' ', $s)), 0, $max);
@@ -60,12 +61,14 @@ trait Finder
         return ['ref' => $d->ref, 'races' => $ahead, 'note' => $d->note, 'at' => $d->at];
     }
 
+    /** A crew member's listing as another person may see it, or null if it should not show. */
     private function finderSeeker(string $uid, stdClass $d, array $races): ?array
     {
         $x = $this->userById($uid) ? $this->finderShow($d, $races) : null;
         return $x ? $x + ['name' => $this->personName($uid), 'level' => $d->level, 'where' => $d->where] : null;
     }
 
+    /** A boat's offer of places as another person may see it, or null if it should not show. */
     private function finderPlace(string $id, stdClass $d, array $races): ?array
     {
         [$uid, $bid] = explode('~', $id, 2);
@@ -79,6 +82,7 @@ trait Finder
         return $x ? $x + ['boat' => $b->name ?? '', 'sail' => $b->sail ?? '', 'design' => $b->design ?? '', 'club' => $b->club ?? '', 'skipper' => $this->personName($uid), 'n' => $d->n] : null;
     }
 
+    /** A person's mobile and email. Only ever returned after both sides have agreed. */
     private function finderContact(string $uid): array
     {
         $p = $this->profile($uid);
@@ -144,6 +148,7 @@ trait Finder
         }
     }
 
+    /** Routes one crew finder action from the page. */
     public function finderDo(array $user, stdClass $in): array
     {
         $me = $user['id'];
@@ -160,6 +165,7 @@ trait Finder
         };
     }
 
+    /** Saves or removes the person's own listing: looking for a boat, or offering places. */
     private function finderList(string $me, callable $s, stdClass $in): array
     {
         $this->finderMay($me);
@@ -203,6 +209,7 @@ trait Finder
         throw new Refused('gone', 404, 'That listing has been taken down.');
     }
 
+    /** One side asks the other to get in touch. Nothing is revealed yet. */
     private function finderAsk(array $user, callable $s): array
     {
         $me = $user['id'];
@@ -235,6 +242,7 @@ trait Finder
         return [];
     }
 
+    /** The other side says yes or no. A yes lets both see each other's contact details; a no is final. */
     private function finderAnswer(array $user, string $do, string $id): array
     {
         $me = $user['id'];
@@ -273,6 +281,7 @@ trait Finder
         return [];
     }
 
+    /** The race office takes a listing down. */
     private function finderRemove(string $ref): array
     {
         return $this->change(function (int $rev) use ($ref) {
@@ -287,6 +296,7 @@ trait Finder
         });
     }
 
+    /** Emails a person about a request, when the site can send mail. */
     private function finderTell(string $uid, string $subject, string $text): void
     {
         $to = $this->userById($uid)['email'] ?? '';
