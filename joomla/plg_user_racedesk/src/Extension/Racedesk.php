@@ -48,7 +48,7 @@ final class Racedesk extends CMSPlugin implements SubscriberInterface
                 return;
             }
 
-            $doc->addScriptOptions('com_racedesk.users', ['desk' => $desk, 'site' => Uri::root()]);
+            $doc->addScriptOptions('com_racedesk.users', ['desk' => $desk, 'site' => Uri::root(), 'base' => Uri::root(true), 'item' => (int) (JoomlaApp::item('enter')->id ?? 0)]);
             HtmlView::phone($doc);
             $doc->getWebAssetManager()
                 ->registerAndUseStyle('com_racedesk.page', 'media/com_racedesk/page.css', ['version' => 'auto'])

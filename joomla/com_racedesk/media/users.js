@@ -8,6 +8,8 @@
   const a = (text, href) => { const x = document.createElement('a'); x.textContent = text; x.href = href; return x; };
   frame.id = 'racedesk-users'; bar.className = 'rd-bar'; body.className = 'rd-body';
   bar.append(a('ISORA Race Desk', o.desk || '/'), a('ISORA website', o.site || '/')); frame.append(bar, body);
+  // Joomla's links to its other account pages leave the race desk's menu item behind, and with it the phone view
+  if (o.item) for (const x of box.querySelectorAll('a[href]')) { const m = /[?&]view=(registration|reset|remind|login)\b|\/component\/users\/(registration|reset|remind|login)\b/.exec(x.getAttribute('href')); if (m) x.href = (o.base || '') + '/index.php?option=com_users&view=' + (m[1] || m[2]) + '&Itemid=' + o.item; }
   const parts = [document.getElementById('system-message-container'), box].filter(Boolean);
   const fit = () => {
     const full = mq.matches; html.classList.toggle('rd-full', full);
