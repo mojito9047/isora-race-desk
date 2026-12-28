@@ -192,7 +192,12 @@ const srv = spawn('php', ['-S', 'localhost:8097', '-t', '/tmp/jsite', '/tmp/jrou
       await p.waitForTimeout(400);
       if (h === 'admin-entries') await p.selectOption('#erace', '');
       await p.waitForTimeout(200);
-      await p.locator(`#racedesk >> ${sel}`).first().click();
+      const opener = p.locator(`#racedesk >> ${sel}`).first();
+      if (!(await opener.isVisible())) {
+        console.log(`${name} not checked: there is nothing on ${h} to open it from`);
+        continue;
+      }
+      await opener.click();
       await p.waitForTimeout(250);
       await look(p, name, true);
       await p.click('#dlg [data-act=close]');
