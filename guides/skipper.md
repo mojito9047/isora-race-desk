@@ -20,7 +20,7 @@ To open it quickly, put it on your home screen:
 
 The icon is a gold compass labelled Race Desk.
 
-To stay signed in, leave **Remember me** ticked when you sign in. **Sign out** ends it. On a shared phone, untick it.
+To stay signed in, leave **Remember me** ticked when you sign in. It lasts for 180 days from then, or until you press **Sign out**. On a shared phone, untick it.
 
 ## Dates to remember
 
@@ -55,7 +55,7 @@ The shore contact must be someone who is not sailing and can be reached during t
 ### 3. Add your boat
 
 1. Press **Add your boat**.
-2. Give the boat name and sail number exactly as on the rating certificate, then the model and class.
+2. Give the boat name and sail number exactly as on the rating certificate, then the model and class. Choose your club from the list. If it is not there, choose **Not listed** and type its name.
 3. Enter your primary certificate rating, and the secondary one if you have it. These are for information only.
 4. Add your SSS base number, call sign, MMSI, EPIRB and tracker. The EPIRB hex ID is on the beacon’s label. Giving it here does not register the beacon, so register it with the national authority too. If you have your own YB tracker, choose Own YB tracker and give its serial number.
 5. If you like, press **Choose a photo** to add a picture of the boat for the race tracker. Anyone following the race can see it. Then press **Save**.
@@ -123,10 +123,13 @@ If you are short of crew, offer a place in the crew finder. See “Find crew” 
 Do this for each race, once your crew have joined.
 
 1. On **My entries**, find the race and press **Crew list**.
-2. Tick everyone who is sailing, including yourself. People who have not accepted their invitation cannot be chosen yet.
-3. Choose the **Person In Charge**. This is the one person responsible for the boat and crew in this race. They must be one of the people sailing.
-4. Tick **These are all the people who will be aboard**.
-5. Press **Confirm crew list**.
+2. If only two of you are racing, tick **Sailing double-handed in this race: two people aboard**.
+3. Tick everyone who is sailing, including yourself. People who have not accepted their invitation cannot be chosen yet.
+4. Choose the **Person In Charge**. This is the one person responsible for the boat and crew in this race. They must be one of the people sailing.
+5. Tick **These are all the people who will be aboard**.
+6. Press **Confirm crew list**.
+
+A double-handed list can have two people at most, and that includes you if you are sailing. You choose this for each race. It is shown on the public entry list, and it does not change your class or rating.
 
 The Person In Charge can sign the declaration, say whether the boat will start, and declare the finish from their own account. They cannot enter races, pay, choose the certificate or change the crew list. You can still do everything yourself, so agree who does what. If they drop out, choose someone else and confirm the list again.
 

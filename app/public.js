@@ -49,7 +49,7 @@ VIEW.schedule = () => {
   const rows = all.filter(r => (!S.f.series || r.series === S.f.series) && hit(S.f.sq, r.code, r.name, route(r), SERIES[r.series], L.fDay(r.date)));
   return html`<section class="band hero"><div class="wrap"><div class="top"><div><h1>${s.name}</h1>
     <p>${next ? html`Next: ${link('race-' + next.id, raceName(next))}, ${L.fDay(next.date)}, ${L.until(L.start(next), now())}.` : all.length ? html`${done} of ${all.length} races are past. ${link('results', 'See the results')}.` : 'The race schedule has not been published yet.'}</p>${PLUG.hero?.()}</div>${seasonPick(pubSeasons())}</div>${all.length > 0 && board(all)}</div></section>
-  <section class="wrap sec"><div class="bar">${search('sq', 'Search races')}${filter('series', 'Series', [['', 'All series'], ...Object.entries(SERIES)])}</div>
+  <section class="wrap sec"><div class="bar">${filter('series', 'Series', [['', 'All series'], ...Object.entries(SERIES)])}</div>
   ${table('sched', [
     ['code', 'Race', r => html`${link('race-' + r.id, r.code, 'strong')} <span class="sub">${r.name}</span>${entered(r) && html` ${chip('ok', 'Entered')}`}`, r => L.raceNo(r.code)],
     ['date', 'Date', r => html`${L.fDay(r.date)}${r.time && ' ' + r.time}`, r => r.date + r.time],

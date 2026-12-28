@@ -159,13 +159,15 @@ What each crew list status means:
 
 Owners can change a list until the start. Changes after the due time are marked “After the deadline”.
 
-**To correct a list,** including after the start, open the boat on **Crew lists**, tick who is sailing, check the **Person In Charge** and press **Save crew list**. You can choose only people who have joined that boat’s crew. **History** shows who changed what.
+**Double-handed** beside a boat means the owner has said it is sailing this race with two people aboard. Its list can then have two people at most. This does not change the boat’s class or rating.
+
+**To correct a list,** including after the start, open the boat on **Crew lists**, tick who is sailing, check the **Person In Charge** and press **Save crew list**. You can also set or clear the double-handed tick there. You can choose only people who have joined that boat’s crew. **History** shows who changed what.
 
 **To give one race its own due time,** open the race and fill in **Crew lists due**.
 
 ## Use the safety list
 
-The safety list helps you match a distress signal to a boat or a person. For each boat in a race it shows the call sign, MMSI and EPIRB. For each person on the crew list it shows their mobile, PLB, AIS MOB device and shore contact. It marks the Person In Charge.
+The safety list helps you match a distress signal to a boat or a person. For each boat in a race it shows the call sign, MMSI and EPIRB. For each person on the crew list it shows their mobile, PLB, AIS MOB device and shore contact. It marks the Person In Charge, and boats sailing double-handed.
 
 1. Open **Race day** and choose the race. You can also choose one race under **Entries**.
 2. Press **Safety list**. Press **Refresh** for the latest details.
@@ -220,7 +222,7 @@ Owners say beforehand whether they will start. After the start, they declare a f
 3. After the start, watch **not accounted for**. It counts boats that have not declared a finish or retirement. Each owner’s mobile is in the table, and the name of the Person In Charge when it is someone else.
 4. If the owner or the Person In Charge tells you directly, open the boat and press **Going to start**, **Finish** or **Retirement** to record it. **Clear finish** removes a finish or retirement recorded by mistake.
 5. Look for boats marked “penalty taken” or “authority instructions”. Open the boat to read its finish declaration, with the penalties, the instructions and any engine use, before you score the race.
-6. Press **Export finish times** for a CSV file with each boat’s sail number, finish time and any RET or DNS code. DNS means the boat did not start. Enter it in Sailwave yourself. It also gives any penalties taken and any authority instructions.
+6. Press **Export finish times** for a CSV file with each boat’s sail number, finish time and any RET or DNS code. DNS means the boat did not start. Enter it in Sailwave yourself. It also gives any penalties taken and any authority instructions, and says which boats are double-handed.
 
 These are the boats’ own reports. They do not replace the radio or phone calls your sailing instructions ask for. A missing report is only marked, so you decide what it means for the result.
 
@@ -252,6 +254,7 @@ The sheet lists every entry that is accepted or still waiting, by boat name. Boa
 
 - **Tracker ID:** filled in only for boats set to Own YB tracker.
 - **Skipper and owner:** the skipper column gives the Person In Charge, and the owner column gives the owner.
+- **Double-handed boats:** an IRC boat whose crew list says it is sailing double-handed is also put in the group IRC 2-Handed.
 - **Country/Flag:** filled in only for Ireland, the UK and Wales, from the owner’s country.
 - **Image:** the web address of the boat’s photo, or empty if there is none. It uses the photo under **Boats**. An owner’s new photo gets there once the change is accepted under **Submissions**.
 
@@ -272,6 +275,8 @@ You can also import a competitor list. That adds new boats. The ratings in it ar
 
 Each has its own page with search and an **Add** button. A boat’s page shows its rating on the published list today and any the owner gave. You can add, change or remove the boat’s photo there too. You can delete a boat or owner only when nothing uses them. A boat’s class and owner are copied when it enters, so change an existing entry under **Entries**.
 
+**The club list** comes from **Clubs**. Owners choose their club from it. If theirs is missing, they choose “Not listed” and type the name. Add that club under **Clubs** so that others can choose it.
+
 ## Manage accounts
 
 Owners and crew create their own website accounts from the **Register** page, which visitors see until they sign in. New accounts have no race office access. An administrator looks after accounts in Joomla.
@@ -279,6 +284,7 @@ Owners and crew create their own website accounts from the **Register** page, wh
 - **Allow sign-up:** open Users, Manage, Options, User Options, and set Allow User Registration to Yes. Set New User Registration Group to Registered. While sign-up is off, an administrator has to add each person.
 - **Confirm email addresses:** in the same place, set New User Account Activation to Self. People then confirm their address from an email before they can sign in, so the website must be able to send email. Add a captcha too, or expect spam accounts.
 - **Give someone race office access:** open Components, ISORA Race Desk, Options, Permissions, and allow “Work in the race office” for their user group. They can then see every competitor’s contact details and fees. Super Users always have access.
+- **Change how long people stay signed in:** open System, Plugins, Authentication - Cookie, and set the number of days. The guides for owners and crew say 180 days, so set the live website to the same.
 - **Delete a person:** deleting them in Joomla also removes their contact details, crew places, crew lists and crew finder listings. Accepted entries and payments stay.
 
 Competitors should use one account per boat. If a second account adds the same boat, you get a duplicate.
@@ -291,7 +297,7 @@ Competitors should use one account per boat. If a second account adds the same b
 
 ## Send entries to another race office
 
-Another race office, such as Pwllheli, can read each race’s accepted entries into its own software. It gets the boats, owners, certificates and ratings, whether each rating was looked up or set by you, whether each boat is starting, and any finish or retirement. It gets no contact or crew details.
+Another race office, such as Pwllheli, can read each race’s accepted entries into its own software. It gets the boats, owners, certificates and ratings, whether each rating was looked up or set by you, whether each boat is starting or sailing double-handed, and any finish or retirement. It gets no contact or crew details.
 
 1. Open **Website links** and press **Make a key**.
 2. Copy the key straight away, because it is shown only once.
@@ -301,6 +307,6 @@ Making a new key stops the old one. **Switch off** ends access.
 
 ## What the public can see
 
-Each race’s page shows its details and race documents. Entry lists show boat, sail number, design, class, club, owner, rating, certificate in use, entry status and whether the declaration is signed. Crew names, phone numbers, emails, addresses, dates of birth, shore contacts and safety device numbers are never public. Owners see their crew’s names, whether each person’s details are complete, and any PLB or AIS MOB number they have given.
+Each race’s page shows its details and race documents. Entry lists show boat, sail number, design, class, club, owner, rating, certificate in use, entry status, whether the boat is sailing double-handed and whether the declaration is signed. Crew names, phone numbers, emails, addresses, dates of birth, shore contacts and safety device numbers are never public. Owners see their crew’s names, whether each person’s details are complete, and any PLB or AIS MOB number they have given.
 
 © 2026 ISORA

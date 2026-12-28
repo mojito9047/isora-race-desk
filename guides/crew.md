@@ -16,7 +16,7 @@ To open it quickly, put it on your home screen:
 
 The icon is a gold compass labelled Race Desk.
 
-To stay signed in, leave **Remember me** ticked when you sign in. **Sign out** ends it. On a shared phone, untick it.
+To stay signed in, leave **Remember me** ticked when you sign in. It lasts for 180 days from then, or until you press **Sign out**. On a shared phone, untick it.
 
 ## Join a boat that has invited you
 
