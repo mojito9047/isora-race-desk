@@ -93,9 +93,26 @@ trait RaceDay
                     if (($in->correct ?? false) !== true || $s('name') === '') {
                         throw new Refused('invalid_argument', 400, 'Tick the declaration and type your full name.');
                     }
-                    $d->finish = (object) ['time' => $t, 'name' => mb_substr($s('name'), 0, 190), 'note' => $note, 'at' => $now, 'by' => $who];
+                    // penalties taken while racing: a plain "none", or what they were
+                    $pen = mb_substr($s('penalties'), 0, 1000);
+                    if (!in_array($s('pen'), ['none', 'yes'], true) || ($s('pen') === 'yes' && $pen === '')) {
+                        throw new Refused('invalid_argument', 400, 'Say whether you took any penalties, and if so what they were.');
+                    }
+                    // instructions from the Coastguard, a harbour authority or similar, and any use of the engine that followed
+                    $told = null;
+                    if ($s('told') === 'yes') {
+                        $a = $in->authority ?? null;
+                        $w = fn (string $k, int $max = 500): string => mb_substr(self::word($a->$k ?? null), 0, $max);
+                        if (!$a instanceof stdClass || $w('who') === '' || $w('what') === '') {
+                            throw new Refused('invalid_argument', 400, 'Say who gave the instructions and what they were.');
+                        }
+                        $told = (object) array_filter(['who' => $w('who', 190), 'what' => $w('what', 1000), 'engineOn' => $w('engineOn'), 'engineOff' => $w('engineOff'), 'conditions' => $w('conditions'), 'other' => $w('other', 1000)], fn ($v) => $v !== '');
+                    } elseif ($s('told') !== 'no') {
+                        throw new Refused('invalid_argument', 400, 'Say whether you were given instructions by the Coastguard, a harbour authority or similar.');
+                    }
+                    $d->finish = (object) (['time' => $t, 'name' => mb_substr($s('name'), 0, 190), 'note' => $note, 'penalties' => $s('pen') === 'yes' ? $pen : 'none', 'at' => $now, 'by' => $who] + ($told ? ['authority' => $told] : []));
                     unset($d->retired);
-                    $msg = 'Finished at ' . str_replace('T', ' ', $t) . ', declared by ' . $d->finish->name . ($note !== '' ? ": $note" : '');
+                    $msg = 'Finished at ' . str_replace('T', ' ', $t) . ', declared by ' . $d->finish->name . '. Penalties: ' . $d->finish->penalties . ($told ? ". Instructions from {$told->who}" : '') . ($note !== '' ? ". Note: $note" : '');
                     break;
                 case 'clear':
                     if (!$office) {

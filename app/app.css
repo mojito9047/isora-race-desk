@@ -67,3 +67,4 @@ button{column-gap:.3em}.stack td>code{display:inline-block;min-width:240px}.bloc
 .filebtn{position:relative;cursor:pointer}.filebtn input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.filebtn:focus-within{outline:3px solid var(--focus,#ffbf47);outline-offset:2px}
 .paper{border-top:1px solid var(--line);padding-block:10px}.paper p{margin:4px 0}
 table.safety{border-collapse:collapse;width:100%;font-size:14px}table.safety th,table.safety td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}table.safety tr.first td{border-top:2px solid var(--ink)}.scroll{overflow-x:auto}
+dl.said{margin:0 0 12px}dl.said div{display:grid;grid-template-columns:minmax(120px,34%) 1fr;gap:8px;padding:5px 0;border-top:1px solid var(--line)}dl.said dt{color:var(--soft)}dl.said dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}

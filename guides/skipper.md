@@ -13,7 +13,7 @@ You sign in with your ISORA website account. If you do not have one, you can cre
 - **Rating certificate issued, and choice of certificate:** Normally 7 days before the start.
 - **Crew list, and whether you will start:** Normally 12:00 on the Thursday before the race. You can still change both until the start.
 - **Skipper declaration:** Normally stays open after the start, until the race office closes it.
-- **Finish or retirement:** After the start, as soon as you can.
+- **Finish declaration, or retirement:** After the start, as soon as you can.
 
 A race can have its own deadlines, so check its page under **Schedule**. Times are Irish and UK time. The site does not send reminders.
 
@@ -131,6 +131,7 @@ Each race on **My entries** says **Ready to race** when nothing is outstanding a
 - **Crew list: Some details missing:** Press **Crew** beside your boat to see who, and ask them to complete their details.
 - **Crew list: Changed, confirm again:** Someone has dropped out. Press **Crew list**, check it and confirm it again.
 - **Going to start: Not said, or Overdue:** Press **Going to start?**
+- **Finish declaration: Due after the race:** Nothing until you have finished or retired. See “Finish or retire” below.
 
 Any note from the race office appears under the race.
 
@@ -144,8 +145,12 @@ Once the race has started, tell the race office here how it ended. This does not
 
 1. On **My entries**, find the race and press **Declare finish**.
 2. Give your finish time in hours, minutes and seconds.
-3. Tick to say that you completed the course correctly.
-4. Type the full name of the person in charge and press **Send declaration**.
+3. Say whether you took any penalties while racing. If you did, describe each one: what it was for, what you did, where and when.
+4. Say whether the Coastguard, a harbour authority or similar gave you instructions. If they did, say who gave them and what you were told to do. If you used the engine, give the position and time when it started and stopped.
+5. Tick to say that you completed the race in line with the rules that apply and the sailing instructions.
+6. Type the full name of the person in charge and press **Send declaration**.
+
+Write down any penalty, instruction or engine use when it happens, so that you have the details to hand.
 
 **You retired**
 
