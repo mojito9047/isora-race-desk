@@ -172,7 +172,7 @@ What each crew list status means:
 
 Owners can change a list until the start. Changes after the due time are marked “After the deadline”.
 
-**Double-handed** beside a boat means the owner has said it is sailing this race with two people aboard. Its list can then have two people at most. This does not change the boat’s class or rating.
+**Double-handed** beside a boat means the owner has said it is sailing this race with two people aboard. Its list can then have two people at most. This does not change the boat’s class or rating. There is no separate double-handed class to enter. A boat already saved as IRC 2-Handed keeps that class.
 
 **To correct a list,** including after the start, open the boat on **Crew lists**, tick who is sailing, check the **Person In Charge** and press **Save crew list**. You can also set or clear the double-handed tick there. You can choose only people who have joined that boat’s crew. **History** shows who changed what.
 
@@ -268,7 +268,7 @@ The sheet lists every entry that is accepted or still waiting, by boat name. Boa
 - **Tracker ID:** filled in only for boats set to Own YB tracker.
 - **Skipper and owner:** the skipper column gives the Person In Charge, and the owner column gives the owner.
 - **IRC classes:** each IRC boat with a rating is put in the group for its class.
-- **Double-handed boats:** an IRC boat whose crew list says it is sailing double-handed is also put in the group IRC 2-Handed.
+- **Double-handed boats:** an IRC boat whose crew list says it is sailing double-handed is also put in the group IRC 2-Handed. So is a boat already saved in the class IRC 2-Handed.
 - **Country/Flag:** filled in only for Ireland, the UK and Wales, from the owner’s country.
 - **Image:** the web address of the boat’s photo, or empty if there is none. It uses the photo under **Boats**. An owner’s new photo gets there once the change is accepted under **Submissions**.
 

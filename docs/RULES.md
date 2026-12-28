@@ -4,7 +4,7 @@ This page says, in plain words, what ISORA Race Desk does with entries, classes,
 
 Three kinds of rule are kept apart:
 
-- **ISORA** marks a rule that comes from ISORA's own documents. For 2027 that is the Notice of Race, which was still an unpublished draft when this was written, so these may change.
+- **ISORA** marks a rule that ISORA asked for. ISORA's Notice of Race and Sailing Instructions are the authority; where they differ from this page, they win and the race desk needs changing.
 - **Race Desk** marks a choice made while building the system, which the committee can change.
 - **Open** marks something not yet decided. They are collected at the end.
 
@@ -21,7 +21,7 @@ The examples use an invented boat, *Kittiwake* (IRL 1234), owned by Alex Example
 
 ## Seasons, races and deadlines
 
-- A season is a draft (hidden), open (taking entries) or closed. A race shows on the public pages only once it is published and its season is not a draft.
+- A season is a draft (hidden), published (the schedule shows, entries not yet open), open (taking entries) or closed. A race shows on the public pages only once it is published and its season is not a draft.
 - Each season sets how long before the start three deadlines fall. A race can have its own. *Race Desk; ISORA currently uses 7 days for entry and rating.*
 
 | Deadline | Default | What it does |
@@ -46,6 +46,8 @@ The examples use an invented boat, *Kittiwake* (IRL 1234), owned by Alex Example
 - an entry the race office has declined;
 - an entry whose boat or owner looks like one already on file but not linked to this account (same name, ignoring case, accents and punctuation). Anyone can register, so a person must confirm such a match.
 
+Two things always wait for the race office, even when a season accepts by itself: an entry the owner deletes, and a change to a boat's details.
+
 An entry has one of four states: awaiting review, accepted, declined, withdrawn. *Race Desk.* Code: `host/inc/accept.php`.
 
 **An owner cannot withdraw.** The owner says the boat is not starting instead (see Starting and finishing). The server ignores a withdrawal sent from an owner's page. Only the race office can mark an entry withdrawn, for an entry made by mistake. *Peter's decision, December 2026.* Code: `App::stamp` in `host/inc/app.php`.
@@ -56,7 +58,7 @@ A race page tells a signed-in owner "Already entered" and the schedule ticks the
 
 **Entry class.** A boat is entered as IRC, IRC Non-Spinnaker or YTC. This decides which rating list applies and, for Non-Spinnaker, which of the two ratings on the IRC certificate is used. "IRC 2-Handed" was a choice until 0.11.1. A boat or entry saved with it keeps it and is treated as double-handed.
 
-**IRC Class 0, 1 and 2.** *ISORA: the draft Notice names three classes split by rating and leaves the final divisions to each race's Sailing Instructions.* The race desk works the class out; nobody chooses it.
+**IRC Class 0, 1 and 2.** *ISORA: three IRC classes split by rating.* The race desk works the class out; nobody chooses it.
 
 - Each season has two numbers: Class 0 starts at the first (1.070 unless changed), Class 1 at the second (1.010 unless changed), and Class 2 is everything below.
 - The class comes from the rating used for that race. Until the rating deadline that is today's rating on the list, so the class is provisional and can move.
@@ -67,7 +69,7 @@ A race page tells a signed-in owner "Already entered" and the schedule ticks the
 
 **Double-handed.** A tick on the crew list, for one boat in one race. With it ticked the list holds two people at most, counting the owner if they sail. The server refuses a longer list; it never drops anyone. It does not change the IRC class or the rating. The race office can set or clear it. Code: `putList` in `host/inc/crew.php`.
 
-The class and the double-handed tick appear on the public entry list, in the race office, in "Copy entry list", "Export finish times", the Sailwave competitor list, the YB fleet sheet (groups IRC Class 0, 1, 2 and IRC 2-Handed) and the entries feed.
+The class and the double-handed tick appear on the public entry list, in the race office, in "Copy entry list", "Export finish times", the YB fleet sheet (groups IRC Class 0, 1, 2 and IRC 2-Handed) and the entries feed. The Sailwave competitor list carries the IRC class but not the double-handed tick.
 
 ## Ratings and certificates
 
@@ -75,9 +77,10 @@ The class and the double-handed tick appear on the public entry list, in the rac
 
 - The server reads the published IRC list and the YTC list. A boat matches a list row only when the boat name and the sail number both agree. One match is used; no match, a near match or several matches are never guessed, and are shown to the race office with the reason.
 - An IRC boat may hold a primary and a secondary certificate. The owner says which one applies to each race, any time up to the rating deadline. If the owner says nothing, the primary applies.
-- Just after a race's rating deadline, the first copy of the list read at or after the deadline fixes the rating for every entry in that race. A certificate issued after the deadline does not count.
+- Just after a race's rating deadline, the first copy of the list read at or after the deadline fixes the rating for every entry in that race. A certificate issued on the day of the deadline still counts; one issued on a later day does not.
 - The race office can override a rating or a certificate choice for one entry, and must give a reason. The override is kept with the entry's history.
 - What an owner types as their rating is for information only.
+- If the race office corrects a boat's name or sail number after the deadline, that boat is looked up again.
 - Code: `host/inc/ratings.php`; `L.ratingState` and `L.certState` in `app/lib.js`.
 
 ## Fees
@@ -95,10 +98,10 @@ The class and the double-handed tick appear on the public entry list, in the rac
 ## Crew lists
 
 - The owner invites crew by email or link. A person joins a boat's crew by accepting with their own account.
-- For each race the owner ticks who is sailing and confirms the list. A person whose details are incomplete (name, mobile, a shore contact, and whether they are over 18, with a date of birth if not) is flagged "Details missing" to the owner and the race office. The list can still be confirmed.
+- For each race the owner ticks who is sailing and confirms the list. A person whose details are incomplete (name, mobile, a shore contact, and their age group, with a date of birth for anyone under 25) is flagged "Details missing" to the owner and the race office. The list can still be confirmed.
 - Exactly one person on the list is the Person In Charge.
 - The list can be changed until the start and every change is logged. From the start only the race office can change it.
-- A season can switch crew lists off altogether. *ISORA: the draft Notice names another app for crew details; whether the race desk replaces it is for the committee. Open.*
+- A season can switch crew lists off altogether. *Whether the race desk becomes ISORA's way of collecting crew details is for the committee. Open.*
 - Code: `host/inc/crew.php`, `host/crew.js`.
 
 ## Person In Charge
@@ -109,9 +112,9 @@ The Person In Charge named for a race can do four things for that boat in that r
 
 ## Declarations
 
-- **Entry declaration.** The owner or the Person In Charge reads the season's declaration text, ticks two statements and types their full name. The text's version is kept with the signature; changing the wording later does not change what was signed. It can be signed until the race office closes the race, or until a cut-off if one is set. *ISORA: the draft Notice expects it before the start. Peter chose to keep it open after the start for now, and to adopt the Notice's final wording when it is published. Open.*
-- **Finish declaration.** With the finish time the boat says whether it took any penalties and what they were, and whether it was given instructions by the Coastguard, a harbour authority or similar, including any use of the engine. *ISORA: from the draft Notice.*
-- A missing declaration is only flagged to the race office. The race desk never removes a result by itself. *ISORA: the penalty in the draft Notice was undecided. Open.*
+- **Entry declaration.** The owner or the Person In Charge reads the season's declaration text, ticks two statements and types their full name. The text's version is kept with the signature; changing the wording later does not change what was signed. It can be signed until the race office closes the race, or until a cut-off if one is set. *Peter chose to keep it open after the start for now. The wording and the time limit will follow the 2027 Notice of Race once it is published. Open.*
+- **Finish declaration.** With the finish time the boat says whether it took any penalties and what they were, and whether it was given instructions by the Coastguard, a harbour authority or similar, including any use of the engine. *ISORA.*
+- A missing declaration is only flagged to the race office. The race desk never removes a result by itself. *What a missing declaration costs is for ISORA to decide. Open.*
 - Code: `host/inc/raceday.php`, `host/raceday.js`.
 
 ## Starting and finishing
@@ -125,13 +128,14 @@ The Person In Charge named for a race can do four things for that boat in that r
 ## What is published and what stays private
 
 - Public: schedule, entry lists (boat, sail number, design, class, club, owner's name, rating) and results.
-- Race office only: contact details, shore contacts, dates of birth, fees, the safety list (EPIRB, PLB and AIS MOB device numbers) and the organizers' guide.
+- Race office only: every competitor's contact details, shore contacts, dates of birth and fees, the safety list for a race, and the organizers' guide.
+- Shared more narrowly: an owner sees the details of the crew who joined their boat, including their PLB and AIS MOB device numbers. Two people in the crew finder see each other's mobile and email only after one asks and the other says yes.
 - The entries feed for another race office's software needs a key and carries no contact or crew details. See `host/ENTRIES-FEED.md`.
 
 ## Not yet decided
 
 - Whether rating bands are needed for a single race, as well as for the season.
 - The final 2027 Notice of Race: the entry declaration's wording, when it must be signed, and the penalty for a missing finish declaration.
-- Whether the race desk replaces the app the draft Notice names for crew details.
+- Whether the race desk becomes ISORA's way of collecting crew details.
 - Whether a declined or office-withdrawn entry should still be charged.
 - The crew finder's rules, PayPal's live keys, and which system takes 2027 entries.

@@ -230,7 +230,14 @@ trait Accept
             return;
         }
         $this->change(function (int $rev) use ($v): void {
-            $this->publishRaces($rev, array_map('strval', array_keys($this->all('races'))), $this->all('entries'));
+            $entries = $this->all('entries');
+            foreach (array_keys($this->all('races')) as $rid) {
+                try { // one race that cannot be rewritten must not stop the others, or be tried again on every request
+                    $this->publishRaces($rev, [(string) $rid], $entries);
+                } catch (\Throwable $e) {
+                    error_log("ISORA Race Desk: the entry list of race $rid could not be rewritten: " . $e->getMessage() . ' at ' . basename($e->getFile()) . ':' . $e->getLine());
+                }
+            }
             $this->q($v === false ? "INSERT INTO {meta} (k, v) VALUES ('listsfmt', ?)" : "UPDATE {meta} SET v = ? WHERE k = 'listsfmt'", [self::LISTS_FORMAT]);
         });
     }
@@ -262,7 +269,7 @@ trait Accept
                 $rate = $this->raceRating($e, $b, $r, $p, $now);
                 $items[] = ['id' => (string) $id, 'boat' => $b->name ?? '', 'sail' => $b->sail ?? '', 'design' => $b->design ?? '', 'club' => $b->club ?? '', 'cls' => $e->cls, 'skipper' => $people[$e->skipperId ?? '']->name ?? '',
                     'rating' => $rate->tcc, 'cert' => $rate->cert, 'band' => $this->ircClass($seasons[$r->seasonId] ?? null, (string) $e->cls, $rate->tcc === null ? null : (float) $rate->tcc), 'decl' => isset($e->decl) || isset($p->decl),
-                    'status' => ($p->withdrawn ?? false) ? 'withdrawn' : $e->status, 'ref' => isset($e->portal->uid) ? "{$e->portal->uid}/{$e->portal->eid}" : ''] + ($this->twoUp($e) ? ['two' => true] : []);
+                    'status' => ($p->withdrawn ?? false) ? 'withdrawn' : $e->status, 'ref' => isset($e->portal->uid) ? "{$e->portal->uid}/{$e->portal->eid}" : ''] + ($this->twoUp($e) ? ['two' => true] : []) + (($e->src ?? '') === 'results' ? ['old' => true] : []); // old: worked out from past results, so nothing is chased
             }
             usort($items, fn ($a, $b) => strcasecmp($a['boat'], $b['boat']));
             $doc = ['raceId' => $rid, 'items' => $items];

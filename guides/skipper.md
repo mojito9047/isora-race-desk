@@ -55,7 +55,7 @@ The shore contact must be someone who is not sailing and can be reached during t
 ### 3. Add your boat
 
 1. Press **Add your boat**.
-2. Give the boat name and sail number exactly as on the rating certificate, then the model and class. Choose your club from the list. If it is not there, choose **Not listed** and type its name.
+2. Give the boat name and sail number exactly as on the rating certificate, then the model. Choose the class: IRC, IRC Non-Spinnaker or YTC. If you sail double-handed, choose IRC and say so on the crew list for each race. Choose your club from the list. If it is not there, choose **Not listed** and type its name.
 3. Enter your primary certificate rating, and the secondary one if you have it. These are for information only.
 4. Add your SSS base number, call sign, MMSI, EPIRB and tracker. The EPIRB hex ID is on the beacon’s label. Giving it here does not register the beacon, so register it with the national authority too. If you have your own YB tracker, choose Own YB tracker and give its serial number.
 5. If you like, press **Choose a photo** to add a picture of the boat for the race tracker. Anyone following the race can see it. Then press **Save**.
@@ -199,7 +199,7 @@ To correct either one, press **Change finish** or **Change retirement**. The fin
 - **A new certificate:** you do not need to send the rating. It is taken from the published list. For it to count for a race, it must be issued no later than the day of that race’s rating deadline.
 - **More races, or a different entry type:** press **Choose races** again, tick the races or pick the new type, and send it. The race office has to accept a change of type.
 - **Not racing after all:** press **Going to start?** or **Change start**, and choose no. You can change this until the start. The entry fee is still due.
-- **Owner, or a change between IRC and YTC, on an entry you have already sent:** contact the race office.
+- **Owner or class (IRC, IRC Non-Spinnaker or YTC) on an entry you have already sent:** contact the race office.
 - **Anything after a deadline:** contact the race office.
 
 ## Find crew

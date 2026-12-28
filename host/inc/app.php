@@ -307,7 +307,7 @@ class App
         try {
             $this->republish();
         } catch (\Throwable $e) {
-            error_log('ISORA Race Desk: the entry lists could not be rewritten: ' . $e->getMessage());
+            error_log('ISORA Race Desk: the entry lists could not be rewritten: ' . $e->getMessage() . ' at ' . basename($e->getFile()) . ':' . $e->getLine());
         }
         $top = (int) $this->q("SELECT v FROM {meta} WHERE k = 'rev'")->fetchColumn();
         if ($since > $top) {
@@ -356,7 +356,7 @@ class App
         try {
             $this->republish();
         } catch (\Throwable $e) {
-            error_log('ISORA Race Desk: the entry lists could not be rewritten: ' . $e->getMessage());
+            error_log('ISORA Race Desk: the entry lists could not be rewritten: ' . $e->getMessage() . ' at ' . basename($e->getFile()) . ':' . $e->getLine());
         }
         $out = ['me' => ['id' => $user['id'] ?? null, 'name' => $user['name'] ?? null, 'email' => $user['email'] ?? null, 'role' => $user['role'] ?? null]];
         if ($user) {
