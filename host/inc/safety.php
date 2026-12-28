@@ -14,57 +14,89 @@ namespace Isora\RaceDesk;
 trait Safety
 {
     /** A beacon's hex ID as printed on it: 15 characters, or 23 on newer beacons. Empty when it is not one. */
-    public static function hexId(mixed $v): string
+    public static function hexId(mixed $value): string
     {
-        $s = strtoupper((string) preg_replace('/[\s-]+/', '', is_string($v) ? $v : ''));
-        return preg_match('/^(?:[0-9A-F]{15}|[0-9A-F]{23})$/', $s) ? $s : '';
+        $digits = strtoupper((string) preg_replace('/[\s-]+/', '', is_string($value) ? $value : ''));
+        return preg_match('/^(?:[0-9A-F]{15}|[0-9A-F]{23})$/', $digits) ? $digits : '';
     }
 
     /** The number of an AIS man overboard device: nine digits that start 972. Empty when it is not one. */
-    public static function mobId(mixed $v): string
+    public static function mobId(mixed $value): string
     {
-        $s = (string) preg_replace('/\s+/', '', is_string($v) ? $v : '');
-        return preg_match('/^972\d{6}$/', $s) ? $s : '';
+        $digits = (string) preg_replace('/\s+/', '', is_string($value) ? $value : '');
+        return preg_match('/^972\d{6}$/', $digits) ? $digits : '';
     }
 
     /** What a skipper or the race office sees of one person's devices. */
     private function devices(string $uid): array
     {
-        $p = $this->profile($uid);
-        return ['plb' => self::hexId($p->plb ?? null), 'mob' => self::mobId($p->aisMob ?? null)];
+        $profile = $this->profile($uid);
+        return ['plb' => self::hexId($profile->plb ?? null), 'mob' => self::mobId($profile->aisMob ?? null)];
     }
 
     /** Every boat in a race with its beacon and the people aboard with theirs, for the race office. */
     public function safetyList(string $raceId): array
     {
         $this->crewTable();
-        $r = $this->doc('races', $raceId) ?? throw new Refused('race', 404, 'That race is not on file.');
+        $race = $this->doc('races', $raceId) ?? throw new Refused('race', 404, 'That race is not on file.');
         $boats = $this->all('boats');
         $skippers = $this->all('skippers');
         $portals = $this->all('portal');
         $rows = [];
         $days = $this->all('raceday');
-        foreach ($this->all('entries') as $key => $e) {
-            $b = $boats[$e->boatId] ?? null;
-            $uid = is_string($e->portal->uid ?? null) ? $e->portal->uid : '';
-            $eid = is_string($e->portal->eid ?? null) ? $e->portal->eid : '';
-            $mine = $uid !== '' ? ($portals[$uid]->entries->$eid ?? null) : null;
-            if ($e->raceId !== $raceId || !$b || !in_array($e->status, ['accepted', 'pending'], true) || ($mine->withdrawn ?? false)) {
+        foreach ($this->all('entries') as $key => $entry) {
+            $boat = $boats[$entry->boatId] ?? null;
+            $uid = is_string($entry->portal->uid ?? null) ? $entry->portal->uid : '';
+            $eid = is_string($entry->portal->eid ?? null) ? $entry->portal->eid : '';
+            $mine = $uid !== '' ? $portals[$uid]->entries->$eid ?? null : null;
+            if (
+                $entry->raceId !== $raceId ||
+                !$boat ||
+                !in_array($entry->status, ['accepted', 'pending'], true) ||
+                ($mine->withdrawn ?? false)
+            ) {
                 continue;
             }
-            $list = $uid !== '' ? ($this->lists($uid)["$uid~$eid"] ?? null) : null;
+            $list = $uid !== '' ? $this->lists($uid)["$uid~$eid"] ?? null : null;
             $people = [];
-            foreach ($list->people ?? [] as $p) {
-                $d = $portals[$p->uid]->profile ?? null;
-                $people[] = ['name' => self::word($d->name ?? null) ?: self::word($p->name ?? null), 'mobile' => self::word($d->mobile ?? null),
-                    'shore' => trim(self::word($d->shoreName ?? null) . ' ' . self::word($d->shorePhone ?? null)), 'pic' => $p->uid === ($list->pic ?? $uid)] + $this->devices($p->uid);
+            foreach ($list->people ?? [] as $person) {
+                $details = $portals[$person->uid]->profile ?? null;
+                $people[] =
+                    [
+                        'name' => self::word($details->name ?? null) ?: self::word($person->name ?? null),
+                        'mobile' => self::word($details->mobile ?? null),
+                        'shore' => trim(
+                            self::word($details->shoreName ?? null) . ' ' . self::word($details->shorePhone ?? null),
+                        ),
+                        'pic' => $person->uid === ($list->pic ?? $uid),
+                    ] + $this->devices($person->uid);
             }
-            $rows[] = ['boat' => self::word($b->name ?? null), 'sail' => self::word($b->sail ?? null), 'design' => self::word($b->design ?? null), 'colour' => self::word($b->colour ?? null),
-                'callsign' => self::word($b->callsign ?? null), 'mmsi' => self::word($b->mmsi ?? null), 'epirb' => self::hexId($b->epirb ?? null),
-                'skipper' => self::word($skippers[$e->skipperId ?? '']->name ?? null), 'list' => $list ? (($list->confirmed ?? false) ? 'confirmed' : 'draft') : 'none', 'people' => $people, 'two' => (bool) ($list->two ?? false),
-                'starting' => (($days[$uid !== '' ? "$uid~$eid" : "office~$key"]->start->v ?? '') === 'no') ? 'no' : ''];
+            $rows[] = [
+                'boat' => self::word($boat->name ?? null),
+                'sail' => self::word($boat->sail ?? null),
+                'design' => self::word($boat->design ?? null),
+                'colour' => self::word($boat->colour ?? null),
+                'callsign' => self::word($boat->callsign ?? null),
+                'mmsi' => self::word($boat->mmsi ?? null),
+                'epirb' => self::hexId($boat->epirb ?? null),
+                'skipper' => self::word($skippers[$entry->skipperId ?? '']->name ?? null),
+                'list' => $list ? ($list->confirmed ?? false ? 'confirmed' : 'draft') : 'none',
+                'people' => $people,
+                'two' => (bool) ($list->two ?? false),
+                'starting' => ($days[$uid !== '' ? "$uid~$eid" : "office~$key"]->start->v ?? '') === 'no' ? 'no' : '',
+            ];
         }
-        usort($rows, fn ($x, $y) => strcasecmp($x['boat'], $y['boat']) ?: strcasecmp($x['sail'], $y['sail']));
-        return ['race' => ['id' => $raceId, 'code' => self::word($r->code ?? null), 'name' => self::word($r->name ?? null), 'date' => self::word($r->date ?? null), 'time' => self::word($r->time ?? null)], 'at' => $this->now(), 'boats' => $rows];
+        usort($rows, fn($a, $b) => strcasecmp($a['boat'], $b['boat']) ?: strcasecmp($a['sail'], $b['sail']));
+        return [
+            'race' => [
+                'id' => $raceId,
+                'code' => self::word($race->code ?? null),
+                'name' => self::word($race->name ?? null),
+                'date' => self::word($race->date ?? null),
+                'time' => self::word($race->time ?? null),
+            ],
+            'at' => $this->now(),
+            'boats' => $rows,
+        ];
     }
 }

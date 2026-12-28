@@ -6,7 +6,7 @@
 
 namespace Isora\Component\Racedesk\Administrator\Controller;
 
-\defined('_JEXEC') or die;
+\defined('_JEXEC') or die();
 
 use Joomla\CMS\MVC\Controller\BaseController;
 

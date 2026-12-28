@@ -6,7 +6,7 @@
 
 namespace Isora\Component\Racedesk\Administrator\Desk;
 
-\defined('_JEXEC') or die;
+\defined('_JEXEC') or die();
 
 use Isora\RaceDesk\App;
 use Isora\RaceDesk\Rows;
@@ -36,50 +36,60 @@ class JoomlaApp extends App
     public function __construct()
     {
         $this->joomla = Factory::getContainer()->get(DatabaseInterface::class);
-        $site         = Factory::getApplication()->getConfig();
-        $params       = ComponentHelper::getParams('com_racedesk');
-        $paypal       = [
-            'mode'      => $params->get('paypal_mode', 'sandbox'),
+        $site = Factory::getApplication()->getConfig();
+        $params = ComponentHelper::getParams('com_racedesk');
+        $paypal = [
+            'mode' => $params->get('paypal_mode', 'sandbox'),
             'client_id' => trim((string) $params->get('paypal_client_id', '')),
-            'secret'    => trim((string) $params->get('paypal_secret', '')),
+            'secret' => trim((string) $params->get('paypal_secret', '')),
         ];
 
-        if ($params->get('paypal_api')) { // only the automated tests set this
+        if ($params->get('paypal_api')) {
+            // only the automated tests set this
             $paypal['api'] = $params->get('paypal_api');
         }
 
         $ratings = [];
 
-        foreach (['irc', 'ytc'] as $scheme) { // an address saved empty switches that list off; one never saved means the usual one
+        foreach (['irc', 'ytc'] as $scheme) {
+            // an address saved empty switches that list off; one never saved means the usual one
             if ($params->exists('ratings_' . $scheme)) {
                 $ratings[$scheme] = (string) $params->get('ratings_' . $scheme);
             }
         }
 
         $this->config = [
-            'dsn'       => 'mysql',
-            'url'       => '',
+            'dsn' => 'mysql',
+            'url' => '',
             // empty while the site's outgoing mail is switched off, so the app offers a link to copy instead
             'mail_from' => $site->get('mailonline', 1) ? (string) $site->get('mailfrom') : '',
-            'paypal'    => $paypal,
-            'ratings'   => $ratings,
+            'paypal' => $paypal,
+            'ratings' => $ratings,
         ];
     }
 
     /** Runs one query through Joomla's database driver. {name} becomes #__racedesk_name. */
     public function q(string $sql, array $args = []): Rows
     {
-        $n   = 0;
+        $count = 0;
         $sql = preg_replace('/\{(\w+)\}/', '#__racedesk_$1', $sql);
-        $sql = preg_replace_callback('/\?/', static function () use (&$n) {
-            return ':rd' . $n++;
-        }, $sql);
+        $sql = preg_replace_callback(
+            '/\?/',
+            static function () use (&$count) {
+                return ':rd' . $count++;
+            },
+            $sql,
+        );
 
         $query = $this->joomla->getQuery(true)->setQuery($sql);
-        $args  = array_values($args);
+        $args = array_values($args);
 
         foreach ($args as $i => $value) {
-            $type = \is_int($value) ? ParameterType::INTEGER : ($value === null ? ParameterType::NULL : ParameterType::STRING);
+            $type = \is_int($value)
+                ? ParameterType::INTEGER
+                : ($value === null
+                    ? ParameterType::NULL
+                    : ParameterType::STRING);
             $query->bind(':rd' . $i, $args[$i], $type);
         }
 
@@ -105,10 +115,10 @@ class JoomlaApp extends App
             $this->joomla->transactionCommit();
 
             return $out;
-        } catch (\Throwable $e) {
+        } catch (\Throwable $error) {
             $this->joomla->transactionRollback();
 
-            throw $e;
+            throw $error;
         }
     }
 
@@ -127,7 +137,15 @@ class JoomlaApp extends App
             if (!$this->q('SELECT id FROM {docs} LIMIT 1')->fetch()) {
                 foreach (json_decode(require \dirname(__DIR__, 2) . '/lib/seed.php') as $path => $doc) {
                     [$col, $id] = explode('/', $path, 2);
-                    $this->store($rev, $col, $id, json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION));
+                    $this->store(
+                        $rev,
+                        $col,
+                        $id,
+                        json_encode(
+                            $doc,
+                            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION,
+                        ),
+                    );
                 }
             }
 
@@ -143,10 +161,10 @@ class JoomlaApp extends App
         }
 
         return [
-            'id'    => 'j' . $user->id,
-            'name'  => $user->name,
+            'id' => 'j' . $user->id,
+            'name' => $user->name,
             'email' => mb_strtolower($user->email),
-            'role'  => $user->authorise('racedesk.office', 'com_racedesk') ? 'admin' : 'competitor',
+            'role' => $user->authorise('racedesk.office', 'com_racedesk') ? 'admin' : 'competitor',
         ];
     }
 
@@ -154,11 +172,23 @@ class JoomlaApp extends App
     public function userById(string $id): ?array
     {
         if (!\array_key_exists($id, $this->people)) {
-            $n = preg_match('/^j(\d{1,10})$/', $id, $m) ? (int) $m[1] : 0;
+            $count = preg_match('/^j(\d{1,10})$/', $id, $match) ? (int) $match[1] : 0;
             // checked first, because Joomla writes a warning on the page for a user who is gone
-            $known = $n && $this->joomla->setQuery($this->joomla->getQuery(true)->select('id')->from('#__users')->where('id = ' . $n))->loadResult();
+            $known =
+                $count &&
+                $this->joomla
+                    ->setQuery(
+                        $this->joomla
+                            ->getQuery(true)
+                            ->select('id')
+                            ->from('#__users')
+                            ->where('id = ' . $count),
+                    )
+                    ->loadResult();
 
-            $this->people[$id] = $known ? self::person(Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById($n)) : null;
+            $this->people[$id] = $known
+                ? self::person(Factory::getContainer()->get(UserFactoryInterface::class)->loadUserById($count))
+                : null;
         }
 
         return $this->people[$id];
@@ -184,7 +214,7 @@ class JoomlaApp extends App
             $mailer->setSubject($subject);
             $mailer->setBody($text);
             $sent = $mailer->send() === true;
-        } catch (\Throwable $e) {
+        } catch (\Throwable $error) {
             $sent = false;
         }
 
@@ -196,7 +226,9 @@ class JoomlaApp extends App
     /** The public address of a boat photo on this site, for the YB fleet sheet. */
     protected function photoUrl(string $id): string
     {
-        return preg_match('/^[0-9a-f]{32}$/', $id) && $this->doc('photos', $id) ? \Joomla\CMS\Uri\Uri::root() . 'index.php?option=com_racedesk&format=json&task=api.call&a=photo&id=' . $id : '';
+        return preg_match('/^[0-9a-f]{32}$/', $id) && $this->doc('photos', $id)
+            ? \Joomla\CMS\Uri\Uri::root() . 'index.php?option=com_racedesk&format=json&task=api.call&a=photo&id=' . $id
+            : '';
     }
 
     /* ---------- where the app is on this site ---------- */
@@ -209,7 +241,7 @@ class JoomlaApp extends App
     public static function item(string $page): ?object
     {
         $items = Factory::getApplication()->getMenu('site')->getItems('component', 'com_racedesk') ?: [];
-        $best  = $items[0] ?? null;
+        $best = $items[0] ?? null;
 
         foreach ($items as $item) {
             if ($item->getParams()->get('page') === $page) {
@@ -224,7 +256,10 @@ class JoomlaApp extends App
     public static function address(string $page, string $query = ''): string
     {
         $best = self::item($page);
-        $url  = 'index.php?option=com_racedesk&view=desk' . ($best ? '&Itemid=' . $best->id : '') . ($query === '' ? '' : '&' . $query);
+        $url =
+            'index.php?option=com_racedesk&view=desk' .
+            ($best ? '&Itemid=' . $best->id : '') .
+            ($query === '' ? '' : '&' . $query);
 
         return Route::link('site', $url, false, Route::TLS_IGNORE, true);
     }

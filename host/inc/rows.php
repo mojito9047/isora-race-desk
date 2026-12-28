@@ -14,9 +14,7 @@ use Traversable;
 /** The answer to a query, with the few PDOStatement methods the app uses, for hosts with their own database layer. */
 final class Rows implements IteratorAggregate
 {
-    public function __construct(private array $rows, private int $changed)
-    {
-    }
+    public function __construct(private array $rows, private int $changed) {}
 
     public function fetch(): array|false
     {
@@ -25,13 +23,13 @@ final class Rows implements IteratorAggregate
 
     public function fetchAll(int $mode = 0): array
     {
-        return $mode === App::COLUMN ? array_map(fn (array $r) => reset($r), $this->rows) : $this->rows;
+        return $mode === App::COLUMN ? array_map(fn(array $row) => reset($row), $this->rows) : $this->rows;
     }
 
     public function fetchColumn(): mixed
     {
-        $r = $this->fetch();
-        return $r === false ? false : reset($r);
+        $row = $this->fetch();
+        return $row === false ? false : reset($row);
     }
 
     public function rowCount(): int

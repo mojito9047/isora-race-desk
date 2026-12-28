@@ -25,86 +25,141 @@ trait Fleet
 {
     private const FLEET_TYPE = 'MEDIUM MONOHULL';
     /** IRC class bands: heading and lowest TCC, highest band first. */
-    private const FLEET_BANDS = [['IRC Class 0', 1.070], ['IRC Class 1', 1.010], ['IRC Class 2', 0.0]];
+    private const FLEET_BANDS = [['IRC Class 0', 1.07], ['IRC Class 1', 1.01], ['IRC Class 2', 0.0]];
     /** Country as people type it, in lower case, and the flag code YB uses. Any other country is left empty. */
-    private const FLEET_FLAGS = ['ireland' => 'IE', 'republic of ireland' => 'IE', 'eire' => 'IE', 'irl' => 'IE', 'ie' => 'IE',
-        'northern ireland' => 'GB', 'england' => 'GB', 'uk' => 'GB', 'united kingdom' => 'GB', 'great britain' => 'GB', 'gb' => 'GB', 'gbr' => 'GB',
-        'wales' => 'XW', 'cymru' => 'XW'];
+    private const FLEET_FLAGS = [
+        'ireland' => 'IE',
+        'republic of ireland' => 'IE',
+        'eire' => 'IE',
+        'irl' => 'IE',
+        'ie' => 'IE',
+        'northern ireland' => 'GB',
+        'england' => 'GB',
+        'uk' => 'GB',
+        'united kingdom' => 'GB',
+        'great britain' => 'GB',
+        'gb' => 'GB',
+        'gbr' => 'GB',
+        'wales' => 'XW',
+        'cymru' => 'XW',
+    ];
     private const FLEET_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
     private const FLEET_SHEET = 'xl/worksheets/sheet1.xml';
     private const FLEET_HEADER = 5; // the row of column headings
-    private const FLEET_FIRST = 7;  // the first boat's row
+    private const FLEET_FIRST = 7; // the first boat's row
     private const FLEET_GROUP = 18; // the first leaderboard group column, R
 
     /** The file's name and its bytes. Every boat entered and not declined, withdrawn or marked as not starting, by boat name, then sail number. */
     public function fleetSheet(string $raceId): array
     {
-        $r = $this->doc('races', $raceId) ?? throw new Refused('race', 404, 'That race is not on file.');
+        $race = $this->doc('races', $raceId) ?? throw new Refused('race', 404, 'That race is not on file.');
         try {
             $this->ratingsDue() && $this->ratingsRun();
-        } catch (\Throwable $e) {
-            error_log('ISORA Race Desk: ratings could not be looked up: ' . $e->getMessage());
+        } catch (\Throwable $error) {
+            error_log('ISORA Race Desk: ratings could not be looked up: ' . $error->getMessage());
         }
-        $season = $this->doc('seasons', (string) ($r->seasonId ?? ''));
+        $season = $this->doc('seasons', (string) ($race->seasonId ?? ''));
         $boats = $this->all('boats');
         $people = $this->all('skippers');
         $portals = $this->all('portal');
         $now = $this->now();
         $rows = [];
         $days = $this->all('raceday');
-        foreach ($this->all('entries') as $eid => $e) {
-            $b = $boats[$e->boatId] ?? null;
-            $portal = isset($e->portal->uid) ? ($portals[$e->portal->uid] ?? null) : null;
-            $p = $portal->entries->{$e->portal->eid ?? ''} ?? null;
-            if ($e->raceId !== $raceId || !$b || !in_array($e->status, ['accepted', 'pending'], true) || ($p->withdrawn ?? false)) {
+        foreach ($this->all('entries') as $eid => $entry) {
+            $boat = $boats[$entry->boatId] ?? null;
+            $portal = isset($entry->portal->uid) ? $portals[$entry->portal->uid] ?? null : null;
+            $sent = $portal->entries->{$entry->portal->eid ?? ''} ?? null;
+            if (
+                $entry->raceId !== $raceId ||
+                !$boat ||
+                !in_array($entry->status, ['accepted', 'pending'], true) ||
+                ($sent->withdrawn ?? false)
+            ) {
                 continue;
             }
-            $day = $days[isset($e->portal->uid) ? "{$e->portal->uid}~" . ($e->portal->eid ?? '') : "office~$eid"] ?? null;
-            if (($day->start->v ?? '') === 'no') { // said they are not starting: no tracker to set up; back on the sheet if they change their mind
+            $day =
+                $days[
+                    isset($entry->portal->uid) ? "{$entry->portal->uid}~" . ($entry->portal->eid ?? '') : "office~$eid"
+                ] ?? null;
+            if (($day->start->v ?? '') === 'no') {
+                // said they are not starting: no tracker to set up; back on the sheet if they change their mind
                 continue;
             }
-            $sk = $people[$e->skipperId ?? ''] ?? null;
-            $irc = ($e->cls ?? '') !== 'YTC';
-            $tcc = $irc ? $this->raceRating($e, $b, $r, $p, $now)->tcc : null;
+            $skipper = $people[$entry->skipperId ?? ''] ?? null;
+            $irc = ($entry->cls ?? '') !== 'YTC';
+            $tcc = $irc ? $this->raceRating($entry, $boat, $race, $sent, $now)->tcc : null;
             $groups = ['Line Honours'];
             if ($irc) {
                 $groups[] = 'IRC Overall';
-                $band = $this->ircClass($season, (string) $e->cls, $tcc === null ? null : (float) $tcc);
+                $band = $this->ircClass($season, (string) $entry->cls, $tcc === null ? null : (float) $tcc);
                 if ($band) {
                     $groups[] = $band;
                 }
-                if (preg_match('/2[\s-]*hand|two[\s-]*hand|double[\s-]*hand/i', (string) $e->cls) || $this->twoUp($e)) {
+                if (
+                    preg_match('/2[\s-]*hand|two[\s-]*hand|double[\s-]*hand/i', (string) $entry->cls) ||
+                    $this->twoUp($entry)
+                ) {
                     $groups[] = 'IRC 2-Handed';
                 }
             }
-            $name = self::word($sk->name ?? null);
+            $name = self::word($skipper->name ?? null);
             // YB's skipper column takes the Person In Charge for this race, when the owner named someone else on the crew list
             $pic = $name;
-            if (isset($e->portal->uid)) {
-                $who = $this->picOf($e->portal->uid, (string) ($e->portal->eid ?? ''));
-                $pic = $who !== $e->portal->uid ? (self::word($portals[$who]->profile->name ?? null) ?: $name) : $name;
+            if (isset($entry->portal->uid)) {
+                $who = $this->picOf($entry->portal->uid, (string) ($entry->portal->eid ?? ''));
+                $pic =
+                    $who !== $entry->portal->uid ? (self::word($portals[$who]->profile->name ?? null) ?: $name) : $name;
             }
-            $country = self::word($sk->country ?? null) ?: self::word($portal->profile->country ?? null);
+            $country = self::word($skipper->country ?? null) ?: self::word($portal->profile->country ?? null);
             $rows[] = [
-                'tracker' => ($b->tracker ?? '') === 'Own YB tracker' ? self::word($b->trackerNo ?? null) : '',
-                'name' => self::word($b->name ?? null), 'handicap' => $tcc === null ? null : (float) $tcc, 'owner' => $name, 'skipper' => $pic, 'type' => self::FLEET_TYPE,
-                'model' => self::word($b->design ?? null), 'flag' => self::FLEET_FLAGS[mb_strtolower($country)] ?? '', 'sail' => self::word($b->sail ?? null), 'groups' => $groups,
-                'image' => $this->photoUrl(self::word($b->photo ?? null)),
+                'tracker' => ($boat->tracker ?? '') === 'Own YB tracker' ? self::word($boat->trackerNo ?? null) : '',
+                'name' => self::word($boat->name ?? null),
+                'handicap' => $tcc === null ? null : (float) $tcc,
+                'owner' => $name,
+                'skipper' => $pic,
+                'type' => self::FLEET_TYPE,
+                'model' => self::word($boat->design ?? null),
+                'flag' => self::FLEET_FLAGS[mb_strtolower($country)] ?? '',
+                'sail' => self::word($boat->sail ?? null),
+                'groups' => $groups,
+                'image' => $this->photoUrl(self::word($boat->photo ?? null)),
             ];
         }
-        usort($rows, fn ($a, $b) => [mb_strtolower($a['name']), mb_strtolower($a['sail'])] <=> [mb_strtolower($b['name']), mb_strtolower($b['sail'])]);
-        $name = trim((string) preg_replace('/[^A-Za-z0-9]+/', '_', trim(($r->code ?? '') . ' ' . ($r->name ?? ''))), '_') ?: 'race';
-        return [substr((string) ($r->date ?? ''), 0, 4) . "_ISORA_{$name}_Fleetsheet.xlsx", $this->fleetBuild($rows)];
+        usort(
+            $rows,
+            fn($a, $b) => [mb_strtolower($a['name']), mb_strtolower($a['sail'])] <=> [
+                mb_strtolower($b['name']),
+                mb_strtolower($b['sail']),
+            ],
+        );
+        $name =
+            trim(
+                (string) preg_replace('/[^A-Za-z0-9]+/', '_', trim(($race->code ?? '') . ' ' . ($race->name ?? ''))),
+                '_',
+            ) ?:
+            'race';
+        return [
+            substr((string) ($race->date ?? ''), 0, 4) . "_ISORA_{$name}_Fleetsheet.xlsx",
+            $this->fleetBuild($rows),
+        ];
     }
 
     /** Copies YB's workbook and replaces its Fleet Info sheet with this race's rows. */
     private function fleetBuild(array $rows): string
     {
         if (!class_exists(ZipArchive::class) || !class_exists(DOMDocument::class)) {
-            throw new Refused('zip', 500, 'The web server needs the PHP zip and xml extensions to make the fleet sheet.');
+            throw new Refused(
+                'zip',
+                500,
+                'The web server needs the PHP zip and xml extensions to make the fleet sheet.',
+            );
         }
         if (!is_file(__DIR__ . '/yb-fleetsheet-template.xlsx')) {
-            throw new Refused('template', 500, 'YB Tracking\'s fleet sheet workbook is not installed. See THIRD-PARTY.md.');
+            throw new Refused(
+                'template',
+                500,
+                'YB Tracking\'s fleet sheet workbook is not installed. See THIRD-PARTY.md.',
+            );
         }
         $file = tempnam(sys_get_temp_dir(), 'ybfleet');
         if (!$file || !copy(__DIR__ . '/yb-fleetsheet-template.xlsx', $file)) {
@@ -115,7 +170,10 @@ trait Fleet
             if ($zip->open($file) !== true) {
                 throw new RuntimeException('Could not open the fleet sheet template.');
             }
-            $zip->addFromString(self::FLEET_SHEET, $this->fleetFill((string) $zip->getFromName(self::FLEET_SHEET), $rows));
+            $zip->addFromString(
+                self::FLEET_SHEET,
+                $this->fleetFill((string) $zip->getFromName(self::FLEET_SHEET), $rows),
+            );
             $zip->close();
             return (string) file_get_contents($file);
         } finally {
@@ -143,9 +201,9 @@ trait Fleet
         $last = self::FLEET_GROUP + count($groups) - 1;
         $styles = function (DOMElement $row) use ($xpath): array {
             $out = [];
-            foreach ($xpath->query('m:c', $row) as $c) {
-                if ($c->hasAttribute('s')) {
-                    $out[self::fleetColumn($c->getAttribute('r'))] = $c->getAttribute('s');
+            foreach ($xpath->query('m:c', $row) as $cell) {
+                if ($cell->hasAttribute('s')) {
+                    $out[self::fleetColumn($cell->getAttribute('r'))] = $cell->getAttribute('s');
                 }
             }
             return $out;
@@ -153,15 +211,26 @@ trait Fleet
         $head = $styles($header);
         $body = $styles($proto);
         $templateLast = max(array_keys($body));
-        foreach (iterator_to_array($xpath->query('m:c', $header)) as $c) {
-            if (self::fleetColumn($c->getAttribute('r')) > self::FLEET_GROUP) {
-                $header->removeChild($c);
+        foreach (iterator_to_array($xpath->query('m:c', $header)) as $cell) {
+            if (self::fleetColumn($cell->getAttribute('r')) > self::FLEET_GROUP) {
+                $header->removeChild($cell);
             }
         }
         foreach ($groups as $i => $label) {
-            if ($i > 0) { // the template's own "Line Honours" heading stays
+            if ($i > 0) {
+                // the template's own "Line Honours" heading stays
                 $col = self::FLEET_GROUP + $i;
-                $header->appendChild($this->fleetCell($dom, $col, self::FLEET_HEADER, $label, $col === $last ? ($head[$templateLast] ?? $head[self::FLEET_GROUP + 1] ?? null) : ($head[self::FLEET_GROUP + 1] ?? null)));
+                $header->appendChild(
+                    $this->fleetCell(
+                        $dom,
+                        $col,
+                        self::FLEET_HEADER,
+                        $label,
+                        $col === $last
+                            ? $head[$templateLast] ?? ($head[self::FLEET_GROUP + 1] ?? null)
+                            : $head[self::FLEET_GROUP + 1] ?? null,
+                    ),
+                );
             }
         }
         // boat rows replace the template's single blank row
@@ -169,31 +238,52 @@ trait Fleet
         $sheet->removeChild($proto);
         $count = max(1, count($rows));
         for ($i = 0; $i < $count; $i++) {
-            $n = self::FLEET_FIRST + $i;
-            $d = $rows[$i] ?? null;
+            $number = self::FLEET_FIRST + $i;
+            $data = $rows[$i] ?? null;
             $row = $dom->createElementNS(self::FLEET_NS, 'row');
-            $row->setAttribute('r', (string) $n);
-            foreach (['spans', 'ht', 'customHeight'] as $k) {
-                if ($proto->hasAttribute($k)) {
-                    $row->setAttribute($k, $proto->getAttribute($k));
+            $row->setAttribute('r', (string) $number);
+            foreach (['spans', 'ht', 'customHeight'] as $attribute) {
+                if ($proto->hasAttribute($attribute)) {
+                    $row->setAttribute($attribute, $proto->getAttribute($attribute));
                 }
             }
             if ($i === 0 && $proto->hasAttribute('thickTop')) {
                 $row->setAttribute('thickTop', $proto->getAttribute('thickTop'));
             }
-            $v = $d ? [2 => $d['tracker'], 3 => $d['name'], 4 => $d['handicap'], 7 => $d['owner'], 8 => $d['skipper'], 9 => $d['type'], 10 => $d['model'], 11 => $d['flag'], 12 => $d['sail'], 13 => $d['image']] : [];
-            foreach ($groups as $g => $label) {
-                $v[self::FLEET_GROUP + $g] = $d && in_array($label, $d['groups'], true) ? 'X' : null;
+            $values = $data
+                ? [
+                    2 => $data['tracker'],
+                    3 => $data['name'],
+                    4 => $data['handicap'],
+                    7 => $data['owner'],
+                    8 => $data['skipper'],
+                    9 => $data['type'],
+                    10 => $data['model'],
+                    11 => $data['flag'],
+                    12 => $data['sail'],
+                    13 => $data['image'],
+                ]
+                : [];
+            foreach ($groups as $offset => $label) {
+                $values[self::FLEET_GROUP + $offset] = $data && in_array($label, $data['groups'], true) ? 'X' : null;
             }
             for ($col = 1; $col <= $last; $col++) {
-                $style = $col >= self::FLEET_GROUP ? ($col === $last ? ($body[$templateLast] ?? null) : ($body[self::FLEET_GROUP] ?? null)) : ($body[$col] ?? null);
-                $row->appendChild($this->fleetCell($dom, $col, $n, $v[$col] ?? null, $style));
+                $style =
+                    $col >= self::FLEET_GROUP
+                        ? ($col === $last
+                            ? $body[$templateLast] ?? null
+                            : $body[self::FLEET_GROUP] ?? null)
+                        : $body[$col] ?? null;
+                $row->appendChild($this->fleetCell($dom, $col, $number, $values[$col] ?? null, $style));
             }
             $sheet->insertBefore($row, $after);
         }
         $dimension = $xpath->query('//m:dimension')->item(0);
         if ($dimension instanceof DOMElement) {
-            $dimension->setAttribute('ref', 'A1:' . self::fleetLetters(max($last, 25)) . (self::FLEET_FIRST + $count - 1));
+            $dimension->setAttribute(
+                'ref',
+                'A1:' . self::fleetLetters(max($last, 25)) . (self::FLEET_FIRST + $count - 1),
+            );
         }
         return (string) $dom->saveXML();
     }
@@ -214,35 +304,39 @@ trait Fleet
             return $cell;
         }
         // characters that XML does not allow are left out
-        $text = (string) preg_replace('/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', '', (string) $value);
+        $text = (string) preg_replace(
+            '/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u',
+            '',
+            (string) $value,
+        );
         $cell->setAttribute('t', 'inlineStr');
-        $is = $dom->createElementNS(self::FLEET_NS, 'is');
-        $t = $dom->createElementNS(self::FLEET_NS, 't');
-        $t->appendChild($dom->createTextNode($text));
-        $t->setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
-        $is->appendChild($t);
-        $cell->appendChild($is);
+        $inline = $dom->createElementNS(self::FLEET_NS, 'is');
+        $textNode = $dom->createElementNS(self::FLEET_NS, 't');
+        $textNode->appendChild($dom->createTextNode($text));
+        $textNode->setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+        $inline->appendChild($textNode);
+        $cell->appendChild($inline);
         return $cell;
     }
 
     /** The column number of a cell such as "R5". */
     private static function fleetColumn(string $ref): int
     {
-        $n = 0;
-        foreach (str_split((string) preg_replace('/[^A-Z]/', '', strtoupper($ref))) as $l) {
-            $n = $n * 26 + ord($l) - 64;
+        $number = 0;
+        foreach (str_split((string) preg_replace('/[^A-Z]/', '', strtoupper($ref))) as $letter) {
+            $number = $number * 26 + ord($letter) - 64;
         }
-        return $n;
+        return $number;
     }
 
     /** Column letters for a column number, 1 being A. */
-    private static function fleetLetters(int $n): string
+    private static function fleetLetters(int $number): string
     {
         $out = '';
-        while ($n > 0) {
-            $n--;
-            $out = chr(65 + $n % 26) . $out;
-            $n = intdiv($n, 26);
+        while ($number > 0) {
+            $number--;
+            $out = chr(65 + ($number % 26)) . $out;
+            $number = intdiv($number, 26);
         }
         return $out;
     }

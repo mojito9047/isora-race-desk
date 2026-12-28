@@ -6,7 +6,7 @@
 
 namespace Isora\Component\Racedesk\Site\Controller;
 
-\defined('_JEXEC') or die;
+\defined('_JEXEC') or die();
 
 use Isora\Component\Racedesk\Administrator\Desk\JoomlaApp;
 use Joomla\CMS\Component\ComponentHelper;
@@ -20,7 +20,10 @@ class AccountController extends BaseController
     {
         $back = JoomlaApp::address('enter') . '#enter';
 
-        if (!$this->app->getIdentity()->guest || !ComponentHelper::getParams('com_users')->get('allowUserRegistration')) {
+        if (
+            !$this->app->getIdentity()->guest ||
+            !ComponentHelper::getParams('com_users')->get('allowUserRegistration')
+        ) {
             $this->setRedirect($back);
 
             return;
@@ -38,6 +41,10 @@ class AccountController extends BaseController
     {
         $item = JoomlaApp::item('enter');
 
-        return Uri::root(true) . '/index.php?option=com_users&view=' . $view . ($item ? '&Itemid=' . $item->id : '') . $more;
+        return Uri::root(true) .
+            '/index.php?option=com_users&view=' .
+            $view .
+            ($item ? '&Itemid=' . $item->id : '') .
+            $more;
     }
 }

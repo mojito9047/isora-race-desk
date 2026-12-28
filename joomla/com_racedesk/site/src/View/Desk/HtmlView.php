@@ -6,7 +6,7 @@
 
 namespace Isora\Component\Racedesk\Site\View\Desk;
 
-\defined('_JEXEC') or die;
+\defined('_JEXEC') or die();
 
 use Isora\Component\Racedesk\Site\Controller\AccountController;
 use Joomla\CMS\Component\ComponentHelper;
@@ -21,28 +21,47 @@ class HtmlView extends BaseHtmlView
 {
     public function display($tpl = null)
     {
-        $app    = Factory::getApplication();
+        $app = Factory::getApplication();
         $params = $app->getParams();
         $active = $app->getMenu()->getActive();
-        $page   = $params->get('page');
-        $stamp  = static fn (string $f): string => Uri::root(true) . '/media/com_racedesk/' . $f . '?' . substr(md5_file(JPATH_ROOT . '/media/com_racedesk/' . $f), 0, 8);
-        $here   = Route::_('index.php?option=com_racedesk&view=desk' . ($active ? '&Itemid=' . $active->id : ''), false, Route::TLS_IGNORE, true);
-        $back   = static fn (string $hash): string => '&return=' . base64_encode($here . $hash);
+        $page = $params->get('page');
+        $stamp = static fn(string $file): string => Uri::root(true) .
+            '/media/com_racedesk/' .
+            $file .
+            '?' .
+            substr(md5_file(JPATH_ROOT . '/media/com_racedesk/' . $file), 0, 8);
+        $here = Route::_(
+            'index.php?option=com_racedesk&view=desk' . ($active ? '&Itemid=' . $active->id : ''),
+            false,
+            Route::TLS_IGNORE,
+            true,
+        );
+        $back = static fn(string $hash): string => '&return=' . base64_encode($here . $hash);
 
         $app->allowCache(false);
         $this->getDocument()->addScriptOptions('com_racedesk', [
-            'page'     => \in_array($page, ['schedule', 'entries', 'results', 'enter', 'register', 'finder', 'admin'], true) ? $page : 'schedule',
-            'url'      => $here,
-            'css'      => $stamp('app.css'),
-            'site'     => Uri::root(),
-            'api'      => Uri::root(true) . '/index.php?option=com_racedesk&format=json&task=api.',
-            'login'    => AccountController::users('login', $back('#enter')),
-            'register' => ComponentHelper::getParams('com_users')->get('allowUserRegistration') ? Uri::root(true) . '/index.php?option=com_racedesk&task=account.create' : '',
+            'page' => \in_array($page, ['schedule', 'entries', 'results', 'enter', 'register', 'finder', 'admin'], true)
+                ? $page
+                : 'schedule',
+            'url' => $here,
+            'css' => $stamp('app.css'),
+            'site' => Uri::root(),
+            'api' => Uri::root(true) . '/index.php?option=com_racedesk&format=json&task=api.',
+            'login' => AccountController::users('login', $back('#enter')),
+            'register' => ComponentHelper::getParams('com_users')->get('allowUserRegistration')
+                ? Uri::root(true) . '/index.php?option=com_racedesk&task=account.create'
+                : '',
             // only for the person signed in, because a site's page cache may share a visitor's page
-            'logout'   => $app->getIdentity()->guest ? '' : Route::_('index.php?option=com_users&task=user.logout&' . Session::getFormToken() . '=1' . $back(''), false),
+            'logout' => $app->getIdentity()->guest
+                ? ''
+                : Route::_(
+                    'index.php?option=com_users&task=user.logout&' . Session::getFormToken() . '=1' . $back(''),
+                    false,
+                ),
         ]);
         self::phone($this->getDocument());
-        $this->getDocument()->getWebAssetManager()
+        $this->getDocument()
+            ->getWebAssetManager()
             ->registerAndUseStyle('com_racedesk.page', $stamp('page.css'))
             ->registerAndUseScript('com_racedesk.app', $stamp('app.js'), [], ['defer' => true], ['core']);
 
@@ -58,8 +77,8 @@ class HtmlView extends BaseHtmlView
         $media = Uri::root(true) . '/media/com_racedesk/icons/';
 
         $doc->getWebAssetManager()->addInlineScript(
-            "if(matchMedia('(max-width:760px)').matches){document.documentElement.classList.add('rd-full');"
-            . "addEventListener('load',function(){setTimeout(function(){if(!document.querySelector('body>#racedesk,body>#racedesk-users'))document.documentElement.classList.remove('rd-full')},1500)})}"
+            "if(matchMedia('(max-width:760px)').matches){document.documentElement.classList.add('rd-full');" .
+                "addEventListener('load',function(){setTimeout(function(){if(!document.querySelector('body>#racedesk,body>#racedesk-users'))document.documentElement.classList.remove('rd-full')},1500)})}",
         );
         $doc->addHeadLink(Uri::root(true) . '/media/com_racedesk/manifest.webmanifest', 'manifest');
         $doc->addHeadLink($media . 'apple-touch-icon.png', 'apple-touch-icon');

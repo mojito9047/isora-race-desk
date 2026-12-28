@@ -6,7 +6,7 @@
 
 namespace Isora\Plugin\Task\Racedesk\Extension;
 
-\defined('_JEXEC') or die;
+\defined('_JEXEC') or die();
 
 use Isora\Component\Racedesk\Administrator\Desk\JoomlaApp;
 use Joomla\CMS\Plugin\CMSPlugin;
@@ -29,7 +29,11 @@ final class Racedesk extends CMSPlugin implements SubscriberInterface
     /** The Joomla scheduler events this plugin answers. */
     public static function getSubscribedEvents(): array
     {
-        return ['onTaskOptionsList' => 'advertiseRoutines', 'onExecuteTask' => 'standardRoutineHandler', 'onContentPrepareForm' => 'enhanceTaskItemForm'];
+        return [
+            'onTaskOptionsList' => 'advertiseRoutines',
+            'onExecuteTask' => 'standardRoutineHandler',
+            'onContentPrepareForm' => 'enhanceTaskItemForm',
+        ];
     }
 
     /** The scheduled task: read the rating lists if they are due. */

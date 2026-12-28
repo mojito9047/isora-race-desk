@@ -6,7 +6,7 @@
 
 namespace Isora\Component\Racedesk\Administrator\View\Dashboard;
 
-\defined('_JEXEC') or die;
+\defined('_JEXEC') or die();
 
 use Isora\Component\Racedesk\Administrator\Desk\JoomlaApp;
 use Joomla\CMS\Component\ComponentHelper;
@@ -25,23 +25,38 @@ class HtmlView extends BaseHtmlView
 
     public function display($tpl = null)
     {
-        $app    = Factory::getApplication();
+        $app = Factory::getApplication();
         $params = ComponentHelper::getParams('com_racedesk');
-        $menu   = (bool) $app->getMenu('site')->getItems('component', 'com_racedesk');
-        $keys   = $params->get('paypal_client_id') && $params->get('paypal_secret');
-        $paypal = !$keys ? 'COM_RACEDESK_STEP_PAYPAL' : ($params->get('paypal_mode') === 'live' ? 'COM_RACEDESK_STEP_PAYPAL_LIVE' : 'COM_RACEDESK_STEP_PAYPAL_TEST');
+        $menu = (bool) $app->getMenu('site')->getItems('component', 'com_racedesk');
+        $keys = $params->get('paypal_client_id') && $params->get('paypal_secret');
+        $paypal = !$keys
+            ? 'COM_RACEDESK_STEP_PAYPAL'
+            : ($params->get('paypal_mode') === 'live'
+                ? 'COM_RACEDESK_STEP_PAYPAL_LIVE'
+                : 'COM_RACEDESK_STEP_PAYPAL_TEST');
 
         $this->address = JoomlaApp::address('admin') . '#admin';
-        $this->steps   = [
+        $this->steps = [
             [$menu, Text::_('COM_RACEDESK_STEP_MENU'), Text::_('COM_RACEDESK_STEP_MENU_DESC')],
-            [(bool) ComponentHelper::getParams('com_users')->get('allowUserRegistration'), Text::_('COM_RACEDESK_STEP_USERS'), Text::_('COM_RACEDESK_STEP_USERS_DESC')],
-            [(bool) $app->get('mailonline', 1), Text::_('COM_RACEDESK_STEP_MAIL'), Text::_('COM_RACEDESK_STEP_MAIL_DESC')],
+            [
+                (bool) ComponentHelper::getParams('com_users')->get('allowUserRegistration'),
+                Text::_('COM_RACEDESK_STEP_USERS'),
+                Text::_('COM_RACEDESK_STEP_USERS_DESC'),
+            ],
+            [
+                (bool) $app->get('mailonline', 1),
+                Text::_('COM_RACEDESK_STEP_MAIL'),
+                Text::_('COM_RACEDESK_STEP_MAIL_DESC'),
+            ],
             [(bool) $keys, Text::_($paypal), Text::_('COM_RACEDESK_STEP_PAYPAL_DESC')],
         ];
 
         ToolbarHelper::title(Text::_('COM_RACEDESK'), 'flag');
 
-        if ($app->getIdentity()->authorise('core.admin', 'com_racedesk') || $app->getIdentity()->authorise('core.options', 'com_racedesk')) {
+        if (
+            $app->getIdentity()->authorise('core.admin', 'com_racedesk') ||
+            $app->getIdentity()->authorise('core.options', 'com_racedesk')
+        ) {
             ToolbarHelper::preferences('com_racedesk');
         }
 

@@ -6,7 +6,7 @@
 
 namespace Isora\Component\Racedesk\Administrator\Extension;
 
-\defined('_JEXEC') or die;
+\defined('_JEXEC') or die();
 
 use Joomla\CMS\Component\Router\RouterServiceInterface;
 use Joomla\CMS\Component\Router\RouterServiceTrait;

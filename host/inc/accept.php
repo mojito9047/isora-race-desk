@@ -18,23 +18,40 @@ use stdClass;
  */
 trait Accept
 {
-    private const BOAT_TEXT = ['name', 'sail', 'design', 'club', 'colour', 'age', 'sssn', 'certDate', 'certDate2', 'callsign', 'mmsi', 'tracker', 'trackerNo', 'photo', 'epirb'];
+    private const BOAT_TEXT = [
+        'name',
+        'sail',
+        'design',
+        'club',
+        'colour',
+        'age',
+        'sssn',
+        'certDate',
+        'certDate2',
+        'callsign',
+        'mmsi',
+        'tracker',
+        'trackerNo',
+        'photo',
+        'epirb',
+    ];
     private const CLASSES = ['IRC', 'IRC 2-Handed', 'IRC Non-Spinnaker', 'YTC'];
 
     /** After a save: $paths are what changed. Runs inside the same transaction. */
     private function follow(int $rev, array $paths): void
     {
         $uids = [];
-        foreach ($paths as $p) {
-            [$c, $id] = explode('/', $p, 2);
-            if (in_array($c, ['boats', 'entries', 'races'], true)) {
+        foreach ($paths as $path) {
+            [$collection, $id] = explode('/', $path, 2);
+            if (in_array($collection, ['boats', 'entries', 'races'], true)) {
                 $this->ratingsSoon();
             }
-            if ($c === 'portal') {
+            if ($collection === 'portal') {
                 $uids[$id] = true;
-            } elseif (in_array($c, ['seasons', 'races', 'accounts'], true)) { // may let waiting entries in
-                foreach ($this->all('seasons') as $s) {
-                    if (in_array($s->auto ?? '', ['now', 'paid'], true) && ($s->status ?? '') === 'open') {
+            } elseif (in_array($collection, ['seasons', 'races', 'accounts'], true)) {
+                // may let waiting entries in
+                foreach ($this->all('seasons') as $season) {
+                    if (in_array($season->auto ?? '', ['now', 'paid'], true) && ($season->status ?? '') === 'open') {
                         $uids += array_fill_keys(array_keys($this->all('portal')), true);
                     }
                 }
@@ -56,83 +73,134 @@ trait Accept
     private function autoAccept(int $rev, string $uid): array
     {
         $portal = $this->doc('portal', $uid);
-        $seasons = array_filter($this->all('seasons'), fn ($s) => in_array($s->auto ?? '', ['now', 'paid'], true) && ($s->status ?? '') === 'open');
+        $seasons = array_filter(
+            $this->all('seasons'),
+            fn($season) => in_array($season->auto ?? '', ['now', 'paid'], true) && ($season->status ?? '') === 'open',
+        );
         if (!$portal || !$seasons || !isset($portal->profile)) {
             return [];
         }
         $now = $this->now();
         $races = $this->all('races');
         $dealt = [];
-        foreach ($this->all('entries') as $e) {
-            if (($e->portal->uid ?? '') === $uid) {
-                $dealt[$e->portal->eid] = true;
+        foreach ($this->all('entries') as $entry) {
+            if (($entry->portal->uid ?? '') === $uid) {
+                $dealt[$entry->portal->eid] = true;
             }
         }
         $fees = $this->feesOf($uid);
         $done = [];
-        foreach ((array) ($portal->entries ?? []) as $eid => $e) {
+        foreach ((array) ($portal->entries ?? []) as $eid => $entry) {
             $eid = (string) $eid;
-            $r = $races[$e->raceId] ?? null;
-            $s = $r ? ($seasons[$r->seasonId] ?? null) : null;
-            $b = $portal->boats->{$e->bid} ?? null;
-            if (!$s || !$b instanceof stdClass || isset($dealt[$eid]) || ($e->withdrawn ?? false) || !($r->published ?? false) || $r->status === 'cancelled') {
+            $race = $races[$entry->raceId] ?? null;
+            $season = $race ? $seasons[$race->seasonId] ?? null : null;
+            $boat = $portal->boats->{$entry->bid} ?? null;
+            if (
+                !$season ||
+                !($boat instanceof stdClass) ||
+                isset($dealt[$eid]) ||
+                ($entry->withdrawn ?? false) ||
+                !($race->published ?? false) ||
+                $race->status === 'cancelled'
+            ) {
                 continue;
             }
             // sent in time, and complete in time: anything later is for the race office
-            $shut = empty($r->entryBy) ? ($this->startOf($r) ?? $this->irish("{$r->date} 00:00")) : $this->irish($r->entryBy);
-            $f = $fees["{$r->seasonId}_{$e->bid}"] ?? null;
-            if ($e->at > $shut || $now > $shut || ($s->auto === 'paid' && $f && ($f['waiting'] || round($f['due'] - $f['paid'], 2) > 0))) {
+            $shut = empty($race->entryBy)
+                ? $this->startOf($race) ?? $this->irish("{$race->date} 00:00")
+                : $this->irish($race->entryBy);
+            $fee = $fees["{$race->seasonId}_{$entry->bid}"] ?? null;
+            if (
+                $entry->at > $shut ||
+                $now > $shut ||
+                ($season->auto === 'paid' && $fee && ($fee['waiting'] || round($fee['due'] - $fee['paid'], 2) > 0))
+            ) {
                 continue;
             }
-            $boatId = $this->autoBoat($rev, $uid, (string) $e->bid, $b, $portal->profile);
+            $boatId = $this->autoBoat($rev, $uid, (string) $entry->bid, $boat, $portal->profile);
             if ($boatId === null) {
                 continue;
             }
-            $id = "{$e->raceId}__$boatId";
+            $id = "{$entry->raceId}__$boatId";
             if ($this->q("SELECT id FROM {docs} WHERE col = 'entries' AND id = ?", [$id])->fetch()) {
                 continue; // the office added, declined or deleted this boat's entry itself
             }
-            $sid = (string) $r->seasonId;
-            $cat = $portal->cats->{"{$sid}_{$e->bid}"} ?? null;
+            $sid = (string) $race->seasonId;
+            $cat = $portal->cats->{"{$sid}_{$entry->bid}"} ?? null;
             if ($cat && !$this->doc('accounts', "{$sid}__$boatId")) {
                 $this->keep($rev, 'accounts', "{$sid}__$boatId", ['payments' => [], 'cat' => $cat, 'asked' => $cat]);
             }
-            $this->keep($rev, 'entries', $id, ['raceId' => $e->raceId, 'boatId' => $boatId, 'seasonId' => $sid, 'cls' => $this->doc('boats', $boatId)->cls ?? 'IRC',
-                'skipperId' => $this->autoSkipper($rev, self::word($e->skipper ?? null), $uid, $portal->profile) ?? $this->doc('boats', $boatId)->skipperId ?? '', 'status' => 'accepted', 'certs' => [], 'decl' => null, 'portal' => ['uid' => $uid, 'eid' => $eid],
-                'log' => [['at' => $now, 'msg' => $s->auto === 'paid' ? 'Entry accepted automatically, with nothing left to pay' : 'Entry accepted automatically']]]);
+            $this->keep($rev, 'entries', $id, [
+                'raceId' => $entry->raceId,
+                'boatId' => $boatId,
+                'seasonId' => $sid,
+                'cls' => $this->doc('boats', $boatId)->cls ?? 'IRC',
+                'skipperId' =>
+                    $this->autoSkipper($rev, self::word($entry->skipper ?? null), $uid, $portal->profile) ??
+                    ($this->doc('boats', $boatId)->skipperId ?? ''),
+                'status' => 'accepted',
+                'certs' => [],
+                'decl' => null,
+                'portal' => ['uid' => $uid, 'eid' => $eid],
+                'log' => [
+                    [
+                        'at' => $now,
+                        'msg' =>
+                            $season->auto === 'paid'
+                                ? 'Entry accepted automatically, with nothing left to pay'
+                                : 'Entry accepted automatically',
+                    ],
+                ],
+            ]);
             $done[] = $eid;
         }
         return $done;
     }
 
     /** This person's boat in the office records, added if it is new. Null when the office has to look at it. */
-    private function autoBoat(int $rev, string $uid, string $bid, stdClass $b, stdClass $profile): ?string
+    private function autoBoat(int $rev, string $uid, string $bid, stdClass $boat, stdClass $profile): ?string
     {
-        $plain = fn ($s): string => preg_replace('/[^A-Z0-9]/', '', strtoupper(self::word($s)));
-        $sail = $plain($b->sail ?? null);
+        $plain = fn($text): string => preg_replace('/[^A-Z0-9]/', '', strtoupper(self::word($text)));
+        $sail = $plain($boat->sail ?? null);
         $known = false;
-        foreach ($this->all('boats') as $id => $x) {
-            if (($x->portal->uid ?? '') === $uid && ($x->portal->bid ?? '') === $bid) {
+        foreach ($this->all('boats') as $id => $onFile) {
+            if (($onFile->portal->uid ?? '') === $uid && ($onFile->portal->bid ?? '') === $bid) {
                 return (string) $id;
             }
-            $known = $known || $plain($x->sail ?? null) === $sail;
+            $known = $known || $plain($onFile->sail ?? null) === $sail;
         }
-        if ($known || $sail === '' || self::word($b->name ?? null) === '' || !in_array($b->cls ?? null, self::CLASSES, true)) {
+        if (
+            $known ||
+            $sail === '' ||
+            self::word($boat->name ?? null) === '' ||
+            !in_array($boat->cls ?? null, self::CLASSES, true)
+        ) {
             return null;
         }
-        $sk = $this->autoSkipper($rev, self::word($profile->name ?? null), $uid, $profile);
-        if ($sk === null) {
+        $skipperId = $this->autoSkipper($rev, self::word($profile->name ?? null), $uid, $profile);
+        if ($skipperId === null) {
             return null;
         }
-        $doc = ['cls' => $b->cls, 'skipperId' => $sk, 'ratings' => [], 'portal' => ['uid' => $uid, 'bid' => $bid], 'portalAt' => $b->at];
-        foreach (self::BOAT_TEXT as $k) {
-            if (is_scalar($b->$k ?? null)) {
-                $doc[$k] = is_string($b->$k) ? mb_substr(trim($b->$k), 0, 190) : $b->$k;
+        $doc = [
+            'cls' => $boat->cls,
+            'skipperId' => $skipperId,
+            'ratings' => [],
+            'portal' => ['uid' => $uid, 'bid' => $bid],
+            'portalAt' => $boat->at,
+        ];
+        foreach (self::BOAT_TEXT as $field) {
+            if (is_scalar($boat->$field ?? null)) {
+                $doc[$field] = is_string($boat->$field) ? mb_substr(trim($boat->$field), 0, 190) : $boat->$field;
             }
         }
-        $rate = fn ($v) => (is_int($v) || is_float($v)) && $v >= 0.3 && $v <= 3 ? $v : null;
-        if ($rate($b->tcc ?? null) !== null || $rate($b->tcc2 ?? null) !== null) {
-            $doc['ratings'][] = ['p' => $rate($b->tcc ?? null), 's' => $rate($b->tcc2 ?? null), 'at' => $b->at, 'src' => 'portal'];
+        $rate = fn($value) => (is_int($value) || is_float($value)) && $value >= 0.3 && $value <= 3 ? $value : null;
+        if ($rate($boat->tcc ?? null) !== null || $rate($boat->tcc2 ?? null) !== null) {
+            $doc['ratings'][] = [
+                'p' => $rate($boat->tcc ?? null),
+                's' => $rate($boat->tcc2 ?? null),
+                'at' => $boat->at,
+                'src' => 'portal',
+            ];
         }
         $id = bin2hex(random_bytes(6));
         $this->keep($rev, 'boats', $id, $doc);
@@ -144,11 +212,11 @@ trait Accept
     {
         $self = $this->sameName($name, self::word($profile->name ?? null));
         $found = null;
-        foreach ($this->all('skippers') as $id => $s) {
-            if ($self && ($s->uid ?? '') === $uid) {
+        foreach ($this->all('skippers') as $id => $skipper) {
+            if ($self && ($skipper->uid ?? '') === $uid) {
                 return (string) $id;
             }
-            if ($this->sameName($s->name ?? '', $name)) {
+            if ($this->sameName($skipper->name ?? '', $name)) {
                 $found = (string) $id;
             }
         }
@@ -160,9 +228,9 @@ trait Accept
         }
         $doc = ['name' => mb_substr($name, 0, 190)];
         if ($self) {
-            foreach ((array) $profile as $k => $v) {
-                if ($k !== 'at' && is_string($v)) {
-                    $doc[$k] = mb_substr($v, 0, 1000);
+            foreach ((array) $profile as $field => $value) {
+                if ($field !== 'at' && is_string($value)) {
+                    $doc[$field] = mb_substr($value, 0, 1000);
                 }
             }
             $doc['uid'] = $uid;
@@ -173,19 +241,32 @@ trait Accept
     }
 
     /** Whether two names are the same once case, accents, spaces and punctuation are ignored. */
-    private function sameName(string $a, string $b): bool
+    private function sameName(string $one, string $other): bool
     {
-        $slug = function (string $s): string {
-            $s = class_exists(\Normalizer::class) ? (string) \Normalizer::normalize($s, \Normalizer::FORM_D) : $s;
-            return trim(preg_replace('/[^\p{L}\p{N}]+/u', '-', mb_strtolower(preg_replace('/\p{M}/u', '', $s))), '-');
+        $slug = function (string $name): string {
+            $name = class_exists(\Normalizer::class)
+                ? (string) \Normalizer::normalize($name, \Normalizer::FORM_D)
+                : $name;
+            return trim(
+                preg_replace('/[^\p{L}\p{N}]+/u', '-', mb_strtolower(preg_replace('/\p{M}/u', '', $name))),
+                '-',
+            );
         };
-        return $slug($a) === $slug($b);
+        return $slug($one) === $slug($other);
     }
 
     /** Stores a document from an array, encoded the one way every part of the system expects. */
     private function keep(int $rev, string $col, string $id, array $doc): void
     {
-        $this->store($rev, $col, $id, json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR));
+        $this->store(
+            $rev,
+            $col,
+            $id,
+            json_encode(
+                $doc,
+                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR,
+            ),
+        );
     }
 
     /* ---------- the public entry lists, by the same rules as Admin.projection in admin.js ---------- */
@@ -194,25 +275,25 @@ trait Accept
         $portal = $this->doc('portal', $uid);
         $entries = $this->all('entries');
         $touched = [];
-        foreach ($entries as $e) {
-            if (($e->portal->uid ?? '') === $uid) {
-                $touched[$e->raceId] = true;
+        foreach ($entries as $entry) {
+            if (($entry->portal->uid ?? '') === $uid) {
+                $touched[$entry->raceId] = true;
             }
         }
         if ($touched) {
             $this->publishRaces($rev, array_map('strval', array_keys($touched)), $entries);
         }
         if ($done) {
-            $f = $this->doc('feedback', $uid) ?? new stdClass();
-            $f->entries = self::obj($f->entries ?? null);
-            $f->accounts = self::obj($f->accounts ?? null);
+            $feedback = $this->doc('feedback', $uid) ?? new stdClass();
+            $feedback->entries = self::obj($feedback->entries ?? null);
+            $feedback->accounts = self::obj($feedback->accounts ?? null);
             foreach ($done as $eid) {
-                $f->entries->$eid = ['status' => 'accepted', 'note' => ''];
+                $feedback->entries->$eid = ['status' => 'accepted', 'note' => ''];
             }
-            foreach ($this->feesOf($uid) as $k => $x) {
-                $f->accounts->$k = ['due' => $x['due'], 'paid' => $x['paid'], 'cat' => $x['cat']];
+            foreach ($this->feesOf($uid) as $key => $fee) {
+                $feedback->accounts->$key = ['due' => $fee['due'], 'paid' => $fee['paid'], 'cat' => $fee['cat']];
             }
-            $this->keep($rev, 'feedback', $uid, (array) $f);
+            $this->keep($rev, 'feedback', $uid, (array) $feedback);
         }
     }
 
@@ -225,20 +306,33 @@ trait Accept
      */
     public function republish(): void
     {
-        $v = $this->q("SELECT v FROM {meta} WHERE k = 'listsfmt'")->fetchColumn();
-        if ($v !== false && (int) $v >= self::LISTS_FORMAT) {
+        $format = $this->q("SELECT v FROM {meta} WHERE k = 'listsfmt'")->fetchColumn();
+        if ($format !== false && (int) $format >= self::LISTS_FORMAT) {
             return;
         }
-        $this->change(function (int $rev) use ($v): void {
+        $this->change(function (int $rev) use ($format): void {
             $entries = $this->all('entries');
             foreach (array_keys($this->all('races')) as $rid) {
-                try { // one race that cannot be rewritten must not stop the others, or be tried again on every request
+                try {
+                    // one race that cannot be rewritten must not stop the others, or be tried again on every request
                     $this->publishRaces($rev, [(string) $rid], $entries);
-                } catch (\Throwable $e) {
-                    error_log("ISORA Race Desk: the entry list of race $rid could not be rewritten: " . $e->getMessage() . ' at ' . basename($e->getFile()) . ':' . $e->getLine());
+                } catch (\Throwable $error) {
+                    error_log(
+                        "ISORA Race Desk: the entry list of race $rid could not be rewritten: " .
+                            $error->getMessage() .
+                            ' at ' .
+                            basename($error->getFile()) .
+                            ':' .
+                            $error->getLine(),
+                    );
                 }
             }
-            $this->q($v === false ? "INSERT INTO {meta} (k, v) VALUES ('listsfmt', ?)" : "UPDATE {meta} SET v = ? WHERE k = 'listsfmt'", [self::LISTS_FORMAT]);
+            $this->q(
+                $format === false
+                    ? "INSERT INTO {meta} (k, v) VALUES ('listsfmt', ?)"
+                    : "UPDATE {meta} SET v = ? WHERE k = 'listsfmt'",
+                [self::LISTS_FORMAT],
+            );
         });
     }
 
@@ -255,23 +349,44 @@ trait Accept
         $people = $this->all('skippers');
         $portals = $this->all('portal');
         foreach ($ids as $rid) {
-            $r = $races[$rid] ?? null;
-            if (!$r || !($r->published ?? false) || ($seasons[$r->seasonId]->status ?? 'draft') === 'draft') {
+            $race = $races[$rid] ?? null;
+            if (!$race || !($race->published ?? false) || ($seasons[$race->seasonId]->status ?? 'draft') === 'draft') {
                 continue;
             }
             $items = [];
-            foreach ($entries as $id => $e) {
-                if ($e->raceId !== $rid || $e->status === 'rejected') {
+            foreach ($entries as $id => $entry) {
+                if ($entry->raceId !== $rid || $entry->status === 'rejected') {
                     continue;
                 }
-                $b = $boats[$e->boatId] ?? new stdClass();
-                $p = isset($e->portal->uid) ? ($portals[$e->portal->uid]->entries->{$e->portal->eid} ?? null) : null;
-                $rate = $this->raceRating($e, $b, $r, $p, $now);
-                $items[] = ['id' => (string) $id, 'boat' => $b->name ?? '', 'sail' => $b->sail ?? '', 'design' => $b->design ?? '', 'club' => $b->club ?? '', 'cls' => $e->cls, 'skipper' => $people[$e->skipperId ?? '']->name ?? '',
-                    'rating' => $rate->tcc, 'cert' => $rate->cert, 'band' => $this->ircClass($seasons[$r->seasonId] ?? null, (string) $e->cls, $rate->tcc === null ? null : (float) $rate->tcc), 'decl' => isset($e->decl) || isset($p->decl),
-                    'status' => ($p->withdrawn ?? false) ? 'withdrawn' : $e->status, 'ref' => isset($e->portal->uid) ? "{$e->portal->uid}/{$e->portal->eid}" : ''] + ($this->twoUp($e) ? ['two' => true] : []) + (($e->src ?? '') === 'results' ? ['old' => true] : []); // old: worked out from past results, so nothing is chased
+                $boat = $boats[$entry->boatId] ?? new stdClass();
+                $sent = isset($entry->portal->uid)
+                    ? $portals[$entry->portal->uid]->entries->{$entry->portal->eid} ?? null
+                    : null;
+                $rate = $this->raceRating($entry, $boat, $race, $sent, $now);
+                $items[] =
+                    [
+                        'id' => (string) $id,
+                        'boat' => $boat->name ?? '',
+                        'sail' => $boat->sail ?? '',
+                        'design' => $boat->design ?? '',
+                        'club' => $boat->club ?? '',
+                        'cls' => $entry->cls,
+                        'skipper' => $people[$entry->skipperId ?? '']->name ?? '',
+                        'rating' => $rate->tcc,
+                        'cert' => $rate->cert,
+                        'band' => $this->ircClass(
+                            $seasons[$race->seasonId] ?? null,
+                            (string) $entry->cls,
+                            $rate->tcc === null ? null : (float) $rate->tcc,
+                        ),
+                        'decl' => isset($entry->decl) || isset($sent->decl),
+                        'status' => $sent->withdrawn ?? false ? 'withdrawn' : $entry->status,
+                        'ref' => isset($entry->portal->uid) ? "{$entry->portal->uid}/{$entry->portal->eid}" : '',
+                    ] +
+                    ($this->twoUp($entry) ? ['two' => true] : []) +
+                    (($entry->src ?? '') === 'results' ? ['old' => true] : []); // old: worked out from past results, so nothing is chased
             }
-            usort($items, fn ($a, $b) => strcasecmp($a['boat'], $b['boat']));
+            usort($items, fn($a, $b) => strcasecmp($a['boat'], $b['boat']));
             $doc = ['raceId' => $rid, 'items' => $items];
             $was = $this->doc('public', "e_$rid");
             if ($items && json_encode($was) !== json_encode($doc)) {

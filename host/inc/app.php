@@ -52,10 +52,21 @@ class App
     public const MAX_DOC = 262144;
     public const COLUMN = 7; // PDO::FETCH_COLUMN, for servers without PDO
     /** Collections the race office works in. Nobody else can read or write them. */
-    private const OFFICE = ['seasons', 'races', 'clubs', 'boats', 'skippers', 'entries', 'accounts', 'results', 'standings', 'settings'];
+    private const OFFICE = [
+        'seasons',
+        'races',
+        'clubs',
+        'boats',
+        'skippers',
+        'entries',
+        'accounts',
+        'results',
+        'standings',
+        'settings',
+    ];
 
     public PDO $db;
-    private string $p;
+    private string $prefix;
     /** @var callable|null */
     public $mailer = null;
 
@@ -67,15 +78,15 @@ class App
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
         ]);
-        $this->p = preg_replace('/\W/', '', $config['prefix'] ?? 'racedesk_');
+        $this->prefix = preg_replace('/\W/', '', $config['prefix'] ?? 'racedesk_');
     }
 
     /** Runs one query. {name} in the SQL becomes that table's real name, with this site's prefix. */
     public function q(string $sql, array $args = []): PDOStatement|Rows
     {
-        $s = $this->db->prepare(preg_replace('/\{(\w+)\}/', $this->p . '$1', $sql));
-        $s->execute($args);
-        return $s;
+        $statement = $this->db->prepare(preg_replace('/\{(\w+)\}/', $this->prefix . '$1', $sql));
+        $statement->execute($args);
+        return $statement;
     }
 
     /** The time in milliseconds, as the pages count it. */
@@ -87,12 +98,42 @@ class App
     /* ---------- set-up ---------- */
     public function install(): void
     {
-        $t = str_starts_with($this->config['dsn'], 'mysql') ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin' : '';
-        $this->q("CREATE TABLE IF NOT EXISTS {docs} (col VARCHAR(20) NOT NULL, id VARCHAR(120) NOT NULL, rev BIGINT NOT NULL, gone SMALLINT NOT NULL DEFAULT 0, body MEDIUMTEXT, PRIMARY KEY (col, id))$t");
-        $this->q("CREATE TABLE IF NOT EXISTS {users} (id VARCHAR(24) NOT NULL PRIMARY KEY, email VARCHAR(190) NOT NULL UNIQUE, name VARCHAR(190) NOT NULL, pass VARCHAR(255) NOT NULL, role VARCHAR(12) NOT NULL, verified SMALLINT NOT NULL DEFAULT 0, epoch INT NOT NULL DEFAULT 1, created BIGINT NOT NULL, seen BIGINT NOT NULL DEFAULT 0)$t");
-        $this->q("CREATE TABLE IF NOT EXISTS {tokens} (hash CHAR(64) NOT NULL PRIMARY KEY, user_id VARCHAR(24) NOT NULL, kind VARCHAR(8) NOT NULL, expires BIGINT NOT NULL)$t");
-        $this->q("CREATE TABLE IF NOT EXISTS {tries} (k CHAR(64) NOT NULL, at BIGINT NOT NULL)$t");
-        $this->q("CREATE TABLE IF NOT EXISTS {meta} (k VARCHAR(20) NOT NULL PRIMARY KEY, v BIGINT NOT NULL)$t");
+        $table = str_starts_with($this->config['dsn'], 'mysql')
+            ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin'
+            : '';
+        $this->q(
+            "CREATE TABLE IF NOT EXISTS {docs} (
+                col VARCHAR(20) NOT NULL,
+                id VARCHAR(120) NOT NULL,
+                rev BIGINT NOT NULL,
+                gone SMALLINT NOT NULL DEFAULT 0,
+                body MEDIUMTEXT,
+                PRIMARY KEY (col, id)
+            )$table",
+        );
+        $this->q(
+            "CREATE TABLE IF NOT EXISTS {users} (
+                id VARCHAR(24) NOT NULL PRIMARY KEY,
+                email VARCHAR(190) NOT NULL UNIQUE,
+                name VARCHAR(190) NOT NULL,
+                pass VARCHAR(255) NOT NULL,
+                role VARCHAR(12) NOT NULL,
+                verified SMALLINT NOT NULL DEFAULT 0,
+                epoch INT NOT NULL DEFAULT 1,
+                created BIGINT NOT NULL,
+                seen BIGINT NOT NULL DEFAULT 0
+            )$table",
+        );
+        $this->q(
+            "CREATE TABLE IF NOT EXISTS {tokens} (
+                hash CHAR(64) NOT NULL PRIMARY KEY,
+                user_id VARCHAR(24) NOT NULL,
+                kind VARCHAR(8) NOT NULL,
+                expires BIGINT NOT NULL
+            )$table",
+        );
+        $this->q("CREATE TABLE IF NOT EXISTS {tries} (k CHAR(64) NOT NULL, at BIGINT NOT NULL)$table");
+        $this->q("CREATE TABLE IF NOT EXISTS {meta} (k VARCHAR(20) NOT NULL PRIMARY KEY, v BIGINT NOT NULL)$table");
         if (!$this->q("SELECT v FROM {meta} WHERE k = 'rev'")->fetch()) {
             $this->q("INSERT INTO {meta} (k, v) VALUES ('rev', 0)");
         }
@@ -103,12 +144,15 @@ class App
     {
         try {
             return !$this->q("SELECT id FROM {users} WHERE role = 'admin' LIMIT 1")->fetch();
-        } catch (PDOException $e) {
+        } catch (PDOException $error) {
             // Only a missing table means a new site. Anything else is a real fault.
-            if (in_array((string) $e->getCode(), ['42S02', 'HY000'], true) && preg_match("/doesn't exist|no such table/i", $e->getMessage())) {
+            if (
+                in_array((string) $error->getCode(), ['42S02', 'HY000'], true) &&
+                preg_match("/doesn't exist|no such table/i", $error->getMessage())
+            ) {
                 return true;
             }
-            throw $e;
+            throw $error;
         }
     }
 
@@ -120,7 +164,11 @@ class App
     {
         $want = (string) ($this->config['setup_key'] ?? '');
         if (strlen($want) < 12) {
-            throw new Refused('setup_key', 400, 'Set setup_key in inc/config.php to a phrase of at least 12 characters first.');
+            throw new Refused(
+                'setup_key',
+                400,
+                'Set setup_key in inc/config.php to a phrase of at least 12 characters first.',
+            );
         }
         if (!$this->needsSetup()) {
             throw new Refused('done', 403, 'This site has already been set up.');
@@ -130,22 +178,25 @@ class App
         if (!hash_equals($want, $key)) {
             throw new Refused('setup_key', 403, 'That is not the set-up phrase in inc/config.php.');
         }
-        $u = $this->addUser($name, $email, $pass, 'admin', 1);
+        $user = $this->addUser($name, $email, $pass, 'admin', 1);
         if (is_file($seed) && !$this->q('SELECT id FROM {docs} LIMIT 1')->fetch()) {
             foreach (json_decode(file_get_contents($seed)) as $path => $doc) {
-                $this->put($path, json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION));
+                $this->put(
+                    $path,
+                    json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION),
+                );
             }
         }
-        return $u;
+        return $user;
     }
 
     /* ---------- documents ---------- */
     private static function split(string $path): array
     {
-        if (!preg_match('#^([a-z]{1,20})/([A-Za-z0-9_\-.~:@+]{1,120})$#', $path, $m)) {
+        if (!preg_match('#^([a-z]{1,20})/([A-Za-z0-9_\-.~:@+]{1,120})$#', $path, $parts)) {
             throw new Refused('invalid_argument');
         }
-        return [$m[1], $m[2]];
+        return [$parts[1], $parts[2]];
     }
 
     /** One revision counter, locked until commit, so a reader never skips a change that commits late. */
@@ -159,9 +210,9 @@ class App
             $out = $work($rev);
             $lite ? $this->db->exec('COMMIT') : $this->db->commit();
             return $out;
-        } catch (Throwable $e) {
+        } catch (Throwable $error) {
             $lite ? $this->db->exec('ROLLBACK') : $this->db->rollBack();
-            throw $e;
+            throw $error;
         }
     }
 
@@ -171,7 +222,13 @@ class App
         $has = $this->q('SELECT id FROM {docs} WHERE col = ? AND id = ?', [$col, $id])->fetch();
         $gone = $body === null ? 1 : 0;
         if ($has) {
-            $this->q('UPDATE {docs} SET rev = ?, gone = ?, body = ? WHERE col = ? AND id = ?', [$rev, $gone, $body, $col, $id]);
+            $this->q('UPDATE {docs} SET rev = ?, gone = ?, body = ? WHERE col = ? AND id = ?', [
+                $rev,
+                $gone,
+                $body,
+                $col,
+                $id,
+            ]);
         } elseif (!$gone) {
             $this->q('INSERT INTO {docs} (col, id, rev, gone, body) VALUES (?, ?, ?, 0, ?)', [$col, $id, $rev, $body]);
         }
@@ -180,21 +237,21 @@ class App
     /** Writes one document in a change of its own. */
     public function put(string $path, ?string $body): void
     {
-        [$c, $id] = self::split($path);
-        $this->change(fn (int $rev) => $this->store($rev, $c, $id, $body));
+        [$collection, $id] = self::split($path);
+        $this->change(fn(int $rev) => $this->store($rev, $collection, $id, $body));
     }
 
     /** Documents a signed-in person asked to save, each with a path and either data or delete. All are saved, or none. */
     public function write(array $user, array $list): void
     {
         $this->change(function (int $rev) use ($user, $list) {
-            foreach ($list as $w) {
-                if (!$w instanceof stdClass || !is_string($w->path ?? null)) {
+            foreach ($list as $write) {
+                if (!($write instanceof stdClass) || !is_string($write->path ?? null)) {
                     throw new Refused('invalid_argument');
                 }
-                $this->writeOne($rev, $user, $w->path, $w->data ?? null, ($w->delete ?? false) === true);
+                $this->writeOne($rev, $user, $write->path, $write->data ?? null, ($write->delete ?? false) === true);
             }
-            $this->follow($rev, array_map(fn ($w) => $w->path, $list));
+            $this->follow($rev, array_map(fn($write) => $write->path, $list));
         });
     }
 
@@ -204,41 +261,48 @@ class App
      */
     private function writeOne(int $rev, array $user, string $path, mixed $doc, bool $delete): void
     {
-        [$c, $id] = self::split($path);
-        $office = in_array($c, [...self::OFFICE, 'public', 'feedback'], true);
-        $own = $c === 'portal' && $id === $user['id'] && !$delete; // a competitor's record is theirs alone to change
+        [$collection, $id] = self::split($path);
+        $office = in_array($collection, [...self::OFFICE, 'public', 'feedback'], true);
+        $own = $collection === 'portal' && $id === $user['id'] && !$delete; // a competitor's record is theirs alone to change
         if (!($office && $user['role'] === 'admin') && !$own) {
             throw new Refused('invalid_argument', 403);
         }
-        if (!$delete && !$doc instanceof stdClass) {
+        if (!$delete && !($doc instanceof stdClass)) {
             throw new Refused('invalid_argument');
         }
         if ($own) {
-            $was = $this->q("SELECT body FROM {docs} WHERE col = 'portal' AND id = ? AND gone = 0", [$id])->fetchColumn();
+            $was = $this->q("SELECT body FROM {docs} WHERE col = 'portal' AND id = ? AND gone = 0", [
+                $id,
+            ])->fetchColumn();
             $doc = self::stamp($was ? json_decode($was) : new stdClass(), $doc, $this->now());
         }
-        $body = $delete ? null : json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
+        $body = $delete
+            ? null
+            : json_encode(
+                $doc,
+                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR,
+            );
         if ($body !== null && strlen($body) > self::MAX_DOC) {
             throw new Refused('quota_exceeded', 413);
         }
-        $this->store($rev, $c, $id, $body);
+        $this->store($rev, $collection, $id, $body);
     }
 
     /** The value if it is an object, otherwise an empty one: saved JSON may lack a part. */
-    private static function obj(mixed $v): stdClass
+    private static function obj(mixed $value): stdClass
     {
-        return $v instanceof stdClass ? $v : new stdClass();
+        return $value instanceof stdClass ? $value : new stdClass();
     }
 
     /** A record as text without its time stamps, to tell whether anything really changed. */
-    private static function plain(stdClass $o, array $drop = ['at']): string
+    private static function plain(stdClass $object, array $drop = ['at']): string
     {
-        $a = (array) $o;
-        foreach ($drop as $k) {
-            unset($a[$k]);
+        $fields = (array) $object;
+        foreach ($drop as $name) {
+            unset($fields[$name]);
         }
-        ksort($a);
-        return json_encode($a);
+        ksort($fields);
+        return json_encode($fields);
     }
 
     /**
@@ -258,45 +322,57 @@ class App
         }
         $out->cats = new stdClass();
         foreach ([$was, $new] as $src) {
-            foreach (self::obj($src->cats ?? null) as $k => $v) {
-                if (in_array($v, ['single', 'block', 'sponsor'], true)) {
-                    $out->cats->$k = $v;
+            foreach (self::obj($src->cats ?? null) as $key => $value) {
+                if (in_array($value, ['single', 'block', 'sponsor'], true)) {
+                    $out->cats->$key = $value;
                 }
             }
         }
         $out->boats = clone self::obj($was->boats ?? null);
-        foreach (self::obj($new->boats ?? null) as $k => $b) {
-            if (!$b instanceof stdClass) {
+        foreach (self::obj($new->boats ?? null) as $key => $boat) {
+            if (!($boat instanceof stdClass)) {
                 continue;
             }
-            $old = $out->boats->$k ?? null;
-            $b->at = $old && self::plain($old) === self::plain($b) ? $old->at : $now;
-            $out->boats->$k = $b;
+            $old = $out->boats->$key ?? null;
+            $boat->at = $old && self::plain($old) === self::plain($boat) ? $old->at : $now;
+            $out->boats->$key = $boat;
         }
         $out->entries = clone self::obj($was->entries ?? null);
-        foreach (self::obj($new->entries ?? null) as $k => $e) {
-            if (!$e instanceof stdClass || !is_string($e->raceId ?? null) || !is_string($e->bid ?? null) || $k !== $e->raceId . '__' . $e->bid) {
+        foreach (self::obj($new->entries ?? null) as $key => $entry) {
+            if (
+                !($entry instanceof stdClass) ||
+                !is_string($entry->raceId ?? null) ||
+                !is_string($entry->bid ?? null) ||
+                $key !== $entry->raceId . '__' . $entry->bid
+            ) {
                 continue;
             }
-            $old = $out->entries->$k ?? null;
+            $old = $out->entries->$key ?? null;
             $certs = is_array($old->certs ?? null) ? $old->certs : [];
-            foreach (array_slice(is_array($e->certs ?? null) ? $e->certs : [], count($certs)) as $c) {
-                if (in_array($c->v ?? null, ['primary', 'secondary'], true)) {
-                    $certs[] = (object) ['v' => $c->v, 'at' => $now];
+            foreach (array_slice(is_array($entry->certs ?? null) ? $entry->certs : [], count($certs)) as $cert) {
+                if (in_array($cert->v ?? null, ['primary', 'secondary'], true)) {
+                    $certs[] = (object) ['v' => $cert->v, 'at' => $now];
                 }
             }
-            $e->certs = array_slice($certs, 0, 200);
+            $entry->certs = array_slice($certs, 0, 200);
             if (isset($old->decl)) {
-                $e->decl = $old->decl;
-            } elseif (($e->decl ?? null) instanceof stdClass && trim((string) ($e->decl->name ?? '')) !== '') {
-                $e->decl = (object) ['name' => mb_substr(trim((string) $e->decl->name), 0, 190), 'at' => $now, 'ver' => (int) ($e->decl->ver ?? 1)];
+                $entry->decl = $old->decl;
+            } elseif (($entry->decl ?? null) instanceof stdClass && trim((string) ($entry->decl->name ?? '')) !== '') {
+                $entry->decl = (object) [
+                    'name' => mb_substr(trim((string) $entry->decl->name), 0, 190),
+                    'at' => $now,
+                    'ver' => (int) ($entry->decl->ver ?? 1),
+                ];
             } else {
-                unset($e->decl);
+                unset($entry->decl);
             }
             // An entry stands once made, and so does its fee: a skipper who will not race says so as "not starting". Only an old withdrawal is kept.
-            $e->withdrawn = (bool) ($e->withdrawn ?? false) && (bool) ($old->withdrawn ?? false);
-            $e->at = $old && self::plain($old, ['at', 'certs', 'decl']) === self::plain($e, ['at', 'certs', 'decl']) ? $old->at : $now;
-            $out->entries->$k = $e;
+            $entry->withdrawn = (bool) ($entry->withdrawn ?? false) && (bool) ($old->withdrawn ?? false);
+            $entry->at =
+                $old && self::plain($old, ['at', 'certs', 'decl']) === self::plain($entry, ['at', 'certs', 'decl'])
+                    ? $old->at
+                    : $now;
+            $out->entries->$key = $entry;
         }
         return $out;
     }
@@ -306,42 +382,84 @@ class App
     {
         try {
             $this->republish();
-        } catch (\Throwable $e) {
-            error_log('ISORA Race Desk: the entry lists could not be rewritten: ' . $e->getMessage() . ' at ' . basename($e->getFile()) . ':' . $e->getLine());
+        } catch (\Throwable $error) {
+            error_log(
+                'ISORA Race Desk: the entry lists could not be rewritten: ' .
+                    $error->getMessage() .
+                    ' at ' .
+                    basename($error->getFile()) .
+                    ':' .
+                    $error->getLine(),
+            );
         }
         $top = (int) $this->q("SELECT v FROM {meta} WHERE k = 'rev'")->fetchColumn();
         if ($since > $top) {
             $since = 0; // the database was restored from an older copy
         }
         [$who, $args] = match (true) {
-            ($user['role'] ?? '') === 'admin' => ["col NOT IN ('asks', 'seekers', 'places', 'photos', 'files')", []], // crew finder messages are private
+            ($user['role'] ?? '') === 'admin' => [
+                "col NOT IN ('asks', 'seekers', 'places', 'photos', 'files')",
+                [],
+            ], // crew finder messages are private
             $user !== null => ["(col = 'public' OR (col IN ('portal', 'feedback') AND id = ?))", [$user['id']]],
             default => ["col = 'public'", []],
         };
         $rows = [];
-        foreach ($this->q("SELECT col, id, gone, body FROM {docs} WHERE rev > ? AND rev <= ? AND $who ORDER BY rev", [$since, $top, ...$args]) as $r) {
-            if ($r['gone'] && !$since) {
+        foreach (
+            $this->q("SELECT col, id, gone, body FROM {docs} WHERE rev > ? AND rev <= ? AND $who ORDER BY rev", [
+                $since,
+                $top,
+                ...$args,
+            ])
+            as $row
+        ) {
+            if ($row['gone'] && !$since) {
                 continue;
             }
-            $rows[] = '[' . json_encode($r['col']) . ',' . json_encode($r['id']) . ',' . ($r['gone'] ? 'null' : $r['body']) . ']';
+            $rows[] =
+                '[' .
+                json_encode($row['col']) .
+                ',' .
+                json_encode($row['id']) .
+                ',' .
+                ($row['gone'] ? 'null' : $row['body']) .
+                ']';
         }
-        return '{"rev":' . $top . ',"since":' . $since . ',"now":' . $this->now() . ',"docs":[' . implode(',', $rows) . ']}';
+        return '{"rev":' .
+            $top .
+            ',"since":' .
+            $since .
+            ',"now":' .
+            $this->now() .
+            ',"docs":[' .
+            implode(',', $rows) .
+            ']}';
     }
 
     /** Published data for other sites and scripts. */
     public function feed(): array
     {
-        $out = ['version' => 1, 'generated' => gmdate('c'), 'seasons' => [], 'races' => [], 'entries' => [], 'results' => [], 'standings' => []];
-        foreach ($this->q("SELECT id, body FROM {docs} WHERE col = 'public' AND gone = 0 ORDER BY id") as $r) {
-            $d = json_decode($r['body']);
-            if ($r['id'] === 'site') {
-                $out['seasons'] = $d->seasons ?? [];
-                $out['races'] = $d->races ?? [];
-            } elseif ($k = ['e_' => 'entries', 'r_' => 'results', 's_' => 'standings'][substr($r['id'], 0, 2)] ?? null) {
-                foreach ($k === 'entries' ? $d->items : [] as $i) {
+        $out = [
+            'version' => 1,
+            'generated' => gmdate('c'),
+            'seasons' => [],
+            'races' => [],
+            'entries' => [],
+            'results' => [],
+            'standings' => [],
+        ];
+        foreach ($this->q("SELECT id, body FROM {docs} WHERE col = 'public' AND gone = 0 ORDER BY id") as $row) {
+            $doc = json_decode($row['body']);
+            if ($row['id'] === 'site') {
+                $out['seasons'] = $doc->seasons ?? [];
+                $out['races'] = $doc->races ?? [];
+            } elseif (
+                $kind = ['e_' => 'entries', 'r_' => 'results', 's_' => 'standings'][substr($row['id'], 0, 2)] ?? null
+            ) {
+                foreach ($kind === 'entries' ? $doc->items : [] as $i) {
                     unset($i->ref);
                 }
-                $out[$k][] = $d;
+                $out[$kind][] = $doc;
             }
         }
         return $out;
@@ -355,74 +473,105 @@ class App
     {
         try {
             $this->republish();
-        } catch (\Throwable $e) {
-            error_log('ISORA Race Desk: the entry lists could not be rewritten: ' . $e->getMessage() . ' at ' . basename($e->getFile()) . ':' . $e->getLine());
+        } catch (\Throwable $error) {
+            error_log(
+                'ISORA Race Desk: the entry lists could not be rewritten: ' .
+                    $error->getMessage() .
+                    ' at ' .
+                    basename($error->getFile()) .
+                    ':' .
+                    $error->getLine(),
+            );
         }
-        $out = ['me' => ['id' => $user['id'] ?? null, 'name' => $user['name'] ?? null, 'email' => $user['email'] ?? null, 'role' => $user['role'] ?? null]];
+        $out = [
+            'me' => [
+                'id' => $user['id'] ?? null,
+                'name' => $user['name'] ?? null,
+                'email' => $user['email'] ?? null,
+                'role' => $user['role'] ?? null,
+            ],
+        ];
         if ($user) {
-            $out += ['crew' => $this->crewView($user), 'fees' => $this->payView($user), 'day' => $this->dayView($user), 'finder' => $this->finderView($user)];
+            $out += [
+                'crew' => $this->crewView($user),
+                'fees' => $this->payView($user),
+                'day' => $this->dayView($user),
+                'finder' => $this->finderView($user),
+            ];
         }
         if ($this->ratingsDue()) {
             $out['due'] = $this->now(); // the page then asks for the look-up, so nobody waits for it here
         }
-        return substr(json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 0, -1) . ',"sync":' . $this->changes($user, $since) . '}';
+        return substr(json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 0, -1) .
+            ',"sync":' .
+            $this->changes($user, $since) .
+            '}';
     }
 
     /**
-     * Everything a browser may ask for apart from signing in. $in is the body of a POST, or null for a GET.
+     * Everything a browser may ask for apart from signing in. $input is the body of a POST, or null for a GET.
      * A POST that says which revision the page has ("since") is answered with everything newer as well.
      */
-    public function serve(?array $user, string $a, array $get, ?stdClass $in): string|array
+    public function serve(?array $user, string $action, array $get, ?stdClass $input): string|array
     {
-        $out = $this->reply($user, $a, $get, $in);
-        if ($in && $user && is_int($in->since ?? null)) {
-            return '{"all":' . $this->everything($user, max(0, $in->since)) . ',' . substr(json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 1);
+        $out = $this->reply($user, $action, $get, $input);
+        if ($input && $user && is_int($input->since ?? null)) {
+            return '{"all":' .
+                $this->everything($user, max(0, $input->since)) .
+                ',' .
+                substr(json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 1);
         }
         return $out;
     }
 
     /** Routes one request of the version without Joomla to the method that answers it. */
-    private function reply(?array $user, string $a, array $get, ?stdClass $in): string|array
+    private function reply(?array $user, string $action, array $get, ?stdClass $input): string|array
     {
         $office = ($user['role'] ?? '') === 'admin';
-        if (!$in) {
+        if (!$input) {
             return match (true) {
-                $a === 'all' => $this->everything($user, max(0, (int) ($get['since'] ?? 0))),
-                $a === 'sync' => $this->changes($user, max(0, (int) ($get['since'] ?? 0))),
-                $a === 'crew' && $user !== null => $this->crewView($user),
-                $a === 'fees' && $user !== null => $this->payView($user),
-                $a === 'day' && $user !== null => $this->dayView($user),
-                $a === 'finder' && $user !== null => $this->finderView($user),
-                $a === 'guide' && $office => ['text' => is_file(__DIR__ . '/organizer.php') ? require __DIR__ . '/organizer.php' : ''],
-                $a === 'safety' && $office => $this->safetyList((string) ($get['race'] ?? '')),
-                $a === 'crewof' && $office => $this->crewOf((string) ($get['owner'] ?? ''), (string) ($get['bid'] ?? '')),
+                $action === 'all' => $this->everything($user, max(0, (int) ($get['since'] ?? 0))),
+                $action === 'sync' => $this->changes($user, max(0, (int) ($get['since'] ?? 0))),
+                $action === 'crew' && $user !== null => $this->crewView($user),
+                $action === 'fees' && $user !== null => $this->payView($user),
+                $action === 'day' && $user !== null => $this->dayView($user),
+                $action === 'finder' && $user !== null => $this->finderView($user),
+                $action === 'guide' && $office => [
+                    'text' => is_file(__DIR__ . '/organizer.php') ? require __DIR__ . '/organizer.php' : '',
+                ],
+                $action === 'safety' && $office => $this->safetyList((string) ($get['race'] ?? '')),
+                $action === 'crewof' && $office => $this->crewOf(
+                    (string) ($get['owner'] ?? ''),
+                    (string) ($get['bid'] ?? ''),
+                ),
                 default => throw new Refused('not_found', 404),
             };
         }
-        $s = fn (string $k): string => is_string($in->$k ?? null) ? $in->$k : '';
-        if ($a === 'invited') {
-            return $this->crewPeek($s('token'));
+        $text = fn(string $name): string => is_string($input->$name ?? null) ? $input->$name : '';
+        if ($action === 'invited') {
+            return $this->crewPeek($text('token'));
         }
-        if ($a === 'ratings') { // from any page that is open when something is due
-            return $this->ratingsRun($office && ($in->now ?? false) === true) + ['ok' => true];
+        if ($action === 'ratings') {
+            // from any page that is open when something is due
+            return $this->ratingsRun($office && ($input->now ?? false) === true) + ['ok' => true];
         }
         if (!$user) {
             throw new Refused('signed_out', 401, 'You have been signed out. Sign in again.');
         }
-        if ($a === 'write') {
-            $this->write($user, is_array($in->many ?? null) ? $in->many : [$in]);
+        if ($action === 'write') {
+            $this->write($user, is_array($input->many ?? null) ? $input->many : [$input]);
             return ['ok' => true];
         }
         return match (true) {
-            $a === 'crew' => $this->crewDo($user, $in) + ['ok' => true],
-            $a === 'pay' => $this->payStart($user, $s('sid'), $s('bid')),
-            $a === 'paid' => $this->payFinish($user, $s('order')),
-            $a === 'day' => $this->dayDo($user, $in) + ['ok' => true],
-            $a === 'finder' => $this->finderDo($user, $in) + ['ok' => true],
-            $a === 'photo' => $this->photoPut($user, $in) + ['ok' => true],
-            $a === 'paper' && $office => $this->paperPut($user, $in) + ['ok' => true],
-            $a === 'paperdrop' && $office => $this->paperDrop($in) + ['ok' => true],
-            $a === 'feedkey' && $office => $this->feedKey(($in->on ?? false) === true) + ['ok' => true],
+            $action === 'crew' => $this->crewDo($user, $input) + ['ok' => true],
+            $action === 'pay' => $this->payStart($user, $text('sid'), $text('bid')),
+            $action === 'paid' => $this->payFinish($user, $text('order')),
+            $action === 'day' => $this->dayDo($user, $input) + ['ok' => true],
+            $action === 'finder' => $this->finderDo($user, $input) + ['ok' => true],
+            $action === 'photo' => $this->photoPut($user, $input) + ['ok' => true],
+            $action === 'paper' && $office => $this->paperPut($user, $input) + ['ok' => true],
+            $action === 'paperdrop' && $office => $this->paperDrop($input) + ['ok' => true],
+            $action === 'feedkey' && $office => $this->feedKey(($input->on ?? false) === true) + ['ok' => true],
             default => throw new Refused('not_found', 404),
         };
     }
@@ -431,15 +580,18 @@ class App
     public static function body(): stdClass
     {
         // Another site cannot send this header without permission, which is never given.
-        if (($_SERVER['HTTP_X_RACE_DESK'] ?? '') !== '1' || in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'same-origin', ['cross-site', 'same-site'], true)) {
+        if (
+            ($_SERVER['HTTP_X_RACE_DESK'] ?? '') !== '1' ||
+            in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'same-origin', ['cross-site', 'same-site'], true)
+        ) {
             throw new Refused('origin', 403);
         }
         $raw = (string) file_get_contents('php://input', false, null, 0, self::MAX_DOC + 4096);
         if (strlen($raw) > self::MAX_DOC + 2048) {
             throw new Refused('quota_exceeded', 413);
         }
-        $in = json_decode($raw, false, 40);
-        return $in instanceof stdClass ? $in : throw new Refused('invalid_argument');
+        $input = json_decode($raw, false, 40);
+        return $input instanceof stdClass ? $input : throw new Refused('invalid_argument');
     }
 
     /** The address of the app's page, with something for it to act on. */
@@ -451,24 +603,27 @@ class App
     /* ---------- accounts ---------- */
     private function limit(string $key, int $max, int $seconds): void
     {
-        $k = hash('sha256', $key);
+        $hash = hash('sha256', $key);
         $now = $this->now();
         $this->q('DELETE FROM {tries} WHERE at < ?', [$now - 86400000]);
-        $n = (int) $this->q('SELECT COUNT(*) FROM {tries} WHERE k = ? AND at > ?', [$k, $now - $seconds * 1000])->fetchColumn();
-        if ($n >= $max) {
+        $count = (int) $this->q('SELECT COUNT(*) FROM {tries} WHERE k = ? AND at > ?', [
+            $hash,
+            $now - $seconds * 1000,
+        ])->fetchColumn();
+        if ($count >= $max) {
             throw new Refused('slow_down', 429, 'Too many tries. Wait a few minutes, then try again.');
         }
-        $this->q('INSERT INTO {tries} (k, at) VALUES (?, ?)', [$k, $now]);
+        $this->q('INSERT INTO {tries} (k, at) VALUES (?, ?)', [$hash, $now]);
     }
 
     /** A tidy, valid email address, or a refusal. */
-    private static function email(string $e): string
+    private static function email(string $email): string
     {
-        $e = mb_strtolower(trim($e));
-        if (strlen($e) > 190 || !filter_var($e, FILTER_VALIDATE_EMAIL)) {
+        $email = mb_strtolower(trim($email));
+        if (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new Refused('email', 400, 'Check the email address.');
         }
-        return $e;
+        return $email;
     }
 
     /** The stored form of a password, after checking its length. */
@@ -490,9 +645,9 @@ class App
     }
 
     /** One account by email address, or null. */
-    private function byEmail(string $e): ?array
+    private function byEmail(string $email): ?array
     {
-        return $this->q('SELECT * FROM {users} WHERE email = ?', [$e])->fetch() ?: null;
+        return $this->q('SELECT * FROM {users} WHERE email = ?', [$email])->fetch() ?: null;
     }
 
     /** Creates an account. The caller has already decided that this is allowed. */
@@ -503,7 +658,15 @@ class App
             throw new Refused('name', 400, 'Give your full name.');
         }
         $id = 'u' . bin2hex(random_bytes(8));
-        $this->q('INSERT INTO {users} (id, email, name, pass, role, verified, created) VALUES (?, ?, ?, ?, ?, ?, ?)', [$id, self::email($email), $name, self::hash($pass), $role, $verified, $this->now()]);
+        $this->q('INSERT INTO {users} (id, email, name, pass, role, verified, created) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+            $id,
+            self::email($email),
+            $name,
+            self::hash($pass),
+            $role,
+            $verified,
+            $this->now(),
+        ]);
         return $this->userById($id);
     }
 
@@ -513,17 +676,17 @@ class App
         $email = mb_strtolower(trim($email));
         $this->limit("login-ip $ip", 40, 900);
         $this->limit("login $email $ip", 10, 900);
-        $u = $this->byEmail($email);
+        $user = $this->byEmail($email);
         // The same work is done for an unknown address, so the time taken does not give it away.
-        $ok = password_verify($pass, $u['pass'] ?? '$2y$11$qwoJ5om/mtjNPJy75zeUdOnOns.7N3Lba1GEePvnPR8MoiB7PrU2C');
-        if (!$u || !$ok) {
+        $ok = password_verify($pass, $user['pass'] ?? '$2y$11$qwoJ5om/mtjNPJy75zeUdOnOns.7N3Lba1GEePvnPR8MoiB7PrU2C');
+        if (!$user || !$ok) {
             throw new Refused('login', 401, 'That email and password do not match an account.');
         }
-        if (!$u['verified']) {
-            $this->sendLink($u, 'verify');
+        if (!$user['verified']) {
+            $this->sendLink($user, 'verify');
             throw new Refused('verify', 403, 'Confirm your email address first. A new link has been sent to it.');
         }
-        return $u;
+        return $user;
     }
 
     /**
@@ -535,9 +698,10 @@ class App
         $this->limit("register $ip", 10, 3600);
         $email = self::email($email);
         $hash = self::hash($pass);
-        if ($u = $this->byEmail($email)) { // say the same thing on screen either way
-            if (!$u['verified']) {
-                $this->sendLink($u, 'verify');
+        if ($user = $this->byEmail($email)) {
+            // say the same thing on screen either way
+            if (!$user['verified']) {
+                $this->sendLink($user, 'verify');
                 return;
             }
             try {
@@ -545,7 +709,11 @@ class App
             } catch (Refused) {
                 return;
             }
-            $this->mail($email, 'Your ISORA Race Desk account', "Someone asked to open an account with this email address, which already has one.\n\nSign in at {$this->config['url']}/#enter. If you have forgotten the password, use \"Forgotten password\" there.\n");
+            $this->mail(
+                $email,
+                'Your ISORA Race Desk account',
+                "Someone asked to open an account with this email address, which already has one.\n\nSign in at {$this->config['url']}/#enter. If you have forgotten the password, use \"Forgotten password\" there.\n",
+            );
             return;
         }
         $id = 'u' . bin2hex(random_bytes(8));
@@ -553,7 +721,14 @@ class App
         if ($name === '') {
             throw new Refused('name', 400, 'Give your full name.');
         }
-        $this->q('INSERT INTO {users} (id, email, name, pass, role, verified, created) VALUES (?, ?, ?, ?, ?, 0, ?)', [$id, $email, $name, $hash, 'competitor', $this->now()]);
+        $this->q('INSERT INTO {users} (id, email, name, pass, role, verified, created) VALUES (?, ?, ?, ?, ?, 0, ?)', [
+            $id,
+            $email,
+            $name,
+            $hash,
+            'competitor',
+            $this->now(),
+        ]);
         $this->sendLink($this->userById($id), 'verify');
     }
 
@@ -561,51 +736,77 @@ class App
      * Makes a single-use link token of one kind (such as confirming an address or resetting a password) for an account, replacing any older
      * one.
      */
-    public function link(array $u, string $kind): string
+    public function link(array $user, string $kind): string
     {
-        $t = bin2hex(random_bytes(32));
-        $this->q('DELETE FROM {tokens} WHERE expires < ? OR (user_id = ? AND kind = ?)', [$this->now(), $u['id'], $kind]);
-        $this->q('INSERT INTO {tokens} (hash, user_id, kind, expires) VALUES (?, ?, ?, ?)', [hash('sha256', $t), $u['id'], $kind, $this->now() + ($kind === 'reset' ? 2 : 72) * 3600000]);
-        return $this->page("$kind=$t");
+        $token = bin2hex(random_bytes(32));
+        $this->q('DELETE FROM {tokens} WHERE expires < ? OR (user_id = ? AND kind = ?)', [
+            $this->now(),
+            $user['id'],
+            $kind,
+        ]);
+        $this->q('INSERT INTO {tokens} (hash, user_id, kind, expires) VALUES (?, ?, ?, ?)', [
+            hash('sha256', $token),
+            $user['id'],
+            $kind,
+            $this->now() + ($kind === 'reset' ? 2 : 72) * 3600000,
+        ]);
+        return $this->page("$kind=$token");
     }
 
     /** Emails that link, at most a few times an hour per address. */
-    private function sendLink(array $u, string $kind): void
+    private function sendLink(array $user, string $kind): void
     {
         try {
-            $this->limit("mail {$u['email']}", 5, 3600);
+            $this->limit("mail {$user['email']}", 5, 3600);
         } catch (Refused) {
             return; // quietly, so that repeated tries do not show which addresses have an account
         }
-        $url = $this->link($u, $kind);
+        $url = $this->link($user, $kind);
         $kind === 'verify'
-            ? $this->mail($u['email'], 'Confirm your ISORA Race Desk account', "Hello,\n\nOpen this link to confirm your email address. It works for three days.\n\n$url\n\nIf you did not ask for an account, ignore this email.\n")
-            : $this->mail($u['email'], 'Reset your ISORA Race Desk password', "Hello,\n\nOpen this link to choose a new password. It works once, for two hours.\n\n$url\n\nIf you did not ask for this, ignore this email and your password stays as it is.\n");
+            ? $this->mail(
+                $user['email'],
+                'Confirm your ISORA Race Desk account',
+                "Hello,\n\nOpen this link to confirm your email address. It works for three days.\n\n$url\n\nIf you did not ask for an account, ignore this email.\n",
+            )
+            : $this->mail(
+                $user['email'],
+                'Reset your ISORA Race Desk password',
+                "Hello,\n\nOpen this link to choose a new password. It works once, for two hours.\n\n$url\n\nIf you did not ask for this, ignore this email and your password stays as it is.\n",
+            );
     }
 
     /** Sends a password link if the address has an account, and says nothing either way. */
     public function forgot(string $email, string $ip): void
     {
         $this->limit("forgot $ip", 10, 3600);
-        if ($u = $this->byEmail(self::email($email))) {
-            $this->sendLink($u, 'reset');
+        if ($user = $this->byEmail(self::email($email))) {
+            $this->sendLink($user, 'reset');
         }
     }
 
     /** Uses up a link. A reset link also confirms the address, since it was read there. */
     public function redeem(string $token, string $kind, ?string $pass = null): array
     {
-        $h = hash('sha256', $token);
-        $t = $this->q('SELECT * FROM {tokens} WHERE hash = ? AND kind = ? AND expires > ?', [$h, $kind, $this->now()])->fetch();
-        if (!$t) {
+        $tokenHash = hash('sha256', $token);
+        $found = $this->q('SELECT * FROM {tokens} WHERE hash = ? AND kind = ? AND expires > ?', [
+            $tokenHash,
+            $kind,
+            $this->now(),
+        ])->fetch();
+        if (!$found) {
             throw new Refused('link', 400, 'That link has been used or has run out. Ask for a new one.');
         }
         $hash = $kind === 'reset' ? self::hash((string) $pass) : null;
-        if ($this->q('DELETE FROM {tokens} WHERE hash = ?', [$h])->rowCount() !== 1) {
+        if ($this->q('DELETE FROM {tokens} WHERE hash = ?', [$tokenHash])->rowCount() !== 1) {
             throw new Refused('link', 400, 'That link has already been used.');
         }
-        $hash ? $this->q('UPDATE {users} SET pass = ?, verified = 1, epoch = epoch + 1 WHERE id = ?', [$hash, $t['user_id']]) : $this->q('UPDATE {users} SET verified = 1 WHERE id = ?', [$t['user_id']]);
-        return $this->userById($t['user_id']);
+        $hash
+            ? $this->q('UPDATE {users} SET pass = ?, verified = 1, epoch = epoch + 1 WHERE id = ?', [
+                $hash,
+                $found['user_id'],
+            ])
+            : $this->q('UPDATE {users} SET verified = 1 WHERE id = ?', [$found['user_id']]);
+        return $this->userById($found['user_id']);
     }
 
     /** Every account, for the race office's Accounts page. */
@@ -617,7 +818,7 @@ class App
     /** Race office actions on someone's account. */
     public function manage(array $by, string $id, string $do): array
     {
-        $u = $this->userById($id) ?? throw new Refused('invalid_argument', 404);
+        $user = $this->userById($id) ?? throw new Refused('invalid_argument', 404);
         if ($id === $by['id'] && $do !== 'link') {
             throw new Refused('self', 400, 'Ask another administrator to change your own account.');
         }
@@ -627,7 +828,7 @@ class App
                 $this->q('UPDATE {users} SET role = ?, epoch = epoch + 1 WHERE id = ?', [$do, $id]);
                 break;
             case 'link':
-                return ['link' => $this->link($u, 'reset')];
+                return ['link' => $this->link($user, 'reset')];
             case 'delete':
                 $this->crewForget($id);
                 $this->q('DELETE FROM {tokens} WHERE user_id = ?', [$id]);
@@ -651,7 +852,15 @@ class App
             return;
         }
         $from = filter_var($this->config['mail_from'] ?? '', FILTER_VALIDATE_EMAIL);
-        $sent = $from && @mail($to, $subject, $text, ['From' => "ISORA Race Desk <$from>", 'Content-Type' => 'text/plain; charset=utf-8'], '-f' . $from);
+        $sent =
+            $from &&
+            @mail(
+                $to,
+                $subject,
+                $text,
+                ['From' => "ISORA Race Desk <$from>", 'Content-Type' => 'text/plain; charset=utf-8'],
+                '-f' . $from,
+            );
         if (!$sent) {
             error_log('ISORA Race Desk: an email could not be sent. Check mail_from and the hosting mail settings.');
         }

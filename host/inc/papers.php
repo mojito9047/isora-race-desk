@@ -16,23 +16,32 @@ use stdClass;
  */
 trait Papers
 {
-    private const PAPER_PART = 180000;  // base64 characters in one part
-    private const PAPER_PARTS = 80;     // about 10 MB
+    private const PAPER_PART = 180000; // base64 characters in one part
+    private const PAPER_PARTS = 80; // about 10 MB
     private const PAPER_ID = '/^[0-9a-f]{32}$/';
 
     /** The race office sends one part of a file. The answer to the first part gives the file's id. */
-    public function paperPut(array $user, stdClass $in): array
+    public function paperPut(array $user, stdClass $input): array
     {
-        $n = is_int($in->n ?? null) ? $in->n : -1;
-        $data = is_string($in->data ?? null) ? $in->data : '';
+        $part = is_int($input->n ?? null) ? $input->n : -1;
+        $data = is_string($input->data ?? null) ? $input->data : '';
         $bytes = base64_decode($data, true);
-        if ($n < 0 || $data === '' || strlen($data) > self::PAPER_PART || $bytes === false) {
+        if ($part < 0 || $data === '' || strlen($data) > self::PAPER_PART || $bytes === false) {
             throw new Refused('paper', 400, 'That file could not be read.');
         }
-        if ($n === 0) {
-            $parts = is_int($in->parts ?? null) ? $in->parts : 0;
-            $name = trim((string) preg_replace('/[^\p{L}\p{N} ._()\-]+/u', ' ', is_string($in->name ?? null) ? $in->name : ''));
-            $name = mb_substr($name === '' || !preg_match('/\.pdf$/i', $name) ? ($name === '' ? 'document' : $name) . '.pdf' : $name, -120);
+        if ($part === 0) {
+            $parts = is_int($input->parts ?? null) ? $input->parts : 0;
+            $name = trim(
+                (string) preg_replace(
+                    '/[^\p{L}\p{N} ._()\-]+/u',
+                    ' ',
+                    is_string($input->name ?? null) ? $input->name : '',
+                ),
+            );
+            $name = mb_substr(
+                $name === '' || !preg_match('/\.pdf$/i', $name) ? ($name === '' ? 'document' : $name) . '.pdf' : $name,
+                -120,
+            );
             if (!str_starts_with($bytes, '%PDF-')) {
                 throw new Refused('paper', 400, 'Only PDF files can be added. Save the document as a PDF first.');
             }
@@ -42,33 +51,45 @@ trait Papers
             $this->limit("paper {$user['id']}", 60, 86400);
             $id = bin2hex(random_bytes(16));
             $this->change(function (int $rev) use ($user, $id, $name, $parts, $data, $bytes) {
-                $this->keep($rev, 'files', $id, ['name' => $name, 'parts' => $parts, 'got' => 1, 'size' => strlen($bytes), 'uid' => $user['id'], 'at' => $this->now()]);
+                $this->keep($rev, 'files', $id, [
+                    'name' => $name,
+                    'parts' => $parts,
+                    'got' => 1,
+                    'size' => strlen($bytes),
+                    'uid' => $user['id'],
+                    'at' => $this->now(),
+                ]);
                 $this->keep($rev, 'files', "$id.0", ['data' => $data]);
             });
             return ['file' => $id, 'name' => $name, 'done' => $parts === 1];
         }
-        $id = is_string($in->id ?? null) && preg_match(self::PAPER_ID, $in->id) ? $in->id : '';
+        $id = is_string($input->id ?? null) && preg_match(self::PAPER_ID, $input->id) ? $input->id : '';
         $done = false;
-        $this->change(function (int $rev) use ($id, $n, $data, $bytes, &$done) {
-            $m = $id !== '' ? $this->doc('files', $id) : null;
-            if (!$m || $m->got !== $n || $n >= $m->parts) {
+        $this->change(function (int $rev) use ($id, $part, $data, $bytes, &$done) {
+            $file = $id !== '' ? $this->doc('files', $id) : null;
+            if (!$file || $file->got !== $part || $part >= $file->parts) {
                 throw new Refused('paper', 409, 'The upload was interrupted. Choose the file again.');
             }
-            $this->keep($rev, 'files', "$id.$n", ['data' => $data]);
-            $this->keep($rev, 'files', $id, ['got' => $n + 1, 'size' => $m->size + strlen($bytes)] + (array) $m);
-            $done = $n + 1 === $m->parts;
+            $this->keep($rev, 'files', "$id.$part", ['data' => $data]);
+            $this->keep(
+                $rev,
+                'files',
+                $id,
+                ['got' => $part + 1, 'size' => $file->size + strlen($bytes)] + (array) $file,
+            );
+            $done = $part + 1 === $file->parts;
         });
         return ['file' => $id, 'done' => $done];
     }
 
     /** The race office takes a file away, for instance one that has been replaced. */
-    public function paperDrop(stdClass $in): array
+    public function paperDrop(stdClass $input): array
     {
-        $id = is_string($in->id ?? null) && preg_match(self::PAPER_ID, $in->id) ? $in->id : '';
+        $id = is_string($input->id ?? null) && preg_match(self::PAPER_ID, $input->id) ? $input->id : '';
         $this->change(function (int $rev) use ($id) {
-            $m = $id !== '' ? $this->doc('files', $id) : null;
-            if ($m) {
-                for ($i = 0; $i < $m->parts; $i++) {
+            $file = $id !== '' ? $this->doc('files', $id) : null;
+            if ($file) {
+                for ($i = 0; $i < $file->parts; $i++) {
                     $this->store($rev, 'files', "$id.$i", null);
                 }
                 $this->store($rev, 'files', $id, null);
@@ -80,10 +101,10 @@ trait Papers
     /** Sends a file to the browser and stops. */
     public function paperSend(string $id): never
     {
-        $m = preg_match(self::PAPER_ID, $id) ? $this->doc('files', $id) : null;
+        $file = preg_match(self::PAPER_ID, $id) ? $this->doc('files', $id) : null;
         $pdf = '';
-        if ($m && $m->got === $m->parts) {
-            for ($i = 0; $i < $m->parts; $i++) {
+        if ($file && $file->got === $file->parts) {
+            for ($i = 0; $i < $file->parts; $i++) {
                 $pdf .= (string) base64_decode((string) ($this->doc('files', "$id.$i")->data ?? ''), true);
             }
         }
@@ -95,7 +116,7 @@ trait Papers
             exit('Not found');
         }
         header('Content-Type: application/pdf');
-        header('Content-Disposition: inline; filename="' . str_replace(['"', '\\'], '', (string) $m->name) . '"');
+        header('Content-Disposition: inline; filename="' . str_replace(['"', '\\'], '', (string) $file->name) . '"');
         header('Content-Length: ' . strlen($pdf));
         header('Cache-Control: public, max-age=3600');
         header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox");

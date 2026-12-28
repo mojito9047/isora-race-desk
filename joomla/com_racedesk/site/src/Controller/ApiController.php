@@ -6,7 +6,7 @@
 
 namespace Isora\Component\Racedesk\Site\Controller;
 
-\defined('_JEXEC') or die;
+\defined('_JEXEC') or die();
 
 use Isora\Component\Racedesk\Administrator\Desk\JoomlaApp;
 use Isora\RaceDesk\App;
@@ -29,22 +29,32 @@ class ApiController extends BaseController
     {
         $this->answer(function (JoomlaApp $desk) {
             $user = JoomlaApp::person($this->app->getIdentity());
-            $a    = $this->input->get->getCmd('a', '');
-            $in   = strtoupper($this->input->getMethod()) === 'POST' ? App::body() : null;
+            $action = $this->input->get->getCmd('a', '');
+            $input = strtoupper($this->input->getMethod()) === 'POST' ? App::body() : null;
 
-            if ($a === 'photo' && !$in) { // a boat's photo, for anyone, as YB Tracking has to fetch it
+            if ($action === 'photo' && !$input) {
+                // a boat's photo, for anyone, as YB Tracking has to fetch it
                 $desk->photoSend($this->input->get->getString('id', ''));
             }
 
-            if ($a === 'paper' && !$in) { // a race's sailing instructions or risk assessment, published with the race
+            if ($action === 'paper' && !$input) {
+                // a race's sailing instructions or risk assessment, published with the race
                 $desk->paperSend($this->input->get->getString('id', ''));
             }
 
-            if ($a === 'me' && !$in) {
-                return ['id' => $user['id'] ?? null, 'name' => $user['name'] ?? null, 'email' => $user['email'] ?? null, 'role' => $user['role'] ?? null, 'setup' => false, 'now' => $desk->now()];
+            if ($action === 'me' && !$input) {
+                return [
+                    'id' => $user['id'] ?? null,
+                    'name' => $user['name'] ?? null,
+                    'email' => $user['email'] ?? null,
+                    'role' => $user['role'] ?? null,
+                    'setup' => false,
+                    'now' => $desk->now(),
+                ];
             }
 
-            if ($a === 'fleetsheet' && !$in && ($user['role'] ?? '') === 'admin') { // a file, not JSON
+            if ($action === 'fleetsheet' && !$input && ($user['role'] ?? '') === 'admin') {
+                // a file, not JSON
                 [$name, $bytes] = $desk->fleetSheet($this->input->get->getString('race', ''));
                 header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
                 header('Content-Disposition: attachment; filename="' . $name . '"');
@@ -55,11 +65,11 @@ class ApiController extends BaseController
                 $this->app->close();
             }
 
-            if (\in_array($a, ['all', 'sync'], true) && ($user['role'] ?? '') === 'admin') {
+            if (\in_array($action, ['all', 'sync'], true) && ($user['role'] ?? '') === 'admin') {
                 $desk->seed();
             }
 
-            return $desk->serve($user, $a, $_GET, $in);
+            return $desk->serve($user, $action, $_GET, $input);
         }, false);
     }
 
@@ -101,14 +111,18 @@ class ApiController extends BaseController
 
         try {
             $out = $work(new JoomlaApp());
-        } catch (\Throwable $e) {
-            if ($e instanceof Refused) {
-                $status = $e->status;
-                $out    = $feed ? ['error' => $e->getMessage()] : ['error' => $e->reason, 'text' => $e->getMessage()];
+        } catch (\Throwable $error) {
+            if ($error instanceof Refused) {
+                $status = $error->status;
+                $out = $feed
+                    ? ['error' => $error->getMessage()]
+                    : ['error' => $error->reason, 'text' => $error->getMessage()];
             } else {
-                error_log('ISORA Race Desk: ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());
+                error_log(
+                    'ISORA Race Desk: ' . $error->getMessage() . ' at ' . $error->getFile() . ':' . $error->getLine(),
+                );
                 $status = 500;
-                $out    = ['error' => 'unavailable', 'text' => 'The server had a problem. Its error log has the details.'];
+                $out = ['error' => 'unavailable', 'text' => 'The server had a problem. Its error log has the details.'];
             }
         }
 
