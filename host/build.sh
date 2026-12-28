@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 rm -rf dist/racedesk && mkdir -p dist/racedesk/inc
 cp app/app.css app/lib.js app/core.js app/public.js app/admin.js host/host.css host/sync.js host/host.js host/crew.js host/pay.js host/raceday.js host/ratings.js host/finder.js host/photo.js host/guides-data.js host/guide.js host/api.php host/index.php host/INSTALL.md dist/racedesk/
 cp host/inc/app.php host/inc/rows.php host/inc/crew.php host/inc/pay.php host/inc/raceday.php host/inc/accept.php host/inc/ratings.php host/inc/finder.php host/inc/organizer.php host/inc/fleetsheet.php host/inc/photo.php host/inc/config.sample.php host/inc/.htaccess dist/racedesk/inc/
-# YB Tracking's own workbook is not kept in Git: see THIRD-PARTY.md
+# YB Tracking's own workbook, theirs and not ISORA's: see THIRD-PARTY.md
 if [ -f host/inc/yb-fleetsheet-template.xlsx ]; then cp host/inc/yb-fleetsheet-template.xlsx dist/racedesk/inc/; else echo 'Note: no YB fleet sheet workbook, so this build cannot make YB fleet sheets. See THIRD-PARTY.md.'; fi
 cp seed.json dist/racedesk/inc/seed.json
 cp -r host/fonts dist/racedesk/fonts

@@ -65,7 +65,7 @@ sh host/build.sh            # makes dist/racedesk, the build without Joomla
 
 - Joomla 5, PHP 8.1 or newer, MySQL or MariaDB: install `dist/pkg_racedesk.zip` under System, Install, Extensions, then follow [joomla/INSTALL.md](joomla/INSTALL.md).
 - Without Joomla: follow [INSTALL.md](INSTALL.md), which goes into that build.
-- The YB fleet sheet needs YB Tracking's workbook, which is not in this repository. See [THIRD-PARTY.md](THIRD-PARTY.md).
+- The YB fleet sheet fills in YB Tracking's own workbook, which is theirs and not under this project's licence. See [THIRD-PARTY.md](THIRD-PARTY.md).
 
 How to run the tests and make a change is in [docs/DEVELOPING.md](docs/DEVELOPING.md).
 

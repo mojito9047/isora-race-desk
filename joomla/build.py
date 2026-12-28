@@ -52,7 +52,7 @@ def main() -> None:
             guarded = re.sub(r"(namespace Isora\\RaceDesk;\n)", r"\1\n\\defined('_JEXEC') or die;\n", p.read_text("utf-8"), count=1)
             assert "_JEXEC" in guarded, p
             com[f"admin/lib/{p.name}"] = guarded.encode()
-    if (ROOT / "host/inc/yb-fleetsheet-template.xlsx").exists():  # YB Tracking's own workbook, not kept in Git: see THIRD-PARTY.md
+    if (ROOT / "host/inc/yb-fleetsheet-template.xlsx").exists():  # YB Tracking's own workbook, theirs and not ISORA's: see THIRD-PARTY.md
         com["admin/lib/yb-fleetsheet-template.xlsx"] = (ROOT / "host/inc/yb-fleetsheet-template.xlsx").read_bytes()
     else:
         print("Note: host/inc/yb-fleetsheet-template.xlsx is missing, so this build cannot make YB fleet sheets. See THIRD-PARTY.md.")

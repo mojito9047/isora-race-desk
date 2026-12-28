@@ -5,5 +5,3 @@ dist/
 *.zip
 # Set-up phrase for the test server
 test-server-setup.txt
-# YB Tracking's own workbook: theirs, not ISORA's to publish. See THIRD-PARTY.md
-host/inc/yb-fleetsheet-template.xlsx
