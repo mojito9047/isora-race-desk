@@ -130,7 +130,7 @@ If your plans change, press **Change start**. You can do this until the start.
 
 ## Check you are ready to race
 
-The quickest way is the gold panel at the top of **Schedule** and **My entries** when you are signed in. It shows your next race, how many things are outstanding, and buttons for the declaration, whether you will start, and the crew list. Press **Everything for this race** for the rest. If you have more than one boat in the race, each has its own panel.
+The quickest way is the gold panel at the top of **Schedule** and **My entries** when you are signed in. It shows your next race, how many things are outstanding, and buttons for the declaration, whether you will start, and the crew list. On **Schedule**, press **Everything for this race** for the rest. If you have more than one boat in the race, each has its own panel.
 
 Each race on **My entries** says **Ready to race** when nothing is outstanding and the race office has accepted your entry. Until they accept it, it says Awaiting acceptance. Otherwise, look for these:
 
