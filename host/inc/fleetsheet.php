@@ -79,10 +79,16 @@ trait Fleet
                 }
             }
             $name = self::word($sk->name ?? null);
+            // YB's skipper column takes the Person In Charge for this race, when the owner named someone else on the crew list
+            $pic = $name;
+            if (isset($e->portal->uid)) {
+                $who = $this->picOf($e->portal->uid, (string) ($e->portal->eid ?? ''));
+                $pic = $who !== $e->portal->uid ? (self::word($portals[$who]->profile->name ?? null) ?: $name) : $name;
+            }
             $country = self::word($sk->country ?? null) ?: self::word($portal->profile->country ?? null);
             $rows[] = [
                 'tracker' => ($b->tracker ?? '') === 'Own YB tracker' ? self::word($b->trackerNo ?? null) : '',
-                'name' => self::word($b->name ?? null), 'handicap' => $tcc === null ? null : (float) $tcc, 'owner' => $name, 'skipper' => $name, 'type' => self::FLEET_TYPE,
+                'name' => self::word($b->name ?? null), 'handicap' => $tcc === null ? null : (float) $tcc, 'owner' => $name, 'skipper' => $pic, 'type' => self::FLEET_TYPE,
                 'model' => self::word($b->design ?? null), 'flag' => self::FLEET_FLAGS[mb_strtolower($country)] ?? '', 'sail' => self::word($b->sail ?? null), 'groups' => $groups,
                 'image' => $this->photoUrl(self::word($b->photo ?? null)),
             ];

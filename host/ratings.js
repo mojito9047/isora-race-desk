@@ -16,7 +16,7 @@ L.byList = true;
 
   /* For a boat: what the list says today, next to what was typed. */
   const says = b => { const l = b.list, t = typed(b); if (!l) return html`<p>Not looked up yet.</p>`; if (l.st !== 'ok') return why(l.st, b.cls, l.near);
-    return html`<dl class="need">${[['Primary', l.p, t.primary], ['Secondary', l.s, t.secondary]].filter(x => x[1] || x[2] != null).map(([k, r, own]) => html`<div><dt>${k}</dt><dd>${r ? html`<b>${L.tcc(L.listed(b, b.cls, k.toLowerCase())) || 'No rating for this class'}</b>` : 'Not listed'}</dd><small>${[r?.no && 'certificate ' + r.no, r?.issued && 'issued ' + L.fFull(r.issued), own != null && L.tcc(own) !== L.tcc(L.listed(b, b.cls, k.toLowerCase())) && 'skipper gave ' + L.tcc(own)].filter(Boolean).join(', ')}</small></div>`)}</dl>`; };
+    return html`<dl class="need">${[['Primary', l.p, t.primary], ['Secondary', l.s, t.secondary]].filter(x => x[1] || x[2] != null).map(([k, r, own]) => html`<div><dt>${k}</dt><dd>${r ? html`<b>${L.tcc(L.listed(b, b.cls, k.toLowerCase())) || 'No rating for this class'}</b>` : 'Not listed'}</dd><small>${[r?.no && 'certificate ' + r.no, r?.issued && 'issued ' + L.fFull(r.issued), own != null && L.tcc(own) !== L.tcc(L.listed(b, b.cls, k.toLowerCase())) && 'owner gave ' + L.tcc(own)].filter(Boolean).join(', ')}</small></div>`)}</dl>`; };
   PLUG.boatRating = b => b.id && html`<h3>On the ${NAME[scheme(b.cls)]} list today</h3>${says(b)}<p class="sub">Each race uses this list as it stands at the race's rating deadline. The ratings typed above are only for information.</p>`;
 
   /* For an entry: what the race uses and why. */
@@ -27,7 +27,7 @@ L.byList = true;
       : e.lock ? html`<p><b>${L.tcc(e.lock.tcc)}</b> (${e.lock.cert}), ${e.lock.by === 'list' ? html`from the ${n} list as at the deadline, ${L.fDT(r.ratingBy)}.${k?.no ? ` Certificate ${k.no}${k.issued ? `, issued ${L.fFull(k.issued)}` : ''}.` : ''}` : 'recorded before ratings were looked up in the list.'}</p>`
       : rs.passed ? (k ? why(k.st, e.cls, k.near) : html`<p>The deadline has passed. The rating is being looked up.</p>`)
       : html`<p>${rs.tcc != null ? html`<b>${L.tcc(rs.tcc)}</b> (${rs.cert}) on the ${n} list today. ` : ''}The race's rating is looked up just after the deadline, ${L.fDT(r.ratingBy)}.</p>${rs.tcc == null && why(rs.st, e.cls, b.list?.near)}`}
-      ${t != null && L.tcc(t) !== L.tcc(rs.tcc) && html`<p class="sub">The skipper gave ${L.tcc(t)}. That is only for information.</p>`}`; };
+      ${t != null && L.tcc(t) !== L.tcc(rs.tcc) && html`<p class="sub">The owner gave ${L.tcc(t)}. That is only for information.</p>`}`; };
 
   /* The state of the lists, on the Boats page and, when something is wrong, under To do. */
   const state = () => get('settings', 'ratings') || {}, used = () => [...new Set(list('boats').map(b => scheme(b.cls)))];

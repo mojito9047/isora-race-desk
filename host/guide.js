@@ -21,7 +21,7 @@
     }
     return { title, blocks };
   };
-  const NAME = { skipper: 'Skipper guide', crew: 'Crew guide' };
+  const NAME = { skipper: 'Owner guide', crew: 'Crew guide' };
   const OTHER = { skipper: ['Sailing as crew?', 'crew'], crew: ['Entering a boat of your own?', 'skipper'] };
   PLUG.guide = k => GUIDES[k] && link('guide-' + k, 'Read the ' + NAME[k].toLowerCase());
   PLUG.pages = [...(PLUG.pages || []), ...Object.keys(GUIDES).filter(k => NAME[k]).map(k => [NAME[k], 'guide-' + k])];
@@ -40,7 +40,7 @@
   DESK.push(['guide', 'Guide']); NO_SEASON.add('admin-guide');
   VIEW['admin-guide'] = () => {
     if (S.admin && office == null) { office = ''; Host.api('guide').then(r => { office = parse(r.text); render(); }, e => { office = null; toast(e.text || why(e), true); }); }
-    return desk('Guide', html`<div class="guide">${office ? page(office, html`<p class="notes">For competitors: ${link('guide-skipper', 'skipper guide')} and ${link('guide-crew', 'crew guide')}.</p>`) : html`<p class="none">Loading the guide.</p>`}</div>`);
+    return desk('Guide', html`<div class="guide">${office ? page(office, html`<p class="notes">For competitors: ${link('guide-skipper', 'owner guide')} and ${link('guide-crew', 'crew guide')}.</p>`) : html`<p class="none">Loading the guide.</p>`}</div>`);
   };
   ACT.gjump = d => { const e = ROOT.getElementById(d.to); e?.scrollIntoView({ block: 'start' }); e?.focus({ preventScroll: true }); };
 }

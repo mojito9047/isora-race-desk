@@ -21,7 +21,7 @@
   const email = field('email', 'Email', '', { type: 'email', req: 1, ac: 'username' }), pass = (ac, hint) => field('pass', 'Password', '', { type: 'password', req: 1, ac, hint }), swap = (m, l) => html`<button type="button" class="text" data-act="mode" data-m="${m}">${l}</button>`;
   const FORMS = {
     login: () => box('Sign in', 'Sign in to enter races, choose your certificate and sign declarations, or to keep your own details as crew. Schedules, entry lists and results are open to everyone.', [email, pass('current-password')], 'Sign in', html`<p>${swap('register', 'Create an account')}</p><p>${swap('forgot', 'Forgotten password')}</p>`),
-    register: () => box('Create an account', 'One account covers all your boats and races, as skipper or crew.', [field('name', 'Full name', '', { req: 1, ac: 'name' }), email, pass('new-password', 'At least 10 characters')], 'Create account', html`<p>${swap('login', 'I already have an account')}</p>`),
+    register: () => box('Create an account', 'One account covers all your boats and races, as boat owner or crew.', [field('name', 'Full name', '', { req: 1, ac: 'name' }), email, pass('new-password', 'At least 10 characters')], 'Create account', html`<p>${swap('login', 'I already have an account')}</p>`),
     forgot: () => box('Forgotten password', 'We will email you a link to choose a new one.', [email], 'Send the link', html`<p>${swap('login', 'Back to sign in')}</p>`),
     reset: () => box('Choose a new password', '', [pass('new-password', 'At least 10 characters')], 'Save and sign in', ''),
     sent: () => box('Check your email', 'If that address can be used, a link is on its way to it. Look in the junk folder too.', [], 'Back to sign in', ''),

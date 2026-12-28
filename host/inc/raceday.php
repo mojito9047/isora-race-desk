@@ -30,6 +30,35 @@ trait RaceDay
         return preg_match('/^\d\d:\d\d$/', (string) ($r->time ?? '')) ? $this->irish("{$r->date} {$r->time}") : null;
     }
 
+    /** The races in which this person is the Person In Charge of someone else's boat, with what they need to act for it. */
+    private function inCharge(string $me): array
+    {
+        $out = [];
+        foreach ($this->q("SELECT id, body FROM {docs} WHERE col = 'crewlists' AND gone = 0 AND body LIKE ?", ['%"pic":"' . $me . '"%']) as $row) {
+            $l = json_decode($row['body']);
+            if (($l->pic ?? '') !== $me || ($l->owner ?? $me) === $me) {
+                continue;
+            }
+            $portal = $this->doc('portal', $l->owner);
+            $e = $portal->entries->{$l->eid} ?? null;
+            $entry = null;
+            foreach ($this->all('entries') as $x) {
+                if (($x->portal->uid ?? '') === $l->owner && ($x->portal->eid ?? '') === $l->eid) {
+                    $entry = $x;
+                }
+            }
+            if (!$e instanceof stdClass || ($e->withdrawn ?? false) || ($entry->status ?? '') === 'rejected') {
+                continue;
+            }
+            $d = $this->doc('raceday', "{$l->owner}~{$l->eid}") ?? new stdClass();
+            unset($d->log);
+            $boat = $portal->boats->{$l->bid} ?? null;
+            $out[] = ['owner' => $l->owner, 'eid' => $l->eid, 'raceId' => $l->raceId, 'boat' => self::word($boat->name ?? null), 'sail' => self::word($boat->sail ?? null),
+                'ownerName' => $this->personName($l->owner), 'signed' => isset($e->decl), 'day' => $d];
+        }
+        return $out;
+    }
+
     public function dayView(array $user): array
     {
         $out = [];
@@ -38,7 +67,7 @@ trait RaceDay
             unset($d->log);
             $out[substr($r['id'], strlen($user['id']) + 1)] = $d;
         }
-        return ['days' => (object) $out];
+        return ['days' => (object) $out, 'charge' => $this->inCharge($user['id'])];
     }
 
     /** A skipper's declaration for their own entry, or the race office's on their behalf (entry is then the office's id). */
@@ -52,16 +81,21 @@ trait RaceDay
                 $key = isset($e->portal->uid) ? "{$e->portal->uid}~{$e->portal->eid}" : 'office~' . $s('entry');
                 $raceId = $e->raceId;
             } else {
-                $e = $this->doc('portal', $user['id'])->entries->{$s('eid')} ?? null;
+                // the owner, or the Person In Charge the owner named on this race's crew list
+                $owner = $s('owner') !== '' && $s('owner') !== $user['id'] ? $s('owner') : $user['id'];
+                if ($owner !== $user['id'] && $this->picOf($owner, $s('eid')) !== $user['id']) {
+                    throw new Refused('entry', 404, 'You are not the Person In Charge of that boat for this race.');
+                }
+                $e = $this->doc('portal', $owner)->entries->{$s('eid')} ?? null;
                 if (!$e instanceof stdClass || ($e->withdrawn ?? false)) {
                     throw new Refused('entry', 404, 'That entry has been withdrawn.');
                 }
-                $key = $user['id'] . '~' . $s('eid');
+                $key = $owner . '~' . $s('eid');
                 $raceId = $e->raceId;
             }
             $race = $this->doc('races', $raceId) ?? throw new Refused('entry', 404, 'That race is not on file.');
             $now = $this->now();
-            $who = $this->personName($user['id']) . ($office ? ' (race office)' : '');
+            $who = $this->personName($user['id']) . ($office ? ' (race office)' : (($owner ?? $user['id']) !== $user['id'] ? ' (Person In Charge)' : ''));
             $start = $this->startOf($race) ?? $this->irish("{$race->date} 00:00");
             $d = $this->doc('raceday', $key) ?? new stdClass();
             $note = mb_substr($s('note'), 0, 500);
@@ -75,6 +109,22 @@ trait RaceDay
                     }
                     $d->start = (object) ['v' => $s('v'), 'at' => $now, 'by' => $who];
                     $msg = $s('v') === 'yes' ? 'Will start' : 'Will not start';
+                    break;
+                case 'sign': // the declaration before the race, signed by the Person In Charge for the owner
+                    if ($office || $owner === $user['id']) {
+                        throw new Refused('invalid_argument');
+                    }
+                    if (($in->agree ?? false) !== true || ($in->privacy ?? false) !== true || $s('name') === '') {
+                        throw new Refused('invalid_argument', 400, 'Tick both statements and type your full name.');
+                    }
+                    $closed = ($race->declClosed ?? false) || (($race->declBy ?? '') !== '' && $this->irish(str_replace('T', ' ', $race->declBy)) <= $now);
+                    $portal = $this->doc('portal', $owner);
+                    if ($closed || isset($portal->entries->{$s('eid')}->decl)) {
+                        throw new Refused('closed', 400, $closed ? 'Declarations for this race have closed. Contact the race office.' : 'The declaration for this race is already signed.');
+                    }
+                    $portal->entries->{$s('eid')}->decl = (object) ['name' => mb_substr($s('name'), 0, 190), 'at' => $now, 'ver' => (int) ($in->ver ?? 1), 'pic' => $user['id']];
+                    $this->store($rev, 'portal', $owner, json_encode($portal, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR));
+                    $msg = 'Declaration signed by ' . mb_substr($s('name'), 0, 190) . ', Person In Charge';
                     break;
                 case 'retire':
                     if ($now < $start) {

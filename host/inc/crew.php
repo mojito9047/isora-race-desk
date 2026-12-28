@@ -120,6 +120,9 @@ trait Crew
             }
             $l->people = $left;
             $l->confirmed = false;
+            if (($l->pic ?? '') === $uid) { // the owner has to name someone else
+                unset($l->pic);
+            }
             $this->saveList($rev, $id, $l, $who, $msg);
         }
     }
@@ -140,7 +143,7 @@ trait Crew
                 : ['id' => $c['id'], 'name' => $c['name'], 'email' => $c['email'], 'joined' => false, 'expired' => $c['expires'] < $this->now()];
         }
         foreach ($this->lists($me) as $l) {
-            $out['lists']->{$l->eid} = ['at' => $l->at, 'confirmed' => $l->confirmed, 'people' => array_map(fn ($p) => ['id' => $p->uid === $me ? 'me' : ($row[$l->bid][$p->uid] ?? ''), 'name' => $p->name, 'ready' => self::ready($this->profile($p->uid))], $l->people)];
+            $out['lists']->{$l->eid} = ['at' => $l->at, 'confirmed' => $l->confirmed, 'pic' => !isset($l->pic) ? '' : ($l->pic === $me ? 'me' : ($row[$l->bid][$l->pic] ?? '')), 'people' => array_map(fn ($p) => ['id' => $p->uid === $me ? 'me' : ($row[$l->bid][$p->uid] ?? ''), 'name' => $p->name, 'ready' => self::ready($this->profile($p->uid))], $l->people)];
         }
         foreach ($this->q('SELECT * FROM {crew} WHERE user_id = ?', [$me]) as $c) {
             $boat = $this->doc('portal', $c['owner'])->boats->{$c['bid']} ?? null;
@@ -148,7 +151,7 @@ trait Crew
             foreach ($this->lists($c['owner']) as $l) {
                 $entry = $this->doc('portal', $c['owner'])->entries->{$l->eid} ?? null;
                 if ($l->bid === $c['bid'] && !($entry->withdrawn ?? true) && in_array($me, array_column($l->people, 'uid'), true)) {
-                    $races[] = ['eid' => $l->eid, 'raceId' => $l->raceId, 'confirmed' => $l->confirmed];
+                    $races[] = ['eid' => $l->eid, 'raceId' => $l->raceId, 'confirmed' => $l->confirmed, 'pic' => ($l->pic ?? '') === $me];
                 }
             }
             $out['aboard'][] = ['id' => $c['id'], 'boat' => $boat->name ?? '', 'sail' => $boat->sail ?? '', 'skipper' => $this->personName($c['owner']), 'races' => $races];
@@ -167,7 +170,7 @@ trait Crew
     private function byToken(string $token): array
     {
         $c = $token === '' ? null : $this->q("SELECT * FROM {crew} WHERE hash = ? AND user_id = '' AND expires > ?", [hash('sha256', $token), $this->now()])->fetch();
-        return $c ?: throw new Refused('link', 400, 'That invitation has been used, removed or has run out. Ask the skipper for a new one.');
+        return $c ?: throw new Refused('link', 400, 'That invitation has been used, removed or has run out. Ask the boat’s owner for a new one.');
     }
 
     /** Who is inviting, for someone who holds the link and may not have an account yet. */
@@ -223,7 +226,7 @@ trait Crew
                 return $this->change(function () use ($s, $user, $me) {
                     $c = $s('token') !== '' ? $this->byToken($s('token')) : $this->crewRow($s('id'));
                     if ($c['user_id'] !== '' || $c['expires'] < $this->now() || ($s('token') === '' && $c['email'] !== $user['email'])) {
-                        throw new Refused('link', 400, 'That invitation has been used, removed or has run out. Ask the skipper for a new one.');
+                        throw new Refused('link', 400, 'That invitation has been used, removed or has run out. Ask the boat’s owner for a new one.');
                     }
                     if ($c['owner'] === $me) {
                         throw new Refused('crew', 400, 'This is your own boat. Send the link to the person you invited.');
@@ -262,7 +265,7 @@ trait Crew
                     return [];
                 });
             case 'list':
-                return $this->change(fn (int $rev) => $this->putList($rev, $user, $s('owner'), $s('eid'), $in->people ?? null));
+                return $this->change(fn (int $rev) => $this->putList($rev, $user, $s('owner'), $s('eid'), $in->people ?? null, $s('pic')));
         }
         throw new Refused('invalid_argument');
     }
@@ -287,7 +290,14 @@ trait Crew
         return ['link' => $url, 'mailed' => (bool) $can];
     }
 
-    private function putList(int $rev, array $user, string $owner, string $eid, mixed $ids): array
+    /** Who is in charge of a boat for one race: the person named on its crew list, otherwise the owner. */
+    protected function picOf(string $owner, string $eid): string
+    {
+        $pic = $this->doc('crewlists', "$owner~$eid")->pic ?? '';
+        return is_string($pic) && $pic !== '' ? $pic : $owner;
+    }
+
+    private function putList(int $rev, array $user, string $owner, string $eid, mixed $ids, string $pic = ''): array
     {
         $office = $user['role'] === 'admin' && $owner !== '';
         $owner = $office ? $owner : $user['id'];
@@ -316,6 +326,15 @@ trait Crew
         $l = $was ?? (object) ['owner' => $owner, 'eid' => $eid, 'raceId' => $entry->raceId, 'bid' => $entry->bid];
         $l->people = array_values($people);
         $l->confirmed = true;
+        // One person aboard is in charge for the race: the owner unless someone else is named.
+        $picUid = $pic !== '' ? ($known[$pic]['uid'] ?? '') : (isset($people[$l->pic ?? '']) ? $l->pic : (isset($people[$owner]) ? $owner : (count($people) === 1 ? array_key_first($people) : '')));
+        if ($picUid === '' || !isset($people[$picUid])) {
+            throw new Refused('pic', 400, 'Choose the Person In Charge from the people on the list.');
+        }
+        if (($l->pic ?? $owner) !== $picUid) {
+            $diff[] = 'Person In Charge: ' . $people[$picUid]->name;
+        }
+        $l->pic = (string) $picUid;
         $this->saveList($rev, $key, $l, $this->personName($user['id']) . ($office ? ' (race office)' : ''), $diff ? ucfirst(implode('; ', $diff)) : 'Confirmed again, no change');
         return [];
     }

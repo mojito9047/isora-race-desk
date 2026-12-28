@@ -1,6 +1,8 @@
-# ISORA Race Desk: guide for skippers
+# ISORA Race Desk: guide for owners
 
-On the ISORA website you enter and pay for races, choose your rating certificate, sign the skipper declaration, confirm your crew and declare your finish. This guide is for the skipper, or whoever manages the boat’s entry. Crew have their own guide.
+On the ISORA website you enter and pay for races, choose your rating certificate, sign the declaration, confirm your crew and declare your finish. This guide is for the boat’s owner, or whoever manages its entries. Crew have their own guide.
+
+You are the **Person In Charge** of your boat in each race, unless you name someone else on the crew list. See “Confirm your crew list” below.
 
 ## Your account
 
@@ -26,7 +28,7 @@ To stay signed in, leave **Remember me** ticked when you sign in. **Sign out** e
 - **Entry fee:** When you enter.
 - **Rating certificate issued, and choice of certificate:** Normally 7 days before the start.
 - **Crew list, and whether you will start:** Normally 12:00 on the Thursday before the race. You can still change both until the start.
-- **Skipper declaration:** Normally stays open after the start, until the race office closes it.
+- **Declaration:** Normally stays open after the start, until the race office closes it.
 - **Finish declaration, or retirement:** After the start, as soon as you can.
 
 A race can have its own deadlines, so check its page under **Schedule**. Times are Irish and UK time. The site does not send reminders.
@@ -38,7 +40,7 @@ Have your rating certificates to hand, and the name and phone number of a shore 
 ### 1. Create your account and sign in
 
 1. Open **Register**. If you already have an ISORA website account, press **Sign in** and go to step 4.
-2. If not, press **Register as a skipper**. Give your name, a username, a password and your email address, then send the form.
+2. If not, press **Register as a boat owner**. Give your name, a username, a password and your email address, then send the form.
 3. If you are emailed a link to confirm your address, open it. Look in your junk folder if it does not arrive.
 4. Sign in with your username and password. **My entries** is in the menu once you are signed in.
 
@@ -63,7 +65,7 @@ Your boat is kept for later races. Each race uses your rating on the published I
 ### 4. Choose your races
 
 1. Press **Choose races**.
-2. Check the boat and the skipper’s name.
+2. Check the boat and the owner’s name.
 3. Choose the entry type: pay per race, block entry or sponsor entry.
 4. Tick every race you want to enter. A block or sponsor entry does not tick them for you.
 5. Check the total and press **Send entry**. The fee is due from then on, even if you do not race.
@@ -95,14 +97,14 @@ You only need this if your boat has a secondary certificate.
 
 You can also press **Choose certificate** in the gold panel for your next race. You can change your choice until the rating deadline. If you say nothing, the primary certificate is used.
 
-### 7. Sign the skipper declaration
+### 7. Sign the declaration
 
 1. On **My entries**, find the race and press **Sign declaration**.
 2. Read it in full. It covers insurance, safety rules, risk and what you must tell your crew.
 3. Tick both statements. You can also tick the box to sign for all your other unsigned races this season.
 4. Type your full name and press **Sign**.
 
-The skipper should sign it personally. It cannot be undone on the site.
+Where the declaration says skipper, it means the Person In Charge, who should sign it personally. If that is not you, name them on the crew list first. They can then sign it from their own account. Signing cannot be undone on the site.
 
 ### 8. Invite your crew
 
@@ -122,8 +124,11 @@ Do this for each race, once your crew have joined.
 
 1. On **My entries**, find the race and press **Crew list**.
 2. Tick everyone who is sailing, including yourself. People who have not accepted their invitation cannot be chosen yet.
-3. Tick **These are all the people who will be aboard**.
-4. Press **Confirm crew list**.
+3. Choose the **Person In Charge**. This is the one person responsible for the boat and crew in this race. They must be one of the people sailing.
+4. Tick **These are all the people who will be aboard**.
+5. Press **Confirm crew list**.
+
+The Person In Charge can sign the declaration, say whether the boat will start, and declare the finish from their own account. They cannot enter races, pay, choose the certificate or change the crew list. You can still do everything yourself, so agree who does what. If they drop out, choose someone else and confirm the list again.
 
 If your crew changes, open the list, correct it and confirm it again. After the start, only the race office can change it, so contact them straight away if it is wrong.
 
@@ -170,7 +175,7 @@ Once the race has started, tell the race office here how it ended. This does not
 3. Say whether you took any penalties while racing. If you did, describe each one: what it was for, what you did, where and when.
 4. Say whether the Coastguard, a harbour authority or similar gave you instructions. If they did, say who gave them and what you were told to do. If you used the engine, give the position and time when it started and stopped.
 5. Tick to say that you completed the race in line with the rules that apply and the sailing instructions.
-6. Type the full name of the person in charge and press **Send declaration**.
+6. Check the full name of the Person In Charge and press **Send declaration**.
 
 Write down any penalty, instruction or engine use when it happens, so that you have the details to hand.
 
@@ -179,7 +184,7 @@ Write down any penalty, instruction or engine use when it happens, so that you h
 1. Press **We have retired**, in the same places.
 2. Give the time, the reason and where you are heading, then press **Send**.
 
-To correct either one, press **Change finish** or **Change retirement**. The finish declaration is separate from the skipper declaration, and you need both.
+To correct either one, press **Change finish** or **Change retirement**. The finish declaration is separate from the declaration you sign before the race, and you need both.
 
 **After the race,** open **Results** and choose the race or the series standings. Results marked Provisional can still change. In the series tables, scores in brackets are discarded.
 
@@ -189,7 +194,7 @@ To correct either one, press **Change finish** or **Change retirement**. The fin
 - **A new certificate:** you do not need to send the rating. It is taken from the published list. For it to count for a race, it must be issued no later than the day of that race’s rating deadline.
 - **More races, or a different entry type:** press **Choose races** again, tick the races or pick the new type, and send it. The race office has to accept a change of type.
 - **Not racing after all:** press **Going to start?** or **Change start**, and choose no. You can change this until the start. The entry fee is still due.
-- **Skipper or class on an entry you have already sent:** contact the race office.
+- **Owner or class on an entry you have already sent:** contact the race office.
 - **Anything after a deadline:** contact the race office.
 
 ## Find crew

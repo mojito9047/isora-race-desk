@@ -212,7 +212,7 @@ trait Finder
         if ($by === 'skipper') {
             $bid = $s('bid');
             if (!isset($this->finderBoats($me)[$bid])) {
-                throw new Refused('boat', 403, 'Only skippers with an accepted entry can ask crew.');
+                throw new Refused('boat', 403, 'Only owners with an accepted entry can ask crew.');
             }
         }
         if ($to === $me) {

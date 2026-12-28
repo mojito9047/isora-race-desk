@@ -57,7 +57,7 @@ trait Safety
             foreach ($list->people ?? [] as $p) {
                 $d = $portals[$p->uid]->profile ?? null;
                 $people[] = ['name' => self::word($d->name ?? null) ?: self::word($p->name ?? null), 'mobile' => self::word($d->mobile ?? null),
-                    'shore' => trim(self::word($d->shoreName ?? null) . ' ' . self::word($d->shorePhone ?? null))] + $this->devices($p->uid);
+                    'shore' => trim(self::word($d->shoreName ?? null) . ' ' . self::word($d->shorePhone ?? null)), 'pic' => $p->uid === ($list->pic ?? $uid)] + $this->devices($p->uid);
             }
             $rows[] = ['boat' => self::word($b->name ?? null), 'sail' => self::word($b->sail ?? null), 'design' => self::word($b->design ?? null), 'colour' => self::word($b->colour ?? null),
                 'callsign' => self::word($b->callsign ?? null), 'mmsi' => self::word($b->mmsi ?? null), 'epirb' => self::hexId($b->epirb ?? null),

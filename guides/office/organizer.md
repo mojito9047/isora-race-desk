@@ -5,7 +5,8 @@ The Race Desk runs an ISORA season in one place: the schedule, entries, ratings,
 ## Who can do what
 
 - **Anyone** (no sign-in needed): See the published schedule, entry lists and results.
-- **Skipper** (website account): Add boats, enter and pay for races, choose a certificate, confirm crew lists, sign declarations, declare a finish or retirement.
+- **Owner** (website account): Add boats, enter and pay for races, choose a certificate, confirm crew lists, sign declarations, declare a finish or retirement.
+- **Person In Charge** (website account): Sign the declaration, say whether the boat will start, and declare a finish or retirement, for a race where the owner names them.
 - **Crew member** (website account): Find a boat, join its crew, keep their own contact details, say they are not sailing.
 - **Race office** (website account with permission): Everything in this guide, from the **Race office** tab.
 
@@ -30,8 +31,8 @@ On a phone, press **Race office menu** to move between the pages. Lists show as 
 1. Open **Race office**, then **Season and races**.
 2. Press **New season**, or **Edit season** for one that exists. The 2027 season is already there as a draft.
 3. Fill in the four entry fees and the Notice of Race link.
-4. Set the default deadlines. Entries and ratings start at 7 days before the start. Declarations stay open until you close them, unless you set a time. Crew lists are due at 12:00 on the Thursday before each race. Skippers say whether they will start by the same time. Pick another day and time, or Not collected here to stop collecting crew lists.
-5. Check the wording of the skipper declaration. Changing it later marks a new version, and signed declarations keep the version they were signed against.
+4. Set the default deadlines. Entries and ratings start at 7 days before the start. Declarations stay open until you close them, unless you set a time. Crew lists are due at 12:00 on the Thursday before each race. Owners say whether they will start by the same time. Pick another day and time, or Not collected here to stop collecting crew lists.
+5. Check the wording of the declaration. Changing it later marks a new version, and signed declarations keep the version they were signed against.
 6. Under Accept entries automatically, choose whether you accept each entry yourself, or the app accepts them once the fees are paid or as soon as they are sent. It starts as No.
 7. Choose the status and press **Save**.
 
@@ -84,7 +85,7 @@ New boats, changed boat details, new entries and changes of entry type wait for 
 
 - Entries sent or paid after entries close
 - Entries you have declined or deleted
-- The first entry of a boat or skipper you already have on file, because anyone can type a sail number
+- The first entry of a boat or owner you already have on file, because anyone can type a sail number
 - Changed boat details
 - Unpaid entries, if you chose to accept them once the fees are paid
 
@@ -104,22 +105,22 @@ Certificate choices and declarations on accepted entries need no approval.
 
 ## Check ratings and certificates
 
-The app looks up each boat’s rating on the published IRC or YTC list, just after the race’s rating deadline. It uses the certificate the skipper chose by then, or the primary if they chose none. A certificate issued after the day of the deadline does not count. The rating a skipper types in is only for information.
+The app looks up each boat’s rating on the published IRC or YTC list, just after the race’s rating deadline. It uses the certificate the owner chose by then, or the primary if they chose none. A certificate issued after the day of the deadline does not count. The rating an owner types in is only for information.
 
 1. Before the deadline, open **Entries** and choose the race.
 2. Set **Outstanding** to Rating. Use the list below to put each boat right.
-3. Set **Outstanding** to Certificate, and ask those skippers which certificate they are using.
+3. Set **Outstanding** to Certificate, and ask those owners which certificate they are using.
 4. After the deadline, open the race’s entries again. Each rating should say “final”, or “set by office” if you set it.
 
 What a missing rating says, and what to do:
 
-- **Not on the list:** Neither the boat name nor the sail number is there. Check the class, name and sail number under **Boats**, or ask the skipper about the certificate.
+- **Not on the list:** Neither the boat name nor the sail number is there. Check the class, name and sail number under **Boats**, or ask the owner about the certificate.
 - **No exact match:** Only the name or only the sail number matches. Open the entry to see the near matches. If one is the boat, correct the name or sail number under **Boats**.
 - **Listed more than once:** The boat has certificates with different ratings. Find out which applies and set the rating yourself.
-- **Certificate not listed:** The boat is there, but not the certificate chosen, or it has no rating for its class. Check the certificate choice and class with the skipper.
+- **Certificate not listed:** The boat is there, but not the certificate chosen, or it has no rating for its class. Check the certificate choice and class with the owner.
 - **Certificate too late:** It was issued after the rating deadline. Decide whether to set a rating yourself.
 
-After you correct a boat, the app looks it up again by itself, even after the deadline. If the skipper sends the correction, accept it under Submissions first.
+After you correct a boat, the app looks it up again by itself, even after the deadline. If the owner sends the correction, accept it under Submissions first.
 
 **To set a rating yourself,** open the entry and then **Set the rating yourself**. Type the rating, choose the certificate, give a reason and press **Save**. Later look-ups do not change it. To go back, open the entry, press **Use the list instead**, then press it again.
 
@@ -137,32 +138,34 @@ Your changes to seasons and races reach the public pages only while someone has 
 
 ## Check crew lists
 
-Skippers invite their crew, then confirm who is sailing in each race. Each person looks after their own contact details.
+Owners invite their crew, then confirm who is sailing in each race. Each person looks after their own contact details.
+
+Each list names one **Person In Charge**, who is responsible for the boat and crew in that race. It is the owner, unless they choose someone else who is sailing.
 
 1. Open **Crew lists** and choose the race. You see who is aboard each boat and when the list last changed.
-2. Contact skippers whose list is not Confirmed. You can also find them under **Entries** by setting **Outstanding** to Crew list.
+2. Contact owners whose list is not Confirmed. You can also find them under **Entries** by setting **Outstanding** to Crew list.
 3. For the contact details, press **Emergency sheets**, then **Print**. Each boat’s sheet gives everyone’s mobile, shore contact and, if under 25, date of birth.
 4. For distress beacons, use the safety list. See “Use the safety list” below.
 5. Destroy printed copies after the race.
 
 What each crew list status means:
 
-- **Not confirmed:** The skipper has not confirmed a list.
+- **Not confirmed:** The owner has not confirmed a list.
 - **Overdue:** Still not confirmed, and the due time has passed.
 - **Some details missing:** The list is confirmed, but someone has not completed their details.
-- **Changed, confirm again:** Someone on the list has dropped out, so the skipper needs to confirm it again.
+- **Changed, confirm again:** Someone on the list has dropped out, so the owner needs to confirm it again.
 - **Confirmed:** The list is confirmed and everyone’s details are complete.
-- **Not collected here:** The race office entered this boat, so collect its crew details from the skipper.
+- **Not collected here:** The race office entered this boat, so collect its crew details from the owner.
 
-Skippers can change a list until the start. Changes after the due time are marked “After the deadline”.
+Owners can change a list until the start. Changes after the due time are marked “After the deadline”.
 
-**To correct a list,** including after the start, open the boat on **Crew lists**, tick who is sailing and press **Save crew list**. You can choose only people who have joined that boat’s crew. **History** shows who changed what.
+**To correct a list,** including after the start, open the boat on **Crew lists**, tick who is sailing, check the **Person In Charge** and press **Save crew list**. You can choose only people who have joined that boat’s crew. **History** shows who changed what.
 
 **To give one race its own due time,** open the race and fill in **Crew lists due**.
 
 ## Use the safety list
 
-The safety list helps you match a distress signal to a boat or a person. For each boat in a race it shows the call sign, MMSI and EPIRB. For each person on the crew list it shows their mobile, PLB, AIS MOB device and shore contact.
+The safety list helps you match a distress signal to a boat or a person. For each boat in a race it shows the call sign, MMSI and EPIRB. For each person on the crew list it shows their mobile, PLB, AIS MOB device and shore contact. It marks the Person In Charge.
 
 1. Open **Race day** and choose the race. You can also choose one race under **Entries**.
 2. Press **Safety list**. Press **Refresh** for the latest details.
@@ -170,15 +173,15 @@ The safety list helps you match a distress signal to a boat or a person. For eac
 
 Giving device numbers is optional, so a gap does not mean that nobody carries one. The list also says where a boat has no crew list or has not confirmed it. A boat that is not starting stays on the list, marked NOT STARTING.
 
-The EPIRB comes from the boat’s page under **Boats**. A number the skipper adds gets there once the change is accepted under **Submissions**.
+The EPIRB comes from the boat’s page under **Boats**. A number the owner adds gets there once the change is accepted under **Submissions**.
 
 The list holds personal details, so give it only to people who need it and destroy printed copies after the race.
 
 ## Look after the crew finder
 
-**Crew finder** puts crew who want a boat in touch with skippers who have a place. People arrange it between themselves, so you only need to watch the listings.
+**Crew finder** puts crew who want a boat in touch with owners who have a place. People arrange it between themselves, so you only need to watch the listings.
 
-- **Who sees what:** everyone signed in sees the boats with a place. Only the race office and skippers with an accepted entry see the crew who are looking.
+- **Who sees what:** everyone signed in sees the boats with a place. Only the race office and owners with an accepted entry see the crew who are looking.
 - **Phone numbers and emails:** two people see each other’s only after one asks and the other says yes. Listings do not show them, but people can type anything in their own description, so look out for that.
 - **Races to choose from:** these appear only when a season is open for entry and its races are published.
 - **Age:** it is for people of 18 and over.
@@ -188,13 +191,13 @@ Listings come down by themselves after the last race chosen. A crew listing with
 
 ## Follow fees and payments
 
-Payment is due when a skipper enters. Once PayPal is switched on, they get a **Pay** button and can use a card or a PayPal account. Those payments record themselves.
+Payment is due when an owner enters. Once PayPal is switched on, they get a **Pay** button and can use a card or a PayPal account. Those payments record themselves.
 
 1. Open **Fees** to see what each boat owes, what it has paid and the list of PayPal payments.
 2. For a payment made any other way, open the boat and enter the amount, date, method and reference.
-3. Press **Save**. The skipper sees the new balance on My entries.
+3. Press **Save**. The owner sees the new balance on My entries.
 
-**To tell skippers how else to pay,** press **Say how to pay** on the Fees page and write a note, such as the bank details and the reference to use. Skippers see it with the amount due when they send an entry, and on My entries. Only people signed in to the website see it. If you leave it empty and PayPal is off, they are told to contact the race office.
+**To tell owners how else to pay,** press **Say how to pay** on the Fees page and write a note, such as the bank details and the reference to use. Owners see it with the amount due when they send an entry, and on My entries. Only people signed in to the website see it. If you leave it empty and PayPal is off, they are told to contact the race office.
 
 **Entry fees are due once a boat has entered.** They are not refunded if the boat does not start or the race is cancelled.
 
@@ -210,23 +213,23 @@ Accepting an entry also applies the entry type sent with it. If a competitor onl
 
 ## Follow race day
 
-Skippers say beforehand whether they will start. After the start, they declare a finish or a retirement.
+Owners say beforehand whether they will start. After the start, they declare a finish or a retirement.
 
 1. Open **Race day** and choose the race. The totals show who is starting, not starting, finished and retired.
-2. After the due time, contact skippers who have not said whether they will start.
-3. After the start, watch **not accounted for**. It counts boats that have not declared a finish or retirement. Each skipper’s mobile is in the table.
-4. If a skipper tells you directly, open the boat and press **Going to start**, **Finish** or **Retirement** to record it. **Clear finish** removes a finish or retirement recorded by mistake.
+2. After the due time, contact owners who have not said whether they will start.
+3. After the start, watch **not accounted for**. It counts boats that have not declared a finish or retirement. Each owner’s mobile is in the table, and the name of the Person In Charge when it is someone else.
+4. If the owner or the Person In Charge tells you directly, open the boat and press **Going to start**, **Finish** or **Retirement** to record it. **Clear finish** removes a finish or retirement recorded by mistake.
 5. Look for boats marked “penalty taken” or “authority instructions”. Open the boat to read its finish declaration, with the penalties, the instructions and any engine use, before you score the race.
 6. Press **Export finish times** for a CSV file with each boat’s sail number, finish time and any RET or DNS code. DNS means the boat did not start. Enter it in Sailwave yourself. It also gives any penalties taken and any authority instructions.
 
-These are the skippers’ own reports. They do not replace the radio or phone calls your sailing instructions ask for. A missing report is only marked, so you decide what it means for the result.
+These are the boats’ own reports. They do not replace the radio or phone calls your sailing instructions ask for. A missing report is only marked, so you decide what it means for the result.
 
-## Collect skipper declarations
+## Collect declarations
 
-This is the declaration covering insurance, rules and risk. It is separate from the finish declaration on **Race day**.
+This is the declaration covering insurance, rules and risk. The owner or the Person In Charge signs it. Where its text says skipper, it means the Person In Charge. It is separate from the finish declaration on **Race day**.
 
 1. After the start, open **Entries** and set **Outstanding** to Declaration.
-2. Contact those skippers. They can still sign on My entries.
+2. Contact those owners. They can still sign on My entries.
 3. To stop further signing, open the race and tick **Declarations closed**.
 
 **Overview** counts the declarations still missing for races that have started.
@@ -234,7 +237,7 @@ This is the declaration covering insurance, rules and risk. It is separate from 
 ## Send entries to Sailwave
 
 1. Under **Entries**, choose the race.
-2. Press **Export for Sailwave**. The CSV file has fleet, boat, sail number, design, club, skipper and rating.
+2. Press **Export for Sailwave**. The CSV file has fleet, boat, sail number, design, club, owner and rating.
 3. Import that file into Sailwave as competitors.
 
 If you leave the race on **All races**, you get each boat once with its primary rating on the list today.
@@ -248,8 +251,9 @@ If you leave the race on **All races**, you get each boat once with its primary 
 The sheet lists every entry that is accepted or still waiting, by boat name. Boats marked as not starting are left off. If a boat changes its mind after you have sent the sheet, send YB Tracking a new one. Check for boats you have not accepted yet too.
 
 - **Tracker ID:** filled in only for boats set to Own YB tracker.
-- **Country/Flag:** filled in only for Ireland, the UK and Wales, from the skipper’s country.
-- **Image:** the web address of the boat’s photo, or empty if there is none. It uses the photo under **Boats**. A skipper’s new photo gets there once the change is accepted under **Submissions**.
+- **Skipper and owner:** the skipper column gives the Person In Charge, and the owner column gives the owner.
+- **Country/Flag:** filled in only for Ireland, the UK and Wales, from the owner’s country.
+- **Image:** the web address of the boat’s photo, or empty if there is none. It uses the photo under **Boats**. An owner’s new photo gets there once the change is accepted under **Submissions**.
 
 ## Publish results
 
@@ -264,13 +268,13 @@ Results count as provisional unless the Sailwave file says they are final. To sw
 
 You can also import a competitor list. That adds new boats. The ratings in it are kept for information only.
 
-## Look after boats, skippers and clubs
+## Look after boats, owners and clubs
 
-Each has its own page with search and an **Add** button. A boat’s page shows its rating on the published list today and any the skipper gave. You can add, change or remove the boat’s photo there too. You can delete a boat or skipper only when nothing uses them. A boat’s class and skipper are copied when it enters, so change an existing entry under **Entries**.
+Each has its own page with search and an **Add** button. A boat’s page shows its rating on the published list today and any the owner gave. You can add, change or remove the boat’s photo there too. You can delete a boat or owner only when nothing uses them. A boat’s class and owner are copied when it enters, so change an existing entry under **Entries**.
 
 ## Manage accounts
 
-Skippers and crew create their own website accounts from the **Register** page, which visitors see until they sign in. New accounts have no race office access. An administrator looks after accounts in Joomla.
+Owners and crew create their own website accounts from the **Register** page, which visitors see until they sign in. New accounts have no race office access. An administrator looks after accounts in Joomla.
 
 - **Allow sign-up:** open Users, Manage, Options, User Options, and set Allow User Registration to Yes. Set New User Registration Group to Registered. While sign-up is off, an administrator has to add each person.
 - **Confirm email addresses:** in the same place, set New User Account Activation to Self. People then confirm their address from an email before they can sign in, so the website must be able to send email. Add a captcha too, or expect spam accounts.
@@ -287,7 +291,7 @@ Competitors should use one account per boat. If a second account adds the same b
 
 ## Send entries to another race office
 
-Another race office, such as Pwllheli, can read each race’s accepted entries into its own software. It gets the boats, skippers, certificates and ratings, whether each rating was looked up or set by you, whether each boat is starting, and any finish or retirement. It gets no contact or crew details.
+Another race office, such as Pwllheli, can read each race’s accepted entries into its own software. It gets the boats, owners, certificates and ratings, whether each rating was looked up or set by you, whether each boat is starting, and any finish or retirement. It gets no contact or crew details.
 
 1. Open **Website links** and press **Make a key**.
 2. Copy the key straight away, because it is shown only once.
@@ -297,6 +301,6 @@ Making a new key stops the old one. **Switch off** ends access.
 
 ## What the public can see
 
-Each race’s page shows its details and race documents. Entry lists show boat, sail number, design, class, club, skipper, rating, certificate in use, entry status and whether the declaration is signed. Crew names, phone numbers, emails, addresses, dates of birth, shore contacts and safety device numbers are never public. Skippers see their crew’s names, whether each person’s details are complete, and any PLB or AIS MOB number they have given.
+Each race’s page shows its details and race documents. Entry lists show boat, sail number, design, class, club, owner, rating, certificate in use, entry status and whether the declaration is signed. Crew names, phone numbers, emails, addresses, dates of birth, shore contacts and safety device numbers are never public. Owners see their crew’s names, whether each person’s details are complete, and any PLB or AIS MOB number they have given.
 
 © 2026 ISORA
