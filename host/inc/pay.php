@@ -78,12 +78,18 @@ trait Pay
                 $cat = $a && ($wants === null || ($a->asked ?? $a->cat) === $wants) ? $a->cat : ($wants ?? 'single');
                 $on = array_filter($status, fn ($x) => in_array($x, ['pending', 'accepted'], true));
                 $due = 0.0;
+                $capped = false;
                 if ($cat !== 'single') {
                     $due = !$on && in_array('rejected', $status, true) ? 0.0 : (float) ($s->fees->$cat ?? 0);
                 } else {
                     foreach (array_keys($on) as $rid) {
                         $r = $races[$rid] ?? null;
                         $due += !$r ? 0 : (float) ($r->fee ?? ($r->series === 'O' ? $s->fees->offshore ?? 0 : $s->fees->coastal ?? 0));
+                    }
+                    $block = (float) ($s->fees->block ?? 0);
+                    if ($block > 0 && $due >= $block) { // paying per race never costs more than the block entry for the season
+                        $due = $block;
+                        $capped = true;
                     }
                 }
                 $paid = array_sum(array_map(fn ($p) => (float) $p->amt, $a->payments ?? []));
@@ -95,7 +101,7 @@ trait Pay
                     }
                 }
                 if ($due > 0 || $paid > 0 || $waiting) {
-                    $out[$sid . '_' . $bid] = ['sid' => $sid, 'bid' => $bid, 'season' => $s->name, 'boat' => $b->name ?? '', 'cat' => $cat, 'due' => round($due, 2), 'paid' => round($paid, 2), 'waiting' => $waiting, 'currency' => $s->currency ?? 'EUR'];
+                    $out[$sid . '_' . $bid] = ['sid' => $sid, 'bid' => $bid, 'season' => $s->name, 'boat' => $b->name ?? '', 'cat' => $cat, 'due' => round($due, 2), 'paid' => round($paid, 2), 'waiting' => $waiting, 'capped' => $capped, 'currency' => $s->currency ?? 'EUR'];
                 }
             }
         }

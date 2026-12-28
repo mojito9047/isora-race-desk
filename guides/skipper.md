@@ -70,6 +70,8 @@ Your boat is kept for later races. Each race uses your rating on the published I
 
 The race office then accepts or declines your entry. For some seasons entries are accepted automatically, either straight away or once the fees are paid. Late entries always wait for the race office. You will not get an email, so look at **My entries** for the answer.
 
+On **Schedule**, a race you have entered has a green tick and says Entered. Open it and press **Go to my entry** to see your entry. If you have a second boat, press **Enter another boat** there while entries are open.
+
 ### 5. Pay your entry fees
 
 1. After you send your entry, you see the amount due. Press **Pay**. You go to PayPal’s own page, where you can use a card or a PayPal account.
@@ -81,7 +83,7 @@ If there is no Pay button, or you want to pay another way, follow the race offic
 
 If you see “Do not pay again”, PayPal has not answered yet. Look again in a few minutes.
 
-Entry fees are not refunded, even if you do not start or the race is cancelled.
+Entry fees are not refunded, even if you do not start or the race is cancelled. If you pay per race, you never pay more than the block entry fee for the season. Once you reach it, more races add nothing.
 
 ### 6. Say which certificate you are using
 

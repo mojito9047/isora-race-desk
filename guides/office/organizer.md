@@ -204,6 +204,8 @@ Payment is due when a skipper enters. Once PayPal is switched on, they get a **P
 
 To refund or correct a payment you recorded yourself, record a minus figure. A block or sponsor entry is one fixed fee, whatever the number of races.
 
+**A boat paying per race** never pays more than the block entry fee for the season. Once it reaches that, Fees shows “capped at the block fee”. If the season has no block entry fee, there is no cap.
+
 Accepting an entry also applies the entry type sent with it. If a competitor only changes the type, or you decline the entry, the type waits under Submissions as its own item. The fee changes when you accept it. If you decline it, the fee stays as it was and the competitor is not told, so let them know.
 
 ## Follow race day

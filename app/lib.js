@@ -93,11 +93,14 @@ const L = {};
   L.crewReady = p => !!p && ['name', 'mobile', 'shoreName', 'shorePhone'].every(k => String(p[k] || '').trim()) && (p.age === 'over' || p.age === 'under' && !!p.dob);
   L.entryStatus = { pending: 'Awaiting review', accepted: 'Accepted', withdrawn: 'Withdrawn', rejected: 'Declined' };
   L.active = e => e.status === 'accepted' || e.status === 'pending';
+  L.feeCapped = (season, cat, races) => { const f = season?.fees || {}; return cat !== 'block' && cat !== 'sponsor' && f.block > 0 && races.reduce((t, r) => t + ((r.fee ?? (r.series === 'O' ? f.offshore : f.coastal)) || 0), 0) >= f.block; };
   L.feeDue = (season, cat, races) => {
     const f = season?.fees || {};
     if (cat === 'block') return f.block || 0;
     if (cat === 'sponsor') return f.sponsor || 0;
-    return races.reduce((t, r) => t + ((r.fee ?? (r.series === 'O' ? f.offshore : f.coastal)) || 0), 0); // a cancelled race is still charged: the fee is due once entered
+    // a cancelled race is still charged: the fee is due once entered. Paying per race never costs more than the block entry for the season.
+    const sum = races.reduce((t, r) => t + ((r.fee ?? (r.series === 'O' ? f.offshore : f.coastal)) || 0), 0);
+    return f.block > 0 ? Math.min(sum, f.block) : sum;
   };
   L.money = (n, cur) => new Intl.NumberFormat('en-IE', { style: 'currency', currency: cur || 'EUR', minimumFractionDigits: n % 1 ? 2 : 0 }).format(n || 0);
 
