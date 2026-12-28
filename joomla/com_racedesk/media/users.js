@@ -11,7 +11,7 @@
   const parts = [document.getElementById('system-message-container'), box].filter(Boolean);
   const fit = () => {
     const full = mq.matches; html.classList.toggle('rd-full', full);
-    if (full && !frame.isConnected) { for (const p of parts) { const m = document.createComment('racedesk'); p.before(m); marks.set(p, m); body.append(p); } document.body.append(frame); }
+    if (full && !frame.isConnected) { for (const p of parts) { const m = document.createComment('racedesk'); p.before(m); marks.set(p, m); body.append(p); } document.body.append(frame); /* a selected empty box shows its warning when left, which moves the links below as they are pressed */ if (box.contains(document.activeElement)) document.activeElement.blur(); }
     if (!full && frame.isConnected) { for (const [p, m] of marks) m.replaceWith(p); marks.clear(); frame.remove(); }
   };
   mq.addEventListener('change', fit); fit();
