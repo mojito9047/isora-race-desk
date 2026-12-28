@@ -12,6 +12,8 @@ The Race Desk runs an ISORA season in one place: the schedule, entries, ratings,
 
 The app does not score races, which you still do in Sailwave. The only emails it sends are crew invitations and crew finder messages, so you need to tell competitors about deadlines and decisions yourself.
 
+The rules it applies to entries, classes, ratings, fees, crew lists and declarations are set out in one page, [The rules the race desk applies](https://github.com/mojito9047/isora-race-desk/blob/main/docs/RULES.md).
+
 On a phone, press **Race office menu** to move between the pages. Lists show as blocks, with a **Sort by** box above them.
 
 ## The season in order
