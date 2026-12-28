@@ -33,6 +33,10 @@ try {
         $app->photoSend((string) ($_GET['id'] ?? ''));
     }
 
+    if ($a === 'paper' && !$post) { // a race's sailing instructions or risk assessment, published with the race
+        $app->paperSend((string) ($_GET['id'] ?? ''));
+    }
+
     if ($a === 'feed' && !$post) {
         header('Access-Control-Allow-Origin: *');
         header('Cache-Control: public, max-age=60');

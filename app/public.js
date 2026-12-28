@@ -70,7 +70,7 @@ VIEW.race = () => {
   const es = get('public', 'e_' + r.id)?.items || [], res = get('public', 'r_' + r.id);
   return html`<section class="band hero"><div class="wrap"><p>${link('schedule', 'Schedule')}</p><h1>${raceName(r)}</h1><p>${L.fFull(r.date)}${r.time && `, first warning ${r.time}`}. ${route(r) && html`${route(r)}${r.miles ? `, ${r.miles} miles` : ''}. `}${SERIES[r.series]} series${r.weight ? `, points weighting ${r.weight}` : ''}.</p>${steps(r)}
     ${season()?.status === 'open' && L.toMs(r.entryBy) > now() && html`<p>${link('enter', 'Enter this race', 'cta')}</p>`}</div></section>
-  <section class="wrap sec">${r.status !== 'scheduled' && r.status !== 'sailed' && html`<p>${chip(...raceState(r))}</p>`}${r.notes && html`<p class="notes">${r.notes}</p>`}${web(r.siUrl) && html`<p><a href="${web(r.siUrl)}">Sailing Instructions</a></p>`}
+  <section class="wrap sec">${r.status !== 'scheduled' && r.status !== 'sailed' && html`<p>${chip(...raceState(r))}</p>`}${r.notes && html`<p class="notes">${r.notes}</p>`}${PLUG.racePapers ? PLUG.racePapers(r) : web(r.siUrl) && html`<p><a href="${web(r.siUrl)}">Sailing Instructions</a></p>`}
   ${res && html`<h2>${res.provisional ? 'Provisional results' : 'Results'}</h2>${resultTables(res.tables, 'race')}`}
   <h2>Entry list</h2>${table('rentries', pubCols, es, 'No entries are listed for this race.')}</section>`;
 };

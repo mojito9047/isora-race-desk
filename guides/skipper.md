@@ -133,6 +133,8 @@ Each race on **My entries** says **Ready to race** when nothing is outstanding a
 
 Any note from the race office appears under the race.
 
+**Read the race documents:** open **Schedule** and choose the race. The sailing instructions and the risk assessment are under **Race documents** once the race office adds them.
+
 ## Finish or retire
 
 Once the race has started, tell the race office here how it ended. This does not replace calling the race office or the Coastguard as the sailing instructions ask.

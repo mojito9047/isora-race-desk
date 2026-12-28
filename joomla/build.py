@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HERE = ROOT / "joomla"
-SCRIPTS = ["joomla/js/mount.js", "app/lib.js", "app/core.js", "app/public.js", "app/admin.js", "host/sync.js", "joomla/js/joomla.js", "host/crew.js", "host/pay.js", "host/raceday.js", "host/ratings.js", "host/finder.js", "host/photo.js", "host/guides-data.js", "host/guide.js"]
+SCRIPTS = ["joomla/js/mount.js", "app/lib.js", "app/core.js", "app/public.js", "app/admin.js", "host/sync.js", "joomla/js/joomla.js", "host/crew.js", "host/pay.js", "host/raceday.js", "host/ratings.js", "host/finder.js", "host/photo.js", "host/papers.js", "host/guides-data.js", "host/guide.js"]
 
 
 def css() -> tuple[str, str]:

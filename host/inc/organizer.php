@@ -57,7 +57,7 @@ Keep one season open for entry at a time.
 1. On **Season and races**, press **Copy races from another season** to start from last year. Races keep their weekday and arrive hidden. For a single race, press **Add race**.
 2. Open each race and check the date, first warning time, course, distance and points weighting. Use the same race code as in Sailwave, such as 06O1.
 3. Leave the deadlines empty to use the season defaults, or type your own. All times are Irish and UK time.
-4. Add the Sailing Instructions link and any notes for competitors.
+4. Add any notes for competitors, and the race documents if you have them. See “Add the race documents” below.
 5. Tick **Show this race to competitors**, or press **Publish all races** once they are all checked.
 
 Always give a first warning time. Without one, the app treats the race as started at midnight and works out deadlines from 09:00.
@@ -65,6 +65,18 @@ Always give a first warning time. Without one, the app treats the race as starte
 **To change a race:** open it and edit the date. If you leave the deadlines alone, they move with it. Set the status to Postponed or Cancelled where that applies. A cancelled race is not charged for.
 
 **To change a default deadline:** edit the season. Upcoming races still on the old default move with it. Races with their own deadline, or with ratings already set, stay as they are.
+
+## Add the race documents
+
+Each race can have its sailing instructions and the race officer’s risk assessment.
+
+1. On **Season and races**, open the race and go to **Race documents**.
+2. Under **Sailing instructions** and **Risk assessment**, press **Choose a PDF**, or paste a link. A PDF can be up to about 10 MB. If you give both, the PDF is used.
+3. Press **Save**.
+
+Both then have a button on the race’s page. Anyone can open them without signing in, so leave out anything private, such as personal phone numbers. You also have both buttons beside **YB fleet sheet**, on **Race day** and on **Entries** once you choose a race.
+
+To take a PDF away, press **Remove the file**, then **Save**.
 
 ## Deal with submissions
 
@@ -273,7 +285,7 @@ Making a new key stops the old one. **Switch off** ends access.
 
 ## What the public can see
 
-Entry lists show boat, sail number, design, class, club, skipper, rating, certificate in use, entry status and whether the declaration is signed. Crew names, phone numbers, emails, addresses, dates of birth and shore contacts are never public. Skippers see their crew’s names and whether each person’s details are complete, nothing more.
+Each race’s page shows its details and race documents. Entry lists show boat, sail number, design, class, club, skipper, rating, certificate in use, entry status and whether the declaration is signed. Crew names, phone numbers, emails, addresses, dates of birth and shore contacts are never public. Skippers see their crew’s names and whether each person’s details are complete, nothing more.
 
 © 2026 ISORA
 RACEDESKGUIDE;

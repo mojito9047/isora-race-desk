@@ -65,3 +65,4 @@ button{column-gap:.3em}.stack td>code{display:inline-block;min-width:240px}.bloc
 .cta.ghost{background:transparent;color:var(--link);border-color:currentColor}
 .photo img{display:block;max-width:min(100%,360px);max-height:240px;border-radius:4px;margin-bottom:10px}.thumb{width:72px;height:48px;object-fit:cover;border-radius:3px;vertical-align:middle;margin-right:8px}
 .filebtn{position:relative;cursor:pointer}.filebtn input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.filebtn:focus-within{outline:3px solid var(--focus,#ffbf47);outline-offset:2px}
+.paper{border-top:1px solid var(--line);padding-block:10px}.paper p{margin:4px 0}

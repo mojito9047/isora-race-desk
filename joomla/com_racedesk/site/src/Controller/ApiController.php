@@ -35,6 +35,10 @@ class ApiController extends BaseController
                 $desk->photoSend($this->input->get->getString('id', ''));
             }
 
+            if ($a === 'paper' && !$in) { // a race's sailing instructions or risk assessment, published with the race
+                $desk->paperSend($this->input->get->getString('id', ''));
+            }
+
             if ($a === 'me' && !$in) {
                 return ['id' => $user['id'] ?? null, 'name' => $user['name'] ?? null, 'email' => $user['email'] ?? null, 'role' => $user['role'] ?? null, 'setup' => false, 'now' => $desk->now()];
             }

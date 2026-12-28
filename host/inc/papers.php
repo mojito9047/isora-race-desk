@@ -1,0 +1,104 @@
+<?php
+/**
+ * @copyright  Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association).
+ * @license    GPL-2.0-or-later, see LICENSE.
+ */
+declare(strict_types=1);
+
+namespace Isora\RaceDesk;
+
+use stdClass;
+
+/**
+ * A race's papers: the sailing instructions and the race officer's risk assessment, as PDF files the race office
+ * uploads. A file arrives in parts, because a request is limited in size. Anyone with a file's address can open it:
+ * both papers are published with the race.
+ */
+trait Papers
+{
+    private const PAPER_PART = 180000;  // base64 characters in one part
+    private const PAPER_PARTS = 80;     // about 10 MB
+    private const PAPER_ID = '/^[0-9a-f]{32}$/';
+
+    /** The race office sends one part of a file. The answer to the first part gives the file's id. */
+    public function paperPut(array $user, stdClass $in): array
+    {
+        $n = is_int($in->n ?? null) ? $in->n : -1;
+        $data = is_string($in->data ?? null) ? $in->data : '';
+        $bytes = base64_decode($data, true);
+        if ($n < 0 || $data === '' || strlen($data) > self::PAPER_PART || $bytes === false) {
+            throw new Refused('paper', 400, 'That file could not be read.');
+        }
+        if ($n === 0) {
+            $parts = is_int($in->parts ?? null) ? $in->parts : 0;
+            $name = trim((string) preg_replace('/[^\p{L}\p{N} ._()\-]+/u', ' ', is_string($in->name ?? null) ? $in->name : ''));
+            $name = mb_substr($name === '' || !preg_match('/\.pdf$/i', $name) ? ($name === '' ? 'document' : $name) . '.pdf' : $name, -120);
+            if (!str_starts_with($bytes, '%PDF-')) {
+                throw new Refused('paper', 400, 'Only PDF files can be added. Save the document as a PDF first.');
+            }
+            if ($parts < 1 || $parts > self::PAPER_PARTS) {
+                throw new Refused('paper', 400, 'That file is too large. The limit is about 10 MB.');
+            }
+            $this->limit("paper {$user['id']}", 60, 86400);
+            $id = bin2hex(random_bytes(16));
+            $this->change(function (int $rev) use ($user, $id, $name, $parts, $data, $bytes) {
+                $this->keep($rev, 'files', $id, ['name' => $name, 'parts' => $parts, 'got' => 1, 'size' => strlen($bytes), 'uid' => $user['id'], 'at' => $this->now()]);
+                $this->keep($rev, 'files', "$id.0", ['data' => $data]);
+            });
+            return ['file' => $id, 'name' => $name, 'done' => $parts === 1];
+        }
+        $id = is_string($in->id ?? null) && preg_match(self::PAPER_ID, $in->id) ? $in->id : '';
+        $done = false;
+        $this->change(function (int $rev) use ($id, $n, $data, $bytes, &$done) {
+            $m = $id !== '' ? $this->doc('files', $id) : null;
+            if (!$m || $m->got !== $n || $n >= $m->parts) {
+                throw new Refused('paper', 409, 'The upload was interrupted. Choose the file again.');
+            }
+            $this->keep($rev, 'files', "$id.$n", ['data' => $data]);
+            $this->keep($rev, 'files', $id, ['got' => $n + 1, 'size' => $m->size + strlen($bytes)] + (array) $m);
+            $done = $n + 1 === $m->parts;
+        });
+        return ['file' => $id, 'done' => $done];
+    }
+
+    /** The race office takes a file away, for instance one that has been replaced. */
+    public function paperDrop(stdClass $in): array
+    {
+        $id = is_string($in->id ?? null) && preg_match(self::PAPER_ID, $in->id) ? $in->id : '';
+        $this->change(function (int $rev) use ($id) {
+            $m = $id !== '' ? $this->doc('files', $id) : null;
+            if ($m) {
+                for ($i = 0; $i < $m->parts; $i++) {
+                    $this->store($rev, 'files', "$id.$i", null);
+                }
+                $this->store($rev, 'files', $id, null);
+            }
+        });
+        return [];
+    }
+
+    /** Sends a file to the browser and stops. */
+    public function paperSend(string $id): never
+    {
+        $m = preg_match(self::PAPER_ID, $id) ? $this->doc('files', $id) : null;
+        $pdf = '';
+        if ($m && $m->got === $m->parts) {
+            for ($i = 0; $i < $m->parts; $i++) {
+                $pdf .= (string) base64_decode((string) ($this->doc('files', "$id.$i")->data ?? ''), true);
+            }
+        }
+        header_remove('Content-Type');
+        header('X-Content-Type-Options: nosniff');
+        if ($pdf === '') {
+            http_response_code(404);
+            header('Content-Type: text/plain; charset=utf-8');
+            exit('Not found');
+        }
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: inline; filename="' . str_replace(['"', '\\'], '', (string) $m->name) . '"');
+        header('Content-Length: ' . strlen($pdf));
+        header('Cache-Control: public, max-age=3600');
+        header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox");
+        exit($pdf);
+    }
+}

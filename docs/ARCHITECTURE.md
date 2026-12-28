@@ -66,6 +66,7 @@ Crew, payments and the rating lists have tables of their own (`racedesk_crew`, `
 | `ratings.php` | Reading the IRC and YTC lists and fixing each race's ratings after its deadline |
 | `finder.php` | The crew finder |
 | `photo.php` | Boat photos |
+| `papers.php` | Race documents: sailing instructions and risk assessment as uploaded PDFs |
 | `fleetsheet.php` | The YB Tracking fleet sheet |
 | `rows.php` | Small database helpers |
 

@@ -23,6 +23,7 @@ require_once __DIR__ . '/ratings.php';
 require_once __DIR__ . '/finder.php';
 require_once __DIR__ . '/fleetsheet.php';
 require_once __DIR__ . '/photo.php';
+require_once __DIR__ . '/papers.php';
 
 /** The race desk server: documents, accounts and who may touch what. */
 final class Refused extends Exception
@@ -43,6 +44,7 @@ class App
     use Finder;
     use Fleet;
     use Photo;
+    use Papers;
 
     public const MAX_DOC = 262144;
     public const COLUMN = 7; // PDO::FETCH_COLUMN, for servers without PDO
@@ -287,7 +289,7 @@ class App
             $since = 0; // the database was restored from an older copy
         }
         [$who, $args] = match (true) {
-            ($user['role'] ?? '') === 'admin' => ["col NOT IN ('asks', 'seekers', 'places', 'photos')", []], // crew finder messages are private
+            ($user['role'] ?? '') === 'admin' => ["col NOT IN ('asks', 'seekers', 'places', 'photos', 'files')", []], // crew finder messages are private
             $user !== null => ["(col = 'public' OR (col IN ('portal', 'feedback') AND id = ?))", [$user['id']]],
             default => ["col = 'public'", []],
         };
@@ -386,6 +388,8 @@ class App
             $a === 'day' => $this->dayDo($user, $in) + ['ok' => true],
             $a === 'finder' => $this->finderDo($user, $in) + ['ok' => true],
             $a === 'photo' => $this->photoPut($user, $in) + ['ok' => true],
+            $a === 'paper' && $office => $this->paperPut($user, $in) + ['ok' => true],
+            $a === 'paperdrop' && $office => $this->paperDrop($in) + ['ok' => true],
             $a === 'feedkey' && $office => $this->feedKey(($in->on ?? false) === true) + ['ok' => true],
             default => throw new Refused('not_found', 404),
         };

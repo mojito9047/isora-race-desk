@@ -66,7 +66,7 @@ To stop sharing, press **Stop sharing my details**, then press it again.
 
 ## Before and after the race
 
-- **Race information:** open **Schedule** and choose the race for the date, first warning time, course and any notes. The Sailing Instructions are linked there once the race office adds them.
+- **Race information:** open **Schedule** and choose the race for the date, first warning time, course and any notes. The sailing instructions and the risk assessment are there too, under **Race documents**, once the race office adds them.
 - **The declaration:** ask your skipper to go through it with you. In it they promise to tell you about its terms, your own personal insurance, following the rules, and wearing personal buoyancy suited to the conditions.
 - **Results:** open **Results** and choose the race or the series standings. Results marked Provisional can still change.
 
