@@ -20,7 +20,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAHgAAABQCAIAAABd+SbeAAAAzElEQVR
 
 (async () => {
   const br = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] }), errs = [];
-  const open = async (opt, path) => { const c = await br.newContext(opt), p = await c.newPage(); p.on('pageerror', e => errs.push(String(e.stack).slice(0, 300))); await p.goto(B + path, { waitUntil: 'domcontentloaded' }); await wait(p, 2500); return p; };
+  const open = async (opt, path) => { const c = await br.newContext(opt), p = await c.newPage(); p.on('pageerror', e => /racedesk/i.test(String(e.stack)) && errs.push(String(e.stack).slice(0, 300))); /* only the race desk's own errors, not the site template's */ await p.goto(B + path, { waitUntil: 'domcontentloaded' }); await wait(p, 2500); return p; };
   const phone = { ...devices['Galaxy S9+'], viewport: { width: 360, height: 740 }, deviceScaleFactor: 1 }, desk = { viewport: { width: 1300, height: 900 } };
   const api = (p, a, body) => p.evaluate(async ([u, body]) => { for (let i = 0; ; i++) { const r = await fetch(u, body ? { method: 'POST', headers: { 'X-Race-Desk': '1', 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}); if (r.status === 403 && i < 3 && !(r.headers.get('content-type') || '').includes('json')) { await new Promise(f => setTimeout(f, 11000)); continue; } let j = null; try { j = await r.json(); } catch (e) {} return { s: r.status, j }; } }, [API + a, body]);
   const main = p => p.locator('#racedesk #main').innerText(), poke = async p => { await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await wait(p, 2000); }, go = async (p, h) => { await p.evaluate(h => { location.hash = h; }, h); await wait(p, 1200); };
@@ -91,5 +91,5 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAHgAAABQCAIAAABd+SbeAAAAzElEQVR
     ok('visitor: race page shows the entry and documents; no contact details, crew names or device numbers'); console.log(`records before ${before}`);
   } catch (e) { failed = e; console.error('FAILED', String(e.stack || e).slice(0, 1200)); for (const p of br.contexts().flatMap(c => c.pages())) await shot(p, 'failed-' + br.contexts().indexOf(p.context())); }
   try { ok(`removed ${await clean()} test records`); } catch (e) { console.error('CLEAN-UP FAILED', String(e.message).slice(0, 500)); failed = failed || e; }
-  console.log('page errors', JSON.stringify(errs.filter(e => !/enllax/.test(e)).slice(0, 5))); await br.close(); process.exit(failed ? 1 : 0);
+  console.log('page errors', JSON.stringify(errs.slice(0, 5))); await br.close(); process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(String(e.stack || e).slice(0, 1500)); process.exit(1); });
