@@ -82,7 +82,10 @@
   };
   // Hook "act": the pages call it if it is there.
   PLUG.act = entry =>
-    html`${btn('open', days[entry.id]?.start ? 'Change start' : 'Going to start?', { dialog: 'daystart', eid: entry.id })}${act(entry)}`;
+    html`
+      ${btn('open', days[entry.id]?.start ? 'Change start' : 'Going to start?', { dialog: 'daystart', eid: entry.id })}
+      ${act(entry)}
+    `;
   // Hook "head": the pages call it if it is there.
   PLUG.head = (entry, past) => {
     const day = days[entry.id];
@@ -96,7 +99,18 @@
   PLUG.after = entry => {
     const day = days[entry.id];
     if (day?.start?.v === 'no') return '';
-    return html`${btn('open', day?.finish ? 'Change finish' : 'Declare finish', { dialog: 'dayfinish', eid: entry.id }, day?.finish || day?.retired ? '' : 'primary')}${!day?.finish && btn('open', day?.retired ? 'Change retirement' : 'We have retired', { dialog: 'dayretire', eid: entry.id })}`;
+    return html`
+      ${btn(
+        'open',
+        day?.finish ? 'Change finish' : 'Declare finish',
+        { dialog: 'dayfinish', eid: entry.id },
+        day?.finish || day?.retired ? '' : 'primary',
+      )}
+      ${
+        !day?.finish &&
+        btn('open', day?.retired ? 'Change retirement' : 'We have retired', { dialog: 'dayretire', eid: entry.id })
+      }
+    `;
   };
   const raceOf = entry => site().races.find(x => x.id === entry.raceId);
   // The race an owner is in now, or the next one, with the next thing to do: first on the screen when the race desk opens.
@@ -139,14 +153,29 @@
     const entries = current(),
       cards = chargeCards();
     if (!entries.length && !cards.length) return '';
-    return html`<section class="mynow" aria-label="Your race">
+    return html`
+      <section class="mynow" aria-label="Your race">
         <div class="wrap">
-          ${cards}${entries.map(
-            entry => html`<div class="full"><small>${begun(entry.race) ? 'Your race now' : 'Your next race'}</small>${other(entry.id) && html`<p class="sub">Person In Charge: <b>${other(entry.id)}</b>, who can also sign and declare for this race.</p>`}${entryCard(entry)}
-        </div>`,
+          ${cards}
+          ${entries.map(
+            entry => html`
+              <div class="full">
+                <small>${begun(entry.race) ? 'Your race now' : 'Your next race'}</small>
+                ${
+                  other(entry.id) &&
+                  html`
+                    <p class="sub">
+                      Person In Charge: <b>${other(entry.id)}</b>, who can also sign and declare for this race.
+                    </p>
+                  `
+                }
+                ${entryCard(entry)}
+              </div>
+            `,
           )}
         </div>
-      </section>`;
+      </section>
+    `;
   };
   // Hook "nowIds": the pages call it if it is there.
   PLUG.nowIds = () => {
@@ -179,14 +208,46 @@
           day = duty.day,
           sign = !duty.signed && Rules.declOpen(race, now()),
           to = { eid: duty.eid, owner: duty.owner };
-        return html`<article>
-            <div><small>You are Person In Charge</small><h2>${link('race-' + race.id, raceName(race))}</h2>
-              <p>${duty.boat} ${duty.sail}, for ${duty.ownerName}. ${past ? 'Started ' + Rules.fDT(race.date + 'T' + (race.time || '00:00')) : Rules.fFull(race.date)}</p>${past ? chip('warn', 'Finish not declared') : html`${chip(...(duty.signed ? ['ok', 'Declaration signed'] : ['warn', 'Declaration not signed']))} ${chip(...intent(day, race))}`}
+        return html`
+          <article>
+            <div>
+              <small>You are Person In Charge</small>
+              <h2>${link('race-' + race.id, raceName(race))}</h2>
+              <p>
+                ${duty.boat} ${duty.sail}, for ${duty.ownerName}. ${
+                  past ? 'Started ' + Rules.fDT(race.date + 'T' + (race.time || '00:00')) : Rules.fFull(race.date)
+                }
+              </p>
+              ${
+                past
+                  ? chip('warn', 'Finish not declared')
+                  : html`
+                    ${chip(...(duty.signed ? ['ok', 'Declaration signed'] : ['warn', 'Declaration not signed']))} ${chip(
+                      ...intent(day, race),
+                    )}
+                  `
+              }
             </div>
-    <div class="act">
-              ${past ? html`${btn('open', 'Declare finish', { dialog: 'dayfinish', ...to }, 'primary')}${btn('open', 'We have retired', { dialog: 'dayretire', ...to })}` : html`${sign && btn('open', 'Sign declaration', { dialog: 'picsign', ...to }, 'primary')}${btn('open', day?.start ? 'Change start' : 'Going to start?', { dialog: 'daystart', ...to }, !sign && !day?.start ? 'primary' : '')}`}
+            <div class="act">
+              ${
+                past
+                  ? html`
+                    ${btn('open', 'Declare finish', { dialog: 'dayfinish', ...to }, 'primary')}
+                    ${btn('open', 'We have retired', { dialog: 'dayretire', ...to })}
+                  `
+                  : html`
+                    ${sign && btn('open', 'Sign declaration', { dialog: 'picsign', ...to }, 'primary')}
+                    ${btn(
+                      'open',
+                      day?.start ? 'Change start' : 'Going to start?',
+                      { dialog: 'daystart', ...to },
+                      !sign && !day?.start ? 'primary' : '',
+                    )}
+                  `
+              }
             </div>
-          </article>`;
+          </article>
+        `;
       });
   // Dialog "picsign": returns its title, body and what Save does.
   DLG.picsign = args => {
@@ -196,11 +257,19 @@
     return {
       title: 'Declaration',
       cta: 'Sign',
-      body: html`<p><b>${duty.boat}</b>, ${raceName(race)}, ${Rules.fFull(race.date)}. You are signing as the Person In Charge, named by ${duty.ownerName}.</p>
-        <div class="terms" tabindex="0">
-          ${(season?.declaration || '').split(/\n+/).map(x => html`<p>${x}</p>`)}
-        </div>
-        ${check('agree', 'I have read, understood and agree to be bound by this declaration.')}${check('privacy', 'I consent to ISORA holding these details for race administration and safety, and publishing entry lists and results.')}${field('signed', 'Type your full name to sign', '', { req: 1 })}`,
+      body: html`
+        <p>
+          <b>${duty.boat}</b>, ${raceName(race)}, ${Rules.fFull(race.date)}. You are signing as the Person In Charge, named by ${duty.ownerName}
+          .
+        </p>
+        <div class="terms" tabindex="0">${(season?.declaration || '').split(/\n+/).map(x => html`<p>${x}</p>`)}</div>
+        ${check('agree', 'I have read, understood and agree to be bound by this declaration.')}
+        ${check(
+          'privacy',
+          'I consent to ISORA holding these details for race administration and safety, and publishing entry lists and results.',
+        )}
+        ${field('signed', 'Type your full name to sign', '', { req: 1 })}
+      `,
       save: values =>
         !values.agree || !values.privacy
           ? 'Tick both statements to sign.'
@@ -281,50 +350,97 @@
     };
   };
   const startForm = day =>
-    html`<fieldset class="pick">
+    html`
+      <fieldset class="pick">
         ${[
           ['yes', 'Yes, we intend to start'],
           ['no', 'No, we will not start'],
         ].map(
           ([value, label]) =>
-            html`<label class="check"><input type="radio" id="d-v-${value}" name="v" value="${value}" required ${day?.start?.v === value && raw('checked')}><span>${label}</span></label>`,
+            html`
+              <label class="check">
+                <input type="radio" id="d-v-${value}" name="v" value="${value}" required ${
+                  day?.start?.v === value && raw('checked')
+                }>
+                <span>${label}</span>
+              </label>
+            `,
         )}
-      </fieldset>`;
+      </fieldset>
+    `;
   // Dialog "daystart": returns its title, body and what Save does.
   DLG.daystart = args => {
     const { race, boatText, day, to } = asked(args),
       dueAt = due(race);
     return {
       title: 'Going to start?',
-      body: html`${line(boatText, race)}<p>${dueAt ? `ISORA needs to know by ${Rules.fDT(dueAt)}. ` : ''}You can change this until the start.</p>${startForm(day)}`,
+      body: html`
+        ${line(boatText, race)}
+        <p>${dueAt ? `ISORA needs to know by ${Rules.fDT(dueAt)}. ` : ''}You can change this until the start.</p>
+        ${startForm(day)}
+      `,
       save: values => send({ ...to, do: 'start', v: values.v }, 'Recorded'),
     };
   };
   const yesNo = (name, legend, on, no, yes) =>
-    html`<fieldset class="pick">
-        <legend>${legend}</legend>${[
+    html`
+      <fieldset class="pick">
+        <legend>${legend}</legend>
+        ${[
           ['no', no],
           ['yes', yes],
         ].map(
           ([value, label]) =>
-            html`<label class="check"><input type="radio" id="d-${name}-${value}" name="${name}" value="${name === 'pen' && value === 'no' ? 'none' : value}" data-act-change="dayshow" data-question="${name}" ${on === value && raw('checked')}><span>${label}</span></label>`,
+            html`
+              <label class="check">
+                <input type="radio" id="d-${name}-${value}" name="${name}" value="${
+                  name === 'pen' && value === 'no' ? 'none' : value
+                }" data-act-change="dayshow" data-question="${name}" ${on === value && raw('checked')}>
+                <span>${label}</span>
+              </label>
+            `,
         )}
-      </fieldset>`;
+      </fieldset>
+    `;
   const finishForm = finish => {
     const authority = finish?.authority;
-    return html`<p>Every boat sends this after each race, as well as the declaration signed before it.</p>
-    ${yesNo('pen', 'Penalties taken while racing', finish ? (finish.penalties && finish.penalties !== 'none' ? 'yes' : 'no') : '', 'None', 'We took one or more penalties')}
+    return html`
+      <p>Every boat sends this after each race, as well as the declaration signed before it.</p>
+      ${yesNo(
+        'pen',
+        'Penalties taken while racing',
+        finish ? (finish.penalties && finish.penalties !== 'none' ? 'yes' : 'no') : '',
+        'None',
+        'We took one or more penalties',
+      )}
       <div id="d-pen-more" hidden>
-        ${field('penalties', 'Each penalty: what it was for, what you did, where and when', finish?.penalties !== 'none' ? finish?.penalties : '', { area: 3, wide: 1 })}
+        ${field(
+          'penalties',
+          'Each penalty: what it was for, what you did, where and when',
+          finish?.penalties !== 'none' ? finish?.penalties : '',
+          { area: 3, wide: 1 },
+        )}
       </div>
-    ${yesNo('told', 'Instructions from the Coastguard, a harbour authority or similar', finish ? (authority ? 'yes' : 'no') : '', 'We were given none', 'We were given instructions')}
+      ${yesNo(
+        'told',
+        'Instructions from the Coastguard, a harbour authority or similar',
+        finish ? (authority ? 'yes' : 'no') : '',
+        'We were given none',
+        'We were given instructions',
+      )}
       <div id="d-told-more" hidden>
-        ${field('who', 'Who gave them: the vessel or authority', authority?.who, { wide: 1 })}${field('what', 'What you were told to do', authority?.what, { area: 2, wide: 1 })}
+        ${field('who', 'Who gave them: the vessel or authority', authority?.who, { wide: 1 })}
+        ${field('what', 'What you were told to do', authority?.what, { area: 2, wide: 1 })}
         <div class="grid">
-          ${field('engineOn', 'Engine started: position and time', authority?.engineOn, { hint: 'Leave empty if the engine was not used' })}${field('engineOff', 'Engine stopped: position and time', authority?.engineOff)}
+          ${field('engineOn', 'Engine started: position and time', authority?.engineOn, {
+            hint: 'Leave empty if the engine was not used',
+          })}
+          ${field('engineOff', 'Engine stopped: position and time', authority?.engineOff)}
         </div>
-        ${field('conditions', 'Weather, tide and visibility at the time', authority?.conditions, { area: 2, wide: 1 })}${field('other', 'Anything else that bears on it', authority?.other, { area: 2, wide: 1 })}
-      </div>`;
+        ${field('conditions', 'Weather, tide and visibility at the time', authority?.conditions, { area: 2, wide: 1 })}
+        ${field('other', 'Anything else that bears on it', authority?.other, { area: 2, wide: 1 })}
+      </div>
+    `;
   };
   // Button action "dayshow" (data-act="dayshow").
   ACT.dayshow = data => {
@@ -334,53 +450,64 @@
   };
   const declared = finish =>
     finish &&
-    html`<h3>Finish declaration</h3>
+    html`
+      <h3>Finish declaration</h3>
       <dl class="said">
-        <div>
-          <dt>Finish time</dt>
-          <dd>${finish.time.replace('T', ' ')}</dd>
-        </div>
-        <div>
-          <dt>Declared by</dt>
-          <dd>${finish.name}</dd>
-        </div>
+        <div><dt>Finish time</dt><dd>${finish.time.replace('T', ' ')}</dd></div>
+        <div><dt>Declared by</dt><dd>${finish.name}</dd></div>
         <div>
           <dt>Penalties taken</dt>
-          <dd>${finish.penalties ? (finish.penalties === 'none' ? 'None' : finish.penalties) : 'Not asked (declared before this was added)'}</dd>
+          <dd>
+            ${
+              finish.penalties
+                ? finish.penalties === 'none'
+                  ? 'None'
+                  : finish.penalties
+                : 'Not asked (declared before this was added)'
+            }
+          </dd>
         </div>
         ${
           finish.authority
-            ? html`<div>
-              <dt>Instructions from</dt>
-              <dd>${finish.authority.who}</dd>
-            </div>
-            <div>
-              <dt>Told to</dt>
-              <dd>${finish.authority.what}</dd>
-            </div>
-            ${[
-              ['engineOn', 'Engine started'],
-              ['engineOff', 'Engine stopped'],
-              ['conditions', 'Weather, tide, visibility'],
-              ['other', 'Other'],
-            ].map(
-              ([key, label]) =>
-                finish.authority[key] && html`<div><dt>${label}</dt><dd>${finish.authority[key]}</dd></div>`,
-            )}`
+            ? html`
+              <div><dt>Instructions from</dt><dd>${finish.authority.who}</dd></div>
+              <div><dt>Told to</dt><dd>${finish.authority.what}</dd></div>
+              ${[
+                ['engineOn', 'Engine started'],
+                ['engineOff', 'Engine stopped'],
+                ['conditions', 'Weather, tide, visibility'],
+                ['other', 'Other'],
+              ].map(
+                ([key, label]) =>
+                  finish.authority[key] && html`<div><dt>${label}</dt><dd>${finish.authority[key]}</dd></div>`,
+              )}
+            `
             : finish.penalties && html`<div><dt>Instructions from an authority</dt><dd>None</dd></div>`
-        }${finish.note && html`<div><dt>Note</dt><dd>${finish.note}</dd></div>`}
-      </dl>`;
+        }
+        ${finish.note && html`<div><dt>Note</dt><dd>${finish.note}</dd></div>`}
+      </dl>
+    `;
   // Dialog "dayfinish": returns its title, body and what Save does.
   DLG.dayfinish = args => {
     const { race, boatText, day, to } = asked(args);
     return {
       title: 'Declare finish',
       cta: 'Send declaration',
-      body: html`${line(boatText, race)}
+      body: html`
+        ${line(boatText, race)}
         <div class="grid">
-          ${field('time', 'Finish time, Irish and UK time', day?.finish?.time || nowLocal(), { type: 'datetime-local', step: 1, req: 1, hint: 'Hours, minutes and seconds' })}
+          ${field('time', 'Finish time, Irish and UK time', day?.finish?.time || nowLocal(), {
+            type: 'datetime-local',
+            step: 1,
+            req: 1,
+            hint: 'Hours, minutes and seconds',
+          })}
         </div>
-        ${finishForm(day?.finish)}${field('note', 'Anything else the race office should know', day?.finish?.note, { area: 2, wide: 1 })}${check('correct', 'We completed the race in line with the rules that apply and the sailing instructions.')}${field('name', 'Full name of the Person In Charge', day?.finish?.name || asked(args).name, { req: 1 })}`,
+        ${finishForm(day?.finish)}
+        ${field('note', 'Anything else the race office should know', day?.finish?.note, { area: 2, wide: 1 })}
+        ${check('correct', 'We completed the race in line with the rules that apply and the sailing instructions.')}
+        ${field('name', 'Full name of the Person In Charge', day?.finish?.name || asked(args).name, { req: 1 })}
+      `,
       after: () => {
         for (const name of ['pen', 'told']) ACT.dayshow({ question: name });
       },
@@ -428,11 +555,17 @@
     return {
       title: 'Retirement',
       cta: 'Send',
-      body: html`${line(boatText, race)}<p class="note">${STAY}</p>
+      body: html`
+        ${line(boatText, race)}
+        <p class="note">${STAY}</p>
         <div class="grid">
-          ${field('time', 'Time you retired, Irish and UK time', (day?.retired?.time || nowLocal()).slice(0, 16), { type: 'datetime-local', req: 1 })}
+          ${field('time', 'Time you retired, Irish and UK time', (day?.retired?.time || nowLocal()).slice(0, 16), {
+            type: 'datetime-local',
+            req: 1,
+          })}
         </div>
-        ${field('note', 'Reason, and where you are heading', day?.retired?.note, { area: 2, wide: 1 })}`,
+        ${field('note', 'Reason, and where you are heading', day?.retired?.note, { area: 2, wide: 1 })}
+      `,
       save: values => send({ ...to, do: 'retire', time: values.time, note: values.note }, 'Retirement sent'),
     };
   };
@@ -488,7 +621,11 @@
       .filter(Rules.active)
       .map(entry => ({ ...entry, day: dayOf(entry) }));
   const fleetLink = race =>
-    html`<a class="cta ghost" href="${Host.url('fleetsheet')}&race=${encodeURIComponent(race.id)}" download>YB fleet sheet</a>`;
+    html`
+      <a class="cta ghost" href="${Host.url('fleetsheet')}&race=${encodeURIComponent(race.id)}" download>
+        YB fleet sheet
+      </a>
+    `;
   // Hook "raceTools": the pages call it if it is there.
   PLUG.raceTools = rid => {
     const race = get('races', rid);
@@ -512,49 +649,70 @@
       count = test => entries.filter(test).length;
     return desk(
       'Race day',
-      html`<p>What owners have said about ${raceName(race)}. ${due(race) ? `They say whether they will start by ${Rules.fDT(due(race))}. ` : ''}A missing declaration is only marked here: you decide what it means for the result.</p>
+      html`
+        <p>
+          What owners have said about ${raceName(race)}. ${
+            due(race) ? `They say whether they will start by ${Rules.fDT(due(race))}. ` : ''
+          }
+          A missing declaration is only marked here: you decide what it means for the result.
+        </p>
         <div class="bar">
           ${filter(
             'drace',
             'Race',
             races.map(race => [race.id, `${race.code} ${Rules.fDay(race.date)}`]),
-          )}${search('dq', 'Search boat or owner')}
+          )}
+          ${search('dq', 'Search boat or owner')}
         </div>
-    <div class="figs">
-          ${[[count(entry => entry.day?.start?.v === 'yes'), 'starting'], [count(entry => entry.day?.start?.v === 'no'), 'not starting'], [count(entry => entry.day?.finish), 'finished'], [count(entry => entry.day?.retired), 'retired'], ...(begun(race) ? [[count(entry => after(entry.day, race)[0] === 'warn'), 'not accounted for']] : [])].map(([amount, label]) => html`<div><b>${amount}</b>${label}</div>`)}
+        <div class="figs">
+          ${[
+            [count(entry => entry.day?.start?.v === 'yes'), 'starting'],
+            [count(entry => entry.day?.start?.v === 'no'), 'not starting'],
+            [count(entry => entry.day?.finish), 'finished'],
+            [count(entry => entry.day?.retired), 'retired'],
+            ...(begun(race) ? [[count(entry => after(entry.day, race)[0] === 'warn'), 'not accounted for']] : []),
+          ].map(([amount, label]) => html`<div><b>${amount}</b>${label}</div>`)}
         </div>
-    ${table(
-      'day',
-      [
-        [
-          'b',
-          'Boat',
-          entry =>
-            btn(
-              'open',
-              html`<b>${boatName(entry.boatId)}</b> ${get('boats', entry.boatId)?.sail}`,
-              { dialog: 'dayoffice', id: entry.id },
-              'text',
-            ),
-        ],
-        ['s', 'Owner', entry => html`${skipperOf(entry).name} <span class="sub">${skipperOf(entry).mobile}</span>`],
-        [
-          'p',
-          'Person In Charge',
-          entry => {
-            const picName = PLUG.officePic?.(entry);
-            return picName && picName !== skipperOf(entry).name ? picName : '';
-          },
-        ],
-        ['i', 'Going to start', entry => chip(...intent(entry.day, race))],
-        ['f', 'Finish declaration', entry => (begun(race) || entry.day?.finish ? chip(...after(entry.day, race)) : '')],
-        ['n', 'Note', entry => entry.day?.retired?.note || entry.day?.finish?.note],
-        ['d', 'Declared by', entry => entry.day?.finish?.name],
-      ],
-      rows,
-      entries.length ? 'No boat matches.' : 'No boats have entered this race yet.',
-    )}`,
-      html`${fleetLink(race)}${entries.some(entry => entry.day?.finish || entry.day?.retired) && btn('daycsv', 'Export finish times')}`,
+        ${table(
+          'day',
+          [
+            [
+              'b',
+              'Boat',
+              entry =>
+                btn(
+                  'open',
+                  html`<b>${boatName(entry.boatId)}</b> ${get('boats', entry.boatId)?.sail}`,
+                  { dialog: 'dayoffice', id: entry.id },
+                  'text',
+                ),
+            ],
+            ['s', 'Owner', entry => html`${skipperOf(entry).name} <span class="sub">${skipperOf(entry).mobile}</span>`],
+            [
+              'p',
+              'Person In Charge',
+              entry => {
+                const picName = PLUG.officePic?.(entry);
+                return picName && picName !== skipperOf(entry).name ? picName : '';
+              },
+            ],
+            ['i', 'Going to start', entry => chip(...intent(entry.day, race))],
+            [
+              'f',
+              'Finish declaration',
+              entry => (begun(race) || entry.day?.finish ? chip(...after(entry.day, race)) : ''),
+            ],
+            ['n', 'Note', entry => entry.day?.retired?.note || entry.day?.finish?.note],
+            ['d', 'Declared by', entry => entry.day?.finish?.name],
+          ],
+          rows,
+          entries.length ? 'No boat matches.' : 'No boats have entered this race yet.',
+        )}
+      `,
+      html`
+        ${fleetLink(race)}
+        ${entries.some(entry => entry.day?.finish || entry.day?.retired) && btn('daycsv', 'Export finish times')}
+      `,
     );
   };
   // Button action "daycsv" (data-act="daycsv").
@@ -618,23 +776,32 @@
     return {
       title: `${boatName(entry.boatId)}, ${raceName(race)}`,
       extra: (day?.finish || day?.retired) && btn('dayclear', 'Clear finish', { id: args.id }, 'text bad'),
-      body: html`<dl class="need">
+      body: html`
+        <dl class="need">
           ${[
             ['Going to start', intent(day, race)],
             ['Finish declaration', hasBegun ? after(day, race) : ['', 'Due after the race']],
           ].map(([label, state]) => html`<div><dt>${label}</dt><dd>${chip(...state)}</dd></div>`)}
         </dl>
-        ${PLUG.officePic?.(entry) && html`<p>Person In Charge: <b>${PLUG.officePic(entry)}</b></p>`}${PLUG.officeTwo?.(entry) && html`<p>${chip('', 'Double-handed')}</p>`}${declared(day?.finish)}<p>Record something the owner or the Person In Charge told you:</p>
+        ${PLUG.officePic?.(entry) && html`<p>Person In Charge: <b>${PLUG.officePic(entry)}</b></p>`}
+        ${PLUG.officeTwo?.(entry) && html`<p>${chip('', 'Double-handed')}</p>`}
+        ${declared(day?.finish)}
+        <p>Record something the owner or the Person In Charge told you:</p>
         <div class="act">
-          ${btn('open', 'Going to start', { dialog: 'daystart', entry: args.id })}${hasBegun && btn('open', 'Finish', { dialog: 'dayfinish', entry: args.id })}${hasBegun && btn('open', 'Retirement', { dialog: 'dayretire', entry: args.id })}
+          ${btn('open', 'Going to start', { dialog: 'daystart', entry: args.id })}
+          ${hasBegun && btn('open', 'Finish', { dialog: 'dayfinish', entry: args.id })}
+          ${hasBegun && btn('open', 'Retirement', { dialog: 'dayretire', entry: args.id })}
         </div>
         ${
           day?.log &&
-          html`<h3>History</h3>
-          <ul class="log">
-            ${[...day.log].reverse().map(line => html`<li>${Rules.fDT(line.at)}, ${line.who}: ${line.msg}</li>`)}
-          </ul>`
-        }`,
+          html`
+            <h3>History</h3>
+            <ul class="log">
+              ${[...day.log].reverse().map(line => html`<li>${Rules.fDT(line.at)}, ${line.who}: ${line.msg}</li>`)}
+            </ul>
+          `
+        }
+      `,
     };
   };
   // Button action "dayclear" (data-act="dayclear").
@@ -648,12 +815,19 @@
   /* ---------- the entries feed ---------- */
   PLUG.share = () => {
     const feedKey = get('settings', 'feedkey');
-    return html`<h2>Entries for other race software</h2>
-      <p>A race office, such as Pwllheli's, can read each race's boats, the IRC certificate declared and its rating. It is read-only and has no contact or crew details. ${feedKey ? `The current key was made ${Rules.fDT(feedKey.made)}.` : 'It is switched off until you make a key.'}</p>
+    return html`
+      <h2>Entries for other race software</h2>
+      <p>
+        A race office, such as Pwllheli's, can read each race's boats, the IRC certificate declared and its rating. It is read-only and has no contact or crew details. ${
+          feedKey ? `The current key was made ${Rules.fDT(feedKey.made)}.` : 'It is switched off until you make a key.'
+        }
+      </p>
       <p><code>${new URL(Host.feed || 'api.php?a=races', State.host).href}</code></p>
       <div class="act">
-        ${btn('feedkey', feedKey ? 'Make a new key' : 'Make a key', { on: 1 })}${feedKey && btn('feedkey', 'Switch off', {}, 'text bad')}
-      </div>`;
+        ${btn('feedkey', feedKey ? 'Make a new key' : 'Make a key', { on: 1 })}
+        ${feedKey && btn('feedkey', 'Switch off', {}, 'text bad')}
+      </div>
+    `;
   };
   // Button action "feedkey" (data-act="feedkey").
   ACT.feedkey = async (data, element) => {

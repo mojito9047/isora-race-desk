@@ -69,36 +69,70 @@
   ];
   const page = (guide, back) => {
     const heads = guide.blocks.filter(block => block.level === 2);
-    return html`${
-      heads.length > 3 &&
-      html`<nav aria-label="In this guide">
-          <ul>
-            ${heads.map(block => html`<li><button type="button" class="text" data-act="gjump" data-to="g-${slug(block.title)}">${block.title}</button></li>`)}
-          </ul>
-        </nav>`
-    }
-    ${guide.blocks.map(block => (block.level === 2 ? html`<h2 id="g-${slug(block.title)}" tabindex="-1">${block.title}</h2>` : block.level ? html`<h3>${block.title}</h3>` : block.items ? (block.ordered ? html`<ol>${block.items.map(i => html`<li>${inline(i)}</li>`)}</ol>` : html`<ul>${block.items.map(i => html`<li>${inline(i)}</li>`)}</ul>`) : html`<p>${inline(block.text)}</p>`))}${back}`;
+    return html`
+      ${
+        heads.length > 3 &&
+        html`
+          <nav aria-label="In this guide">
+            <ul>
+              ${heads.map(
+                block => html`
+                  <li>
+                    <button type="button" class="text" data-act="gjump" data-to="g-${slug(block.title)}">
+                      ${block.title}
+                    </button>
+                  </li>
+                `,
+              )}
+            </ul>
+          </nav>
+        `
+      }
+      ${guide.blocks.map(block =>
+        block.level === 2
+          ? html`<h2 id="g-${slug(block.title)}" tabindex="-1">${block.title}</h2>`
+          : block.level
+            ? html`<h3>${block.title}</h3>`
+            : block.items
+              ? block.ordered
+                ? html`<ol>${block.items.map(i => html`<li>${inline(i)}</li>`)}</ol>`
+                : html`<ul>${block.items.map(i => html`<li>${inline(i)}</li>`)}</ul>`
+              : html`<p>${inline(block.text)}</p>`,
+      )}
+      ${back}
+    `;
   };
   // Page #guide.
   VIEW.guide = () => {
     const text = Object.hasOwn(GUIDES, State.arg) ? GUIDES[State.arg] : null;
     if (text == null)
-      return html`<section class="wrap sec">
+      return html`
+        <section class="wrap sec">
           <h1>Guides</h1>
-          <ul>
-            ${Object.keys(GUIDES).map(key => html`<li>${link('guide-' + key, NAME[key] || key)}</li>`)}
-          </ul>
-        </section>`;
+          <ul>${Object.keys(GUIDES).map(key => html`<li>${link('guide-' + key, NAME[key] || key)}</li>`)}</ul>
+        </section>
+      `;
     const guide = parse(text);
-    return html`<section class="band hero slim">
-        <div class="wrap">
-          <p>${link('register', 'Register')}</p>
-          <h1>${guide.title || NAME[State.arg]}</h1>
-        </div>
+    return html`
+      <section class="band hero slim">
+        <div class="wrap"><p>${link('register', 'Register')}</p><h1>${guide.title || NAME[State.arg]}</h1></div>
       </section>
-    <section class="wrap sec guide">
-        ${page(guide, OTHER[State.arg] && html`<p class="notes">${OTHER[State.arg][0]} ${link('guide-' + OTHER[State.arg][1], 'Read the ' + NAME[OTHER[State.arg][1]].toLowerCase())}.</p>`)}
-      </section>`;
+      <section class="wrap sec guide">
+        ${page(
+          guide,
+          OTHER[State.arg] &&
+            html`
+              <p class="notes">
+                ${OTHER[State.arg][0]} ${link(
+                  'guide-' + OTHER[State.arg][1],
+                  'Read the ' + NAME[OTHER[State.arg][1]].toLowerCase(),
+                )}
+                .
+              </p>
+            `,
+        )}
+      </section>
+    `;
   };
   /* The organizers' guide is not in any script: the server gives its text to race office users only. */
   let office = null;
@@ -121,9 +155,22 @@
     }
     return desk(
       'Guide',
-      html`<div class="guide">
-          ${office ? page(office, html`<p class="notes">For competitors: ${link('guide-skipper', 'owner guide')} and ${link('guide-crew', 'crew guide')}.</p>`) : html`<p class="none">Loading the guide.</p>`}
-        </div>`,
+      html`
+        <div class="guide">
+          ${
+            office
+              ? page(
+                  office,
+                  html`
+                    <p class="notes">
+                      For competitors: ${link('guide-skipper', 'owner guide')} and ${link('guide-crew', 'crew guide')}.
+                    </p>
+                  `,
+                )
+              : html`<p class="none">Loading the guide.</p>`
+          }
+        </div>
+      `,
     );
   };
   // Button action "gjump" (data-act="gjump").

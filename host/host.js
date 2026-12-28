@@ -49,11 +49,18 @@
 
   /* ---------- sign-in ---------- */
   const box = (title, intro, fields, cta, more) =>
-    html`<section class="wrap sec">
+    html`
+      <section class="wrap sec">
         <form class="sign" data-mode="${mode}">
-          <h1>${title}</h1>${intro && html`<p>${intro}</p>`}${notice && html`<p class="note" role="alert">${notice}</p>`}${fields}<button class="primary">${cta}</button>${more}
+          <h1>${title}</h1>
+          ${intro && html`<p>${intro}</p>`}
+          ${notice && html`<p class="note" role="alert">${notice}</p>`}
+          ${fields}
+          <button class="primary">${cta}</button>
+          ${more}
         </form>
-      </section>`;
+      </section>
+    `;
   const email = field('email', 'Email', '', { type: 'email', req: 1, ac: 'username' }),
     pass = (autocomplete, hint) => field('pass', 'Password', '', { type: 'password', req: 1, ac: autocomplete, hint }),
     swap = (mode, label) =>
@@ -172,10 +179,11 @@
     const rows = (people || []).filter(account => hit(State.filters.uq, account.name, account.email));
     return desk(
       'Accounts',
-      html`<p>Competitors open their own account and confirm it by email. If the email does not reach someone, copy a link and send it to them yourself: it works once, for two hours.</p>
-        <div class="bar">
-          ${search('uq', 'Search name or email')}
-        </div>
+      html`
+        <p>
+          Competitors open their own account and confirm it by email. If the email does not reach someone, copy a link and send it to them yourself: it works once, for two hours.
+        </p>
+        <div class="bar">${search('uq', 'Search name or email')}</div>
         ${table(
           'users',
           [
@@ -201,12 +209,29 @@
               'a',
               '',
               account =>
-                html`${btn('ulink', 'Copy password link', { id: account.id })}${account.id !== Host.me().id && html`${+account.verified ? btn('urole', account.role === 'admin' ? 'Remove from race office' : 'Add to race office', { id: account.id, do: account.role === 'admin' ? 'competitor' : 'admin' }) : ''}${btn('udel', 'Delete', { id: account.id })}`}`,
+                html`
+                  ${btn('ulink', 'Copy password link', { id: account.id })}
+                  ${
+                    account.id !== Host.me().id &&
+                    html`
+                      ${
+                        +account.verified
+                          ? btn('urole', account.role === 'admin' ? 'Remove from race office' : 'Add to race office', {
+                              id: account.id,
+                              do: account.role === 'admin' ? 'competitor' : 'admin',
+                            })
+                          : ''
+                      }
+                      ${btn('udel', 'Delete', { id: account.id })}
+                    `
+                  }
+                `,
             ],
           ],
           rows,
           'No accounts match.',
-        )}`,
+        )}
+      `,
     );
   };
   // Button action "ulink" (data-act="ulink").

@@ -52,7 +52,13 @@
 
   /* ---------- the owner ---------- */
   const amount = fee =>
-    html`${fee.waiting ? chip('', 'PayPal is clearing a payment') : left(fee) > 0 ? chip('warn', Rules.money(left(fee), fee.currency) + ' due') : chip('ok', 'Paid')}`;
+    html`${
+      fee.waiting
+        ? chip('', 'PayPal is clearing a payment')
+        : left(fee) > 0
+          ? chip('warn', Rules.money(left(fee), fee.currency) + ' due')
+          : chip('ok', 'Paid')
+    }`;
   const TYPE = { single: 'per race', block: 'block entry', sponsor: 'sponsor entry' };
   const button = fee =>
     pay.mode &&
@@ -64,10 +70,18 @@
   const howTo = sid => {
     const note = (pay.how?.[sid] || '').trim();
     return note
-      ? html`<div class="paynote"><b>${pay.mode ? 'Other ways to pay' : 'How to pay'}</b>${note.split(/\n+/).map(x => html`<p>${x}</p>`)}
-        </div>`
+      ? html`
+        <div class="paynote">
+          <b>${pay.mode ? 'Other ways to pay' : 'How to pay'}</b>
+          ${note.split(/\n+/).map(x => html`<p>${x}</p>`)}
+        </div>
+      `
       : !pay.mode &&
-          html`<p class="sub">You cannot pay online yet. Contact the race office about how to pay. Payments show here once recorded.</p>`;
+          html`
+            <p class="sub">
+              You cannot pay online yet. Contact the race office about how to pay. Payments show here once recorded.
+            </p>
+          `;
   };
   const AUTO = {
     off: 'No, the race office accepts each one',
@@ -75,25 +89,60 @@
     now: 'Yes, as soon as they are sent',
   };
   const notes = sid =>
-    html`${test() ? html`<p class="note">PayPal is in test mode. No real money is taken.</p>` : ''}${pay.mode && html`<p class="sub">You pay on PayPal's own page, by card or with a PayPal account. If you pay another way, the race office records it here.</p>`}${howTo(sid)}`;
+    html`
+      ${test() ? html`<p class="note">PayPal is in test mode. No real money is taken.</p>` : ''}
+      ${
+        pay.mode &&
+        html`
+          <p class="sub">
+            You pay on PayPal's own page, by card or with a PayPal account. If you pay another way, the race office records it here.
+          </p>
+        `
+      }
+      ${howTo(sid)}
+    `;
   // Hook "mine": the pages call it if it is there.
   PLUG.mine = () => {
     const fees = Object.values(pay.fees);
-    return html`${
-      fees.length > 0 &&
-      html`<h2>Entry fees</h2>${fees.map(
-        fee => html`<article class="entry">
-            <header>
-              <div>
-                <h3>${fee.boat}</h3>
-                <p>${fee.season}, ${TYPE[fee.cat]}. ${Rules.money(fee.due, fee.currency)} in all, ${Rules.money(fee.paid, fee.currency)} paid.${fee.capped ? ' You have reached the block entry fee, the most a boat pays for the season, so further races add nothing.' : ''}${left(fee) < 0 ? ` That is ${Rules.money(-left(fee), fee.currency)} more than is due. Ask the race office about a refund.` : ''}</p>
-              </div>
-              ${amount(fee)}
-            </header>
-            ${button(fee) && html`<footer>${button(fee)}</footer>`}
-          </article>`,
-      )}${[...new Set(fees.map(fee => fee.sid))].map(notes)}`
-    }${mine()}`;
+    return html`
+      ${
+        fees.length > 0 &&
+        html`
+          <h2>Entry fees</h2>
+          ${fees.map(
+            fee => html`
+              <article class="entry">
+                <header>
+                  <div>
+                    <h3>${fee.boat}</h3>
+                    <p>
+                      ${fee.season}, ${TYPE[fee.cat]}. ${Rules.money(fee.due, fee.currency)} in all, ${Rules.money(
+                        fee.paid,
+                        fee.currency,
+                      )} paid.
+                      ${
+                        fee.capped
+                          ? ' You have reached the block entry fee, the most a boat pays for the season, so further races add nothing.'
+                          : ''
+                      }
+                      ${
+                        left(fee) < 0
+                          ? ` That is ${Rules.money(-left(fee), fee.currency)} more than is due. Ask the race office about a refund.`
+                          : ''
+                      }
+                    </p>
+                  </div>
+                  ${amount(fee)}
+                </header>
+                ${button(fee) && html`<footer>${button(fee)}</footer>`}
+              </article>
+            `,
+          )}
+          ${[...new Set(fees.map(fee => fee.sid))].map(notes)}
+        `
+      }
+      ${mine()}
+    `;
   };
   // Hook "fee": the pages call it if it is there.
   PLUG.fee = (entry, race) => {
@@ -108,7 +157,10 @@
   };
   // Hook "payText": the pages call it if it is there.
   PLUG.payText = sid =>
-    html`${pay.mode ? 'You can pay as soon as you send the entry.' : 'How to pay is shown once you send the entry.'}${seasonBy(sid)?.auto === 'paid' ? ' Your entry is accepted once it is paid.' : ''}`;
+    html`
+      ${pay.mode ? 'You can pay as soon as you send the entry.' : 'How to pay is shown once you send the entry.'}
+      ${seasonBy(sid)?.auto === 'paid' ? ' Your entry is accepted once it is paid.' : ''}
+    `;
   // Hook "waiting": the pages call it if it is there.
   PLUG.waiting = race => seasonBy(race.seasonId)?.auto === 'paid' && 'Accepted once paid';
   // Hook "sentEntry": the pages call it if it is there.
@@ -122,7 +174,17 @@
     return {
       title: 'Entry sent',
       extra: button(fee),
-      body: html`<p>Your entry has been sent. <b>${Rules.money(left(fee), fee.currency)}</b> is due now for ${fee.boat}.</p>${notes(fee.sid)}<p class="sub">${pay.mode ? 'You can also pay later from My entries.' : 'My entries shows this again.'} ${seasonBy(fee.sid)?.auto === 'paid' ? 'The entry is accepted once it is paid.' : 'Until then the race office sees the entry as unpaid.'}</p>`,
+      body: html`
+        <p>Your entry has been sent. <b>${Rules.money(left(fee), fee.currency)}</b> is due now for ${fee.boat}.</p>
+        ${notes(fee.sid)}
+        <p class="sub">
+          ${pay.mode ? 'You can also pay later from My entries.' : 'My entries shows this again.'} ${
+            seasonBy(fee.sid)?.auto === 'paid'
+              ? 'The entry is accepted once it is paid.'
+              : 'Until then the race office sees the entry as unpaid.'
+          }
+        </p>
+      `,
     };
   };
   // Button action "pay" (data-act="pay").
@@ -182,17 +244,43 @@
   };
   // Hook "feesTop": the pages call it if it is there.
   PLUG.feesTop = season =>
-    html`${
-      !pay.mode &&
-      html`<div class="note"><b>PayPal is not set up, so owners cannot pay online.</b> To switch it on, ${PLUG.payHelp || 'fill in the paypal settings in inc/config.php on the server'}.${PLUG.payLink && html` <a href="${PLUG.payLink}" target="_blank" rel="noopener">Open those settings</a>`}
-        </div>`
-    }<p>${season.payNote ? html`Owners are told how to pay: "${season.payNote}"` : pay.mode ? 'No other way to pay is described to owners.' : html`<b>Owners are not told how to pay.</b> They are asked to contact the race office.`} ${btn('open', season.payNote ? 'Change this' : 'Say how to pay', { dialog: 'paynote', sid: season.id }, 'text')}</p>`;
+    html`
+      ${
+        !pay.mode &&
+        html`
+          <div class="note">
+            <b>PayPal is not set up, so owners cannot pay online.</b> To switch it on, ${
+              PLUG.payHelp || 'fill in the paypal settings in inc/config.php on the server'
+            }
+            .${PLUG.payLink && html` <a href="${PLUG.payLink}" target="_blank" rel="noopener">Open those settings</a>`}
+          </div>
+        `
+      }
+      <p>
+        ${
+          season.payNote
+            ? html`Owners are told how to pay: "${season.payNote}"`
+            : pay.mode
+              ? 'No other way to pay is described to owners.'
+              : html`<b>Owners are not told how to pay.</b> They are asked to contact the race office.`
+        } ${btn(
+          'open',
+          season.payNote ? 'Change this' : 'Say how to pay',
+          { dialog: 'paynote', sid: season.id },
+          'text',
+        )}
+      </p>
+    `;
   // Dialog "paynote": returns its title, body and what Save does.
   DLG.paynote = args => {
     const season = get('seasons', args.sid);
     return {
       title: 'How to pay',
-      body: html`${field('payNote', 'What owners are told', season.payNote, { area: 5, wide: 1, hint: 'Such as bank details and the reference to use. Shown with the amount due when an entry is sent, and in My entries. Only people signed in to the website see it.' })}`,
+      body: html`${field('payNote', 'What owners are told', season.payNote, {
+        area: 5,
+        wide: 1,
+        hint: 'Such as bank details and the reference to use. Shown with the amount due when an entry is sent, and in My entries. Only people signed in to the website see it.',
+      })}`,
       save: values =>
         Store.patch('seasons', season.id, { payNote: values.payNote.trim() }).then(() => {
           toast('Saved');
@@ -204,11 +292,23 @@
     todo = PLUG.todo;
   // Hook "seasonForm": the pages call it if it is there.
   PLUG.seasonForm = season =>
-    html`${form(season)}<h3>Accepting entries</h3>
+    html`
+      ${form(season)}
+      <h3>Accepting entries</h3>
       <div class="grid">
-        ${field('auto', 'Accept entries automatically', season.auto || 'off', { options: Object.entries(AUTO), wide: 1 })}
+        ${field('auto', 'Accept entries automatically', season.auto || 'off', {
+          options: Object.entries(AUTO),
+          wide: 1,
+        })}
       </div>
-      <p class="sub">Works at any time, without the race office. Still left for you: entries sent or paid after entries close, entries you have declined, and the first entry of a boat or owner you already have on file, because anyone can make an account and type a sail number. Changed boat details and ratings also wait for you.${!pay.mode && ' PayPal is not set up, so with "once the fees are paid" you accept a boat\'s first entry yourself, then record its payments under Fees.'}</p>`;
+      <p class="sub">
+        Works at any time, without the race office. Still left for you: entries sent or paid after entries close, entries you have declined, and the first entry of a boat or owner you already have on file, because anyone can make an account and type a sail number. Changed boat details and ratings also wait for you.
+        ${
+          !pay.mode &&
+          ' PayPal is not set up, so with "once the fees are paid" you accept a boat\'s first entry yourself, then record its payments under Fees.'
+        }
+      </p>
+    `;
   // Hook "seasonSave": the pages call it if it is there.
   PLUG.seasonSave = values => ({ ...saved(values), auto: values.auto });
   // Hook "inboxNote": the pages call it if it is there.
@@ -216,7 +316,13 @@
     const season = currentSeason();
     return (
       ['paid', 'now'].includes(season?.auto) &&
-      html`<p class="note">${season.name} accepts entries automatically${season.auto === 'paid' ? ' once they are paid' : ''}. Entries listed here are ${season.auto === 'paid' ? 'unpaid, ' : ''}late, or for a boat or owner already on file, and need your decision.</p>`
+      html`
+        <p class="note">
+          ${season.name} accepts entries automatically${season.auto === 'paid' ? ' once they are paid' : ''}
+          . Entries listed here are ${season.auto === 'paid' ? 'unpaid, ' : ''}
+          late, or for a boat or owner already on file, and need your decision.
+        </p>
+      `
     );
   };
   // Hook "todo": the pages call it if it is there.
@@ -234,7 +340,18 @@
       .sort((a, b) => b.at - a.at);
     return (
       (pay.mode || payments.length > 0) &&
-      html`<h2>PayPal payments</h2>${test() && html`<p class="note">PayPal is in test mode. No real money is taken.</p>`}${payments.length ? html`<p>Refunds are made in PayPal. Then press "Check with PayPal" to record them here.</p>${rows('payall', payments)}` : pay.mode && html`<p class="none">No payments yet.</p>`}`
+      html`
+        <h2>PayPal payments</h2>
+        ${test() && html`<p class="note">PayPal is in test mode. No real money is taken.</p>`}
+        ${
+          payments.length
+            ? html`
+              <p>Refunds are made in PayPal. Then press "Check with PayPal" to record them here.</p>
+              ${rows('payall', payments)}
+            `
+            : pay.mode && html`<p class="none">No payments yet.</p>`
+        }
+      `
     );
   };
   // Button action "paycheck" (data-act="paycheck").

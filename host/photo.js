@@ -26,15 +26,21 @@
     }
     throw { text: 'That picture is too detailed to send. Try another photo.' };
   };
-  PLUG.boatForm = boat => html`<h3>Photo</h3>
-      <p>A picture of the boat for the race tracker. Anyone following the race can see it.</p><input type="hidden" id="d-photo" name="photo" value="${boat.photo || ''}"><div class="photo" id="d-photobox">
-        ${boat.photo && html`<img src="${src(boat.photo)}" alt="Photo of the boat">`}
-      </div>
+  PLUG.boatForm = boat => html`
+    <h3>Photo</h3>
+    <p>A picture of the boat for the race tracker. Anyone following the race can see it.</p>
+    <input type="hidden" id="d-photo" name="photo" value="${boat.photo || ''}">
+    <div class="photo" id="d-photobox">
+      ${boat.photo && html`<img src="${src(boat.photo)}" alt="Photo of the boat">`}
+    </div>
     <div class="act">
-        <label class="cta ghost filebtn"><input type="file" id="d-photofile" accept="image/jpeg,image/png,image/webp" data-act-change="photopick">${boat.photo ? 'Change the photo' : 'Choose a photo'}
-        </label>
-        ${btn('photodrop', 'Remove the photo', {}, 'text')}
-      </div>`;
+      <label class="cta ghost filebtn">
+        <input type="file" id="d-photofile" accept="image/jpeg,image/png,image/webp" data-act-change="photopick">
+        ${boat.photo ? 'Change the photo' : 'Choose a photo'}
+      </label>
+      ${btn('photodrop', 'Remove the photo', {}, 'text')}
+    </div>
+  `;
   // Button action "photopick" (data-act="photopick").
   ACT.photopick = async (data, element) => {
     const file = element.files[0],

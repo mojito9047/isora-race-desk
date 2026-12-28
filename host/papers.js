@@ -17,7 +17,12 @@
       const href = race[kind + 'File'] ? src(race[kind + 'File']) : web(race[kind + 'Url']);
       return (
         href &&
-        html`<a class="cta ghost" href="${href}" target="_blank" rel="noopener">${label}${race[kind + 'File'] && ' (PDF)'}</a>`
+        html`
+          <a class="cta ghost" href="${href}" target="_blank" rel="noopener">
+            ${label}
+            ${race[kind + 'File'] && ' (PDF)'}
+          </a>
+        `
       );
     }).filter(Boolean);
   // Hook "racePapers": the pages call it if it is there.
@@ -27,21 +32,42 @@
   };
   const formerTools = PLUG.raceTools;
   const box = (race, kind) =>
-    html`<span id="d-${kind}box">${race[kind + 'File'] ? html`<a href="${src(race[kind + 'File'])}" target="_blank" rel="noopener">${race[kind + 'Name'] || 'PDF file'}</a>` : 'No file'}</span>`;
+    html`
+      <span id="d-${kind}box">
+        ${
+          race[kind + 'File']
+            ? html`
+              <a href="${src(race[kind + 'File'])}" target="_blank" rel="noopener">
+                ${race[kind + 'Name'] || 'PDF file'}
+              </a>
+            `
+            : 'No file'
+        }
+      </span>
+    `;
   // Hook "raceDocs": the pages call it if it is there.
   PLUG.raceDocs = race =>
-    html`<h3>Race documents</h3>
-      <p>Shown on the race's page. For each, upload a PDF or give a web link. If both are given, the PDF is used.</p>${PAPERS.map(
-        ([kind, label]) => html`<div class="paper"><b>${label}</b>
-    <input type="hidden" id="d-${kind}File" name="${kind}File" value="${race[kind + 'File'] || ''}"><input type="hidden" id="d-${kind}Name" name="${kind}Name" value="${race[kind + 'Name'] || ''}">
-    <p>${box(race, kind)}</p>
+    html`
+      <h3>Race documents</h3>
+      <p>Shown on the race's page. For each, upload a PDF or give a web link. If both are given, the PDF is used.</p>
+      ${PAPERS.map(
+        ([kind, label]) => html`
+          <div class="paper">
+            <b>${label}</b>
+            <input type="hidden" id="d-${kind}File" name="${kind}File" value="${race[kind + 'File'] || ''}">
+            <input type="hidden" id="d-${kind}Name" name="${kind}Name" value="${race[kind + 'Name'] || ''}">
+            <p>${box(race, kind)}</p>
             <div class="act">
-              <label class="cta ghost filebtn"><input type="file" accept="application/pdf,.pdf" data-act-change="paperpick" data-kind="${kind}">Choose a PDF</label>
+              <label class="cta ghost filebtn">
+                <input type="file" accept="application/pdf,.pdf" data-act-change="paperpick" data-kind="${kind}">Choose a PDF
+              </label>
               ${btn('paperdrop', 'Remove the file', { kind: kind }, 'text')}
             </div>
-    ${field(kind + 'Url', label + ' link', race[kind + 'Url'], { type: 'url', wide: 1 })}
-          </div>`,
-      )}`;
+            ${field(kind + 'Url', label + ' link', race[kind + 'Url'], { type: 'url', wide: 1 })}
+          </div>
+        `,
+      )}
+    `;
   // Button action "paperpick" (data-act="paperpick").
   ACT.paperpick = async (data, element) => {
     const file = element.files[0],

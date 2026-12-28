@@ -17,7 +17,17 @@ const esc = value =>
       : value == null || value === false
         ? ''
         : String(value).replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
-const html = (parts, ...values) => new Raw(parts.reduce((joined, text, i) => joined + esc(values[i - 1]) + text));
+// Makes HTML from a template: html`<p>${name}</p>`. Values are escaped. A line break in the template and the indentation
+// after it are dropped, so templates can be laid out over several lines without adding spaces to the page.
+const templateParts = new WeakMap(); // the tidied text of each template, worked out once
+const html = (parts, ...values) => {
+  if (!templateParts.has(parts))
+    templateParts.set(
+      parts,
+      parts.map(text => text.replace(/\n\s*/g, '')),
+    );
+  return new Raw(templateParts.get(parts).reduce((joined, text, i) => joined + esc(values[i - 1]) + text));
+};
 const ROOT = globalThis.RACEDESK?.root || document; // inside another site's page, the app has its own shadow root
 const $ = (selector, within = ROOT) => within.querySelector(selector);
 
@@ -221,7 +231,13 @@ function render() {
     (State.off && State.off !== 'slow') || !State.fresh.public
       ? offline()
       : esc(
-          html`${State.off === 'slow' && raw('<p class="note bad">The data cannot be reached just now, so this may be out of date.</p>')}${view()}`,
+          html`
+            ${
+              State.off === 'slow' &&
+              raw('<p class="note bad">The data cannot be reached just now, so this may be out of date.</p>')
+            }
+            ${view()}
+          `,
         );
   (ROOT.host || document.body).dataset.route = State.route;
   for (const [id, left] of scrolls) {
@@ -279,10 +295,32 @@ function fit(element) {
   }
 }
 let offline = () =>
-  esc(html`<section class="band wrap empty">
-      <h1>${State.off === 'signedout' ? 'Sign in to see the race desk' : State.off === 'revoked' ? 'The connection was closed' : State.off ? 'Still trying to reach the data' : 'Loading the season'}</h1>
-  <p>${State.off === 'signedout' ? 'Schedules, entries and results are shown to people who are signed in and have been given access.' : State.off === 'revoked' ? 'Reopen the page to carry on.' : State.off ? 'It will appear here as soon as it answers.' : 'One moment.'}</p>
-    </section>`);
+  esc(html`
+    <section class="band wrap empty">
+      <h1>
+        ${
+          State.off === 'signedout'
+            ? 'Sign in to see the race desk'
+            : State.off === 'revoked'
+              ? 'The connection was closed'
+              : State.off
+                ? 'Still trying to reach the data'
+                : 'Loading the season'
+        }
+      </h1>
+      <p>
+        ${
+          State.off === 'signedout'
+            ? 'Schedules, entries and results are shown to people who are signed in and have been given access.'
+            : State.off === 'revoked'
+              ? 'Reopen the page to carry on.'
+              : State.off
+                ? 'It will appear here as soon as it answers.'
+                : 'One moment.'
+        }
+      </p>
+    </section>
+  `);
 const link = (to, label, cls = '') => html`<a href="#${to}" class="${cls}">${label}</a>`;
 const TABS = [
   ['schedule', 'Schedule'],
@@ -292,27 +330,57 @@ const TABS = [
 ];
 const nav = () =>
   esc(
-    html`${(PLUG.tabs?.(TABS) || TABS).map(([route, label]) => html`<a href="#${route}" ${State.route === route || (route === 'schedule' && State.route === 'race') ? raw('aria-current="page"') : ''}>${label}</a>`)}${State.admin && html`<a href="#admin" class="desk" ${State.route.startsWith('admin') ? raw('aria-current="page"') : ''}>Race office</a>`}`,
+    html`
+      ${(PLUG.tabs?.(TABS) || TABS).map(
+        ([route, label]) => html`
+          <a href="#${route}" ${
+            State.route === route || (route === 'schedule' && State.route === 'race') ? raw('aria-current="page"') : ''
+          }>
+            ${label}
+          </a>
+        `,
+      )}
+      ${
+        State.admin &&
+        html`
+          <a href="#admin" class="desk" ${State.route.startsWith('admin') ? raw('aria-current="page"') : ''}>
+            Race office
+          </a>
+        `
+      }
+    `,
   );
 
 const chip = (kind, text) => html`<span class="chip ${kind}">${text}</span>`;
 const btn = (act, label, data = {}, cls = '') =>
-  html`<button type="button" class="${cls}" data-act="${act}" ${raw(
-    Object.entries(data)
-      .map(([key, value]) => `data-${key}="${esc(value)}"`)
-      .join(' '),
-  )}>${label}</button>`;
+  html`
+    <button type="button" class="${cls}" data-act="${act}" ${raw(
+      Object.entries(data)
+        .map(([key, value]) => `data-${key}="${esc(value)}"`)
+        .join(' '),
+    )}>
+      ${label}
+    </button>
+  `;
 const opts = (items, sel) =>
   items.map(i => {
     const [value, label] = Array.isArray(i) ? i : [i, i];
     return html`<option value="${value}" ${String(value) === String(sel ?? '') && raw('selected')}>${label}</option>`;
   });
 const filter = (id, label, items) =>
-  html`<label class="f"><span>${label}</span><select id="${id}" data-filter="${id}">
-        ${opts(items, State.filters[id])}
-      </select></label>`;
+  html`
+    <label class="f">
+      <span>${label}</span>
+      <select id="${id}" data-filter="${id}">${opts(items, State.filters[id])}</select>
+    </label>
+  `;
 const search = (id, label) =>
-  html`<label class="f grow"><span>${label}</span><input id="${id}" data-filter="${id}" type="search" value="${State.filters[id] || ''}" autocomplete="off"></label>`;
+  html`
+    <label class="f grow">
+      <span>${label}</span>
+      <input id="${id}" data-filter="${id}" type="search" value="${State.filters[id] || ''}" autocomplete="off">
+    </label>
+  `;
 const hit = (query, ...parts) => {
   const text = parts.join(' ').toLowerCase();
   return (query || '')
@@ -339,27 +407,56 @@ function table(id, cols, rows, none, cls = 'stack') {
     });
   }
   if (!rows.length) return html`<p class="none">${none}</p>`;
-  return html`<div class="scroll" id="t-${id}"><label class="f sorter"><span>Sort by</span><select id="so-${id}" data-act-change="sortby" data-table="${id}">
+  return html`
+    <div class="scroll" id="t-${id}">
+      <label class="f sorter">
+        <span>Sort by</span>
+        <select id="so-${id}" data-act-change="sortby" data-table="${id}">
           <option value="">As listed</option>
           ${opts(
             cols.filter(x => x[1]).map(x => [x[0], x[1]]),
             sort?.key,
           )}
-        </select></label><table class="${cls}">
+        </select>
+      </label>
+      <table class="${cls}">
         <thead>
           <tr>
-            ${cols.map(([key, label, , , extra]) => html`<th scope="col" class="${extra && 'x'}" ${sort?.key === key && raw(`aria-sort="${sort.direction > 0 ? 'ascending' : 'descending'}"`)}>${label ? html`<button type="button" class="sort" data-act="sort" data-table="${id}" data-key="${key}">${label}</button>` : ''}</th>`)}
+            ${cols.map(
+              ([key, label, , , extra]) => html`
+                <th scope="col" class="${extra && 'x'}" ${
+                  sort?.key === key && raw(`aria-sort="${sort.direction > 0 ? 'ascending' : 'descending'}"`)
+                }>
+                  ${
+                    label
+                      ? html`
+                        <button type="button" class="sort" data-act="sort" data-table="${id}" data-key="${key}">
+                          ${label}
+                        </button>
+                      `
+                      : ''
+                  }
+                </th>
+              `,
+            )}
           </tr>
         </thead>
-  <tbody>
+        <tbody>
           ${rows.map(
-            row => html`<tr>
-        ${cols.map(([key, label, draw, , extra]) => html`<td data-label="${label}" class="${extra && 'x'} ${TOP.has(label) && 'state'}">${draw(row)}</td>`)}
-      </tr>`,
+            row => html`
+              <tr>
+                ${cols.map(
+                  ([key, label, draw, , extra]) => html`
+                    <td data-label="${label}" class="${extra && 'x'} ${TOP.has(label) && 'state'}">${draw(row)}</td>
+                  `,
+                )}
+              </tr>
+            `,
           )}
         </tbody>
       </table>
-    </div>`;
+    </div>
+  `;
 }
 // Button action "sortby" (data-act="sortby").
 ACT.sortby = data => {
@@ -376,25 +473,54 @@ ACT.sort = data => {
 
 /* ---------- dialogs ---------- */
 const field = (name, label, value = '', options = {}) =>
-  html`<label class="field ${options.wide && 'wide'}"><span>${label}${options.req && raw(' <i>required</i>')}</span>${
-    options.options
-      ? html`<select id="d-${name}" name="${name}" ${options.req && raw('required')}>
-            ${opts(options.options, value)}
-          </select>`
-      : options.area
-        ? html`<textarea id="d-${name}" name="${name}" rows="${options.area}" ${options.req && raw('required')}>${value}</textarea>`
-        : html`<input id="d-${name}" name="${name}" type="${options.type || 'text'}" value="${value}" ${options.req && raw('required')} ${options.step && raw(`step="${options.step}"`)} ${options.min != null && raw(`min="${options.min}"`)} ${options.max != null && raw(`max="${options.max}"`)} ${options.list && raw(`list="${options.list}"`)} autocomplete="${options.ac || 'off'}">`
-  }${options.hint && html`<small>${options.hint}</small>`}</label>`;
+  html`
+    <label class="field ${options.wide && 'wide'}">
+      <span>${label}${options.req && raw(' <i>required</i>')}</span>
+      ${
+        options.options
+          ? html`
+            <select id="d-${name}" name="${name}" ${options.req && raw('required')}>
+              ${opts(options.options, value)}
+            </select>
+          `
+          : options.area
+            ? html`
+              <textarea id="d-${name}" name="${name}" rows="${options.area}" ${options.req && raw('required')}>
+                ${value}
+              </textarea>
+            `
+            : html`<input id="d-${name}" name="${name}" type="${options.type || 'text'}" value="${value}" ${
+                options.req && raw('required')
+              } ${options.step && raw(`step="${options.step}"`)} ${
+                options.min != null && raw(`min="${options.min}"`)
+              } ${options.max != null && raw(`max="${options.max}"`)} ${
+                options.list && raw(`list="${options.list}"`)
+              } autocomplete="${options.ac || 'off'}">`
+      }
+      ${options.hint && html`<small>${options.hint}</small>`}
+    </label>
+  `;
 // A club is chosen from the race office's list. A club that is not on it is typed after choosing "Not listed", and a club already on file stays as it is.
 const clubField = (value, clubs) => {
   const names = [...new Set(clubs.filter(Boolean))].sort((x, y) => x.localeCompare(y)),
     kept = value && !names.includes(value);
-  return html`<label class="field club"><span>Club</span><select id="d-club" name="club">
+  return html`
+    <label class="field club">
+      <span>Club</span>
+      <select id="d-club" name="club">
         ${opts([['', 'Choose a club'], ...names, ...(kept ? [value] : []), ['__other', 'Not listed']], value || '')}
-      </select><input id="d-clubOther" name="clubOther" type="text" placeholder="Club name" aria-label="Club name, if not listed" autocomplete="off"></label>`;
+      </select>
+      <input id="d-clubOther" name="clubOther" type="text" placeholder="Club name" aria-label="Club name, if not listed" autocomplete="off">
+    </label>
+  `;
 };
 const check = (name, label, on, val = 'on') =>
-  html`<label class="check"><input type="checkbox" id="d-${name}-${Rules.slug(val)}" name="${name}" value="${val}" ${on && raw('checked')}><span>${label}</span></label>`;
+  html`
+    <label class="check">
+      <input type="checkbox" id="d-${name}-${Rules.slug(val)}" name="${name}" value="${val}" ${on && raw('checked')}>
+      <span>${label}</span>
+    </label>
+  `;
 let dlg = null;
 function openDlg(name, args = {}, values) {
   const dialog = DLG[name](args);
@@ -403,7 +529,12 @@ function openDlg(name, args = {}, values) {
   $('#dlg-title').textContent = dialog.title;
   $('#dlg-body').innerHTML = esc(dialog.body);
   $('#dlg-foot').innerHTML = esc(
-    html`${dialog.extra}<span class="gap"></span><button type="button" data-act="close">${dialog.save ? 'Cancel' : 'Close'}</button>${dialog.save && html`<button class="primary" id="dlg-save">${dialog.cta || 'Save'}</button>`}`,
+    html`
+      ${dialog.extra}
+      <span class="gap"></span>
+      <button type="button" data-act="close">${dialog.save ? 'Cancel' : 'Close'}</button>
+      ${dialog.save && html`<button class="primary" id="dlg-save">${dialog.cta || 'Save'}</button>`}
+    `,
   );
   $('#dlg-err').textContent = '';
   if (values)
@@ -499,12 +630,17 @@ const raceName = race => `${race.code} ${race.name}`;
 const nextRace = races => races.find(race => race.status !== 'cancelled' && Rules.start(race) > now());
 const seasonPick = seasons =>
   seasons.length > 1
-    ? html`<label class="f"><span>Season</span><select id="season" data-act-change="season">
+    ? html`
+      <label class="f">
+        <span>Season</span>
+        <select id="season" data-act-change="season">
           ${opts(
             [...seasons].sort((a, b) => b.year - a.year).map(season => [season.id, season.name]),
             currentSeason()?.id,
           )}
-        </select></label>`
+        </select>
+      </label>
+    `
     : '';
 const web = url => (/^https:\/\//.test(url || '') ? url : '');
 

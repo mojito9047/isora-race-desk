@@ -43,7 +43,8 @@ Rules.byList = true;
       typedRating = typed(boat);
     if (!listed) return html`<p>Not looked up yet.</p>`;
     if (listed.st !== 'ok') return why(listed.st, boat.cls, listed.near);
-    return html`<dl class="need">
+    return html`
+      <dl class="need">
         ${[
           ['Primary', listed.p, typedRating.primary],
           ['Secondary', listed.s, typedRating.secondary],
@@ -51,16 +52,50 @@ Rules.byList = true;
           .filter(x => x[1] || x[2] != null)
           .map(
             ([certName, row, own]) =>
-              html`<div>
-                <dt>${certName}</dt>
-                <dd>${row ? html`<b>${Rules.tcc(Rules.listed(boat, boat.cls, certName.toLowerCase())) || 'No rating for this class'}</b>` : 'Not listed'}</dd><small>${[row?.no && 'certificate ' + row.no, row?.issued && 'issued ' + Rules.fFull(row.issued), own != null && Rules.tcc(own) !== Rules.tcc(Rules.listed(boat, boat.cls, certName.toLowerCase())) && 'owner gave ' + Rules.tcc(own)].filter(Boolean).join(', ')}</small></div>`,
+              html`
+                <div>
+                  <dt>${certName}</dt>
+                  <dd>
+                    ${
+                      row
+                        ? html`
+                          <b>
+                            ${
+                              Rules.tcc(Rules.listed(boat, boat.cls, certName.toLowerCase())) ||
+                              'No rating for this class'
+                            }
+                          </b>
+                        `
+                        : 'Not listed'
+                    }
+                  </dd>
+                  <small>
+                    ${[
+                      row?.no && 'certificate ' + row.no,
+                      row?.issued && 'issued ' + Rules.fFull(row.issued),
+                      own != null &&
+                        Rules.tcc(own) !== Rules.tcc(Rules.listed(boat, boat.cls, certName.toLowerCase())) &&
+                        'owner gave ' + Rules.tcc(own),
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </small>
+                </div>
+              `,
           )}
-      </dl>`;
+      </dl>
+    `;
   };
   // Hook "boatRating": the pages call it if it is there.
   PLUG.boatRating = boat =>
     boat.id &&
-    html`<h3>On the ${NAME[scheme(boat.cls)]} list today</h3>${says(boat)}<p class="sub">Each race uses this list as it stands at the race's rating deadline. The ratings typed above are only for information.</p>`;
+    html`
+      <h3>On the ${NAME[scheme(boat.cls)]} list today</h3>
+      ${says(boat)}
+      <p class="sub">
+        Each race uses this list as it stands at the race's rating deadline. The ratings typed above are only for information.
+      </p>
+    `;
 
   /* For an entry: what the race uses and why. */
   PLUG.entryRating = (entry, race, boat) => {
@@ -70,24 +105,62 @@ Rules.byList = true;
       listName = NAME[scheme(entry.cls)];
     const found =
       looked?.tcc != null
-        ? html`${Rules.tcc(looked.tcc)}, ${looked.cert}${looked.no ? `, certificate ${looked.no}` : ''}${looked.issued ? `, issued ${Rules.fFull(looked.issued)}` : ''}`
+        ? html`
+          ${Rules.tcc(looked.tcc)}, ${looked.cert}
+          ${looked.no ? `, certificate ${looked.no}` : ''}
+          ${looked.issued ? `, issued ${Rules.fFull(looked.issued)}` : ''}
+        `
         : looked
           ? Rules.LOOK[looked.st]
           : null;
-    return html`${
-      entry.lock?.by === 'office'
-        ? html`<p><b>${Rules.tcc(entry.lock.tcc)}</b> (${entry.lock.cert}), set by the race office: ${entry.lock.why}</p>${found && html`<p>${listName} list at the deadline: ${found}.</p>`}`
-        : entry.lock?.by === 'results'
-          ? html`<p><b>${Rules.tcc(entry.lock.tcc)}</b>, the rating in the race results.</p>`
-          : entry.lock
-            ? html`<p><b>${Rules.tcc(entry.lock.tcc)}</b> (${entry.lock.cert}), ${entry.lock.by === 'list' ? html`from the ${listName} list as at the deadline, ${Rules.fDT(race.ratingBy)}.${looked?.no ? ` Certificate ${looked.no}${looked.issued ? `, issued ${Rules.fFull(looked.issued)}` : ''}.` : ''}` : 'recorded before ratings were looked up in the list.'}</p>`
-            : rating.passed
-              ? looked
-                ? why(looked.st, entry.cls, looked.near)
-                : html`<p>The deadline has passed. The rating is being looked up.</p>`
-              : html`<p>${rating.tcc != null ? html`<b>${Rules.tcc(rating.tcc)}</b> (${rating.cert}) on the ${listName} list today. ` : ''}The race's rating is looked up just after the deadline, ${Rules.fDT(race.ratingBy)}.</p>${rating.tcc == null && why(rating.st, entry.cls, boat.list?.near)}`
-    }
-      ${typedRating != null && Rules.tcc(typedRating) !== Rules.tcc(rating.tcc) && html`<p class="sub">The owner gave ${Rules.tcc(typedRating)}. That is only for information.</p>`}`;
+    return html`
+      ${
+        entry.lock?.by === 'office'
+          ? html`
+            <p><b>${Rules.tcc(entry.lock.tcc)}</b> (${entry.lock.cert}), set by the race office: ${entry.lock.why}</p>
+            ${found && html`<p>${listName} list at the deadline: ${found}.</p>`}
+          `
+          : entry.lock?.by === 'results'
+            ? html`<p><b>${Rules.tcc(entry.lock.tcc)}</b>, the rating in the race results.</p>`
+            : entry.lock
+              ? html`
+                <p>
+                  <b>${Rules.tcc(entry.lock.tcc)}</b> (${entry.lock.cert}), ${
+                    entry.lock.by === 'list'
+                      ? html`
+                        from the ${listName} list as at the deadline, ${Rules.fDT(race.ratingBy)}.
+                        ${
+                          looked?.no
+                            ? ` Certificate ${looked.no}${looked.issued ? `, issued ${Rules.fFull(looked.issued)}` : ''}.`
+                            : ''
+                        }
+                      `
+                      : 'recorded before ratings were looked up in the list.'
+                  }
+                </p>
+              `
+              : rating.passed
+                ? looked
+                  ? why(looked.st, entry.cls, looked.near)
+                  : html`<p>The deadline has passed. The rating is being looked up.</p>`
+                : html`
+                  <p>
+                    ${
+                      rating.tcc != null
+                        ? html`<b>${Rules.tcc(rating.tcc)}</b> (${rating.cert}) on the ${listName} list today. `
+                        : ''
+                    }
+                    The race's rating is looked up just after the deadline, ${Rules.fDT(race.ratingBy)}.
+                  </p>
+                  ${rating.tcc == null && why(rating.st, entry.cls, boat.list?.near)}
+                `
+      }
+      ${
+        typedRating != null &&
+        Rules.tcc(typedRating) !== Rules.tcc(rating.tcc) &&
+        html`<p class="sub">The owner gave ${Rules.tcc(typedRating)}. That is only for information.</p>`
+      }
+    `;
   };
 
   /* The state of the lists, on the Boats page and, when something is wrong, under To do. */
@@ -95,17 +168,30 @@ Rules.byList = true;
     used = () => [...new Set(list('boats').map(boat => scheme(boat.cls)))];
   // Hook "lists": the pages call it if it is there.
   PLUG.lists = () =>
-    html`<div class="facts lists">
+    html`
+      <div class="facts lists">
         <div>
           ${used().map(scheme => {
             const listState = state()[scheme];
-            return html`<p><b>${NAME[scheme]} list</b> ${listState?.at ? `read ${Rules.fDT(listState.at)}, ${listState.n.toLocaleString('en-GB')} certificates${listState.published ? `, published ${Rules.fDay(Rules.toLocal(listState.published).slice(0, 10))}` : ''}.` : 'not read yet.'}${listState?.error && html` ${chip('bad', 'Last try failed')} ${listState.error}. It is tried again by itself.`}</p>`;
-          })}<p class="sub">Read once a day, and again just after each rating deadline.</p>
+            return html`
+              <p>
+                <b>${NAME[scheme]} list</b> ${
+                  listState?.at
+                    ? `read ${Rules.fDT(listState.at)}, ${listState.n.toLocaleString('en-GB')} certificates${listState.published ? `, published ${Rules.fDay(Rules.toLocal(listState.published).slice(0, 10))}` : ''}.`
+                    : 'not read yet.'
+                }
+                ${
+                  listState?.error &&
+                  html` ${chip('bad', 'Last try failed')} ${listState.error}. It is tried again by itself.`
+                }
+              </p>
+            `;
+          })}
+          <p class="sub">Read once a day, and again just after each rating deadline.</p>
         </div>
-        <div class="act">
-          ${btn('looknow', 'Read the lists now')}
-        </div>
-      </div>`;
+        <div class="act">${btn('looknow', 'Read the lists now')}</div>
+      </div>
+    `;
   // Button action "looknow" (data-act="looknow").
   ACT.looknow = async (data, element) => {
     element.disabled = true;

@@ -34,8 +34,33 @@
   VIEW.enter = () =>
     Host.me().id
       ? enter()
-      : html`<section class="wrap sec"><h1>Sign in</h1>${notice && html`<p class="note" role="alert">${notice}</p>`}<p>Sign in to enter races, choose your certificate and sign declarations, or to keep your own details as crew. You use the same account as for the rest of this website.</p>
-    <div class="act"><a class="cta" href="${RACEDESK.login}">Sign in</a>${RACEDESK.register && (notice ? html`<a class="cta" href="${RACEDESK.register}">Create an account</a>` : link('register', 'Register', 'cta'))}</div>${RACEDESK.register ? html`<p>New here? Register with your own email address. One account covers all your boats and races, as boat owner or crew.</p>` : html`<p>No account yet? Ask the race office to set one up for you.</p>`}</section>`;
+      : html`
+        <section class="wrap sec">
+          <h1>Sign in</h1>
+          ${notice && html`<p class="note" role="alert">${notice}</p>`}
+          <p>
+            Sign in to enter races, choose your certificate and sign declarations, or to keep your own details as crew. You use the same account as for the rest of this website.
+          </p>
+          <div class="act">
+            <a class="cta" href="${RACEDESK.login}">Sign in</a>
+            ${
+              RACEDESK.register &&
+              (notice
+                ? html`<a class="cta" href="${RACEDESK.register}">Create an account</a>`
+                : link('register', 'Register', 'cta'))
+            }
+          </div>
+          ${
+            RACEDESK.register
+              ? html`
+                <p>
+                  New here? Register with your own email address. One account covers all your boats and races, as boat owner or crew.
+                </p>
+              `
+              : html`<p>No account yet? Ask the race office to set one up for you.</p>`
+          }
+        </section>
+      `;
   // Joomla sets a base address for the page, which would send "#results" somewhere else
   ROOT.addEventListener('click', event => {
     const anchor = event.target.closest('a[href^="#"]');

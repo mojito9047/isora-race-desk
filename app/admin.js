@@ -437,28 +437,43 @@ const DESK = [
 const NO_SEASON = new Set(['admin-inbox', 'admin-boats', 'admin-skippers', 'admin-clubs', 'admin-accounts']); // the same whichever season is chosen
 const desk = (title, body, tools = '') => {
   if (!State.admin)
-    return html`<section class="wrap sec"><h1>Race office</h1><p>This area is for ISORA race administrators.</p></section>`;
+    return html`
+      <section class="wrap sec"><h1>Race office</h1><p>This area is for ISORA race administrators.</p></section>
+    `;
   if (!State.ready)
     return html`<section class="wrap sec"><h1>Race office</h1><p>Loading the working records.</p></section>`;
   const count = Admin.inbox().length;
-  return html`<nav class="sub ${State.filters.menu === State.route && 'open'}" id="desk" aria-label="Race office">
-      <div class="wrap"><button type="button" id="deskmenu" data-act="deskmenu" aria-expanded="${String(State.filters.menu === State.route)}"><b>${DESK.find(x => State.route === 'admin' + (x[0] && '-' + x[0]))?.[1] || title}</b><span>${State.filters.menu === State.route ? 'Close menu' : 'Race office menu'}${count > 0 && State.filters.menu !== State.route && html` <span class="n">${count}</span>`}</span></button>${DESK.map(
-        ([key, label]) => {
+  return html`
+    <nav class="sub ${State.filters.menu === State.route && 'open'}" id="desk" aria-label="Race office">
+      <div class="wrap">
+        <button type="button" id="deskmenu" data-act="deskmenu" aria-expanded="${String(
+          State.filters.menu === State.route,
+        )}">
+          <b>${DESK.find(x => State.route === 'admin' + (x[0] && '-' + x[0]))?.[1] || title}</b>
+          <span>
+            ${State.filters.menu === State.route ? 'Close menu' : 'Race office menu'}
+            ${count > 0 && State.filters.menu !== State.route && html` <span class="n">${count}</span>`}
+          </span>
+        </button>
+        ${DESK.map(([key, label]) => {
           const to = 'admin' + (key && '-' + key);
-          return html`<a href="#${to}" ${State.route === to && raw('aria-current="page"')}>${label}${key === 'inbox' && count > 0 && html` <span class="n">${count}</span>`}</a>`;
-        },
-      )}
+          return html`
+            <a href="#${to}" ${State.route === to && raw('aria-current="page"')}>
+              ${label}
+              ${key === 'inbox' && count > 0 && html` <span class="n">${count}</span>`}
+            </a>
+          `;
+        })}
       </div>
     </nav>
-  <section class="wrap sec">
+    <section class="wrap sec">
       <div class="top">
         <h1>${title}</h1>
-        <div class="tools">
-          ${tools}${!NO_SEASON.has(State.route) && seasonPick(list('seasons'))}
-        </div>
+        <div class="tools">${tools}${!NO_SEASON.has(State.route) && seasonPick(list('seasons'))}</div>
       </div>
       ${body}
-    </section>`;
+    </section>
+  `;
 };
 // Button action "deskmenu" (data-act="deskmenu").
 ACT.deskmenu = () => {
@@ -466,8 +481,10 @@ ACT.deskmenu = () => {
   render();
 };
 const noSeason = () =>
-  html`<p class="none">No season has been set up yet.</p>
-    <p>${btn('open', 'Set up a season', { dialog: 'season' }, 'primary')}</p>`;
+  html`
+    <p class="none">No season has been set up yet.</p>
+    <p>${btn('open', 'Set up a season', { dialog: 'season' }, 'primary')}</p>
+  `;
 const entryCols = [
   [
     'boat',
@@ -574,39 +591,57 @@ VIEW.admin = () => {
   return desk(
     'Overview',
     html`
-  <div class="two">
+      <div class="two">
         <div>
-          <h2>To do</h2>${todo.length ? html`<ul class="todo">${todo.map(([label, to]) => html`<li>${link(to, label)}</li>`)}</ul>` : html`<p class="none">Nothing is waiting on you.</p>`}
+          <h2>To do</h2>
+          ${
+            todo.length
+              ? html`<ul class="todo">${todo.map(([label, to]) => html`<li>${link(to, label)}</li>`)}</ul>`
+              : html`<p class="none">Nothing is waiting on you.</p>`
+          }
         </div>
-  <div>
-          <h2>Next deadlines</h2>${
+        <div>
+          <h2>Next deadlines</h2>
+          ${
             due.length
-              ? html`<ol class="due">
-        ${due.map(item => html`<li><b>${Rules.until(item.time, time)}</b><span>${item.label}, ${item.race.code}<small>${Rules.fDT(item.time)}</small></span></li>`)}
-      </ol>`
+              ? html`
+                <ol class="due">
+                  ${due.map(
+                    item => html`
+                      <li>
+                        <b>${Rules.until(item.time, time)}</b>
+                        <span>${item.label}, ${item.race.code}<small>${Rules.fDT(item.time)}</small></span>
+                      </li>
+                    `,
+                  )}
+                </ol>
+              `
               : html`<p class="none">No deadline is ahead in ${season.name}.</p>`
           }
         </div>
       </div>
-  ${
-    next &&
-    html`<h2>${raceName(next)}, ${Rules.fDay(next.date)}</h2>
-        <div class="figs">
-          ${[
-            [entries.length, 'entered'],
-            [entries.length - bad.length, 'ready to race'],
-            [entries.filter(entry => Admin.need(entry).rating[0] === 'bad').length, 'without a rating'],
-            [entries.filter(entry => Admin.need(entry).cert[0] === 'bad').length, 'certificate not said'],
-            [entries.filter(entry => !entry.decl).length, 'declarations missing'],
-          ].map(([count, label]) => html`<div><b>${count}</b>${label}</div>`)}
-        </div>
-        ${table(
-          'ov',
-          entryCols.filter(col => col[0] !== 'race'),
-          bad.sort((a, b) => Admin.need(b).open - Admin.need(a).open),
-          entries.length ? 'Every boat is ready to race.' : 'No boats have entered yet.',
-        )}`
-  }`,
+      ${
+        next &&
+        html`
+          <h2>${raceName(next)}, ${Rules.fDay(next.date)}</h2>
+          <div class="figs">
+            ${[
+              [entries.length, 'entered'],
+              [entries.length - bad.length, 'ready to race'],
+              [entries.filter(entry => Admin.need(entry).rating[0] === 'bad').length, 'without a rating'],
+              [entries.filter(entry => Admin.need(entry).cert[0] === 'bad').length, 'certificate not said'],
+              [entries.filter(entry => !entry.decl).length, 'declarations missing'],
+            ].map(([count, label]) => html`<div><b>${count}</b>${label}</div>`)}
+          </div>
+          ${table(
+            'ov',
+            entryCols.filter(col => col[0] !== 'race'),
+            bad.sort((a, b) => Admin.need(b).open - Admin.need(a).open),
+            entries.length ? 'Every boat is ready to race.' : 'No boats have entered yet.',
+          )}
+        `
+      }
+    `,
   );
 };
 
@@ -615,9 +650,15 @@ VIEW['admin-inbox'] = () => {
   const waiting = Admin.inbox();
   return desk(
     'Submissions',
-    html`<p>New boats, changed ratings, entries and changes of entry type sent by competitors. Certificate choices, declarations and withdrawals apply to accepted entries by themselves.</p>${PLUG.inboxNote?.()}${
-      waiting.length
-        ? html`<ul class="inbox">
+    html`
+      <p>
+        New boats, changed ratings, entries and changes of entry type sent by competitors. Certificate choices, declarations and withdrawals apply to accepted entries by themselves.
+      </p>
+      ${PLUG.inboxNote?.()}
+      ${
+        waiting.length
+          ? html`
+            <ul class="inbox">
               ${waiting.map((item, index) => {
                 const late = item.kind === 'entry' && item.at > Rules.toMs(item.race.entryBy),
                   hitLock =
@@ -633,24 +674,66 @@ VIEW['admin-inbox'] = () => {
                 if (item.kind === 'cat') {
                   const season = get('seasons', item.sid),
                     fee = season.fees?.[item.cat];
-                  return html`<li>
-                      <div><b>Entry type: ${item.boat.name} ${item.boat.sail}</b><p>${season.name}: ${CAT[item.was]} to ${CAT[item.cat]}${fee ? ', ' + Rules.money(fee, season.currency) : ''}</p><small>From ${item.who || 'a competitor'}</small></div>
+                  return html`
+                    <li>
                       <div>
-                        ${btn('accept', 'Accept', { index }, 'primary')}${btn('decline', 'Decline', { index })}
+                        <b>Entry type: ${item.boat.name} ${item.boat.sail}</b>
+                        <p>
+                          ${season.name}: ${CAT[item.was]} to ${CAT[item.cat]}
+                          ${fee ? ', ' + Rules.money(fee, season.currency) : ''}
+                        </p>
+                        <small>From ${item.who || 'a competitor'}</small>
                       </div>
-                    </li>`;
+                      <div>${btn('accept', 'Accept', { index }, 'primary')}${btn('decline', 'Decline', { index })}</div>
+                    </li>
+                  `;
                 }
-                return html`<li>
-                    <div><b>${item.kind === 'boat' ? (item.cur ? 'Boat details' : 'New boat') : 'Entry'}: ${item.boat.name} ${item.boat.sail}</b><p>${item.kind === 'boat' ? (item.cur ? (item.diff.length ? 'Changed: ' + item.diff.map(key => `${KEY_LABEL[key]} ${/tcc/.test(key) ? Rules.tcc(currentRating(item.cur)[key]) || 'none' : item.cur[key] || 'empty'} to ${/tcc/.test(key) ? Rules.tcc(item.boat[key]) || 'none' : item.boat[key] || 'empty'}`).join('; ') : 'Links this account to the boat on file') : `${item.boat.design || ''}, ${item.boat.cls}, ${Rules.byList ? 'rating given' : 'rating'} ${Rules.tcc(item.boat.tcc) || (Rules.byList ? 'none' : 'missing')}${item.boat.tcc2 != null ? ', secondary ' + Rules.tcc(item.boat.tcc2) : ''}`) : `${raceName(item.race)}, ${Rules.fDay(item.race.date)}. Owner ${item.entry.skipper}`}</p><small>From ${item.who || 'a competitor'}, ${Rules.fDT(item.at)}</small> ${item.kind === 'entry' && PLUG.inboxFee?.(item)} ${late && chip('warn', 'After entries closed')}${item.kind === 'boat' && item.cur && !item.cur.portal && chip('', 'Matches a boat on file by sail number')}${hitLock && chip('warn', 'Sent before a deadline already captured, check that entry')}
+                return html`
+                  <li>
+                    <div>
+                      <b>
+                        ${item.kind === 'boat' ? (item.cur ? 'Boat details' : 'New boat') : 'Entry'}: ${item.boat.name} ${item.boat.sail}
+                      </b>
+                      <p>
+                        ${
+                          item.kind === 'boat'
+                            ? item.cur
+                              ? item.diff.length
+                                ? 'Changed: ' +
+                                  item.diff
+                                    .map(
+                                      key =>
+                                        `${KEY_LABEL[key]} ${/tcc/.test(key) ? Rules.tcc(currentRating(item.cur)[key]) || 'none' : item.cur[key] || 'empty'} to ${/tcc/.test(key) ? Rules.tcc(item.boat[key]) || 'none' : item.boat[key] || 'empty'}`,
+                                    )
+                                    .join('; ')
+                                : 'Links this account to the boat on file'
+                              : `${item.boat.design || ''}, ${item.boat.cls}, ${Rules.byList ? 'rating given' : 'rating'} ${Rules.tcc(item.boat.tcc) || (Rules.byList ? 'none' : 'missing')}${item.boat.tcc2 != null ? ', secondary ' + Rules.tcc(item.boat.tcc2) : ''}`
+                            : `${raceName(item.race)}, ${Rules.fDay(item.race.date)}. Owner ${item.entry.skipper}`
+                        }
+                      </p>
+                      <small>From ${item.who || 'a competitor'}, ${Rules.fDT(item.at)}</small> ${
+                        item.kind === 'entry' && PLUG.inboxFee?.(item)
+                      } ${late && chip('warn', 'After entries closed')}
+                      ${
+                        item.kind === 'boat' &&
+                        item.cur &&
+                        !item.cur.portal &&
+                        chip('', 'Matches a boat on file by sail number')
+                      }
+                      ${hitLock && chip('warn', 'Sent before a deadline already captured, check that entry')}
                     </div>
                     <div>
-                      ${btn('accept', 'Accept', { index }, 'primary')}${item.kind === 'entry' && btn('decline', 'Decline', { index })}
+                      ${btn('accept', 'Accept', { index }, 'primary')}
+                      ${item.kind === 'entry' && btn('decline', 'Decline', { index })}
                     </div>
-                  </li>`;
+                  </li>
+                `;
               })}
-            </ul>`
-        : html`<p class="none">Nothing is waiting. New submissions appear here as they arrive.</p>`
-    }`,
+            </ul>
+          `
+          : html`<p class="none">Nothing is waiting. New submissions appear here as they arrive.</p>`
+      }
+    `,
     waiting.length > 1 && btn('acceptall', 'Accept all ' + waiting.length),
   );
 };
@@ -713,62 +796,99 @@ VIEW['admin-season'] = () => {
     );
   return desk(
     'Season and races',
-    html`<div class="facts">
-        <div><b>${season.name}</b> ${chip(season.status === 'open' ? 'ok' : season.status === 'draft' ? 'warn' : '', SSTAT.find(x => x[0] === season.status)[1])}<p>Coastal ${Rules.money(season.fees.coastal, season.currency)}, offshore ${Rules.money(season.fees.offshore, season.currency)}, block ${Rules.money(season.fees.block, season.currency)}, sponsor ${Rules.money(season.fees.sponsor, season.currency)}. Default deadlines before the start: entry ${span(season.hours.entry)}, rating and certificate ${span(season.hours.rating)}, declarations ${season.hours.decl == null ? 'stay open after the start until you close them' : season.hours.decl < 0 ? `close ${span(-season.hours.decl)} after it` : `close ${span(season.hours.decl)} before it`}.</p>
+    html`
+      <div class="facts">
+        <div>
+          <b>${season.name}</b> ${chip(
+            season.status === 'open' ? 'ok' : season.status === 'draft' ? 'warn' : '',
+            SSTAT.find(x => x[0] === season.status)[1],
+          )}
+          <p>
+            Coastal ${Rules.money(season.fees.coastal, season.currency)}, offshore ${Rules.money(
+              season.fees.offshore,
+              season.currency,
+            )}
+            , block ${Rules.money(season.fees.block, season.currency)}, sponsor ${Rules.money(
+              season.fees.sponsor,
+              season.currency,
+            )}
+            . Default deadlines before the start: entry ${span(season.hours.entry)}, rating and certificate ${span(
+              season.hours.rating,
+            )}
+            , declarations ${
+              season.hours.decl == null
+                ? 'stay open after the start until you close them'
+                : season.hours.decl < 0
+                  ? `close ${span(-season.hours.decl)} after it`
+                  : `close ${span(season.hours.decl)} before it`
+            }
+            .
+          </p>
         </div>
         <div>
-          ${btn('open', 'Edit season', { dialog: 'season', id: season.id })}${btn('open', 'New season', { dialog: 'season' })}
+          ${btn('open', 'Edit season', { dialog: 'season', id: season.id })}
+          ${btn('open', 'New season', { dialog: 'season' })}
         </div>
       </div>
-  <div class="bar">
-        ${search('arq', 'Search races')}${filter('aseries', 'Series', [['', 'All series'], ...Object.entries(SERIES)])}
+      <div class="bar">
+        ${search('arq', 'Search races')}
+        ${filter('aseries', 'Series', [['', 'All series'], ...Object.entries(SERIES)])}
         <div class="tools">
-          ${btn('open', 'Add race', { dialog: 'race', sid: season.id }, 'primary')}${list('seasons').some(x => x.id !== season.id && aRaces(x.id).length) && btn('open', 'Copy races from another season', { dialog: 'copyraces', sid: season.id })}${races.some(race => !race.published) && btn('pubraces', 'Publish all races', { sid: season.id })}
+          ${btn('open', 'Add race', { dialog: 'race', sid: season.id }, 'primary')}
+          ${
+            list('seasons').some(x => x.id !== season.id && aRaces(x.id).length) &&
+            btn('open', 'Copy races from another season', { dialog: 'copyraces', sid: season.id })
+          }
+          ${races.some(race => !race.published) && btn('pubraces', 'Publish all races', { sid: season.id })}
         </div>
       </div>
-  ${table(
-    'ar',
-    [
-      [
-        'code',
-        'Race',
-        race => btn('open', html`<b>${race.code}</b> ${race.name}`, { dialog: 'race', id: race.id }, 'text'),
-        race => Rules.raceNo(race.code),
-      ],
-      ['date', 'Start', race => `${Rules.fDay(race.date)} ${race.time || ''}`, race => race.date + race.time],
-      [
-        'course',
-        'Course',
-        race => `${route(race) || SERIES[race.series]}${race.miles ? `, ${race.miles} mi` : ''}`,
-        ,
-        1,
-      ],
-      ['w', 'Weight', race => race.weight ?? '', race => race.weight || 0, 1],
-      ['e', 'Entries close', race => Rules.fDT(race.entryBy), race => race.entryBy],
-      ['ra', 'Rating deadline', race => Rules.fDT(race.ratingBy), race => race.ratingBy],
-      ['d', 'Declaration', race => Rules.declText(race), race => race.declBy, 1],
-      [
-        'n',
-        'Entries',
-        race => list('entries').filter(entry => entry.raceId === race.id).length,
-        race => list('entries').filter(entry => entry.raceId === race.id).length,
-      ],
-      [
-        'p',
-        'Status',
-        race =>
-          race.status !== 'scheduled'
-            ? chip(race.status === 'cancelled' ? 'bad' : 'warn', race.status[0].toUpperCase() + race.status.slice(1))
-            : race.published
-              ? chip('ok', 'Published')
-              : chip('', 'Hidden'),
-      ],
-    ],
-    rows,
-    races.length
-      ? 'No race matches that search.'
-      : 'No races yet. Add them one at a time, or copy last season and adjust the dates.',
-  )}`,
+      ${table(
+        'ar',
+        [
+          [
+            'code',
+            'Race',
+            race => btn('open', html`<b>${race.code}</b> ${race.name}`, { dialog: 'race', id: race.id }, 'text'),
+            race => Rules.raceNo(race.code),
+          ],
+          ['date', 'Start', race => `${Rules.fDay(race.date)} ${race.time || ''}`, race => race.date + race.time],
+          [
+            'course',
+            'Course',
+            race => `${route(race) || SERIES[race.series]}${race.miles ? `, ${race.miles} mi` : ''}`,
+            ,
+            1,
+          ],
+          ['w', 'Weight', race => race.weight ?? '', race => race.weight || 0, 1],
+          ['e', 'Entries close', race => Rules.fDT(race.entryBy), race => race.entryBy],
+          ['ra', 'Rating deadline', race => Rules.fDT(race.ratingBy), race => race.ratingBy],
+          ['d', 'Declaration', race => Rules.declText(race), race => race.declBy, 1],
+          [
+            'n',
+            'Entries',
+            race => list('entries').filter(entry => entry.raceId === race.id).length,
+            race => list('entries').filter(entry => entry.raceId === race.id).length,
+          ],
+          [
+            'p',
+            'Status',
+            race =>
+              race.status !== 'scheduled'
+                ? chip(
+                    race.status === 'cancelled' ? 'bad' : 'warn',
+                    race.status[0].toUpperCase() + race.status.slice(1),
+                  )
+                : race.published
+                  ? chip('ok', 'Published')
+                  : chip('', 'Hidden'),
+          ],
+        ],
+        rows,
+        races.length
+          ? 'No race matches that search.'
+          : 'No races yet. Add them one at a time, or copy last season and adjust the dates.',
+      )}
+    `,
   );
 };
 // Button action "pubraces" (data-act="pubraces").
@@ -787,8 +907,10 @@ const span = hours =>
     : `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
 const lead = (key, label, hours) => {
   const inDays = hours && hours % 24 === 0;
-  return html`<div class="lead">
-      ${field(key, label, inDays ? hours / 24 : hours, { type: 'number', min: 0, step: 'any', req: 1 })}<select id="d-${key}Unit" name="${key}Unit" aria-label="Unit for ${label}">
+  return html`
+    <div class="lead">
+      ${field(key, label, inDays ? hours / 24 : hours, { type: 'number', min: 0, step: 'any', req: 1 })}
+      <select id="d-${key}Unit" name="${key}Unit" aria-label="Unit for ${label}">
         ${opts(
           [
             ['24', 'days'],
@@ -796,12 +918,15 @@ const lead = (key, label, hours) => {
           ],
           inDays ? '24' : '1',
         )}
-      </select></div>`;
+      </select>
+    </div>
+  `;
 };
 const declLead = hours => {
   const amount = Math.abs(hours || 0),
     inDays = amount && amount % 24 === 0;
-  return html`<h3>Declarations</h3>
+  return html`
+    <h3>Declarations</h3>
     <div class="grid">
       ${field('declMode', 'Close', hours == null ? 'open' : hours < 0 ? 'after' : 'before', {
         options: [
@@ -811,7 +936,12 @@ const declLead = hours => {
         ],
       })}
       <div class="lead">
-        ${field('decl', 'Set time', hours == null ? '' : inDays ? amount / 24 : amount, { type: 'number', min: 0, step: 'any' })}<select id="d-declUnit" name="declUnit" aria-label="Unit for declarations">
+        ${field('decl', 'Set time', hours == null ? '' : inDays ? amount / 24 : amount, {
+          type: 'number',
+          min: 0,
+          step: 'any',
+        })}
+        <select id="d-declUnit" name="declUnit" aria-label="Unit for declarations">
           ${opts(
             [
               ['24', 'days'],
@@ -821,7 +951,8 @@ const declLead = hours => {
           )}
         </select>
       </div>
-    </div>`;
+    </div>
+  `;
 };
 // The IRC class an entry falls in for its race, from the season's bands and the rating the race uses now.
 const bandOf = entry => {
@@ -843,8 +974,12 @@ DLG.season = args => {
   };
   return {
     title: args.id ? 'Edit season' : 'New season',
-    body: html`<div class="grid">
-        ${field('name', 'Name', season.name, { req: 1 })}${field('year', 'Year', season.year, { type: 'number', req: 1, min: 2000, max: 2100 })}${field('status', 'Status', season.status, { options: SSTAT })}${field('currency', 'Currency', season.currency, { options: ['EUR', 'GBP'] })}
+    body: html`
+      <div class="grid">
+        ${field('name', 'Name', season.name, { req: 1 })}
+        ${field('year', 'Year', season.year, { type: 'number', req: 1, min: 2000, max: 2100 })}
+        ${field('status', 'Status', season.status, { options: SSTAT })}
+        ${field('currency', 'Currency', season.currency, { options: ['EUR', 'GBP'] })}
       </div>
       <h3>Entry fees</h3>
       <div class="grid">
@@ -857,18 +992,48 @@ DLG.season = args => {
       </div>
       <h3>Default deadlines, before the start of each race</h3>
       <div class="grid">
-        ${lead('entry', 'Entry closes', season.hours.entry)}${lead('rating', 'Rating and certificate', season.hours.rating)}
+        ${lead('entry', 'Entry closes', season.hours.entry)}
+        ${lead('rating', 'Rating and certificate', season.hours.rating)}
       </div>
-      ${declLead(season.hours.decl)}${args.id && html`<p class="sub">Changing these deadlines moves every upcoming race that still uses the old default. Races with their own deadline, or with ratings already captured, stay as they are.</p>`}
+      ${declLead(season.hours.decl)}
+      ${
+        args.id &&
+        html`
+          <p class="sub">
+            Changing these deadlines moves every upcoming race that still uses the old default. Races with their own deadline, or with ratings already captured, stay as they are.
+          </p>
+        `
+      }
       <h3>IRC classes</h3>
-      <p class="sub">Each boat's class for a race comes from the rating used for that race. Class 2 is every rating below Class 1. A change here applies to every race of the season straight away.</p>
+      <p class="sub">
+        Each boat's class for a race comes from the rating used for that race. Class 2 is every rating below Class 1. A change here applies to every race of the season straight away.
+      </p>
       <div class="grid">
-        ${field('band0', 'Class 0: rating at or above', Rules.bands(season)[0].toFixed(3), { type: 'number', step: '0.001', min: 0.5, max: 2, req: 1 })}${field('band1', 'Class 1: rating at or above', Rules.bands(season)[1].toFixed(3), { type: 'number', step: '0.001', min: 0.5, max: 2, req: 1 })}
+        ${field('band0', 'Class 0: rating at or above', Rules.bands(season)[0].toFixed(3), {
+          type: 'number',
+          step: '0.001',
+          min: 0.5,
+          max: 2,
+          req: 1,
+        })}
+        ${field('band1', 'Class 1: rating at or above', Rules.bands(season)[1].toFixed(3), {
+          type: 'number',
+          step: '0.001',
+          min: 0.5,
+          max: 2,
+          req: 1,
+        })}
       </div>
       ${PLUG.seasonForm?.(season)}
       <div class="grid">
-        ${field('norUrl', 'Notice of Race link', season.norUrl, { type: 'url', wide: 1 })}${field('declaration', 'Declaration', season.declaration, { area: 8, wide: 1, hint: 'Changing the wording marks a new version. Declarations already signed keep the version they were signed against.' })}
-      </div>`,
+        ${field('norUrl', 'Notice of Race link', season.norUrl, { type: 'url', wide: 1 })}
+        ${field('declaration', 'Declaration', season.declaration, {
+          area: 8,
+          wide: 1,
+          hint: 'Changing the wording marks a new version. Declarations already signed keep the version they were signed against.',
+        })}
+      </div>
+    `,
     save: async values => {
       if (values.declMode !== 'open' && values.decl === '') return 'Give the time for closing declarations.';
       const bands = [Rules.num(values.band0), Rules.num(values.band1)];
@@ -935,26 +1100,54 @@ DLG.race = args => {
   return {
     title: args.id ? raceName(race) : 'Add race',
     extra: args.id && !count.length && btn('delrace', 'Delete', { id: args.id }, 'text bad'),
-    body: html`<div class="grid">
-        ${field('code', 'Race code', race.code, { req: 1, hint: 'Same as in Sailwave, such as 06O1' })}${field('name', 'Name', race.name, { req: 1 })}${field('series', 'Series', race.series, { options: Object.entries(SERIES) })}${field(
-          'status',
-          'Status',
-          race.status,
-          {
-            options: [
-              ['scheduled', 'Scheduled'],
-              ['postponed', 'Postponed'],
-              ['cancelled', 'Cancelled'],
-            ],
-          },
-        )}${field('date', 'Date', race.date, { type: 'date', req: 1 })}${field('time', 'First warning', race.time, { type: 'time' })}${field('from', 'From', race.from)}${field('to', 'To', race.to)}${field('miles', 'Distance, miles', race.miles, { type: 'number', min: 0, step: '0.1' })}${field('weight', 'Points weighting', race.weight, { type: 'number', min: 0, step: '0.05' })}${field('fee', 'Fee for this race', race.fee, { type: 'number', min: 0, step: '0.01', hint: 'Leave empty to use the season fee' })}${!PLUG.raceDocs && field('siUrl', 'Sailing Instructions link', race.siUrl, { type: 'url' })}
+    body: html`
+      <div class="grid">
+        ${field('code', 'Race code', race.code, { req: 1, hint: 'Same as in Sailwave, such as 06O1' })}
+        ${field('name', 'Name', race.name, { req: 1 })}
+        ${field('series', 'Series', race.series, { options: Object.entries(SERIES) })}
+        ${field('status', 'Status', race.status, {
+          options: [
+            ['scheduled', 'Scheduled'],
+            ['postponed', 'Postponed'],
+            ['cancelled', 'Cancelled'],
+          ],
+        })}
+        ${field('date', 'Date', race.date, { type: 'date', req: 1 })}
+        ${field('time', 'First warning', race.time, { type: 'time' })}
+        ${field('from', 'From', race.from)}
+        ${field('to', 'To', race.to)}
+        ${field('miles', 'Distance, miles', race.miles, { type: 'number', min: 0, step: '0.1' })}
+        ${field('weight', 'Points weighting', race.weight, { type: 'number', min: 0, step: '0.05' })}
+        ${field('fee', 'Fee for this race', race.fee, {
+          type: 'number',
+          min: 0,
+          step: '0.01',
+          hint: 'Leave empty to use the season fee',
+        })}
+        ${!PLUG.raceDocs && field('siUrl', 'Sailing Instructions link', race.siUrl, { type: 'url' })}
       </div>
-      ${PLUG.raceDocs?.(race)}<h3>Deadlines, Irish and UK time</h3>
-      <p>Leave empty to use the season defaults.${season.hours.decl == null ? ' Declarations then stay open until you close them.' : ''}</p>${locked && html`<p class="note">Ratings have been captured for this race. Moving the rating deadline does not change them.</p>`}
+      ${PLUG.raceDocs?.(race)}
+      <h3>Deadlines, Irish and UK time</h3>
+      <p>
+        Leave empty to use the season defaults.
+        ${season.hours.decl == null ? ' Declarations then stay open until you close them.' : ''}
+      </p>
+      ${
+        locked &&
+        html`
+          <p class="note">Ratings have been captured for this race. Moving the rating deadline does not change them.</p>
+        `
+      }
       <div class="grid three">
-        ${field('entryBy', 'Entries close', race.entryBy, { type: 'datetime-local' })}${field('ratingBy', 'Rating and certificate', race.ratingBy, { type: 'datetime-local' })}${field('declBy', 'Declarations close', race.declBy, { type: 'datetime-local' })}${PLUG.raceForm?.(race, season)}
+        ${field('entryBy', 'Entries close', race.entryBy, { type: 'datetime-local' })}
+        ${field('ratingBy', 'Rating and certificate', race.ratingBy, { type: 'datetime-local' })}
+        ${field('declBy', 'Declarations close', race.declBy, { type: 'datetime-local' })}
+        ${PLUG.raceForm?.(race, season)}
       </div>
-      ${field('notes', 'Notes for competitors', race.notes, { area: 3, wide: 1 })}${check('declClosed', 'Declarations closed: competitors can no longer sign for this race', race.declClosed)}${check('published', 'Show this race to competitors', race.published)}`,
+      ${field('notes', 'Notes for competitors', race.notes, { area: 3, wide: 1 })}
+      ${check('declClosed', 'Declarations closed: competitors can no longer sign for this race', race.declClosed)}
+      ${check('published', 'Show this race to competitors', race.published)}
+    `,
     save: async values => {
       const key = Rules.raceKey(values.code) || values.code,
         id = args.id || race.seasonId + '-' + Rules.slug(key);
@@ -1000,10 +1193,14 @@ DLG.copyraces = args => {
   return {
     title: 'Copy races',
     cta: 'Copy as hidden races',
-    body: html`<p>Races keep their weekday, moved to the same week of ${to.year}. They stay hidden until you check and publish them.</p>
+    body: html`
+      <p>
+        Races keep their weekday, moved to the same week of ${to.year}. They stay hidden until you check and publish them.
+      </p>
       <div class="grid">
         ${field('from', 'Copy from', from[0].id, { options: from.map(season => [season.id, season.name]) })}
-      </div>`,
+      </div>
+    `,
     save: async values => {
       const from = get('seasons', values.from),
         days = Math.round((Date.UTC(to.year, 0, 1) - Date.UTC(from.year, 0, 1)) / 864e5 / 7) * 7;
@@ -1059,17 +1256,45 @@ VIEW['admin-entries'] = () => {
   });
   return desk(
     'Entries',
-    html`<div class="bar">
-        ${filter('erace', 'Race', [['', 'All races'], ...races.map(race => [race.id, `${race.code} ${Rules.fDay(race.date)}`])])}${filter('ecls', 'Class', [['', 'All classes'], ...CLASSES])}${filter('est', 'Entry', [['', 'Any status'], ...Object.entries(Rules.entryStatus).filter(x => x[0] !== 'pending')])}${filter('eneed', 'Outstanding', [['', 'Everything'], ['any', 'Anything outstanding'], ['rating', 'Rating'], ['cert', 'Certificate'], ['decl', 'Declaration'], ...(PLUG.steps ? [['crew', 'Crew list']] : []), ['fee', 'Fee'], ['none', 'Ready to race']])}${search('eq', 'Search')}
+    html`
+      <div class="bar">
+        ${filter('erace', 'Race', [
+          ['', 'All races'],
+          ...races.map(race => [race.id, `${race.code} ${Rules.fDay(race.date)}`]),
+        ])}
+        ${filter('ecls', 'Class', [['', 'All classes'], ...CLASSES])}
+        ${filter('est', 'Entry', [
+          ['', 'Any status'],
+          ...Object.entries(Rules.entryStatus).filter(x => x[0] !== 'pending'),
+        ])}
+        ${filter('eneed', 'Outstanding', [
+          ['', 'Everything'],
+          ['any', 'Anything outstanding'],
+          ['rating', 'Rating'],
+          ['cert', 'Certificate'],
+          ['decl', 'Declaration'],
+          ...(PLUG.steps ? [['crew', 'Crew list']] : []),
+          ['fee', 'Fee'],
+          ['none', 'Ready to race'],
+        ])}
+        ${search('eq', 'Search')}
       </div>
       <p class="count">${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}</p>
-  ${table(
-    'ae',
-    entryCols.filter(col => !State.filters.erace || col[0] !== 'race'),
-    rows,
-    'No entries match.',
-  )}`,
-    html`${races.length > 0 && btn('open', 'Add entries', { dialog: 'addentries', rid: State.filters.erace || '' }, 'primary')}${rows.length > 0 && btn('csventries', 'Export for Sailwave')}${State.filters.erace && rows.length > 0 && PLUG.raceTools?.(State.filters.erace)}`,
+      ${table(
+        'ae',
+        entryCols.filter(col => !State.filters.erace || col[0] !== 'race'),
+        rows,
+        'No entries match.',
+      )}
+    `,
+    html`
+      ${
+        races.length > 0 &&
+        btn('open', 'Add entries', { dialog: 'addentries', rid: State.filters.erace || '' }, 'primary')
+      }
+      ${rows.length > 0 && btn('csventries', 'Export for Sailwave')}
+      ${State.filters.erace && rows.length > 0 && PLUG.raceTools?.(State.filters.erace)}
+    `,
   );
 };
 // Dialog "addentries": returns its title, body and what Save does.
@@ -1081,15 +1306,19 @@ DLG.addentries = args => {
   return {
     title: 'Add entries',
     cta: 'Add entries',
-    body: html`<div class="grid">
-        ${field('race', 'Race', args.rid || nextRace(races)?.id, { options: races.map(race => [race.id, `${raceName(race)}, ${Rules.fDay(race.date)}`]) })}
+    body: html`
+      <div class="grid">
+        ${field('race', 'Race', args.rid || nextRace(races)?.id, {
+          options: races.map(race => [race.id, `${raceName(race)}, ${Rules.fDay(race.date)}`]),
+        })}
       </div>
       <fieldset>
         <legend>Boats</legend>
         <div class="picks">
           ${boats.map(boat => check('boats', html`<b>${boat.name}</b> ${boat.sail}`, false, boat.id))}
         </div>
-      </fieldset>`,
+      </fieldset>
+    `,
     save: async (values, formData) => {
       const ids = formData.getAll('boats');
       if (!ids.length) return 'Choose at least one boat.';
@@ -1136,79 +1365,121 @@ DLG.entry = args => {
   return {
     title: `${boat.name}, ${raceName(race)}`,
     extra: btn('delentry', 'Delete', { id: args.id }, 'text bad'),
-    body: html`<dl class="need">
-        ${[['Rating', need.rating], ['Certificate', need.cert], ['Declaration', need.decl], ...(need.crew ? [['Crew list', need.crew]] : []), ...(PLUG.officeDay ? [['Race day', PLUG.officeDay(entry, race)]] : []), ['Fee', need.fee]].map(([label, state]) => html`<div><dt>${label}</dt><dd>${chip(...state)}</dd></div>`)}
+    body: html`
+      <dl class="need">
+        ${[
+          ['Rating', need.rating],
+          ['Certificate', need.cert],
+          ['Declaration', need.decl],
+          ...(need.crew ? [['Crew list', need.crew]] : []),
+          ...(PLUG.officeDay ? [['Race day', PLUG.officeDay(entry, race)]] : []),
+          ['Fee', need.fee],
+        ].map(([label, state]) => html`<div><dt>${label}</dt><dd>${chip(...state)}</dd></div>`)}
       </dl>
-  <div class="grid">
-        ${field('status', 'Entry status', base.status, { options: Object.entries(Rules.entryStatus) })}${field('cls', 'Class', entry.cls, { options: classOptions(entry.cls) })}${field(
-          'skipperId',
-          'Owner',
-          entry.skipperId,
-          {
-            options: [
-              ['', 'Not set'],
-              ...list('skippers')
-                .sort((x, y) => x.name.localeCompare(y.name))
-                .map(person => [person.id, person.name]),
-            ],
-          },
-        )}
+      <div class="grid">
+        ${field('status', 'Entry status', base.status, { options: Object.entries(Rules.entryStatus) })}
+        ${field('cls', 'Class', entry.cls, { options: classOptions(entry.cls) })}
+        ${field('skipperId', 'Owner', entry.skipperId, {
+          options: [
+            ['', 'Not set'],
+            ...list('skippers')
+              .sort((x, y) => x.name.localeCompare(y.name))
+              .map(person => [person.id, person.name]),
+          ],
+        })}
       </div>
-  <h3>Certificate and rating</h3>${PLUG.entryRating?.(entry, race, boat) || html`<p>On file now: primary ${Rules.tcc(current.tcc) || 'none'}, secondary ${Rules.tcc(current.tcc2) || 'none'}. Deadline ${Rules.fDT(race.ratingBy)}.</p>`}
-  ${
-    !passed &&
-    html`<div class="grid">
-          ${field('cert', 'Owner is using', said?.v || '', {
-            options: [
-              ['', 'Not said'],
-              ['primary', 'Primary certificate'],
-              ['secondary', 'Secondary certificate'],
-            ],
-          })}
-        </div>`
-  }
-  ${
-    passed || Rules.byList
-      ? html`${
-          Rules.byList &&
-          html`<details class="over" ${entry.lock?.by === 'office' || (passed && !entry.lock) ? raw('open') : ''}>
-              <summary>${entry.lock?.by === 'office' ? 'Change the override' : 'Set the rating yourself'}</summary>`
-        }
+      <h3>Certificate and rating</h3>
+      ${
+        PLUG.entryRating?.(entry, race, boat) ||
+        html`
+          <p>
+            On file now: primary ${Rules.tcc(current.tcc) || 'none'}, secondary ${Rules.tcc(current.tcc2) || 'none'}. Deadline ${Rules.fDT(
+              race.ratingBy,
+            )}
+            .
+          </p>
+        `
+      }
+      ${
+        !passed &&
+        html`
           <div class="grid">
-            ${field('otcc', 'Rating for this race', entry.lock ? Rules.tcc(entry.lock.tcc) : '', { type: 'number', step: '0.001', min: 0.3, max: 3 })}${field(
-              'ocert',
-              'Certificate',
-              entry.lock?.cert || need.rate.cert,
-              {
+            ${field('cert', 'Owner is using', said?.v || '', {
+              options: [
+                ['', 'Not said'],
+                ['primary', 'Primary certificate'],
+                ['secondary', 'Secondary certificate'],
+              ],
+            })}
+          </div>
+        `
+      }
+      ${
+        passed || Rules.byList
+          ? html`
+            ${
+              Rules.byList &&
+              html`
+                <details class="over" ${entry.lock?.by === 'office' || (passed && !entry.lock) ? raw('open') : ''}>
+                  <summary>${entry.lock?.by === 'office' ? 'Change the override' : 'Set the rating yourself'}</summary>
+              `
+            }
+            <div class="grid">
+              ${field('otcc', 'Rating for this race', entry.lock ? Rules.tcc(entry.lock.tcc) : '', {
+                type: 'number',
+                step: '0.001',
+                min: 0.3,
+                max: 3,
+              })}
+              ${field('ocert', 'Certificate', entry.lock?.cert || need.rate.cert, {
                 options: [
                   ['primary', 'Primary'],
                   ['secondary', 'Secondary'],
                 ],
-              },
-            )}${field('why', Rules.byList ? 'Reason' : 'Reason for a change after the deadline', '', { wide: 1 })}
-          </div>
-          ${
-            Rules.byList &&
-            html`<p class="sub">Your rating stays, whatever a later look-up finds.</p>${entry.lock?.by === 'office' && btn('relook', 'Use the list instead', { id: args.id })}
-              </details>`
-          }`
-      : ''
-  }
-  <h3>Declaration</h3>${
-    entry.decl
-      ? html`<p>Signed by <b>${entry.decl.name}</b>, ${Rules.fDT(entry.decl.at)}${entry.decl.by === 'portal' ? ', through the portal' : `, recorded by the race office (${entry.decl.how})`}. Wording version ${entry.decl.ver}.</p>`
-      : html`<p>If the owner signed on paper or by email, record it here.</p>
-      <div class="grid">
-        ${field('dname', 'Signed by', '')}${field('how', 'How it was received', 'Paper', { options: ['Paper', 'Email', 'Entry form'] })}
-      </div>`
-  }
-  ${field('note', 'Note to the competitor', entry.note, { area: 2, wide: 1 })}
+              })}
+              ${field('why', Rules.byList ? 'Reason' : 'Reason for a change after the deadline', '', { wide: 1 })}
+            </div>
+            ${
+              Rules.byList &&
+              html`
+                <p class="sub">Your rating stays, whatever a later look-up finds.</p>
+                ${entry.lock?.by === 'office' && btn('relook', 'Use the list instead', { id: args.id })}
+                </details>
+              `
+            }
+          `
+          : ''
+      }
+      <h3>Declaration</h3>
+      ${
+        entry.decl
+          ? html`
+            <p>
+              Signed by <b>${entry.decl.name}</b>, ${Rules.fDT(entry.decl.at)}
+              ${
+                entry.decl.by === 'portal'
+                  ? ', through the portal'
+                  : `, recorded by the race office (${entry.decl.how})`
+              }
+              . Wording version ${entry.decl.ver}.
+            </p>
+          `
+          : html`
+            <p>If the owner signed on paper or by email, record it here.</p>
+            <div class="grid">
+              ${field('dname', 'Signed by', '')}
+              ${field('how', 'How it was received', 'Paper', { options: ['Paper', 'Email', 'Entry form'] })}
+            </div>
+          `
+      }
+      ${field('note', 'Note to the competitor', entry.note, { area: 2, wide: 1 })}
       <details>
         <summary>History</summary>
         <ul class="log">
           ${[...(entry.log || [])].reverse().map(line => html`<li>${Rules.fDT(line.at)}: ${line.msg}</li>`)}
         </ul>
-      </details>`,
+      </details>
+    `,
     save: async values => {
       const changes = { status: values.status, cls: values.cls, skipperId: values.skipperId, note: values.note };
       let log = base,
@@ -1320,7 +1591,8 @@ VIEW['admin-fees'] = () => {
     sum = key => all.reduce((sum, account) => sum + account[key], 0);
   return desk(
     'Fees',
-    html`${PLUG.feesTop?.(season)}
+    html`
+      ${PLUG.feesTop?.(season)}
       <div class="figs">
         ${[
           [Rules.money(sum('due'), season.currency), 'due in all'],
@@ -1329,55 +1601,58 @@ VIEW['admin-fees'] = () => {
         ].map(([count, label]) => html`<div><b>${count}</b>${label}</div>`)}
       </div>
       <div class="bar">
-        ${search('fq', 'Search boats')}${filter('fst', 'Payment', [
+        ${search('fq', 'Search boats')}
+        ${filter('fst', 'Payment', [
           ['', 'All'],
           ['due', 'Still to pay'],
           ['paid', 'Paid'],
         ])}
       </div>
-  ${table(
-    'fees',
-    [
-      [
-        'b',
-        'Boat',
-        account =>
-          btn(
-            'open',
-            html`<b>${boatName(account.bid)}</b> ${get('boats', account.bid)?.sail}`,
-            { dialog: 'account', sid: season.id, bid: account.bid },
-            'text',
-          ),
-      ],
-      [
-        'c',
-        'Entry type',
-        account =>
-          html`${CAT[account.cat]}${account.capped && html` <span class="sub">capped at the block fee</span>`}`,
-      ],
-      ['r', 'Races', account => account.races.length, account => account.races.length, 1],
-      ['d', 'Due', account => Rules.money(account.due, season.currency), account => account.due],
-      ['p', 'Paid', account => Rules.money(account.paid, season.currency), account => account.paid],
-      [
-        's',
-        'Balance',
-        account =>
-          account.refund
-            ? chip('bad', Rules.money(account.refund, season.currency) + ' refund due')
-            : account.paid >= account.due
-              ? chip(
-                  'ok',
-                  account.paid > account.due
-                    ? Rules.money(account.paid - account.due, season.currency) + ' over'
-                    : 'Settled',
-                )
-              : chip('warn', Rules.money(account.due - account.paid, season.currency) + ' due'),
-        account => account.due - account.paid,
-      ],
-    ],
-    rows,
-    'No boats have entered this season yet.',
-  )}${PLUG.feesExtra?.(season)}`,
+      ${table(
+        'fees',
+        [
+          [
+            'b',
+            'Boat',
+            account =>
+              btn(
+                'open',
+                html`<b>${boatName(account.bid)}</b> ${get('boats', account.bid)?.sail}`,
+                { dialog: 'account', sid: season.id, bid: account.bid },
+                'text',
+              ),
+          ],
+          [
+            'c',
+            'Entry type',
+            account =>
+              html`${CAT[account.cat]}${account.capped && html` <span class="sub">capped at the block fee</span>`}`,
+          ],
+          ['r', 'Races', account => account.races.length, account => account.races.length, 1],
+          ['d', 'Due', account => Rules.money(account.due, season.currency), account => account.due],
+          ['p', 'Paid', account => Rules.money(account.paid, season.currency), account => account.paid],
+          [
+            's',
+            'Balance',
+            account =>
+              account.refund
+                ? chip('bad', Rules.money(account.refund, season.currency) + ' refund due')
+                : account.paid >= account.due
+                  ? chip(
+                      'ok',
+                      account.paid > account.due
+                        ? Rules.money(account.paid - account.due, season.currency) + ' over'
+                        : 'Settled',
+                    )
+                  : chip('warn', Rules.money(account.due - account.paid, season.currency) + ' due'),
+            account => account.due - account.paid,
+          ],
+        ],
+        rows,
+        'No boats have entered this season yet.',
+      )}
+      ${PLUG.feesExtra?.(season)}
+    `,
   );
 };
 // Dialog "account": returns its title, body and what Save does.
@@ -1386,7 +1661,8 @@ DLG.account = data => {
     account = Admin.account(data.sid, data.bid);
   return {
     title: `${boatName(data.bid)}, ${season.name} fees`,
-    body: html`<div class="grid">
+    body: html`
+      <div class="grid">
         ${field('cat', 'Entry type', account.cat, {
           options: [
             ['single', 'Per race'],
@@ -1395,15 +1671,36 @@ DLG.account = data => {
           ],
         })}
       </div>
-      <p>${account.races.length} ${account.races.length === 1 ? 'race' : 'races'}, ${Rules.money(account.due, season.currency)} due, ${Rules.money(account.paid, season.currency)} received.</p>${
+      <p>
+        ${account.races.length} ${account.races.length === 1 ? 'race' : 'races'}, ${Rules.money(
+          account.due,
+          season.currency,
+        )} due, ${Rules.money(account.paid, season.currency)} received.
+      </p>
+      ${
         (account.payments || []).length > 0 &&
-        html`<ul class="log">
-          ${account.payments.map(payment => html`<li>${Rules.fFull(payment.date)}: ${Rules.money(payment.amt, season.currency)}, ${payment.method}${payment.ref ? ', ' + payment.ref : ''}</li>`)}
-        </ul>`
-      }${PLUG.onlineList?.(data.sid, data.bid)}<h3>Record a payment</h3>
+        html`
+          <ul class="log">
+            ${account.payments.map(
+              payment => html`
+                <li>
+                  ${Rules.fFull(payment.date)}: ${Rules.money(payment.amt, season.currency)}, ${payment.method}
+                  ${payment.ref ? ', ' + payment.ref : ''}
+                </li>
+              `,
+            )}
+          </ul>
+        `
+      }
+      ${PLUG.onlineList?.(data.sid, data.bid)}
+      <h3>Record a payment</h3>
       <div class="grid">
-        ${field('amt', 'Amount', '', { type: 'number', step: '0.01', hint: 'Use a minus figure for a refund' })}${field('date', 'Date', Rules.toLocal(now()).slice(0, 10), { type: 'date' })}${field('method', 'Method', 'PayPal', { options: ['PayPal', 'Card', 'Bank transfer', 'Cash', 'Other'] })}${field('ref', 'Reference')}
-      </div>`,
+        ${field('amt', 'Amount', '', { type: 'number', step: '0.01', hint: 'Use a minus figure for a refund' })}
+        ${field('date', 'Date', Rules.toLocal(now()).slice(0, 10), { type: 'date' })}
+        ${field('method', 'Method', 'PayPal', { options: ['PayPal', 'Card', 'Bank transfer', 'Cash', 'Other'] })}
+        ${field('ref', 'Reference')}
+      </div>
+    `,
     save: async values => {
       const amount = Rules.num(values.amt),
         boat = get('boats', data.bid)?.portal,
@@ -1435,40 +1732,43 @@ VIEW['admin-boats'] = () => {
   );
   return desk(
     'Boats',
-    html`<div class="bar">
-        ${search('bq', 'Search boat, sail number, design, club or owner')}${filter('bcls', 'Class', [['', 'All classes'], ...CLASSES])}${filter(
-          'brat',
-          'Ratings',
-          [
-            ['', 'All'],
-            ['none', Rules.byList ? 'No rating from the list' : 'No rating on file'],
-            ['two', 'Has a secondary certificate'],
-          ],
-        )}
+    html`
+      <div class="bar">
+        ${search('bq', 'Search boat, sail number, design, club or owner')}
+        ${filter('bcls', 'Class', [['', 'All classes'], ...CLASSES])}
+        ${filter('brat', 'Ratings', [
+          ['', 'All'],
+          ['none', Rules.byList ? 'No rating from the list' : 'No rating on file'],
+          ['two', 'Has a secondary certificate'],
+        ])}
       </div>
       <p class="count">${rows.length} ${rows.length === 1 ? 'boat' : 'boats'}</p>
-  ${PLUG.lists?.()}${table(
-    'boats',
-    [
-      ['n', 'Boat', boat => btn('open', html`<b>${boat.name}</b>`, { dialog: 'boat', id: boat.id }, 'text')],
-      ['s', 'Sail number', boat => boat.sail],
-      ['d', 'Design', boat => boat.design, , 1],
-      ['c', 'Class', boat => boat.cls],
-      ['cl', 'Club', boat => boat.club, , 1],
-      ['sk', 'Owner', boat => get('skippers', boat.skipperId)?.name],
-      [
-        'p',
-        'Primary',
-        boat =>
-          Rules.tcc(rateOf(boat)) ||
-          (boat.list ? chip('bad', Rules.LOOK[boat.list.st] || Rules.LOOK.nocert) : chip('warn', 'None')),
-        boat => rateOf(boat) || 0,
-      ],
-      ['r2', 'Secondary', boat => Rules.tcc(rateOf(boat, 'secondary')), boat => rateOf(boat, 'secondary') || 0],
-    ],
-    [...rows].sort((a, b) => a.name.localeCompare(b.name)),
-    list('boats').length ? 'No boat matches.' : 'No boats yet. Add one, or import a list on the Sailwave results page.',
-  )}`,
+      ${PLUG.lists?.()}
+      ${table(
+        'boats',
+        [
+          ['n', 'Boat', boat => btn('open', html`<b>${boat.name}</b>`, { dialog: 'boat', id: boat.id }, 'text')],
+          ['s', 'Sail number', boat => boat.sail],
+          ['d', 'Design', boat => boat.design, , 1],
+          ['c', 'Class', boat => boat.cls],
+          ['cl', 'Club', boat => boat.club, , 1],
+          ['sk', 'Owner', boat => get('skippers', boat.skipperId)?.name],
+          [
+            'p',
+            'Primary',
+            boat =>
+              Rules.tcc(rateOf(boat)) ||
+              (boat.list ? chip('bad', Rules.LOOK[boat.list.st] || Rules.LOOK.nocert) : chip('warn', 'None')),
+            boat => rateOf(boat) || 0,
+          ],
+          ['r2', 'Secondary', boat => Rules.tcc(rateOf(boat, 'secondary')), boat => rateOf(boat, 'secondary') || 0],
+        ],
+        [...rows].sort((a, b) => a.name.localeCompare(b.name)),
+        list('boats').length
+          ? 'No boat matches.'
+          : 'No boats yet. Add one, or import a list on the Sailwave results page.',
+      )}
+    `,
     btn('open', 'Add boat', { dialog: 'boat' }, 'primary'),
   );
 };
@@ -1479,10 +1779,11 @@ DLG.boat = args => {
   return {
     title: args.id ? boat.name : 'Add boat',
     extra: args.id && !used && btn('del', 'Delete', { collection: 'boats', id: args.id }, 'text bad'),
-    body: html`${boatFields(
-      { ...boat, ...currentRating(boat) },
-      list('clubs').map(club => club.name),
-    )}
+    body: html`
+      ${boatFields(
+        { ...boat, ...currentRating(boat) },
+        list('clubs').map(club => club.name),
+      )}
       <div class="grid">
         ${field('skipperId', 'Owner', boat.skipperId, {
           options: [
@@ -1493,13 +1794,27 @@ DLG.boat = args => {
           ],
         })}
       </div>
-      ${PLUG.boatRating?.(boat)}${
+      ${PLUG.boatRating?.(boat)}
+      ${
         (boat.ratings || []).length > 0 &&
-        html`<h3>${Rules.byList ? 'Ratings the owner gave' : 'Rating history'}</h3>${!Rules.byList && html`<p>Each race uses the last rating recorded at or before its deadline.</p>`}
-        <ul class="log">
-          ${[...boat.ratings].reverse().map(rating => html`<li>${Rules.fFull(Rules.toLocal(rating.at))} ${Rules.toLocal(rating.at).slice(11)}: primary ${Rules.tcc(rating.p) || 'none'}, secondary ${Rules.tcc(rating.s) || 'none'} (${rating.src})</li>`)}
-        </ul>`
-      }`,
+        html`
+          <h3>${Rules.byList ? 'Ratings the owner gave' : 'Rating history'}</h3>
+          ${!Rules.byList && html`<p>Each race uses the last rating recorded at or before its deadline.</p>`}
+          <ul class="log">
+            ${[...boat.ratings].reverse().map(
+              rating => html`
+                <li>
+                  ${Rules.fFull(Rules.toLocal(rating.at))} ${Rules.toLocal(rating.at).slice(11)}: primary ${
+                    Rules.tcc(rating.p) || 'none'
+                  }
+                  , secondary ${Rules.tcc(rating.s) || 'none'} (${rating.src})
+                </li>
+              `,
+            )}
+          </ul>
+        `
+      }
+    `,
     save: async values => {
       const { tcc, tcc2, ...boatBody } = readBoat(values),
         dup = list('boats').find(
@@ -1522,10 +1837,10 @@ VIEW['admin-skippers'] = () => {
   );
   return desk(
     'Owners',
-    html`<div class="bar">
-        ${search('kq', 'Search name, email or phone')}
-      </div>
-      <p class="count">${rows.length} ${rows.length === 1 ? 'owner' : 'owners'}</p>${table(
+    html`
+      <div class="bar">${search('kq', 'Search name, email or phone')}</div>
+      <p class="count">${rows.length} ${rows.length === 1 ? 'owner' : 'owners'}</p>
+      ${table(
         'sk',
         [
           ['n', 'Owner', owner => btn('open', html`<b>${owner.name}</b>`, { dialog: 'skipper', id: owner.id }, 'text')],
@@ -1545,7 +1860,8 @@ VIEW['admin-skippers'] = () => {
         ],
         [...rows].sort((a, b) => a.name.localeCompare(b.name)),
         'No owners match.',
-      )}`,
+      )}
+    `,
     btn('open', 'Add owner', { dialog: 'skipper' }, 'primary'),
   );
 };
@@ -1559,16 +1875,25 @@ DLG.skipper = args => {
   return {
     title: args.id ? owner.name : 'Add owner',
     extra: args.id && !used && btn('del', 'Delete', { collection: 'skippers', id: args.id }, 'text bad'),
-    body: html`<div class="grid">
-        ${field('name', 'Full name', owner.name, { req: 1 })}${clubField(
+    body: html`
+      <div class="grid">
+        ${field('name', 'Full name', owner.name, { req: 1 })}
+        ${clubField(
           owner.club,
           list('clubs').map(club => club.name),
-        )}${field('email', 'Email', owner.email, { type: 'email' })}${field('mobile', 'Mobile', owner.mobile, { type: 'tel' })}${field('address', 'Postal address', owner.address, { area: 2, wide: 1 })}
+        )}
+        ${field('email', 'Email', owner.email, { type: 'email' })}
+        ${field('mobile', 'Mobile', owner.mobile, { type: 'tel' })}
+        ${field('address', 'Postal address', owner.address, { area: 2, wide: 1 })}
       </div>
       <h3>Shore contact</h3>
       <div class="grid">
-        ${field('shoreName', 'Name', owner.shoreName)}${field('shoreRel', 'Relationship', owner.shoreRel, { options: REL })}${field('shorePhone', 'Phone', owner.shorePhone, { type: 'tel' })}${field('shoreEmail', 'Email', owner.shoreEmail, { type: 'email' })}
-      </div>`,
+        ${field('shoreName', 'Name', owner.shoreName)}
+        ${field('shoreRel', 'Relationship', owner.shoreRel, { options: REL })}
+        ${field('shorePhone', 'Phone', owner.shorePhone, { type: 'tel' })}
+        ${field('shoreEmail', 'Email', owner.shoreEmail, { type: 'email' })}
+      </div>
+    `,
     save: async values => {
       await Store.set('skippers', args.id || Rules.uid(), { ...owner, ...values });
       toast('Owner saved');
@@ -1580,9 +1905,8 @@ VIEW['admin-clubs'] = () => {
   const rows = list('clubs').filter(club => hit(State.filters.cq, club.name, club.short, club.place));
   return desk(
     'Clubs',
-    html`<div class="bar">
-        ${search('cq', 'Search clubs')}
-      </div>
+    html`
+      <div class="bar">${search('cq', 'Search clubs')}</div>
       ${table(
         'clubs',
         [
@@ -1603,7 +1927,8 @@ VIEW['admin-clubs'] = () => {
         ],
         [...rows].sort((a, b) => a.name.localeCompare(b.name)),
         'No clubs match.',
-      )}`,
+      )}
+    `,
     btn('open', 'Add club', { dialog: 'club' }, 'primary'),
   );
 };
@@ -1616,9 +1941,16 @@ DLG.club = args => {
       args.id &&
       !list('boats').some(boat => boat.club === club.name) &&
       btn('del', 'Delete', { collection: 'clubs', id: args.id }, 'text bad'),
-    body: html`<div class="grid">
-        ${field('name', 'Name', club.name, { req: 1 })}${field('short', 'Short name', club.short, { hint: 'As Sailwave may show it, such as CHPSC' })}${field('place', 'Country', club.place, { options: ['', 'Ireland', 'Northern Ireland', 'Wales', 'England', 'Isle of Man', 'Scotland', 'Other'] })}${field('url', 'Website', club.url, { type: 'url', hint: 'Starts with https://' })}
-      </div>`,
+    body: html`
+      <div class="grid">
+        ${field('name', 'Name', club.name, { req: 1 })}
+        ${field('short', 'Short name', club.short, { hint: 'As Sailwave may show it, such as CHPSC' })}
+        ${field('place', 'Country', club.place, {
+          options: ['', 'Ireland', 'Northern Ireland', 'Wales', 'England', 'Isle of Man', 'Scotland', 'Other'],
+        })}
+        ${field('url', 'Website', club.url, { type: 'url', hint: 'Starts with https://' })}
+      </div>
+    `,
     save: async values => {
       await Store.many([
         ['clubs', args.id || Rules.slug(values.name), { ...club, ...values }],
@@ -1762,57 +2094,77 @@ VIEW['admin-results'] = () => {
     ];
   return desk(
     'Sailwave results',
-    html`<div class="drop" id="drop">
+    html`
+      <div class="drop" id="drop">
         <div>
           <h2>Import from Sailwave</h2>
-          <p>Use the results page Sailwave publishes (.htm), or a CSV export of a race, a series or a competitor list. You check everything before it is saved, and nothing reaches competitors until you publish it.</p>
+          <p>
+            Use the results page Sailwave publishes (.htm), or a CSV export of a race, a series or a competitor list. You check everything before it is saved, and nothing reaches competitors until you publish it.
+          </p>
         </div>
-        <div><label class="filebtn"><input type="file" id="swfile" accept=".htm,.html,.csv,.txt" data-act-change="swfile"><span>Choose a file</span></label>${btn('open', 'Paste instead', { dialog: 'paste' })}
+        <div>
+          <label class="filebtn">
+            <input type="file" id="swfile" accept=".htm,.html,.csv,.txt" data-act-change="swfile">
+            <span>Choose a file</span>
+          </label>
+          ${btn('open', 'Paste instead', { dialog: 'paste' })}
         </div>
       </div>
-  <h2>Result sets for ${season.name}</h2>${table(
-    'sets',
-    [
-      ['n', 'Set', x => html`<b>${x.name}</b>`],
-      ['d', 'Race date', row => row.date && Rules.fDay(row.date), row => row.date],
-      [
-        'b',
-        'Boats',
-        x => x.doc.tables.reduce((sum, table) => sum + table.rows.length, 0),
-        x => x.doc.tables.reduce((sum, table) => sum + table.rows.length, 0),
-      ],
-      ['i', 'Imported', x => html`${Rules.fDT(x.doc.at)} <span class="sub">${x.doc.source}</span>`, x => x.doc.at],
-      [
-        'k',
-        'Standing',
-        row =>
-          btn(
-            'provis',
-            row.doc.provisional ? 'Provisional' : 'Final',
-            { collection: row.collection, id: row.doc.id },
-            'text',
-          ),
-      ],
-      [
-        'p',
-        'Status',
-        row =>
-          Admin.isPublished(row.pid, row.doc)
-            ? chip('ok', 'Published')
-            : get('public', row.pid)
-              ? chip('warn', 'Changed since publishing')
-              : chip('warn', 'Draft'),
-      ],
-      [
-        'a',
-        '',
-        row =>
-          html`${!Admin.isPublished(row.pid, row.doc) && btn('pubset', 'Publish', { collection: row.collection, id: row.doc.id, pid: row.pid }, 'primary')}${get('public', row.pid) ? btn('unpub', 'Take down', { pid: row.pid }) : btn('delset', 'Delete', { collection: row.collection, id: row.doc.id })}`,
-      ],
-    ],
-    sets,
-    'No results have been imported for this season.',
-  )}`,
+      <h2>Result sets for ${season.name}</h2>
+      ${table(
+        'sets',
+        [
+          ['n', 'Set', x => html`<b>${x.name}</b>`],
+          ['d', 'Race date', row => row.date && Rules.fDay(row.date), row => row.date],
+          [
+            'b',
+            'Boats',
+            x => x.doc.tables.reduce((sum, table) => sum + table.rows.length, 0),
+            x => x.doc.tables.reduce((sum, table) => sum + table.rows.length, 0),
+          ],
+          ['i', 'Imported', x => html`${Rules.fDT(x.doc.at)} <span class="sub">${x.doc.source}</span>`, x => x.doc.at],
+          [
+            'k',
+            'Standing',
+            row =>
+              btn(
+                'provis',
+                row.doc.provisional ? 'Provisional' : 'Final',
+                { collection: row.collection, id: row.doc.id },
+                'text',
+              ),
+          ],
+          [
+            'p',
+            'Status',
+            row =>
+              Admin.isPublished(row.pid, row.doc)
+                ? chip('ok', 'Published')
+                : get('public', row.pid)
+                  ? chip('warn', 'Changed since publishing')
+                  : chip('warn', 'Draft'),
+          ],
+          [
+            'a',
+            '',
+            row =>
+              html`
+                ${
+                  !Admin.isPublished(row.pid, row.doc) &&
+                  btn('pubset', 'Publish', { collection: row.collection, id: row.doc.id, pid: row.pid }, 'primary')
+                }
+                ${
+                  get('public', row.pid)
+                    ? btn('unpub', 'Take down', { pid: row.pid })
+                    : btn('delset', 'Delete', { collection: row.collection, id: row.doc.id })
+                }
+              `,
+          ],
+        ],
+        sets,
+        'No results have been imported for this season.',
+      )}
+    `,
     sets.some(row => !Admin.isPublished(row.pid, row.doc)) && btn('puball', 'Publish all drafts', {}, 'primary'),
   );
 };
@@ -1823,76 +2175,127 @@ const review = imported => {
     fresh = imported.boats.filter(boat => boat.to === 'new');
   return desk(
     'Check the import',
-    html`<p><b>${imported.title || (imported.source === 'pasted' ? 'Pasted rows' : imported.source)}</b>${imported.note && ', ' + imported.note.charAt(0).toLowerCase() + imported.note.slice(1)}. ${[imported.races.length && `${imported.races.length} ${imported.races.length === 1 ? 'race' : 'races'}`, imported.standings.length && `${imported.standings.length} series ${imported.standings.length === 1 ? 'table' : 'tables'}`, `${imported.boats.length} boats`].filter(Boolean).join(', ')}, going into <b>${season.name}</b>.</p>
-  ${
-    warn.length
-      ? html`<div class="note"><b>${warn.length} ${warn.length === 1 ? 'thing' : 'things'} to check</b><ul>
-          ${warn.slice(0, 40).map(([title, detail]) => html`<li><b>${title}</b> ${detail}</li>`)}
-        </ul>
-        ${warn.length > 40 && html`<p>And ${warn.length - 40} more.</p>`}
-      </div>`
-      : html`<p>${chip('ok', 'No problems found')}</p>`
-  }
-  ${imported.standings.length > 0 && html`<h2>Series tables</h2><label class="field"><span>Published as</span><input id="imptitle" data-act-change="imptitle" value="${imported.stTitle}"></label><p class="sub">${imported.standings.map(table => `${table.title} (${table.rows.length})`).join(', ')}</p>`}
-  ${
-    imported.races.length > 0 &&
-    html`<h2>Races</h2>${table(
-      'impr',
-      [
+    html`
+      <p>
+        <b>${imported.title || (imported.source === 'pasted' ? 'Pasted rows' : imported.source)}</b>
+        ${imported.note && ', ' + imported.note.charAt(0).toLowerCase() + imported.note.slice(1)}. ${[
+          imported.races.length && `${imported.races.length} ${imported.races.length === 1 ? 'race' : 'races'}`,
+          imported.standings.length &&
+            `${imported.standings.length} series ${imported.standings.length === 1 ? 'table' : 'tables'}`,
+          `${imported.boats.length} boats`,
+        ]
+          .filter(Boolean)
+          .join(', ')}
+        , going into <b>${season.name}</b>.
+      </p>
+      ${
+        warn.length
+          ? html`
+            <div class="note">
+              <b>${warn.length} ${warn.length === 1 ? 'thing' : 'things'} to check</b>
+              <ul>${warn.slice(0, 40).map(([title, detail]) => html`<li><b>${title}</b> ${detail}</li>`)}</ul>
+              ${warn.length > 40 && html`<p>And ${warn.length - 40} more.</p>`}
+            </div>
+          `
+          : html`<p>${chip('ok', 'No problems found')}</p>`
+      }
+      ${
+        imported.standings.length > 0 &&
+        html`
+          <h2>Series tables</h2>
+          <label class="field">
+            <span>Published as</span>
+            <input id="imptitle" data-act-change="imptitle" value="${imported.stTitle}">
+          </label>
+          <p class="sub">${imported.standings.map(table => `${table.title} (${table.rows.length})`).join(', ')}</p>
+        `
+      }
+      ${
+        imported.races.length > 0 &&
+        html`
+          <h2>Races</h2>
+          ${table(
+            'impr',
+            [
+              [
+                'l',
+                'In Sailwave',
+                race =>
+                  html`<b>${race.label}</b>${race.date && html` <span class="sub">${Rules.fDay(race.date)}</span>`}`,
+              ],
+              ['t', 'Classes', race => race.tables.map(table => `${table.title} (${table.rows.length})`).join(', ')],
+              [
+                'to',
+                'Goes to',
+                race =>
+                  html`
+                    <select id="imp-r-${imported.races.indexOf(race)}" aria-label="Race for ${race.label}" data-act-change="imprace" data-index="${imported.races.indexOf(
+                      race,
+                    )}">
+                      ${opts(
+                        [['', 'Choose a race'], ['skip', 'Leave out'], ...races.map(x => [x.id, raceName(x)])],
+                        race.raceId,
+                      )}
+                    </select>
+                  `,
+              ],
+            ],
+            imported.races,
+            '',
+          )}
+        `
+      }
+      <h2>Boats</h2>
+      <p>
+        ${imported.boats.length - fresh.length} already on file. ${fresh.length} not found by sail number: they will be added unless you match or skip them.
+        ${
+          imported.kind === 'boats'
+            ? ' Ratings in this list are recorded for every matched boat.'
+            : ' Ratings already on file are not changed.'
+        }
+      </p>
+      ${table(
+        'impb',
         [
-          'l',
-          'In Sailwave',
-          race => html`<b>${race.label}</b>${race.date && html` <span class="sub">${Rules.fDay(race.date)}</span>`}`,
+          ['b', 'Boat', boat => html`<b>${boat.name || boat.sail}</b> <span class="sub">${boat.sail}</span>`],
+          ['d', 'Design', boat => boat.design],
+          ['s', 'Owner', boat => boat.skipper],
+          ['r', 'Rating', boat => Rules.tcc(boat.rating), boat => boat.rating || 0],
+          [
+            'to',
+            'On file as',
+            event =>
+              html`
+                <select id="imp-b-${event.key}" aria-label="Match for ${event.name || event.sail}" data-act-change="impboat" data-key="${event.key}">
+                  ${opts(
+                    [
+                      ['new', 'Add as a new boat'],
+                      ['skip', 'Do not add'],
+                      ...list('boats')
+                        .sort((x, y) => x.name.localeCompare(y.name))
+                        .map(boat => [boat.id, `${boat.name} ${boat.sail}`]),
+                    ],
+                    event.to,
+                  )}
+                </select>
+              `,
+          ],
         ],
-        ['t', 'Classes', race => race.tables.map(table => `${table.title} (${table.rows.length})`).join(', ')],
-        [
-          'to',
-          'Goes to',
-          race =>
-            html`<select id="imp-r-${imported.races.indexOf(race)}" aria-label="Race for ${race.label}" data-act-change="imprace" data-index="${imported.races.indexOf(race)}">
-                    ${opts([['', 'Choose a race'], ['skip', 'Leave out'], ...races.map(x => [x.id, raceName(x)])], race.raceId)}
-                  </select>`,
-        ],
-      ],
-      imported.races,
-      '',
-    )}`
-  }
-  <h2>Boats</h2>
-      <p>${imported.boats.length - fresh.length} already on file. ${fresh.length} not found by sail number: they will be added unless you match or skip them.${imported.kind === 'boats' ? ' Ratings in this list are recorded for every matched boat.' : ' Ratings already on file are not changed.'}</p>
-  ${table(
-    'impb',
-    [
-      ['b', 'Boat', boat => html`<b>${boat.name || boat.sail}</b> <span class="sub">${boat.sail}</span>`],
-      ['d', 'Design', boat => boat.design],
-      ['s', 'Owner', boat => boat.skipper],
-      ['r', 'Rating', boat => Rules.tcc(boat.rating), boat => boat.rating || 0],
-      [
-        'to',
-        'On file as',
-        event =>
-          html`<select id="imp-b-${event.key}" aria-label="Match for ${event.name || event.sail}" data-act-change="impboat" data-key="${event.key}">
-                ${opts(
-                  [
-                    ['new', 'Add as a new boat'],
-                    ['skip', 'Do not add'],
-                    ...list('boats')
-                      .sort((x, y) => x.name.localeCompare(y.name))
-                      .map(boat => [boat.id, `${boat.name} ${boat.sail}`]),
-                  ],
-                  event.to,
-                )}
-              </select>`,
-      ],
-    ],
-    imported.kind === 'boats'
-      ? imported.boats
-      : fresh.concat(imported.boats.filter(boat => boat.touched && boat.to !== 'new')),
-    'Every boat is already on file.',
-  )}
-  <div class="act">
-        ${btn('impsave', imported.saving ? 'Saving' : imported.kind === 'boats' ? 'Save boats' : 'Save as draft', {}, 'primary')}${btn('impcancel', 'Discard import')}
-      </div>`,
+        imported.kind === 'boats'
+          ? imported.boats
+          : fresh.concat(imported.boats.filter(boat => boat.touched && boat.to !== 'new')),
+        'Every boat is already on file.',
+      )}
+      <div class="act">
+        ${btn(
+          'impsave',
+          imported.saving ? 'Saving' : imported.kind === 'boats' ? 'Save boats' : 'Save as draft',
+          {},
+          'primary',
+        )}
+        ${btn('impcancel', 'Discard import')}
+      </div>
+    `,
   );
 };
 Admin.take = (text, name) => {
@@ -1931,7 +2334,11 @@ for (const type of ['dragover', 'drop'])
 DLG.paste = () => ({
   title: 'Paste from Sailwave',
   cta: 'Check it',
-  body: html`${field('text', 'CSV rows with their heading line, or the source of a results page', '', { area: 12, wide: 1, req: 1 })}`,
+  body: html`${field('text', 'CSV rows with their heading line, or the source of a results page', '', {
+    area: 12,
+    wide: 1,
+    req: 1,
+  })}`,
   save: values => (Admin.take(values.text, 'pasted') ? '' : 'No sail number column was found.'),
 });
 // Button action "imprace" (data-act="imprace").
@@ -2079,16 +2486,12 @@ ACT.puball = async (data, element) => {
 /* ---------- links and copies for the Joomla site ---------- */
 const plain = (cols, rows) =>
   esc(
-    html`<table class="table">
-        <thead>
-          <tr>
-            ${cols.map(col => html`<th>${col}</th>`)}
-          </tr>
-        </thead>
-        <tbody>
-          ${rows.map(row => html`<tr>${row.map(cell => html`<td>${cell}</td>`)}</tr>`)}
-        </tbody>
-      </table>`,
+    html`
+      <table class="table">
+        <thead><tr>${cols.map(col => html`<th>${col}</th>`)}</tr></thead>
+        <tbody>${rows.map(row => html`<tr>${row.map(cell => html`<td>${cell}</td>`)}</tr>`)}</tbody>
+      </table>
+    `,
   );
 // Page #admin-share.
 VIEW['admin-share'] = () => {
@@ -2106,12 +2509,21 @@ VIEW['admin-share'] = () => {
     ];
   return desk(
     'Website links',
-    html`<div class="bar">
-        <label class="f grow"><span>Address of this app</span><input id="siteurl" type="url" value="${base}" data-act-change="siteurl" placeholder="https://">
+    html`
+      <div class="bar">
+        <label class="f grow">
+          <span>Address of this app</span>
+          <input id="siteurl" type="url" value="${base}" data-act-change="siteurl" placeholder="https://">
         </label>
       </div>
-  <h2>Joomla menu links</h2>
-      <p>${PLUG.menuHelp || 'In Joomla, add a menu item of type URL and paste the address. Each page of the app has its own.'}</p>${table(
+      <h2>Joomla menu links</h2>
+      <p>
+        ${
+          PLUG.menuHelp ||
+          'In Joomla, add a menu item of type URL and paste the address. Each page of the app has its own.'
+        }
+      </p>
+      ${table(
         'links',
         [
           ['p', 'Page', x => html`<b>${x[0]}</b>`],
@@ -2121,17 +2533,23 @@ VIEW['admin-share'] = () => {
         pages,
         '',
       )}
-  <h2>Copies for a Joomla article</h2>
-      <p>Published information as an HTML table. Paste it in the editor's code view. Anyone can read it on isora.org${State.host ? '' : ', without signing in here'}. It is a copy, so paste again after a change.</p>
-  <div class="tools">
-        ${btn('snip', 'Race schedule', { key: 'schedule' })}${btn('snip', 'Entry list for the next race', { key: 'entries' })}${btn('snip', 'Series standings', { key: 'standings' })}
-      </div>
-  <h2>Data feed</h2>
-      <p>All published data as JSON, in the same shape this app uses: seasons, races, entries, results and standings. No contact details are in it.</p>
+      <h2>Copies for a Joomla article</h2>
+      <p>
+        Published information as an HTML table. Paste it in the editor's code view. Anyone can read it on isora.org
+        ${State.host ? '' : ', without signing in here'}. It is a copy, so paste again after a change.
+      </p>
       <div class="tools">
-        ${btn('feed', 'Download JSON')}
+        ${btn('snip', 'Race schedule', { key: 'schedule' })}
+        ${btn('snip', 'Entry list for the next race', { key: 'entries' })}
+        ${btn('snip', 'Series standings', { key: 'standings' })}
       </div>
-      ${PLUG.share?.()}`,
+      <h2>Data feed</h2>
+      <p>
+        All published data as JSON, in the same shape this app uses: seasons, races, entries, results and standings. No contact details are in it.
+      </p>
+      <div class="tools">${btn('feed', 'Download JSON')}</div>
+      ${PLUG.share?.()}
+    `,
   );
 };
 // Button action "siteurl" (data-act="siteurl").

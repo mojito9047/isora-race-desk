@@ -38,16 +38,29 @@
   wrap('boat', fixBoat);
   wrap('profile', fixPerson, () => {
     const person = State.mine.profile || {};
-    return html`<h3>Your own safety devices</h3>
-      <p>If you carry them. The boat’s owner and the race office see these, so that a signal can be matched to you. They are never on the public pages. Giving a number here does not register the beacon: register it with your national authority too.</p>
+    return html`
+      <h3>Your own safety devices</h3>
+      <p>
+        If you carry them. The boat’s owner and the race office see these, so that a signal can be matched to you. They are never on the public pages. Giving a number here does not register the beacon: register it with your national authority too.
+      </p>
       <div class="grid">
-        ${field('plb', 'PLB hex ID', person.plb, { hint: 'On the beacon label, 15 characters' })}${field('aisMob', 'AIS MOB device number', person.aisMob, { hint: 'Nine digits, starting 972', mode: 'numeric' })}
-      </div>`;
+        ${field('plb', 'PLB hex ID', person.plb, { hint: 'On the beacon label, 15 characters' })}
+        ${field('aisMob', 'AIS MOB device number', person.aisMob, {
+          hint: 'Nine digits, starting 972',
+          mode: 'numeric',
+        })}
+      </div>
+    `;
   });
   // Hook "crewDevices": the pages call it if it is there.
   PLUG.crewDevices = person =>
     (person.plb || person.mob) &&
-    html`<br><small>${[person.plb && 'PLB ' + person.plb, person.mob && 'AIS MOB ' + person.mob].filter(Boolean).join(', ')}</small>`;
+    html`
+      <br>
+      <small>
+        ${[person.plb && 'PLB ' + person.plb, person.mob && 'AIS MOB ' + person.mob].filter(Boolean).join(', ')}
+      </small>
+    `;
 
   /* The race office's list for one race. */
   let data = null,
@@ -57,7 +70,8 @@
   PLUG.raceTools = rid => html`${formerTools?.(rid)}${link('admin-safety-' + rid, 'Safety list', 'cta ghost')}`;
   const LIST = { confirmed: 'Crew list confirmed', draft: 'Crew list not confirmed', none: 'No crew list' };
   const sheet = sheet =>
-    html`<table class="safety">
+    html`
+      <table class="safety">
         <thead>
           <tr>
             <th>Boat</th>
@@ -77,28 +91,36 @@
               who = i => {
                 const person = boat.people[i];
                 return person
-                  ? html`<td>${person.name}${person.pic && html`<br><b>Person In Charge</b>`}</td>
-                  <td>${person.mobile}</td>
-                  <td>${person.plb}</td>
-                  <td>${person.mob}</td>
-                  <td>${person.shore}</td>`
+                  ? html`
+                    <td>${person.name}${person.pic && html`<br><b>Person In Charge</b>`}</td>
+                    <td>${person.mobile}</td>
+                    <td>${person.plb}</td>
+                    <td>${person.mob}</td>
+                    <td>${person.shore}</td>
+                  `
                   : html`<td colspan="5">${LIST[boat.list]}${boat.skipper && `. Owner: ${boat.skipper}`}</td>`;
               };
-            return html`<tr class="first">
-              <td rowspan="${rows}"><b>${boat.boat}</b> ${boat.sail}${boat.starting === 'no' && html`<br><b>NOT STARTING</b>`}${boat.two && html`<br>Double-handed`}<br>${[boat.design, boat.colour].filter(Boolean).join(', ')}${boat.people.length > 0 && boat.list !== 'confirmed' && html`<br><i>${LIST[boat.list]}</i>`}
-              </td>
-              <td rowspan="${rows}">${boat.callsign}
-              </td>
-              <td rowspan="${rows}">${boat.mmsi}
-              </td>
-              <td rowspan="${rows}">${boat.epirb}
-              </td>
-              ${who(0)}
-            </tr>
-            ${boat.people.slice(1).map((person, i) => html`<tr>${who(i + 1)}</tr>`)}`;
+            return html`
+              <tr class="first">
+                <td rowspan="${rows}">
+                  <b>${boat.boat}</b> ${boat.sail}
+                  ${boat.starting === 'no' && html`<br><b>NOT STARTING</b>`}
+                  ${boat.two && html`<br>Double-handed`}
+                  <br>
+                  ${[boat.design, boat.colour].filter(Boolean).join(', ')}
+                  ${boat.people.length > 0 && boat.list !== 'confirmed' && html`<br><i>${LIST[boat.list]}</i>`}
+                </td>
+                <td rowspan="${rows}">${boat.callsign}</td>
+                <td rowspan="${rows}">${boat.mmsi}</td>
+                <td rowspan="${rows}">${boat.epirb}</td>
+                ${who(0)}
+              </tr>
+              ${boat.people.slice(1).map((person, i) => html`<tr>${who(i + 1)}</tr>`)}
+            `;
           })}
         </tbody>
-      </table>`;
+      </table>
+    `;
   const title = sheet => `${sheet.race.code} ${sheet.race.name}, ${Rules.fFull(sheet.race.date)}`;
   // Page #admin-safety.
   VIEW['admin-safety'] = () => {
@@ -122,9 +144,22 @@
       'Safety list',
       !data
         ? html`<p class="none">Loading the list.</p>`
-        : html`<p>${link('admin-day', 'Race day')}</p>
+        : html`
+          <p>${link('admin-day', 'Race day')}</p>
           <h2>${title(data)}</h2>
-          <p>${data.boats.length} ${data.boats.length === 1 ? 'boat' : 'boats'}, ${data.boats.reduce((sum, boat) => sum + boat.people.length, 0)} people on crew lists. As at ${Rules.fDT(data.at)}. It holds personal details: keep it to the people who need it.</p>${data.boats.length ? html`<div class="scroll">${sheet(data)}</div>` : html`<p class="none">No boats are entered in this race.</p>`}`,
+          <p>
+            ${data.boats.length} ${data.boats.length === 1 ? 'boat' : 'boats'}, ${data.boats.reduce(
+              (sum, boat) => sum + boat.people.length,
+              0,
+            )} people on crew lists. As at ${Rules.fDT(data.at)}
+            . It holds personal details: keep it to the people who need it.
+          </p>
+          ${
+            data.boats.length
+              ? html`<div class="scroll">${sheet(data)}</div>`
+              : html`<p class="none">No boats are entered in this race.</p>`
+          }
+        `,
       html`${btn('safetyprint', 'Print')}${btn('safetyagain', 'Refresh')}`,
     );
   };
