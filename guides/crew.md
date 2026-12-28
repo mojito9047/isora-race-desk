@@ -26,9 +26,12 @@ One account does for everything. You can crew on several boats, and enter a boat
 1. On **My entries**, press **Add your details**.
 2. Give your name, email, mobile and age group. If you are under 25, add your date of birth.
 3. Give a shore contact. This must be someone who is not sailing and can be reached during the race.
-4. Press **Save**.
+4. If you carry your own PLB or AIS MOB device, add its number under **Your own safety devices**. You can leave this empty.
+5. Press **Save**.
 
-The race office sees these details so that it can reach your shore contact in an emergency. Your skipper sees only your name and whether your details are complete. They are never on the public pages.
+The device numbers help rescuers and the race office match a signal to you. The PLB hex ID is on its label, with 15 characters, or 23 on the newest ones. An AIS MOB number has nine digits and starts with 972. Giving a number here does not register your PLB, so register it with the national authority too.
+
+The race office sees these details so that it can reach your shore contact in an emergency. Your skipper sees only your name, whether your details are complete, and any device numbers you give. They are never on the public pages.
 
 To change them later, press **Edit** under **Your details**.
 

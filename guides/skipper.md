@@ -31,7 +31,8 @@ Have your rating certificates to hand, and the name and phone number of a shore 
 ### 2. Add your details
 
 1. On **My entries**, press **Add your details**.
-2. Fill in your name, email, mobile, age group and shore contact. If you are under 25, add your date of birth. Then press **Save**.
+2. Fill in your name, email, mobile, age group and shore contact. If you are under 25, add your date of birth.
+3. If you carry your own PLB or AIS MOB device, add its number under **Your own safety devices**. Then press **Save**.
 
 The shore contact must be someone who is not sailing and can be reached during the race. Contact details go to the race office and are never on the public pages. Nobody else sees them, unless you agree to share your mobile and email with someone in the crew finder.
 
@@ -40,7 +41,7 @@ The shore contact must be someone who is not sailing and can be reached during t
 1. Press **Add your boat**.
 2. Give the boat name and sail number exactly as on the rating certificate, then the model and class.
 3. Enter your primary certificate rating, and the secondary one if you have it. These are for information only.
-4. Add your SSS base number, call sign, MMSI and tracker. If you have your own YB tracker, choose Own YB tracker and give its serial number.
+4. Add your SSS base number, call sign, MMSI, EPIRB and tracker. The EPIRB hex ID is on the beacon’s label. Giving it here does not register the beacon, so register it with the national authority too. If you have your own YB tracker, choose Own YB tracker and give its serial number.
 5. If you like, press **Choose a photo** to add a picture of the boat for the race tracker. Anyone following the race can see it. Then press **Save**.
 
 Your boat is kept for later races. Each race uses your rating on the published IRC or YTC list, looked up just after the race’s rating deadline. The name and sail number both have to match the list. Once the race office has accepted your boat, My entries shows what the list says.
@@ -93,7 +94,7 @@ You do this once for each person, not for every race.
 2. Type the person’s name. Add their email to have the invitation sent to them, or leave it empty to get a link you can send yourself.
 3. Press **Invite**. The link works once, for 60 days. Press **New link** if they need another.
 
-You see each person’s name and whether their details are complete. You do not see the details themselves.
+You see each person’s name, whether their details are complete, and any PLB or AIS MOB number they have given. You do not see their other details.
 
 If you are short of crew, offer a place in the crew finder. See “Find crew” below.
 

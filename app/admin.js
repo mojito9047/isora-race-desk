@@ -32,8 +32,8 @@ Admin.need = e => {
 };
 
 /* ---------- submissions waiting for the race office ---------- */
-const BOAT_KEYS = ['name', 'sail', 'design', 'cls', 'club', 'colour', 'age', 'sssn', 'tcc', 'tcc2', 'certDate', 'certDate2', 'callsign', 'mmsi', 'tracker', 'trackerNo', 'photo'];
-const KEY_LABEL = { name: 'name', sail: 'sail number', design: 'design', cls: 'class', club: 'club', colour: 'hull colour', age: 'age', sssn: 'SSS base', tcc: 'primary rating', tcc2: 'secondary rating', certDate: 'certificate date', certDate2: 'secondary certificate date', callsign: 'call sign', mmsi: 'MMSI', tracker: 'tracker', trackerNo: 'tracker number', photo: 'photo' };
+const BOAT_KEYS = ['name', 'sail', 'design', 'cls', 'club', 'colour', 'age', 'sssn', 'tcc', 'tcc2', 'certDate', 'certDate2', 'callsign', 'mmsi', 'tracker', 'trackerNo', 'photo', 'epirb'];
+const KEY_LABEL = { name: 'name', sail: 'sail number', design: 'design', cls: 'class', club: 'club', colour: 'hull colour', age: 'age', sssn: 'SSS base', tcc: 'primary rating', tcc2: 'secondary rating', certDate: 'certificate date', certDate2: 'secondary certificate date', callsign: 'call sign', mmsi: 'MMSI', tracker: 'tracker', trackerNo: 'tracker number', photo: 'photo', epirb: 'EPIRB' };
 Admin.boatFor = (uid, bid, sail) => list('boats').find(b => b.portal?.uid === uid && b.portal.bid === bid) || list('boats').find(b => !b.portal && L.normSail(b.sail) === L.normSail(sail));
 Admin.inbox = () => {
   const out = [];

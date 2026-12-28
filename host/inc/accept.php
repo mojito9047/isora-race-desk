@@ -18,7 +18,7 @@ use stdClass;
  */
 trait Accept
 {
-    private const BOAT_TEXT = ['name', 'sail', 'design', 'club', 'colour', 'age', 'sssn', 'certDate', 'certDate2', 'callsign', 'mmsi', 'tracker', 'trackerNo', 'photo'];
+    private const BOAT_TEXT = ['name', 'sail', 'design', 'club', 'colour', 'age', 'sssn', 'certDate', 'certDate2', 'callsign', 'mmsi', 'tracker', 'trackerNo', 'photo', 'epirb'];
     private const CLASSES = ['IRC', 'IRC 2-Handed', 'IRC Non-Spinnaker', 'YTC'];
 
     /** After a save: $paths are what changed. Runs inside the same transaction. */

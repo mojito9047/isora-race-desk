@@ -34,6 +34,7 @@ Status: under test on a copy of the ISORA website. It has not been installed on 
 - Results imported from Sailwave, published per race, with season standings.
 - Sailing instructions and the race officer's risk assessment for each race, as an uploaded PDF or a link, shown on the race's page.
 - A fleet sheet for YB Tracking as an Excel download for each race.
+- A safety list for each race: every boat with its call sign, MMSI and EPIRB, and everyone aboard with their PLB and AIS MOB device, ready to print.
 - A read-only entries feed, protected by a key, for another club's race office software. See `host/ENTRIES-FEED.md`.
 - An organizers' guide that only race office users can read.
 

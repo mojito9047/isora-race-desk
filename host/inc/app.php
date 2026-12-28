@@ -24,6 +24,7 @@ require_once __DIR__ . '/finder.php';
 require_once __DIR__ . '/fleetsheet.php';
 require_once __DIR__ . '/photo.php';
 require_once __DIR__ . '/papers.php';
+require_once __DIR__ . '/safety.php';
 
 /** The race desk server: documents, accounts and who may touch what. */
 final class Refused extends Exception
@@ -45,6 +46,7 @@ class App
     use Fleet;
     use Photo;
     use Papers;
+    use Safety;
 
     public const MAX_DOC = 262144;
     public const COLUMN = 7; // PDO::FETCH_COLUMN, for servers without PDO
@@ -363,6 +365,7 @@ class App
                 $a === 'day' && $user !== null => $this->dayView($user),
                 $a === 'finder' && $user !== null => $this->finderView($user),
                 $a === 'guide' && $office => ['text' => is_file(__DIR__ . '/organizer.php') ? require __DIR__ . '/organizer.php' : ''],
+                $a === 'safety' && $office => $this->safetyList((string) ($get['race'] ?? '')),
                 $a === 'crewof' && $office => $this->crewOf((string) ($get['owner'] ?? ''), (string) ($get['bid'] ?? '')),
                 default => throw new Refused('not_found', 404),
             };

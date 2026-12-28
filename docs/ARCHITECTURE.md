@@ -67,6 +67,7 @@ Crew, payments and the rating lists have tables of their own (`racedesk_crew`, `
 | `finder.php` | The crew finder |
 | `photo.php` | Boat photos |
 | `papers.php` | Race documents: sailing instructions and risk assessment as uploaded PDFs |
+| `safety.php` | EPIRB, PLB and AIS MOB device numbers, and the race office's safety list |
 | `fleetsheet.php` | The YB Tracking fleet sheet |
 | `rows.php` | Small database helpers |
 

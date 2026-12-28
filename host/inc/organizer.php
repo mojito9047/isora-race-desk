@@ -150,7 +150,8 @@ Skippers invite their crew, then confirm who is sailing in each race. Each perso
 1. Open **Crew lists** and choose the race. You see who is aboard each boat and when the list last changed.
 2. Contact skippers whose list is not Confirmed. You can also find them under **Entries** by setting **Outstanding** to Crew list.
 3. For the contact details, press **Emergency sheets**, then **Print**. Each boat’s sheet gives everyone’s mobile, shore contact and, if under 25, date of birth.
-4. Destroy printed copies after the race.
+4. For distress beacons, use the safety list. See “Use the safety list” below.
+5. Destroy printed copies after the race.
 
 What each crew list status means:
 
@@ -166,6 +167,20 @@ Skippers can change a list until the start. Changes after the due time are marke
 **To correct a list,** including after the start, open the boat on **Crew lists**, tick who is sailing and press **Save crew list**. You can choose only people who have joined that boat’s crew. **History** shows who changed what.
 
 **To give one race its own due time,** open the race and fill in **Crew lists due**.
+
+## Use the safety list
+
+The safety list helps you match a distress signal to a boat or a person. For each boat in a race it shows the call sign, MMSI and EPIRB. For each person on the crew list it shows their mobile, PLB, AIS MOB device and shore contact.
+
+1. Open **Race day** and choose the race. You can also choose one race under **Entries**.
+2. Press **Safety list**. Press **Refresh** for the latest details.
+3. To print it, press **Print** and allow pop-up windows.
+
+Giving device numbers is optional, so a gap does not mean that nobody carries one. The list also says where a boat has no crew list or has not confirmed it.
+
+The EPIRB comes from the boat’s page under **Boats**. A number the skipper adds gets there once the change is accepted under **Submissions**.
+
+The list holds personal details, so give it only to people who need it and destroy printed copies after the race.
 
 ## Look after the crew finder
 
@@ -285,7 +300,7 @@ Making a new key stops the old one. **Switch off** ends access.
 
 ## What the public can see
 
-Each race’s page shows its details and race documents. Entry lists show boat, sail number, design, class, club, skipper, rating, certificate in use, entry status and whether the declaration is signed. Crew names, phone numbers, emails, addresses, dates of birth and shore contacts are never public. Skippers see their crew’s names and whether each person’s details are complete, nothing more.
+Each race’s page shows its details and race documents. Entry lists show boat, sail number, design, class, club, skipper, rating, certificate in use, entry status and whether the declaration is signed. Crew names, phone numbers, emails, addresses, dates of birth, shore contacts and safety device numbers are never public. Skippers see their crew’s names, whether each person’s details are complete, and any PLB or AIS MOB number they have given.
 
 © 2026 ISORA
 RACEDESKGUIDE;

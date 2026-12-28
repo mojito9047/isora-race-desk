@@ -136,7 +136,7 @@ trait Crew
             $bid = $c['bid'];
             $row[$bid][$c['user_id']] = $c['id'];
             $out['boats']->$bid[] = $c['joined']
-                ? ['id' => $c['id'], 'name' => $this->personName($c['user_id']), 'joined' => true, 'ready' => self::ready($this->profile($c['user_id']))]
+                ? ['id' => $c['id'], 'name' => $this->personName($c['user_id']), 'joined' => true, 'ready' => self::ready($this->profile($c['user_id']))] + $this->devices($c['user_id'])
                 : ['id' => $c['id'], 'name' => $c['name'], 'email' => $c['email'], 'joined' => false, 'expired' => $c['expires'] < $this->now()];
         }
         foreach ($this->lists($me) as $l) {
