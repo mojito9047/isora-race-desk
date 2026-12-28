@@ -183,7 +183,7 @@ trait RaceDay
             try {
                 $this->ratingsDue() && $this->ratingsRun(); // so the other race office never reads a rating that is about to change
             } catch (\Throwable $e) {
-                error_log('ISORA race desk: ratings could not be looked up: ' . $e->getMessage());
+                error_log('ISORA Race Desk: ratings could not be looked up: ' . $e->getMessage());
             }
         }
         $seasons = array_filter($this->all('seasons'), fn ($s) => ($s->status ?? '') !== 'draft');

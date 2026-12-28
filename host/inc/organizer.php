@@ -6,9 +6,9 @@ namespace Isora\RaceDesk;
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
 /* Made by tools/guides.py from guides/office/organizer.md. For the race office only. */
 return <<<'RACEDESKGUIDE'
-# ISORA race desk: guide for race organizers
+# ISORA Race Desk: guide for race organizers
 
-The race desk runs an ISORA season in one place: the schedule, entries, ratings, crew lists, declarations, fees, race day and published results. It is part of the ISORA website, and people sign in with their website account.
+The Race Desk runs an ISORA season in one place: the schedule, entries, ratings, crew lists, declarations, fees, race day and published results. It is part of the ISORA website, and people sign in with their website account.
 
 ## Who can do what
 

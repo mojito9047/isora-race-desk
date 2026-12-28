@@ -101,7 +101,7 @@ class ApiController extends BaseController
                 $status = $e->status;
                 $out    = $feed ? ['error' => $e->getMessage()] : ['error' => $e->reason, 'text' => $e->getMessage()];
             } else {
-                error_log('ISORA race desk: ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());
+                error_log('ISORA Race Desk: ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());
                 $status = 500;
                 $out    = ['error' => 'unavailable', 'text' => 'The server had a problem. Its error log has the details.'];
             }

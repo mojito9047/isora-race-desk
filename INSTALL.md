@@ -1,4 +1,4 @@
-# Installing the ISORA race desk
+# Installing the ISORA Race Desk
 
 It runs beside Joomla, in its own folder, and does not change Joomla. Allow about half an hour.
 
@@ -42,4 +42,4 @@ Published data is also at `https://isora.org/racedesk/api.php?a=feed` as JSON, f
 - **Personal data.** Deleting an account removes the sign-in, what that person sent, their boats' crew lists and their contact details. Their name stays on other boats' lists for past races. Entries, skippers and boats already accepted stay in the race office records until you delete them there.
 - **Updating.** Replace every file except `inc/config.php`. The data is in the database.
 
-If something fails, the reason is in the hosting account's PHP error log, on a line that starts "ISORA race desk".
+If something fails, the reason is in the hosting account's PHP error log, on a line that starts "ISORA Race Desk".

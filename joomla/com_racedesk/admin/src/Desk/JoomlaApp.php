@@ -184,7 +184,7 @@ class JoomlaApp extends App
         }
 
         if (!$sent) {
-            error_log('ISORA race desk: an email could not be sent. Check the mail settings in Joomla.');
+            error_log('ISORA Race Desk: an email could not be sent. Check the mail settings in Joomla.');
         }
     }
 

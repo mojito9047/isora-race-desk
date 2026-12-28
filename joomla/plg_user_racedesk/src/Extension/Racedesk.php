@@ -54,7 +54,7 @@ final class Racedesk extends CMSPlugin implements SubscriberInterface
                 ->registerAndUseStyle('com_racedesk.page', 'media/com_racedesk/page.css', ['version' => 'auto'])
                 ->registerAndUseScript('com_racedesk.users', 'media/com_racedesk/users.js', ['version' => 'auto'], ['defer' => true], ['core']);
         } catch (\Throwable $e) { // never stop Joomla showing its form
-            error_log('ISORA race desk: ' . $e->getMessage());
+            error_log('ISORA Race Desk: ' . $e->getMessage());
         }
     }
 
@@ -69,7 +69,7 @@ final class Racedesk extends CMSPlugin implements SubscriberInterface
         try {
             (new JoomlaApp())->forget($id);
         } catch (\Throwable $e) { // never stop Joomla deleting the user
-            error_log('ISORA race desk: the details of a deleted user could not be removed. ' . $e->getMessage());
+            error_log('ISORA Race Desk: the details of a deleted user could not be removed. ' . $e->getMessage());
         }
     }
 }

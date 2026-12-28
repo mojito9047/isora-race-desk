@@ -43,7 +43,7 @@ trait Fleet
         try {
             $this->ratingsDue() && $this->ratingsRun();
         } catch (\Throwable $e) {
-            error_log('ISORA race desk: ratings could not be looked up: ' . $e->getMessage());
+            error_log('ISORA Race Desk: ratings could not be looked up: ' . $e->getMessage());
         }
         $boats = $this->all('boats');
         $people = $this->all('skippers');

@@ -1,6 +1,6 @@
 {
- "name": "ISORA race desk",
- "short_name": "ISORA races",
+ "name": "ISORA Race Desk",
+ "short_name": "Race Desk",
  "description": "Race entries, crew lists and declarations for ISORA races.",
  "scope": "../../",
  "display": "standalone",

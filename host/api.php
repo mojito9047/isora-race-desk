@@ -125,6 +125,6 @@ try {
 } catch (Refused $e) {
     out(['error' => $e->reason, 'text' => $e->getMessage()], $e->status);
 } catch (Throwable $e) {
-    error_log('ISORA race desk: ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());
+    error_log('ISORA Race Desk: ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());
     out(['error' => 'unavailable', 'text' => 'The server had a problem. Its error log has the details.'], 500);
 }

@@ -1,4 +1,4 @@
-# ISORA race desk: guide for crew
+# ISORA Race Desk: guide for crew
 
 To sail as crew you need your own account, your contact details filled in, and a place on a boat’s crew. Your skipper enters the races and signs the declaration.
 
@@ -6,15 +6,15 @@ You can see the schedule, entry lists and results without an account.
 
 ## Use it on your phone
 
-On a phone the race desk fills the whole screen. Press **ISORA website** at the top to go to the main website.
+On a phone the Race Desk fills the whole screen. Press **ISORA website** at the top to go to the main website.
 
 To open it quickly, put it on your home screen:
 
-1. Open the race desk in your phone’s browser.
+1. Open the Race Desk in your phone’s browser.
 2. Open the browser’s menu. On an iPhone, press the Share button.
 3. Choose **Add to Home Screen**.
 
-The icon is a gold compass called ISORA races.
+The icon is a gold compass labelled Race Desk.
 
 ## Join a boat that has invited you
 

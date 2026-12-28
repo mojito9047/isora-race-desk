@@ -7,7 +7,7 @@
   const frame = document.createElement('div'), bar = document.createElement('div'), body = document.createElement('div'), marks = new Map();
   const a = (text, href) => { const x = document.createElement('a'); x.textContent = text; x.href = href; return x; };
   frame.id = 'racedesk-users'; bar.className = 'rd-bar'; body.className = 'rd-body';
-  bar.append(a('ISORA race desk', o.desk || '/'), a('ISORA website', o.site || '/')); frame.append(bar, body);
+  bar.append(a('ISORA Race Desk', o.desk || '/'), a('ISORA website', o.site || '/')); frame.append(bar, body);
   const parts = [document.getElementById('system-message-container'), box].filter(Boolean);
   const fit = () => {
     const full = mq.matches; html.classList.toggle('rd-full', full);

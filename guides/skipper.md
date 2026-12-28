@@ -1,4 +1,4 @@
-# ISORA race desk: guide for skippers
+# ISORA Race Desk: guide for skippers
 
 On the ISORA website you enter and pay for races, choose your rating certificate, sign the skipper declaration, confirm your crew and declare your finish. This guide is for the skipper, or whoever manages the boat’s entry. Crew have their own guide.
 
@@ -8,15 +8,15 @@ You sign in with your ISORA website account. If you do not have one, you can cre
 
 ## Use it on your phone
 
-On a phone the race desk fills the whole screen. Press **ISORA website** at the top to go to the main website.
+On a phone the Race Desk fills the whole screen. Press **ISORA website** at the top to go to the main website.
 
 To open it quickly, put it on your home screen:
 
-1. Open the race desk in your phone’s browser.
+1. Open the Race Desk in your phone’s browser.
 2. Open the browser’s menu. On an iPhone, press the Share button.
 3. Choose **Add to Home Screen**.
 
-The icon is a gold compass called ISORA races.
+The icon is a gold compass labelled Race Desk.
 
 ## Dates to remember
 
@@ -130,6 +130,8 @@ If your plans change, press **Change start**. You can do this until the start.
 
 ## Check you are ready to race
 
+The quickest way is the gold panel at the top of **Schedule** and **My entries** when you are signed in. It shows your next race, how many things are outstanding, and buttons for the declaration, whether you will start, and the crew list. Press **Everything for this race** for the rest. If you have more than one boat in the race, each has its own panel.
+
 Each race on **My entries** says **Ready to race** when nothing is outstanding and the race office has accepted your entry. Until they accept it, it says Awaiting acceptance. Otherwise, look for these:
 
 - **Entry: With the race office:** Nothing. They have not decided yet.
@@ -155,7 +157,7 @@ Once the race has started, tell the race office here how it ended. This does not
 
 **You finished**
 
-1. On **My entries**, find the race and press **Declare finish**.
+1. Press **Declare finish** in the gold panel, under **Your race now**. It is also beside the race on **My entries**.
 2. Give your finish time in hours, minutes and seconds.
 3. Say whether you took any penalties while racing. If you did, describe each one: what it was for, what you did, where and when.
 4. Say whether the Coastguard, a harbour authority or similar gave you instructions. If they did, say who gave them and what you were told to do. If you used the engine, give the position and time when it started and stopped.
@@ -166,7 +168,7 @@ Write down any penalty, instruction or engine use when it happens, so that you h
 
 **You retired**
 
-1. Press **We have retired**.
+1. Press **We have retired**, in the same places.
 2. Give the time, the reason and where you are heading, then press **Send**.
 
 To correct either one, press **Change finish** or **Change retirement**. The finish declaration is separate from the skipper declaration, and you need both.

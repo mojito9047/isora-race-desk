@@ -1,4 +1,4 @@
-# ISORA race desk
+# ISORA Race Desk
 
 Race entry and race management for ISORA, the Irish Sea Offshore Racing Association. It is a Joomla extension that adds a schedule, entry lists, results, online entry, crew lists, race day check-ins, declarations and a race office to an existing Joomla website. A second build runs the same pages on plain PHP hosting without Joomla.
 

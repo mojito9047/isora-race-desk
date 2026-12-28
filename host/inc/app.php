@@ -506,7 +506,7 @@ class App
             } catch (Refused) {
                 return;
             }
-            $this->mail($email, 'Your ISORA race desk account', "Someone asked to open an account with this email address, which already has one.\n\nSign in at {$this->config['url']}/#enter. If you have forgotten the password, use \"Forgotten password\" there.\n");
+            $this->mail($email, 'Your ISORA Race Desk account', "Someone asked to open an account with this email address, which already has one.\n\nSign in at {$this->config['url']}/#enter. If you have forgotten the password, use \"Forgotten password\" there.\n");
             return;
         }
         $id = 'u' . bin2hex(random_bytes(8));
@@ -535,8 +535,8 @@ class App
         }
         $url = $this->link($u, $kind);
         $kind === 'verify'
-            ? $this->mail($u['email'], 'Confirm your ISORA race desk account', "Hello,\n\nOpen this link to confirm your email address. It works for three days.\n\n$url\n\nIf you did not ask for an account, ignore this email.\n")
-            : $this->mail($u['email'], 'Reset your ISORA race desk password', "Hello,\n\nOpen this link to choose a new password. It works once, for two hours.\n\n$url\n\nIf you did not ask for this, ignore this email and your password stays as it is.\n");
+            ? $this->mail($u['email'], 'Confirm your ISORA Race Desk account', "Hello,\n\nOpen this link to confirm your email address. It works for three days.\n\n$url\n\nIf you did not ask for an account, ignore this email.\n")
+            : $this->mail($u['email'], 'Reset your ISORA Race Desk password', "Hello,\n\nOpen this link to choose a new password. It works once, for two hours.\n\n$url\n\nIf you did not ask for this, ignore this email and your password stays as it is.\n");
     }
 
     public function forgot(string $email, string $ip): void
@@ -604,9 +604,9 @@ class App
             return;
         }
         $from = filter_var($this->config['mail_from'] ?? '', FILTER_VALIDATE_EMAIL);
-        $sent = $from && @mail($to, $subject, $text, ['From' => "ISORA race desk <$from>", 'Content-Type' => 'text/plain; charset=utf-8'], '-f' . $from);
+        $sent = $from && @mail($to, $subject, $text, ['From' => "ISORA Race Desk <$from>", 'Content-Type' => 'text/plain; charset=utf-8'], '-f' . $from);
         if (!$sent) {
-            error_log('ISORA race desk: an email could not be sent. Check mail_from and the hosting mail settings.');
+            error_log('ISORA Race Desk: an email could not be sent. Check mail_from and the hosting mail settings.');
         }
     }
 }

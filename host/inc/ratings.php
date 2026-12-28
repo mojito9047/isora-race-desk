@@ -136,7 +136,7 @@ trait Ratings
                     $st->fails = ++$fails;
                     $st->tried = $now;
                     $again = $now + min(12, 2 ** ($fails - 1)) * 900000;
-                    error_log('ISORA race desk: the ' . self::LISTS[$k]['name'] . ' list could not be read: ' . $e->getMessage());
+                    error_log('ISORA Race Desk: the ' . self::LISTS[$k]['name'] . ' list could not be read: ' . $e->getMessage());
                 }
             }
             if (isset($st->error)) {

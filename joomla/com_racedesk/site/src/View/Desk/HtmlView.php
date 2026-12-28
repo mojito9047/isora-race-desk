@@ -64,7 +64,7 @@ class HtmlView extends BaseHtmlView
         $doc->addHeadLink(Uri::root(true) . '/media/com_racedesk/manifest.webmanifest', 'manifest');
         $doc->addHeadLink($media . 'apple-touch-icon.png', 'apple-touch-icon');
         $doc->setMetaData('theme-color', '#07485a');
-        $doc->setMetaData('apple-mobile-web-app-title', 'ISORA races');
+        $doc->setMetaData('apple-mobile-web-app-title', 'Race Desk');
         $doc->setMetaData('mobile-web-app-capable', 'yes');
     }
 }

@@ -145,7 +145,7 @@ trait Pay
         $base = $c['api'] ?? ($this->payMode() === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com');
         [$code, $t] = $this->http('POST', "$base/v1/oauth2/token", ['Authorization: Basic ' . base64_encode($c['client_id'] . ':' . $c['secret']), 'Content-Type: application/x-www-form-urlencoded'], 'grant_type=client_credentials');
         if ($code !== 200 || !isset($t->access_token)) {
-            error_log("ISORA race desk: PayPal sign-in failed ($code). Check the paypal settings in inc/config.php.");
+            error_log("ISORA Race Desk: PayPal sign-in failed ($code). Check the paypal settings in inc/config.php.");
             throw new Refused('paypal', 502, 'PayPal could not be reached, so nothing has been charged. Try again later.');
         }
         $h = ['Authorization: Bearer ' . $t->access_token, 'Content-Type: application/json', 'Prefer: return=representation'];
@@ -154,7 +154,7 @@ trait Pay
         }
         $r = $this->http($method, $base . $path, $h, $body === null ? ($method === 'POST' ? '{}' : null) : json_encode($body, JSON_UNESCAPED_SLASHES));
         if ($r[0] >= 400 || $r[0] === 0) {
-            error_log("ISORA race desk: PayPal answered {$r[0]} to $method " . preg_replace('#/orders/[^/]+#', '/orders/…', $path) . ' ' . ($r[1]->details[0]->issue ?? $r[1]->name ?? '') . ' ' . ($r[1]->debug_id ?? ''));
+            error_log("ISORA Race Desk: PayPal answered {$r[0]} to $method " . preg_replace('#/orders/[^/]+#', '/orders/…', $path) . ' ' . ($r[1]->details[0]->issue ?? $r[1]->name ?? '') . ' ' . ($r[1]->debug_id ?? ''));
         }
         return $r;
     }

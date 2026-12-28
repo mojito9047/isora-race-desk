@@ -20,6 +20,20 @@
   PLUG.head = (e, past) => { const d = days[e.id]; return !past ? d?.start?.v === 'no' && chip('', 'Not starting') : d?.finish || d?.retired || d?.start?.v === 'no' ? e.decl && chip(...after(d, e.race)) : chip('warn', 'Finish not declared'); };
   PLUG.after = e => { const d = days[e.id]; if (d?.start?.v === 'no') return ''; return html`${btn('open', d?.finish ? 'Change finish' : 'Declare finish', { d: 'dayfinish', eid: e.id }, d?.finish || d?.retired ? '' : 'primary')}${!d?.finish && btn('open', d?.retired ? 'Change retirement' : 'We have retired', { d: 'dayretire', eid: e.id })}`; };
   const raceOf = e => site().races.find(x => x.id === e.raceId);
+  // The race a skipper is in now, or the next one, with the next thing to do: first on the screen when the race desk opens.
+  const current = () => {
+    if (!S.me || !S.mine?.entries) return [];
+    const t = now(), es = Object.entries(S.mine.entries).map(([id, e]) => ({ ...e, id, race: raceOf(e) })).filter(e => e.race && !e.withdrawn && e.race.status !== 'cancelled' && S.feedback.entries?.[e.id]?.status !== 'rejected');
+    const open = es.filter(e => { const d = days[e.id]; return begun(e.race) && t < L.start(e.race) + 14 * 864e5 && !d?.old && d?.start?.v !== 'no' && !d?.finish && !d?.retired; }).sort((x, y) => L.start(y.race) - L.start(x.race));
+    const ahead = es.filter(e => !begun(e.race) && days[e.id]?.start?.v !== 'no').sort((x, y) => L.start(x.race) - L.start(y.race));
+    return [...open, ...ahead.filter(e => (!open.length && e.race.id === ahead[0].race.id) || L.start(e.race) - t < 2 * 864e5)].slice(0, 4);
+  };
+  const nowCard = () => { const es = current(); if (!es.length) return '';
+    return html`<section class="mynow" aria-label="Your race"><div class="wrap">${es.map(e => { const r = e.race, past = begun(r), b = S.mine.boats?.[e.bid], d = days[e.id], sign = !e.decl && L.declOpen(r, now());
+      const m = !past && typeof mustDo === 'function' ? mustDo(e, r, b && { ...b, id: e.bid }) : null, days_ = Math.ceil((L.start(r) - now()) / 864e5);
+      return html`<article><div><small>${past ? 'Your race now' : 'Your next race'}</small><h2>${link('race-' + r.id, raceName(r))}</h2><p>${b?.name || ''}${b?.name && ', '}${past ? 'started ' + L.fDT(r.date + 'T' + (r.time || '00:00')) : L.fFull(r.date) + (days_ <= 1 ? '' : `, in ${days_} days`)}</p>${past ? chip('warn', 'Finish not declared') : m && (m.open ? chip('warn', m.open + ' outstanding') : m.said === 'accepted' ? chip('ok', 'Ready to race') : '')}</div>
+      <div class="act">${past ? html`${btn('open', 'Declare finish', { d: 'dayfinish', eid: e.id }, 'primary')}${btn('open', 'We have retired', { d: 'dayretire', eid: e.id })}` : html`${sign && btn('open', 'Sign declaration', { d: 'sign', eid: e.id }, 'primary')}${btn('open', d?.start ? 'Change start' : 'Going to start?', { d: 'daystart', eid: e.id }, !sign && !d?.start ? 'primary' : '')}${act(e)}`}${S.route !== 'enter' && link('enter', 'Everything for this race')}</div></article>`; })}</div></section>`; };
+  for (const v of ['schedule', 'enter']) { const view = VIEW[v]; VIEW[v] = () => { const page = view(); let card = ''; try { card = nowCard(); } catch (err) { console.error(err); } return card ? html`${card}${page}` : page; }; }
   const line = (b, r) => html`<p><b>${b}</b>, ${raceName(r)}, ${L.fFull(r.date)}.</p>`;
   const nowLocal = () => L.toLocal(now()) + ':' + String(new Date(now()).getUTCSeconds()).padStart(2, '0');
   const asked = a => { if (a.entry) { const e = get('entries', a.entry); return { r: get('races', e.raceId), b: boatName(e.boatId), d: dayOf(e), to: { entry: a.entry }, name: '' }; } const e = S.mine.entries[a.eid]; return { r: raceOf(e), b: S.mine.boats[e.bid].name, d: days[a.eid], to: { eid: a.eid }, name: '' }; };

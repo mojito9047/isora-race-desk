@@ -1,4 +1,4 @@
-# Installing the ISORA race desk in Joomla
+# Installing the ISORA Race Desk in Joomla
 
 You do not need to build anything. The race desk comes as one file, `pkg_racedesk.zip`, which Joomla installs like any other extension.
 
@@ -116,4 +116,4 @@ Some servers block a browser for a few seconds when it asks for the same address
 - **"The website is busy":** see the section on anti-flood protection above.
 - **The fleet sheet will not download:** the web server's PHP needs the zip and xml (DOM) extensions.
 - **To go back:** restore the backup you took before installing. Uninstalling the extension alone leaves the race desk's data in place.
-- The reason for a server error is in the web server's PHP error log, on a line that starts "ISORA race desk".
+- The reason for a server error is in the web server's PHP error log, on a line that starts "ISORA Race Desk".
