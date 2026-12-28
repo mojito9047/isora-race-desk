@@ -12,14 +12,18 @@ Status: under test on a copy of the ISORA website. It has not been installed on 
 
 - Season schedule by series and month, with each race's deadlines.
 - Entry lists and results for each race, and season standings.
-- A Register page with two routes: to race as a skipper, or to sail as crew.
-- Guides for skippers and for crew, built into the pages.
+- A Register page with two routes: to enter a boat as its owner, or to sail as crew.
+- Guides for owners and for crew, built into the pages.
+- On a phone the race desk fills the screen, and it can be added to the home screen.
 
-**For skippers**
+**For owners** (whoever manages a boat's entries; the code and some file names still say "skipper")
 
-- One account holds the skipper's details, the boat, its rating certificates, tracker and photo, and is reused for every race.
-- Enter single races or a whole season. The entry fee is shown on entry and can be paid by PayPal.
-- Say which rating certificate is in use, confirm the crew list, say whether the boat is going to start, report a retirement or a finish time, and sign the declaration after the race.
+- One account holds the owner's details, the boat, its rating certificates, tracker and photo, and is reused for every race.
+- Enter single races or a whole season. The fee is due once the entry is sent and can be paid by PayPal. Paying race by race never costs more than the season's block entry.
+- A panel at the top shows the race under way or the next race, with everything still to do for it.
+- Say which rating certificate is in use, confirm the crew list, sign the declaration, say whether the boat is going to start, and report a retirement or a finish with its finish declaration.
+- The crew list names one Person In Charge for the race, the owner unless they choose someone else aboard. That person can sign and declare for the boat in that race from their own account.
+- The crew list can say the boat is sailing double-handed, which limits it to two people.
 - Crew are invited by link. Each crew member has their own account and keeps their own details.
 
 **For crew**
@@ -30,6 +34,7 @@ Status: under test on a copy of the ISORA website. It has not been installed on 
 **For the race office**
 
 - Seasons, races, series, fees and deadlines. Deadlines are set as a number of days or hours before each race and can be changed per race.
+- IRC Class 0, 1 and 2 worked out from each boat's rating for the race, using rating bands set for the season.
 - Submissions arrive for checking, or are accepted automatically when a season allows it.
 - Ratings are looked up on the published IRC and YTC lists just after each race's rating deadline. The race office can override a rating, with a reason.
 - Race day view: who is going to start, crew lists, retirements, finish times and missing declarations.
@@ -45,14 +50,14 @@ Status: under test on a copy of the ISORA website. It has not been installed on 
 | Here | What it is |
 | --- | --- |
 | `app/` | The pages, in plain JavaScript and CSS with no framework and no build step |
-| `host/inc/` | The rules, in PHP: entries, acceptance, crew, payments, race day, ratings, crew finder, photos, fleet sheet |
-| `host/*.js` | Page parts that talk to the server: sync, crew, payments, race day, ratings, crew finder, photos, guides |
+| `host/inc/` | The rules, in PHP: entries, acceptance, crew, payments, race day, ratings, crew finder, photos, race documents, safety list, fleet sheet |
+| `host/*.js` | Page parts that talk to the server: sync, crew, payments, race day, ratings, crew finder, photos, race documents, safety, guides |
 | `host/api.php`, `host/host.js`, `host/index.php` | Only for the build without Joomla: its own sign-in and accounts |
 | `joomla/` | The Joomla package: a component, a user plugin and a scheduled task plugin. They wrap the same `app/` and `host/inc/` files |
-| `guides/` | The text of the skipper, crew and organizers' guides, in Markdown |
+| `guides/` | The text of the owner (`skipper.md`), crew and organizers' guides, in Markdown |
 | `seed.json` | Starting data: clubs, the 2026 season with its published results, and a draft 2027 season |
 | `test/` | Automated checks that drive a real browser against a real database |
-| `tools/` | `guides.py` turns the guides into what the pages load |
+| `tools/` | `guides.py` turns the guides into what the pages load; `layout-templates.js` lays long HTML templates out over several lines |
 | `docs/` | `ARCHITECTURE.md` and `DEVELOPING.md` |
 
 More detail is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -85,11 +90,11 @@ How to run the tests and make a change is in [docs/DEVELOPING.md](docs/DEVELOPIN
 
 ## Personal data
 
-The system holds names, contact details, emergency contacts and dates of birth for skippers and crew. Keep these points in mind when installing or changing it.
+The system holds names, contact details, emergency contacts, dates of birth and safety device numbers for owners and crew. Keep these points in mind when installing or changing it.
 
 - Never commit a filled-in `config.php`, a database dump or a backup. `config.php` holds the database password and is in `.gitignore`.
 - PayPal keys go in the extension's Options in Joomla, or in `inc/config.php`. They never go in the repository.
-- The public pages show boat, sail number, skipper's name, club and rating, as ISORA's published entry lists and results do. Contact details are shown only to the person, the boats they have joined and the race office.
+- The public pages show boat, sail number, owner's name, club, class and rating, as ISORA's published entry lists and results do. Contact details are shown only to the person, the boats they have joined and the race office.
 - The entries feed carries no contact or crew details.
 - The data in `seed.json` comes from ISORA's published 2026 schedule and results. It has no contact details.
 

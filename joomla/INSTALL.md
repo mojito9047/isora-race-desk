@@ -30,13 +30,17 @@ You do not need to build anything. The race desk comes as one file, `pkg_racedes
    | Entry lists | Everyone | Public |
    | Results | Everyone | Public |
    | Register | Visitors who have no account yet | Guest |
-   | My entries | Skippers and crew, once signed in | Registered |
+   | My entries | Owners and crew, once signed in | Registered |
    | Crew finder | Everyone | Public |
    | Race office | The race office | Special, or a level of your own |
 
    The Race office page only works for people with permission, whatever the menu shows.
+
+   One menu item is enough if you prefer a single link: every page has the race desk's own menu across the top, which shows each person the pages they can use. On a phone the race desk fills the whole screen, with a link back to the website.
+
+   The Register and sign-in pages are Joomla's own. People stay signed in on a phone when "Remember me" is ticked, for as long as Joomla's plugin **Authentication - Cookie** allows (60 days unless you change it).
 2. **Say who is in the race office.** Super Users always are. For anyone else, open **Components**, **ISORA Race Desk**, **Options**, **Permissions**, choose their user group and set "Work in the race office" to Allowed. They can see every competitor's contact details and fees, so keep the group small.
-3. **Let people create accounts.** Skippers and crew sign in with ordinary website accounts. See "Letting people create their own accounts" below. Until that is on, an administrator has to add each person under Users.
+3. **Let people create accounts.** Owners and crew sign in with ordinary website accounts. See "Letting people create their own accounts" below. Until that is on, an administrator has to add each person under Users.
 4. **Open the race office once.** Sign in on the public website as a Super User and open the Race office page. The clubs, the 2026 season and a hidden draft of the 2027 season load by themselves the first time.
 
 **Components**, **ISORA Race Desk** in the administrator area shows which of these steps are still to do.
@@ -85,7 +89,7 @@ Refunds are made in PayPal. Afterwards press "Check with PayPal" beside the paym
 
 ## Ratings from the published lists
 
-Each race uses the rating on the published IRC or YTC list as it stands at the race's rating deadline, for the certificate the skipper declared. The rating a skipper types is only for information.
+Each race uses the rating on the published IRC or YTC list as it stands at the race's rating deadline, for the certificate the owner declared. The rating an owner types is only for information.
 
 - The lists are read once a day, and again just after each rating deadline. If one cannot be read, it is tried again by itself and the race office is told.
 - A certificate issued after the deadline date does not count. The boat keeps the one it had before.
@@ -100,8 +104,8 @@ Installing adds a scheduled task, "ISORA Race Desk: look up ratings", every 15 m
 - **ISORA Race Office extension.** The race desk does not need `com_isorairc` and does not touch it. The two keep separate races and entries, so decide which one takes entries for a season.
 - **Deleting a user** in Joomla also removes their contact details, crew places and crew lists here. Accepted entries and payments stay.
 - **Uninstalling** leaves the tables, whose names contain `racedesk_`, so nothing is lost by accident. Installing again picks the data up.
-- **Accepting entries automatically.** Off to begin with. Edit the season in the race office and choose: as soon as they are sent, or once the fees are paid. The server does it, so no race office page has to be open. Late entries, declined ones, and a boat or skipper already on file still wait for the race office.
-- **Without PayPal** skippers see what they owe and the note written under Fees, "Say how to pay".
+- **Accepting entries automatically.** Off to begin with. Edit the season in the race office and choose: as soon as they are sent, or once the fees are paid. The server does it, so no race office page has to be open. Late entries, declined ones, and a boat or owner already on file still wait for the race office.
+- **Without PayPal** owners see what they owe and the note written under Fees, "Say how to pay".
 - **Keep a race office page open now and then.** What competitors send and the ratings looked up reach the public entry lists by themselves. Changes to seasons and races reach the public pages while a race office page is open.
 - **Backups** hold names, phone numbers, some dates of birth and shore contacts, so treat them as personal data.
 

@@ -1,0 +1,8 @@
+host/guides-data.js
+dist/
+node_modules/
+*.md
+*.json
+*.css
+*.html
+*.php

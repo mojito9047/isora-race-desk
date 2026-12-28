@@ -51,7 +51,7 @@ Make a key under Race office, "Website links", and give it privately to the othe
 
 ## Ratings from the published lists
 
-Each race uses the rating on the published IRC or YTC list as it stands at the race's rating deadline, for the certificate the skipper declared. The rating a skipper types is only for information.
+Each race uses the rating on the published IRC or YTC list as it stands at the race's rating deadline, for the certificate the owner declared. The rating an owner types is only for information.
 
 - The lists are read once a day, and again just after each rating deadline. If one cannot be read, it is tried again by itself and the race office is told.
 - A certificate issued after the deadline date does not count. The boat keeps the one it had before.
@@ -64,9 +64,9 @@ A look-up that is due is set off by any open page of the race desk and by the en
 ## Running it
 
 - **Race office access.** The person first creates an ordinary account. Then open Accounts and choose "Add to race office".
-- **Accepting entries automatically.** Off to begin with; set for each season. The server does it, with no page open. Late or declined entries, and a boat or skipper already on file, wait for the race office.
+- **Accepting entries automatically.** Off to begin with; set for each season. The server does it, with no page open. Late or declined entries, and a boat or owner already on file, wait for the race office.
 - **Keep a race office page open now and then.** What competitors send and the ratings looked up reach the public entry lists by themselves. Changes to seasons and races reach the public pages while a race office page is open.
-- **Crew.** Crew have their own accounts. A skipper invites them under My entries, "Crew", by email or with a copied link, then confirms who is sailing in each race. Set when the lists are due, or switch them off, under Season and races, "Edit season". Emergency sheets hold personal details, so destroy printed copies after the race.
+- **Crew.** Crew have their own accounts. An owner invites them under My entries, "Crew", by email or with a copied link, then confirms who is sailing in each race. Set when the lists are due, or switch them off, under Season and races, "Edit season". Emergency sheets hold personal details, so destroy printed copies after the race.
 - **Race day.** Skippers say whether they will start, then declare a finish or a retirement. The Race day page shows who is not accounted for. It never changes a result, and it does not replace radio or phone safety calls.
 - **Backups.** Include the `racedesk_` tables in the hosting backup. They hold names, phone numbers, addresses, some dates of birth and shore contacts, so treat a backup as personal data.
 - **Personal data.** Deleting an account removes the sign-in, what that person sent, their boats' crew lists and their contact details. Their name stays on other boats' lists for past races. Entries, skippers and boats already accepted stay in the race office records until you delete them there.

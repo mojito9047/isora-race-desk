@@ -15,20 +15,25 @@ The pages are one small single-page app with no framework and no bundler.
 
 - `app/lib.js`: pure rules shared by the browser and the tests, such as dates in Irish and UK time, deadlines, rating states and scoring helpers.
 - `app/core.js`: state, the local copy of the data, routing by `#hash`, dialogs and drawing helpers. HTML is built with the `html` tagged template, which escapes every value.
-- `app/public.js`: schedule, entry lists, results, My entries, Register.
+- `app/public.js`: schedule, entry lists, results, My entries, Register. `entryCard` draws one entry with everything outstanding for it, and is used both under "Your races" and in the panel for the race under way or next.
 - `app/admin.js`: the race office.
 - `host/*.js`: parts that need the server. Each adds itself through hooks rather than editing the pages.
 
-Four registries hold the app together:
+Words: the screens say "owner" for the account that manages a boat's entries. The code, the data (`skippers`, `skipperId`) and some addresses (`#guide-skipper`) were written when that was called "skipper" and keep the old word, so that saved data and links keep working.
+
+Five registries hold the app together:
 
 | Name | Holds |
 | --- | --- |
 | `VIEW` | A function per page, by its `#hash` name |
 | `DLG` | A function per dialog |
 | `ACT` | A function per button action (`data-act="name"`) |
+| `DESK` | A function per race office page, by the part of its `#admin-...` name |
 | `PLUG` | Optional hooks the pages call if present, for example `PLUG.boatForm` adds the photo section to the boat form |
 
-In Joomla the app draws inside a shadow root on `#racedesk`, so the site template's styles and the app's styles do not disturb each other.
+A later script may wrap a function an earlier one registered: `host/raceday.js` wraps `VIEW.schedule` and `VIEW.enter` to put the "your race" panel on top. The order of the script list in `host/build.sh` and `joomla/build.py` therefore matters.
+
+In Joomla the app draws inside a shadow root on `#racedesk`, so the site template's styles and the app's styles do not disturb each other. At 760 px wide or less `joomla/js/mount.js` moves `#racedesk` to the end of `<body>` and hides the rest of the page, so the race desk fills a phone's screen. Joomla's own sign-in and registration pages get the same frame from `media/users.js`, loaded by the user plugin when someone arrives from the race desk.
 
 ## Data
 
@@ -46,10 +51,16 @@ A browser asks for everything newer than the revision it has, so pages stay curr
 
 Who can read what is decided on the server, never in the page:
 
-- **Race office users** get the working records: every season, race, boat, skipper and entry.
+- **Race office users** get the working records: every season, race, boat, owner and entry.
 - **Signed-in competitors** get their own `portal` document (their details, boats and what they have sent) and their own `feedback` document (what the race office decided).
 - **Visitors** get only `public` documents: the published schedule, entry lists and results.
 - Crew finder listings, requests between crew and boats, and photos are kept out of the general sync and served by their own requests with their own checks.
+
+Records worth knowing by name:
+
+- `portal/<user id>`: the owner's own record: `profile`, `boats`, `entries` (keyed `raceId__boatId`) and `cats` (how they pay). The owner's browser writes it; `App::stamp` decides which fields the owner may set.
+- `crewlists/<owner>~<entry id>`: who is aboard for one race, `pic` (the Person In Charge, when not the owner) and `two` (sailing double-handed).
+- `raceday/<owner>~<entry id>`: going to start, retirement, finish and finish declaration, with a log of who said what.
 
 Crew, payments and the rating lists have tables of their own (`racedesk_crew`, `racedesk_pay`, `racedesk_lists`), because they need to be searched or must never reach a browser whole.
 
@@ -76,9 +87,14 @@ Every request goes through `App::serve`. A GET reads; a POST changes something a
 ## Rules worth knowing
 
 - **Deadlines** are per season, as days or hours before each race, and can be overridden per race. The entry and rating deadlines default to 7 days.
-- **Ratings**: the race uses the rating on the published list in the first copy read at or after the rating deadline, for the certificate the skipper declared. Boat name and sail number must both agree with the list. Anything else is flagged to the race office and never guessed. An override needs a reason.
+- **Ratings**: the race uses the rating on the published list in the first copy read at or after the rating deadline, for the certificate the owner declared. Boat name and sail number must both agree with the list. Anything else is flagged to the race office and never guessed. An override needs a reason.
+- **IRC classes**: Class 0, 1 and 2 come from the rating the race uses and the two numbers in the season's `bands` (1.070 and 1.010 unless changed). `L.ircClass` in `app/lib.js` and `ircClass` in `host/inc/ratings.php` are the same rule and must change together.
+- **Fees**: due once an entry is sent, also when the boat does not start or the race is cancelled. Entries paid race by race never total more than the season's block fee (`L.feeDue`, `pay.php`).
+- **Not starting** replaces withdrawing for owners: the boat comes off the YB fleet sheet, stays on the safety list marked as not starting, and is exported as DNS. Only the race office can mark an entry withdrawn.
+- **Person In Charge**: one per boat per race, on the crew list. The server lets that person, as well as the owner, sign the declaration, answer the start question and declare the finish or a retirement for that race, and nothing else.
+- **Double-handed**: a tick on the crew list for one race; the server then refuses a list of more than two. It does not change the IRC class.
 - **Declarations** stay open until the race office closes the race, unless a cut-off is set. Missing ones are flagged, not penalised automatically.
-- **Automatic acceptance** never applies to late entries, declined entries, or a boat or skipper that is already on file but not linked to the account.
+- **Automatic acceptance** never applies to late entries, declined entries, or a boat or owner that is already on file but not linked to the account.
 - **Crew finder**: signed-in people only, 18 and over, contact details shown only after one side asks and the other agrees.
 - **Photos** are made small in the browser, stored as JPEG, and served at a long random address so that the tracking provider can fetch them. The fleet sheet uses the photo on the race office's boat record.
 - **Organizers' guide**: served only to race office users and never placed in a script file.
@@ -86,4 +102,4 @@ Every request goes through `App::serve`. A GET reads; a POST changes something a
 
 ## Entries feed
 
-`host/ENTRIES-FEED.md` describes the read-only feed for another race office: each race's boats, classes, ratings and which certificate was declared. It needs the key made in the race office and carries no contact or crew details.
+`host/ENTRIES-FEED.md` describes the read-only feed for another race office: each race's boats, classes, ratings, which certificate was declared, the IRC class and whether the boat sails double-handed. It needs the key made in the race office and carries no contact or crew details.

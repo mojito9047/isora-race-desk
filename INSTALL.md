@@ -37,7 +37,7 @@ Published data is also at `https://isora.org/racedesk/api.php?a=feed` as JSON, f
 
 - **Race office access.** The person first creates an ordinary account. Then open Accounts and choose "Add to race office".
 - **Keep a race office page open now and then.** Accepting entries, recording captured ratings and refreshing the public entry lists happen while a race office page is open. A rating is always the one on file at the deadline, even if the page is opened later. Competitors see their own changes at once.
-- **Crew.** Crew have their own accounts. A skipper invites them under My entries, "Crew", by email or with a copied link, then confirms who is sailing in each race. Set when the lists are due, or switch them off, under Season and races, "Edit season". Emergency sheets hold personal details, so destroy printed copies after the race.
+- **Crew.** Crew have their own accounts. An owner invites them under My entries, "Crew", by email or with a copied link, then confirms who is sailing in each race. Set when the lists are due, or switch them off, under Season and races, "Edit season". Emergency sheets hold personal details, so destroy printed copies after the race.
 - **Backups.** Include the `racedesk_` tables in the hosting backup. They hold names, phone numbers, addresses, some dates of birth and shore contacts, so treat a backup as personal data.
 - **Personal data.** Deleting an account removes the sign-in, what that person sent, their boats' crew lists and their contact details. Their name stays on other boats' lists for past races. Entries, skippers and boats already accepted stay in the race office records until you delete them there.
 - **Updating.** Replace every file except `inc/config.php`. The data is in the database.

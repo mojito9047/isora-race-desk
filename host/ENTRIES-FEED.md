@@ -40,15 +40,15 @@ Only accepted entries are sent. Withdrawn and declined boats drop out, so replac
 | `rating_source` | `list`: looked up in the published IRC or YTC list. `office`: set by the ISORA race office instead. `results`: taken from a finished season's results. `entered`: typed in before ratings were looked up. Null when there is no rating |
 | `rating_final` | `true` once the race has its rating: looked up just after the rating deadline, or set by the race office. Until then it is today's list and can still change, or there is none yet |
 | `certificate` | `primary` or `secondary` |
-| `certificate_source` | `declared`: the skipper chose it, or the race office recorded their choice. `assumed`: nobody said, so primary applies. `office`: the race office set it after the deadline |
+| `certificate_source` | `declared`: the owner chose it, or the race office recorded their choice. `assumed`: nobody said, so primary applies. `office`: the race office set it after the deadline |
 | `certificate_declared_at` | When that choice was made. Null if it was not declared |
 | `certificate_issued` | Issue date of that certificate on the published list. Null if the rating was set by the race office |
 | `certificate_number` | Its number on the published list. Null if the rating was set by the race office |
 | `secondary_available` | Whether the boat has a secondary certificate on the list |
 | `irc_class` | `IRC Class 0`, `IRC Class 1` or `IRC Class 2`, from the season's rating bands and the rating above; null while there is no rating, or for a boat not rated under IRC |
 | `double_handed` | true when the owner's crew list for this race says the boat sails double-handed |
-| `starting` | `yes`, `no`, or null if the skipper has not said |
-| `retired_at`, `finished_at` | As the skipper declared them. Null if they have not |
+| `starting` | `yes`, `no`, or null if the owner has not said |
+| `retired_at`, `finished_at` | As the owner declared them. Null if they have not |
 
 The rating and certificate can still change after `rating_final` is true if the ISORA race office corrects them, so read the feed again before working out results.
 
