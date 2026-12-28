@@ -645,6 +645,75 @@ VIEW.admin = () => {
   );
 };
 
+// What a boat's submission changes, in words: "Changed: sail number IRL1 to IRL2".
+const changedText = item => {
+  const show = (boat, key) => (/tcc/.test(key) ? Rules.tcc(boat[key]) : boat[key]);
+  const changes = item.diff.map(
+    key =>
+      `${KEY_LABEL[key]} ${show(/tcc/.test(key) ? currentRating(item.cur) : item.cur, key) || (/tcc/.test(key) ? 'none' : 'empty')} to ${show(item.boat, key) || (/tcc/.test(key) ? 'none' : 'empty')}`,
+  );
+  return changes.length ? 'Changed: ' + changes.join('; ') : 'Links this account to the boat on file';
+};
+// A new boat in one line: its design, class and ratings.
+const newBoatText = boat => {
+  const none = Rules.byList ? 'none' : 'missing';
+  return [
+    `${boat.design || ''}, ${boat.cls}, ${Rules.byList ? 'rating given' : 'rating'} ${Rules.tcc(boat.tcc) || none}`,
+    boat.tcc2 != null && `secondary ${Rules.tcc(boat.tcc2)}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+};
+// True when a rating was sent before a deadline whose rating has already been fixed for an entry.
+const sentBeforeLock = item =>
+  item.kind === 'boat' &&
+  item.cur &&
+  item.diff.some(key => key.startsWith('tcc')) &&
+  list('entries').some(
+    entry => entry.boatId === item.cur.id && entry.lock?.by === 'deadline' && item.at <= entry.lock.deadline,
+  );
+// One row under Submissions: a change of entry type.
+const typeRow = (item, index) => {
+  const season = get('seasons', item.sid),
+    fee = season.fees?.[item.cat];
+  return html`
+    <li>
+      <div>
+        <b>Entry type: ${item.boat.name} ${item.boat.sail}</b>
+        <p>
+          ${season.name}: ${CAT[item.was]} to ${CAT[item.cat]} ${fee ? ', ' + Rules.money(fee, season.currency) : ''}
+        </p>
+        <small>From ${item.who || 'a competitor'}</small>
+      </div>
+      <div>${btn('accept', 'Accept', { index }, 'primary')}${btn('decline', 'Decline', { index })}</div>
+    </li>
+  `;
+};
+// One row under Submissions: a new boat, changed boat details or an entry.
+const submissionRow = (item, index) => {
+  const isEntry = item.kind === 'entry',
+    what = isEntry ? 'Entry' : item.cur ? 'Boat details' : 'New boat',
+    late = isEntry && item.at > Rules.toMs(item.race.entryBy);
+  const about = isEntry
+    ? `${raceName(item.race)}, ${Rules.fDay(item.race.date)}. Owner ${item.entry.skipper}`
+    : item.cur
+      ? changedText(item)
+      : newBoatText(item.boat);
+  return html`
+    <li>
+      <div>
+        <b>${what}: ${item.boat.name} ${item.boat.sail}</b>
+        <p>${about}</p>
+        <small>From ${item.who || 'a competitor'}, ${Rules.fDT(item.at)}</small> ${isEntry && PLUG.inboxFee?.(item)} ${
+          late && chip('warn', 'After entries closed')
+        }
+        ${!isEntry && item.cur && !item.cur.portal && chip('', 'Matches a boat on file by sail number')}
+        ${sentBeforeLock(item) && chip('warn', 'Sent before a deadline already captured, check that entry')}
+      </div>
+      <div>${btn('accept', 'Accept', { index }, 'primary')}${isEntry && btn('decline', 'Decline', { index })}</div>
+    </li>
+  `;
+};
 // Page #admin-inbox.
 VIEW['admin-inbox'] = () => {
   const waiting = Admin.inbox();
@@ -659,76 +728,7 @@ VIEW['admin-inbox'] = () => {
         waiting.length
           ? html`
             <ul class="inbox">
-              ${waiting.map((item, index) => {
-                const late = item.kind === 'entry' && item.at > Rules.toMs(item.race.entryBy),
-                  hitLock =
-                    item.kind === 'boat' &&
-                    item.cur &&
-                    list('entries').some(
-                      entry =>
-                        entry.boatId === item.cur.id &&
-                        entry.lock?.by === 'deadline' &&
-                        item.at <= entry.lock.deadline &&
-                        item.diff.some(key => key.startsWith('tcc')),
-                    );
-                if (item.kind === 'cat') {
-                  const season = get('seasons', item.sid),
-                    fee = season.fees?.[item.cat];
-                  return html`
-                    <li>
-                      <div>
-                        <b>Entry type: ${item.boat.name} ${item.boat.sail}</b>
-                        <p>
-                          ${season.name}: ${CAT[item.was]} to ${CAT[item.cat]}
-                          ${fee ? ', ' + Rules.money(fee, season.currency) : ''}
-                        </p>
-                        <small>From ${item.who || 'a competitor'}</small>
-                      </div>
-                      <div>${btn('accept', 'Accept', { index }, 'primary')}${btn('decline', 'Decline', { index })}</div>
-                    </li>
-                  `;
-                }
-                return html`
-                  <li>
-                    <div>
-                      <b>
-                        ${item.kind === 'boat' ? (item.cur ? 'Boat details' : 'New boat') : 'Entry'}: ${item.boat.name} ${item.boat.sail}
-                      </b>
-                      <p>
-                        ${
-                          item.kind === 'boat'
-                            ? item.cur
-                              ? item.diff.length
-                                ? 'Changed: ' +
-                                  item.diff
-                                    .map(
-                                      key =>
-                                        `${KEY_LABEL[key]} ${/tcc/.test(key) ? Rules.tcc(currentRating(item.cur)[key]) || 'none' : item.cur[key] || 'empty'} to ${/tcc/.test(key) ? Rules.tcc(item.boat[key]) || 'none' : item.boat[key] || 'empty'}`,
-                                    )
-                                    .join('; ')
-                                : 'Links this account to the boat on file'
-                              : `${item.boat.design || ''}, ${item.boat.cls}, ${Rules.byList ? 'rating given' : 'rating'} ${Rules.tcc(item.boat.tcc) || (Rules.byList ? 'none' : 'missing')}${item.boat.tcc2 != null ? ', secondary ' + Rules.tcc(item.boat.tcc2) : ''}`
-                            : `${raceName(item.race)}, ${Rules.fDay(item.race.date)}. Owner ${item.entry.skipper}`
-                        }
-                      </p>
-                      <small>From ${item.who || 'a competitor'}, ${Rules.fDT(item.at)}</small> ${
-                        item.kind === 'entry' && PLUG.inboxFee?.(item)
-                      } ${late && chip('warn', 'After entries closed')}
-                      ${
-                        item.kind === 'boat' &&
-                        item.cur &&
-                        !item.cur.portal &&
-                        chip('', 'Matches a boat on file by sail number')
-                      }
-                      ${hitLock && chip('warn', 'Sent before a deadline already captured, check that entry')}
-                    </div>
-                    <div>
-                      ${btn('accept', 'Accept', { index }, 'primary')}
-                      ${item.kind === 'entry' && btn('decline', 'Decline', { index })}
-                    </div>
-                  </li>
-                `;
-              })}
+              ${waiting.map((item, index) => (item.kind === 'cat' ? typeRow(item, index) : submissionRow(item, index)))}
             </ul>
           `
           : html`<p class="none">Nothing is waiting. New submissions appear here as they arrive.</p>`

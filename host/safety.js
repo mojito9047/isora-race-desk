@@ -168,14 +168,36 @@
     asked = '';
     render();
   };
+  // How the printed safety list looks: small type, ruled table, A4 landscape.
+  const PRINT_STYLE = `
+    body { font: 11px/1.35 system-ui, sans-serif; margin: 12mm }
+    h1 { font-size: 16px; margin: 0 0 4px }
+    table { border-collapse: collapse; width: 100% }
+    th, td { border: 1px solid #999; padding: 3px 5px; text-align: left; vertical-align: top }
+    th { background: #eee }
+    tr.first td { border-top: 2px solid #000 }
+    @page { size: A4 landscape; margin: 8mm }
+  `;
   // Button action "safetyprint" (data-act="safetyprint").
   ACT.safetyprint = () => {
     if (!data) return;
     const printWindow = window.open('', '_blank');
     if (!printWindow) return toast('Allow pop-up windows to print the list.', true);
+    const heading = title(data);
     printWindow.document.write(
-      `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc('Safety list, ' + title(data))}</title><style>body{font:11px/1.35 system-ui,sans-serif;margin:12mm}h1{font-size:16px;margin:0 0 4px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:3px 5px;text-align:left;vertical-align:top}th{background:#eee}tr.first td{border-top:2px solid #000}@page{size:A4 landscape;margin:8mm}</style></head><body><h1>${esc('ISORA safety list: ' + title(data))}</h1>
-            <p>${esc('As at ' + Rules.fDT(data.at) + '. Personal details: for the race office and the rescue services only.')}</p>${esc(sheet(data))}</body></html>`,
+      esc(
+        html`
+          <!DOCTYPE html>
+          <html lang="en">
+            <head><meta charset="utf-8"><title>Safety list, ${heading}</title><style>${raw(PRINT_STYLE)}</style></head>
+            <body>
+              <h1>ISORA safety list: ${heading}</h1>
+              <p>As at ${Rules.fDT(data.at)}. Personal details: for the race office and the rescue services only.</p>
+              ${sheet(data)}
+            </body>
+          </html>
+        `,
+      ),
     );
     printWindow.document.close();
     printWindow.focus();

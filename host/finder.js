@@ -208,6 +208,127 @@
       </article>
     `;
   };
+  // "Looking for a boat?": my own listing as crew.
+  const myListing = () => {
+    const seeking = finder.seek;
+    return html`
+      <article>
+        <h2>Looking for a boat?</h2>
+        ${
+          seeking
+            ? html`
+              <p>${live(seeking)} ${LEVEL[seeking.level]}</p>
+              ${racesText(seeking)}
+              ${
+                !seeking.live &&
+                html`<p>Your races have passed or your listing has run out. Edit it to show it again.</p>`
+              }
+              <div class="act">
+                ${btn('open', 'Edit my listing', { dialog: 'seek' })}
+                ${btn('funseek', 'Take it down', {}, 'text')}
+              </div>
+            `
+            : html`
+              <p>List yourself, and owners with an accepted entry can ask to get in touch.</p>
+              ${
+                finder.ready &&
+                html`<div class="act">${btn('open', 'List myself as crew', { dialog: 'seek' }, 'primary')}</div>`
+              }
+            `
+        }
+      </article>
+    `;
+  };
+  // One of my boats, and the place it offers.
+  const boatPlace = boat =>
+    html`
+      <p><b>${boat.name}</b> ${boat.place ? live(boat.place) : ''}</p>
+      ${boat.place && html`<p>${boat.place.n} ${boat.place.n === 1 ? 'place' : 'places'}</p>${racesText(boat.place)}`}
+      ${
+        boat.races.length
+          ? html`
+            <div class="act">
+              ${
+                finder.ready &&
+                btn(
+                  'open',
+                  boat.place ? 'Edit' : 'Offer a place',
+                  { dialog: 'offer', bid: boat.bid },
+                  boat.place ? '' : 'primary',
+                )
+              }
+              ${boat.place && btn('funoffer', 'Take it down', { bid: boat.bid }, 'text')}
+            </div>
+          `
+          : html`<p>No accepted race ahead.</p>`
+      }
+    `;
+  // "Places on your boat?": what my boats offer.
+  const myPlaces = () => html`
+    <article>
+      <h2>Places on your boat?</h2>
+      ${
+        finder.boats.length
+          ? finder.boats.map(boatPlace)
+          : html`
+            <p>
+              You can offer places, and see who is looking, once the race office has accepted an entry for your boat.
+            </p>
+          `
+      }
+    </article>
+  `;
+  // A boat with a place, as crew see it.
+  const placeCard = place => {
+    const ask = openAsk(place.ref, true);
+    return html`
+      <article class="entry">
+        <header>
+          <div>
+            <h3>${place.boat} <span class="sub">${place.sail}</span></h3>
+            <p>${[place.design, place.club, 'owner ' + place.skipper].filter(Boolean).join(', ')}</p>
+          </div>
+          ${chip('', `${place.n} ${place.n === 1 ? 'place' : 'places'}`)}
+        </header>
+        ${racesText(place)}
+        ${place.note && html`<p class="notes">${place.note}</p>`}
+        <footer>
+          ${
+            ask
+              ? asked(ask)
+              : finder.ready && btn('open', 'Ask about this place', { dialog: 'fask', ref: place.ref }, 'primary')
+          }
+          ${office(place)}
+        </footer>
+      </article>
+    `;
+  };
+  // Someone looking for a boat, as owners see them.
+  const crewCard = person => {
+    const ask = finder.boats.length < 2 ? openAsk(person.ref, true) : null;
+    return html`
+      <article class="entry">
+        <header>
+          <div>
+            <h3>${person.name}</h3>
+            <p>${LEVEL[person.level]}${person.where ? `. Can join at ${person.where}` : ''}</p>
+          </div>
+        </header>
+        ${racesText(person)}
+        ${person.note && html`<p class="notes">${person.note}</p>`}
+        <footer>
+          ${
+            ask
+              ? asked(ask)
+              : finder.boats.length > 0 &&
+                finder.ready &&
+                btn('open', 'Ask to get in touch', { dialog: 'fask', ref: person.ref }, 'primary')
+          }
+          ${office(person)}
+        </footer>
+      </article>
+    `;
+  };
   // Page #finder.
   VIEW.finder = () => {
     const head = html`
@@ -227,7 +348,6 @@
         </section>
       `;
     const asks = finder.asks.filter(ask => ask.state !== 'no' || ask.mine),
-      seeking = finder.seek,
       races = finder.races.map(raceOf).filter(Boolean).sort(byDate),
       places = finder.places.filter(inRace),
       crew = finder.crew.filter(inRace);
@@ -248,75 +368,7 @@
           `
         }
         ${asks.length > 0 && html`<h2>Getting in touch</h2>${asks.map(ask)}`}
-        <div class="cards two-up">
-          <article>
-            <h2>Looking for a boat?</h2>
-            ${
-              seeking
-                ? html`
-                  <p>${live(seeking)} ${LEVEL[seeking.level]}</p>
-                  ${racesText(seeking)}
-                  ${
-                    !seeking.live &&
-                    html`<p>Your races have passed or your listing has run out. Edit it to show it again.</p>`
-                  }
-                  <div class="act">
-                    ${btn('open', 'Edit my listing', { dialog: 'seek' })}
-                    ${btn('funseek', 'Take it down', {}, 'text')}
-                  </div>
-                `
-                : html`
-                  <p>List yourself, and owners with an accepted entry can ask to get in touch.</p>
-                  ${
-                    finder.ready &&
-                    html`<div class="act">${btn('open', 'List myself as crew', { dialog: 'seek' }, 'primary')}</div>`
-                  }
-                `
-            }
-          </article>
-          <article>
-            <h2>Places on your boat?</h2>
-            ${
-              finder.boats.length
-                ? finder.boats.map(
-                    boat =>
-                      html`
-                        <p><b>${boat.name}</b> ${boat.place ? live(boat.place) : ''}</p>
-                        ${
-                          boat.place &&
-                          html`
-                            <p>${boat.place.n} ${boat.place.n === 1 ? 'place' : 'places'}</p>
-                            ${racesText(boat.place)}
-                          `
-                        }
-                        ${
-                          boat.races.length
-                            ? html`
-                              <div class="act">
-                                ${
-                                  finder.ready &&
-                                  btn(
-                                    'open',
-                                    boat.place ? 'Edit' : 'Offer a place',
-                                    { dialog: 'offer', bid: boat.bid },
-                                    boat.place ? '' : 'primary',
-                                  )
-                                }
-                                ${boat.place && btn('funoffer', 'Take it down', { bid: boat.bid }, 'text')}
-                              </div>
-                            `
-                            : html`<p>No accepted race ahead.</p>`
-                        }
-                      `,
-                  )
-                : html`
-                  <p>
-                    You can offer places, and see who is looking, once the race office has accepted an entry for your boat.
-                  </p>
-                `
-            }
-          </article>
-        </div>
+        <div class="cards two-up">${myListing()}${myPlaces()}</div>
         ${
           races.length > 0 &&
           (finder.places.length > 0 || finder.crew.length > 0) &&
@@ -330,60 +382,13 @@
           `
         }
         <h2>Boats with a place</h2>
-        ${places.map(place => {
-          const ask = openAsk(place.ref, true);
-          return html`
-            <article class="entry">
-              <header>
-                <div>
-                  <h3>${place.boat} <span class="sub">${place.sail}</span></h3>
-                  <p>${[place.design, place.club, 'owner ' + place.skipper].filter(Boolean).join(', ')}</p>
-                </div>
-                ${chip('', `${place.n} ${place.n === 1 ? 'place' : 'places'}`)}
-              </header>
-              ${racesText(place)}
-              ${place.note && html`<p class="notes">${place.note}</p>`}
-              <footer>
-                ${
-                  ask
-                    ? asked(ask)
-                    : finder.ready && btn('open', 'Ask about this place', { dialog: 'fask', ref: place.ref }, 'primary')
-                }
-                ${office(place)}
-              </footer>
-            </article>
-          `;
-        })}
+        ${places.map(placeCard)}
         ${!places.length && html`<p class="none">No boat is offering a place just now.</p>`}
         ${
           finder.sees &&
           html`
             <h2>Crew looking for a boat</h2>
-            ${crew.map(person => {
-              const ask = finder.boats.length < 2 ? openAsk(person.ref, true) : null;
-              return html`
-                <article class="entry">
-                  <header>
-                    <div>
-                      <h3>${person.name}</h3>
-                      <p>${LEVEL[person.level]}${person.where ? `. Can join at ${person.where}` : ''}</p>
-                    </div>
-                  </header>
-                  ${racesText(person)}
-                  ${person.note && html`<p class="notes">${person.note}</p>`}
-                  <footer>
-                    ${
-                      ask
-                        ? asked(ask)
-                        : finder.boats.length > 0 &&
-                          finder.ready &&
-                          btn('open', 'Ask to get in touch', { dialog: 'fask', ref: person.ref }, 'primary')
-                    }
-                    ${office(person)}
-                  </footer>
-                </article>
-              `;
-            })}
+            ${crew.map(crewCard)}
             ${!crew.length && html`<p class="none">Nobody is looking just now.</p>`}
           `
         }
