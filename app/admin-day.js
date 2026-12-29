@@ -9,7 +9,9 @@
 //
 // A thing to do is { key, label, by, state }: by is its deadline as a clock time, or '' for none, and state(row) says
 // how it stands for a boat, as [colour, words]. Amber and red mean that it is still to do. There is one column and
-// one total for each. Crew lists, starts and finishes are there only when host/ provides them.
+// one total for each. Crew lists, starts and finishes are there only when host/ provides them. Two more, both optional:
+// record is true for the column with the button to record what the race office was told, and later is true for a thing
+// that cannot be done yet, which has its column but no total.
 {
   // Whether a state still needs something done.
   const isOpen = ([colour]) => colour === 'warn' || colour === 'bad';
@@ -55,12 +57,16 @@
     };
   };
 
-  // What there is to do for a race, in the order it is usually done.
+  // What there is to do for a race, in the order it is done, which is also the order of the deadlines: the fee is due
+  // with the entry, whether a boat will start is due with its crew list, and declarations close last. The columns, the
+  // totals and the choices under Show all follow it.
   const thingsFor = race => {
     const crewDue = PLUG.steps?.(race)[0]?.[1],
       begun = Rules.start(race) <= now();
     // Something a boat that is not racing need not do.
     const racing = state => row => (row.out ? NOT_NEEDED : state(row));
+    // A start or a finish: nobody has to say anything about it in a cancelled race.
+    const sailed = state => row => (race.status === 'cancelled' ? NOT_NEEDED : state(row));
     return [
       {
         key: 'entry',
@@ -68,6 +74,7 @@
         by: race.entryBy,
         state: row => (row.entry.sent ? ['warn', 'To accept'] : ['ok', 'Accepted']),
       },
+      { key: 'fee', label: 'Fee', by: '', state: row => row.need.fee },
       { key: 'cert', label: 'Certificate', by: race.ratingBy, state: racing(row => row.need.cert) },
       { key: 'rating', label: 'Rating', by: race.ratingBy, state: racing(row => row.need.rating) },
       crewDue && {
@@ -76,15 +83,25 @@
         by: crewDue,
         state: racing(row => row.need.crew || NOT_NEEDED),
       },
-      // Before the start whether the boat will start, afterwards how the race ended for it.
-      PLUG.officeDay && {
-        key: 'day',
-        label: begun ? 'Finish' : 'Going to start',
-        by: begun ? '' : PLUG.officeDayBy(race),
-        state: row => PLUG.officeDay(row.entry, race),
-      },
+      // Whether the boat will start only matters until the start.
+      PLUG.officeStart &&
+        !begun && {
+          key: 'start',
+          label: 'Going to start',
+          by: PLUG.officeDayBy(race),
+          state: sailed(row => PLUG.officeStart(row.entry, race)),
+          record: true,
+        },
       { key: 'decl', label: 'Declaration', by: race.declBy, state: racing(row => row.need.decl) },
-      { key: 'fee', label: 'Fee', by: '', state: row => row.need.fee },
+      // How the race ended for the boat. The column is always there, also before the start.
+      PLUG.officeFinish && {
+        key: 'finish',
+        label: 'Finish',
+        by: '',
+        state: sailed(row => PLUG.officeFinish(row.entry, race)),
+        record: begun,
+        later: !begun,
+      },
     ].filter(Boolean);
   };
   // How many things are still to do for a boat.
@@ -96,7 +113,8 @@
       'b',
       'Boat',
       row => {
-        const name = html`<b>${row.name}</b> ${row.sail}`;
+        // The span keeps the two lines together inside the button.
+        const name = html`<span><b>${row.name}</b><br>${row.sail}</span>`;
         return row.entry.sent ? name : btn('open', name, { dialog: 'entry', id: row.entry.id }, 'text');
       },
     ],
@@ -115,7 +133,7 @@
       row => {
         const pic = !row.entry.sent && PLUG.officePic?.(row.entry);
         return html`
-          ${row.owner.name} <span class="sub">${row.owner.mobile}</span>
+          ${row.owner.name}<br><span class="sub">${row.owner.mobile}</span>
           ${pic && pic !== row.owner.name && html`<br><small>Person In Charge: ${pic}</small>`}
         `;
       },
@@ -126,13 +144,13 @@
       row => {
         const state = chip(...thing.state(row));
         if (row.entry.sent) return thing.key === 'entry' ? link('admin-inbox', state) : state;
-        return html`${state}${thing.key === 'day' && PLUG.officeDayMore(row.entry)}`;
+        return html`${state}${thing.record && PLUG.officeDayMore(row.entry)}`;
       },
     ]),
   ];
   // For each thing, how many of the boats have done it, and by when it is due.
   const totals = (rows, things) => html`
-    <div class="figs">
+    <div class="figs row">
       ${things.map(
         thing => html`
           <div>
@@ -174,14 +192,17 @@
     if (!race) return desk('Race day', html`<p class="none">${season.name} has no races yet.</p>`);
     State.filters.drace = race.id;
     const things = thingsFor(race),
+      thingsNow = things.filter(x => !x.later),
       entered = Admin.entries(entry => entry.raceId === race.id),
       boats = [...entered.filter(Rules.active), ...sentTo(race)]
         .map(entry => boatRow(entry, race))
         .sort((x, y) => x.name.localeCompare(y.name)),
       gone = entered.filter(entry => !Rules.active(entry));
-    const wanted = State.filters.rneed,
-      thing = things.find(x => x.key === wanted),
+    // A choice that this race does not have, left from looking at another one, counts as 'All boats'.
+    const thing = thingsNow.find(x => x.key === State.filters.rneed),
+      wanted = thing || ['any', 'none'].includes(State.filters.rneed) ? State.filters.rneed : '',
       matches = row => (thing ? isOpen(thing.state(row)) : !wanted || (wanted === 'none') === !openCount(row, things));
+    State.filters.rneed = wanted;
     const rows = boats.filter(row => matches(row) && hit(State.filters.rsq, row.name, row.sail, row.owner.name));
     return desk(
       'Race day',
@@ -202,12 +223,12 @@
           ${filter('rneed', 'Show', [
             ['', 'All boats'],
             ['any', 'Anything to do'],
-            ...things.map(x => [x.key, x.label + ' to do']),
+            ...thingsNow.map(x => [x.key, x.label + ' to do']),
             ['none', 'Nothing to do'],
           ])}
           ${search('rsq', 'Search boat or owner')}
         </div>
-        ${boats.length > 0 && totals(boats, things)}
+        ${boats.length > 0 && totals(boats, thingsNow)}
         ${table(
           'race',
           columns(things),

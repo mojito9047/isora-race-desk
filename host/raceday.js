@@ -635,12 +635,15 @@
     (entry.src === 'results' ? { old: true } : undefined);
   // A boat that is not starting needs no crew list.
   PLUG.officeNeed = (entry, race) => (dayOf(entry)?.start?.v === 'no' ? null : officeNeed(entry, race));
-  // The race day state of an entry: before the start whether it is going to start, afterwards how it ended.
-  PLUG.officeDay = (entry, race) => {
-    const day = dayOf(entry),
-      state = after(day, race);
-    return begun(race) ? state : intent(day, race);
+  // Whether a boat is going to start, and how the race ended for it. Before the start nobody has to declare a finish.
+  PLUG.officeStart = (entry, race) => intent(dayOf(entry), race);
+  PLUG.officeFinish = (entry, race) => {
+    const day = dayOf(entry);
+    if (begun(race) || day?.old || day?.finish || day?.retired) return after(day, race);
+    return ['', day?.start?.v === 'no' ? 'Not needed' : 'After the start'];
   };
+  // The race day state of an entry in one: before the start the first of these, afterwards the second.
+  PLUG.officeDay = (entry, race) => (begun(race) ? PLUG.officeFinish(entry, race) : PLUG.officeStart(entry, race));
   // By when owners say whether they will start, and whether a boat is not going to start, for the page "Race day".
   PLUG.officeDayBy = race => due(race);
   PLUG.officeOut = entry => dayOf(entry)?.start?.v === 'no';
@@ -715,7 +718,7 @@
       ${day?.finish?.name && html`<br><small>Declared by ${day.finish.name}</small>`}
       ${note && html`<br><small>${note}</small>`}
       <br>
-      ${btn('open', 'Record', { dialog: 'dayoffice', id: entry.id }, 'text')}
+      ${btn('open', 'Edit', { dialog: 'dayoffice', id: entry.id }, 'text')}
     `;
   };
   // How many boats are starting, and once the race has begun how it ended for them. A missing declaration is only

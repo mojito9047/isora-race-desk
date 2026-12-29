@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.16.0. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.16.1. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -145,7 +145,7 @@ The Person In Charge named for a race can do four things for that boat in that r
 - **Not starting** takes the boat off the YB fleet sheet, marks it "NOT STARTING" on the safety list, and exports it with the code DNS. The entry and the fee stay. The scorer still enters DNS in Sailwave.
 - After the start the boat declares a finish time with its finish declaration, or reports a retirement. A time before the start or in the future is refused.
 - The race office can record any of these for a boat, and can clear a finish entered by mistake.
-- The race office's page **Race day** shows every boat in one race, before, during and after it, also the entries still waiting to be accepted, with the same things to do as its owner sees. For a boat that is not starting, and in a cancelled race, only the fee counts as still to do. A missing finish declaration is only marked. *Peter asked for the list of things to do, and for one page instead of two, December 2026.* Code: `app/admin-day.js`, with `host/raceday.js` for starts and finishes.
+- The race office's page **Race day** shows every boat in one race, before, during and after it, also the entries still waiting to be accepted, with the same things to do as its owner sees. For a boat that is not starting, and in a cancelled race, only the fee counts as still to do. The columns are in the order things are done, which is the order of their deadlines. The finish column is always there; before the start it counts as nothing to do. A missing finish declaration is only marked. *Peter asked for the list of things to do, for one page instead of two, for the finish column to be always shown, and for the order, December 2026.* Code: `app/admin-day.js`, with `host/raceday.js` for starts and finishes.
 - A signed-in owner sees the race under way, or the next race, in a panel at the top with everything still to do for it.
 
 ## What is published and what stays private

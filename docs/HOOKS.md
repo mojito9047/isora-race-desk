@@ -52,7 +52,9 @@ Called from `app/public.js` unless it says otherwise.
 | `officeNeed(entry, race)` | The state of the crew list, or `null` when none is needed | `admin.js`, `crew` | `crew`, `raceday` |
 | `officeTwo(entry)` | Whether the boat sails double-handed | `admin.js`, `raceday` | `crew` |
 | `officePic(entry)` | The name of the Person In Charge | `raceday` | `crew` |
-| `officeDay(entry, race)` | The state of the race day: starting, finished, retired | `admin-entries.js`, `admin-day.js`, `raceday` | `raceday` |
+| `officeDay(entry, race)` | The state of the race day: before the start `officeStart`, afterwards `officeFinish` | `admin-entries.js`, `raceday` | `raceday` |
+| `officeStart(entry, race)` | Whether the boat is going to start | `admin-day.js`, `raceday` | `raceday` |
+| `officeFinish(entry, race)` | How the race ended for the boat: finished, retired, not declared | `admin-day.js`, `raceday` | `raceday` |
 | `officeDayBy(race)` | By when owners say whether they will start | `admin-day.js` | `raceday` |
 | `officeOut(entry)` | Whether the boat said it is not starting | `admin-day.js` | `raceday` |
 | `officeDayMore(entry)` | Under a boat's state on Race day: notes, and the button to record something | `admin-day.js` | `raceday` |

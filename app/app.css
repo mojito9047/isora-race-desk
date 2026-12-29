@@ -506,6 +506,10 @@ td button + button {
 #t-race .chip {
   white-space: normal;
 }
+/* A mobile number stays on one line. */
+#t-race .sub {
+  white-space: nowrap;
+}
 .chip.ok {
   background: var(--okbg);
   color: var(--ok);
@@ -749,6 +753,23 @@ td button + button {
 .figs small {
   display: block;
   color: var(--soft);
+}
+/* The totals of Race day stay in one row, however many there are: equal columns, with smaller figures. On a phone they
+   wrap like the others. */
+@media (min-width: 641px) {
+  .figs.row {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 12px;
+    font-size: 15px;
+  }
+  .figs.row b {
+    font-size: 30px;
+  }
+  .figs.row small {
+    font-size: 13px;
+  }
 }
 
 /* Submissions: what was sent, with its buttons at the right. */
