@@ -11,8 +11,22 @@ use PDOException;
 use stdClass;
 
 /**
- * Entry fees and PayPal. The amount is always worked out here, never taken from the browser, and a payment
- * counts only once PayPal itself has confirmed it. The payer types card details on PayPal's page, not here.
+ * Entry fees and PayPal. The pages for it are in host/pay.js. The amount is always worked out here, never taken
+ * from the browser, and a payment counts only once PayPal itself has confirmed it. People type their card details
+ * on PayPal's page, not here.
+ *
+ * The rules for fees (docs/RULES.md, "Fees"): a season has a fee for each kind of entry. A block or sponsor entry
+ * costs one amount. Paying per race adds up the fees of the races entered, and never costs more than the block
+ * entry. A fee is due once an entry is made, also when the boat does not start or ISORA cancels the race. An entry
+ * the race office declines or takes out costs nothing.
+ *
+ * A payment is in two places. The table {pay} follows an order from the moment it is made, with a status:
+ * - created: the person was sent to PayPal;
+ * - capturing: PayPal was asked to collect the money, and has not said yet what came of it. No new payment is
+ *   started until it has;
+ * - paid or pending: collected, or PayPal is still clearing it;
+ * - dropped: nothing came of it.
+ * Once money was taken there is also a record payments/<order>, which the race office sees.
  */
 trait Pay
 {
@@ -27,13 +41,13 @@ trait Pay
             : '';
     }
 
-    /** Test payments stop counting once the site takes real ones. The same rule as in pay.js. */
+    /** Test payments stop counting once the site takes real ones. The same rule as counts() in host/pay.js. */
     private function counts(stdClass $payment): bool
     {
         return $payment->mode === 'live' || $this->payMode() === 'sandbox';
     }
 
-    /** Every document of one collection, decoded and keyed by id. */
+    /** Every record of one collection: id => record. */
     private function all(string $col): array
     {
         $out = [];
@@ -43,7 +57,11 @@ trait Pay
         return $out;
     }
 
-    /** What each of this person's boats owes for each season, counting entries not accepted yet. */
+    /**
+     * What each of a person's boats owes for each season: "<season>_<boat>" => what the page shows. Entries that
+     * wait to be accepted count as well, because the fee is due on entering. The race office's own page works out
+     * the same in Admin.account (app/admin.js); keep the two in step.
+     */
     private function feesOf(string $uid): array
     {
         $portal = $this->doc('portal', $uid);
@@ -59,6 +77,7 @@ trait Pay
         $out = [];
         foreach ((array) ($portal->boats ?? []) as $bid => $boat) {
             $bid = (string) $bid;
+            // the race office's record of this boat, if it has one yet
             $office = null;
             foreach ($boats as $id => $onFile) {
                 if (($onFile->portal->uid ?? '') === $uid && ($onFile->portal->bid ?? '') === $bid) {
@@ -67,6 +86,8 @@ trait Pay
             }
             foreach ($seasons as $sid => $season) {
                 $sid = (string) $sid;
+                // Which races is the boat in? Start from the race office's entries, then add what the owner has
+                // sent. A withdrawal, from before withdrawing was taken away, still counts as one.
                 $status = []; // race id => what became of the entry
                 foreach ($entries as $entry) {
                     if ($office !== null && $entry->boatId === $office && $entry->seasonId === $sid) {
@@ -79,18 +100,24 @@ trait Pay
                             $entry->withdrawn ?? false ? 'withdrawn' : $status[$entry->raceId] ?? 'pending';
                     }
                 }
+                // Pay per race, block or sponsor? What the owner chose last (`wants`), unless the race office has
+                // changed it since: `asked` is the owner's choice that the race office acted on.
                 $wants = $portal->cats->{$sid . '_' . $bid} ?? null;
                 $account = $office !== null ? $accounts[$sid . '__' . $office] ?? null : null;
                 $cat =
                     $account && ($wants === null || ($account->asked ?? $account->cat) === $wants)
                         ? $account->cat
                         : $wants ?? 'single';
+                // What is due.
                 $on = array_filter($status, fn($state) => in_array($state, ['pending', 'accepted'], true));
                 $due = 0.0;
                 $capped = false;
                 if ($cat !== 'single') {
+                    // one amount, unless every entry of the boat was declined
                     $due = !$on && in_array('rejected', $status, true) ? 0.0 : (float) ($season->fees->$cat ?? 0);
                 } else {
+                    // a race can have a fee of its own, otherwise it is the season's fee for offshore or coastal
+                    // races
                     foreach (array_keys($on) as $rid) {
                         $race = $races[$rid] ?? null;
                         $due += !$race
@@ -105,6 +132,7 @@ trait Pay
                         $capped = true;
                     }
                 }
+                // What was paid: what the race office wrote down, and through PayPal.
                 $paid = array_sum(array_map(fn($payment) => (float) $payment->amt, $account->payments ?? []));
                 $waiting = false;
                 foreach ($online as $payment) {
@@ -132,7 +160,10 @@ trait Pay
         return $out;
     }
 
-    /** What the signed-in person owes and has paid, and how to pay, for their pages. */
+    /**
+     * What the signed-in person's pages need about fees: what they owe and have paid, how to pay, and orders whose
+     * end is not known. host/pay.js describes the parts.
+     */
     public function payView(array $user): array
     {
         $this->payTable();
@@ -184,6 +215,10 @@ trait Pay
     }
 
     /* ---------- talking to PayPal ---------- */
+    /**
+     * One request to another website. Gives the HTTP status (0 when there was no answer) and the JSON it answered
+     * with. Without the curl extension it uses PHP's own way.
+     */
     private function http(string $method, string $url, array $headers, ?string $body): array
     {
         if (function_exists('curl_init')) {
@@ -221,7 +256,10 @@ trait Pay
         return [$text === false ? 0 : $code, json_decode((string) $text)];
     }
 
-    /** One call to PayPal's API, in test or live mode as the settings say. $once makes a repeated call harmless. */
+    /**
+     * One call to PayPal's API, on its test or its live site as the settings say. Every call first gets a
+     * short-lived access token. $once names the request, so that PayPal carries out a repeated one only once.
+     */
     private function paypal(string $method, string $path, ?array $body = null, string $once = ''): array
     {
         $paypal = $this->config['paypal'];
@@ -272,7 +310,10 @@ trait Pay
         return $reply;
     }
 
-    /** Starts a payment for everything one boat still owes for a season. */
+    /**
+     * The owner presses Pay: makes an order at PayPal for everything this boat still owes for the season, and gives
+     * the address of PayPal's page for it.
+     */
     public function payStart(array $user, string $sid, string $bid): array
     {
         $this->payTable();
@@ -289,6 +330,7 @@ trait Pay
         ) {
             $this->payFinish($user, $id); // never take a second payment while the first is in doubt
         }
+        // what is still due, worked out now
         $fee = $this->feesOf($user['id'])["{$sid}_$bid"] ?? null;
         $owed = $fee ? round($fee['due'] - $fee['paid'], 2) : 0.0;
         if ($owed <= 0) {
@@ -298,6 +340,7 @@ trait Pay
             throw new Refused('paid', 400, 'PayPal is still clearing an earlier payment for this boat.');
         }
         $value = number_format($owed, 2, '.', '');
+        // the order: how much, for what, and where PayPal sends the person afterwards
         [$code, $order] = $this->paypal(
             'POST',
             '/v2/checkout/orders',
@@ -325,6 +368,7 @@ trait Pay
             ],
             bin2hex(random_bytes(16)),
         );
+        // PayPal's answer holds the address of the page where the person pays
         $payAt = '';
         foreach ($order->links ?? [] as $link) {
             $payAt = in_array($link->rel, ['payer-action', 'approve'], true) ? $link->href : $payAt;
@@ -343,7 +387,11 @@ trait Pay
         return ['go' => $payAt];
     }
 
-    /** The payer is back from PayPal: collect the money they approved and record what PayPal says. */
+    /**
+     * The person is back from PayPal: collects the money they approved, and records what PayPal says. It can be
+     * asked again at any time, for example when an answer never came, and never takes the money twice. The race
+     * office may ask too, for a refund, but only the payer's own visit collects money.
+     */
     public function payFinish(array $user, string $id): array
     {
         $this->payTable();
@@ -365,7 +413,9 @@ trait Pay
                     : 'PayPal could not be reached. Nothing has been charged.',
             );
         }
+        // Approved, and not collected yet.
         if ($order->status === 'APPROVED' && $payment['owner'] === $user['id']) {
+            // the race office may have written down a payment in the meantime: then do not take the money
             $fee = $this->feesOf($payment['owner'])["{$payment['sid']}_{$payment['bid']}"] ?? null;
             if (
                 $payment['status'] === 'created' &&
@@ -378,6 +428,7 @@ trait Pay
                     'The amount due changed while you were paying, so nothing has been charged. Check the amount and pay again.',
                 );
             }
+            // from here until PayPal answers, nobody can know whether the money was taken
             $this->q("UPDATE {pay} SET status = 'capturing' WHERE id = ?", [$id]);
             [$code, $captured] = $this->paypal('POST', "/v2/checkout/orders/$id/capture", null, "capture-$id");
             if ($code === 0 || $code >= 500) {
@@ -407,13 +458,17 @@ trait Pay
         return $this->payRecord($payment, $order);
     }
 
-    /** Reads what PayPal says about an order into our own record: amount received, refunded, state and reference. */
+    /**
+     * Turns what PayPal says about an order into our own record: the amount received and refunded, its state, and
+     * PayPal's reference. Then accepts the owner's entries if the season does that once everything is paid.
+     */
     private function payRecord(array $payment, stdClass $order): array
     {
         $got = $back = 0.0;
         $state = '';
         $ref = '';
         $at = $this->now();
+        // add up what was collected and what was paid back
         foreach ($order->purchase_units ?? [] as $unit) {
             foreach ($unit->payments->captures ?? [] as $capture) {
                 if (($capture->amount->currency_code ?? '') !== $payment['currency']) {
@@ -455,6 +510,7 @@ trait Pay
             'ref' => $ref,
             'at' => $at,
         ];
+        // the names stay as they were when it was paid
         $was = $this->doc('payments', $payment['id']);
         if ($was) {
             $new->boat = $was->boat ?: $new->boat;

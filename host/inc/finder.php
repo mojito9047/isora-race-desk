@@ -10,12 +10,20 @@ namespace Isora\RaceDesk;
 use stdClass;
 
 /**
- * Crew finder: crew looking for a boat, and boats with places to offer.
- * Anyone can make an account, so who is looking is shown only to skippers with an accepted entry and the race office,
- * and a boat can only be offered once it has one. No phone number or email is in a listing. Two people see each
- * other's when one has asked and the other has said yes.
+ * Crew finder: crew looking for a boat, and boats with places to offer. The pages for it are in host/finder.js.
  *
- * Documents: seekers/{user}, places/{user}~{boat}, asks/{random}. None of them can be written through write().
+ * Anybody can make an account, so:
+ * - who is looking is shown only to owners with an accepted entry and to the race office, and a boat can only offer
+ *   places once it has an accepted entry;
+ * - no phone number or email address is in a listing. Two people see each other's when one has asked and the other
+ *   has said yes;
+ * - it is for people of 18 and over.
+ *
+ * Records: seekers/<account> is somebody looking: { level, where, races, note, at, ref }. places/<owner>~<boat> is
+ * a boat's offer: { races, n, note, at, ref }. asks/<random> is one person asking another: { from, to, bid, by,
+ * ref, msg, at, state }, where by is 'skipper' when the owner asked and 'crew' when the crew member did, and state
+ * is 'asked', 'yes' or 'no'. `ref` is a random name for a listing, so that a page never gets account ids. None of
+ * these can be written through write().
  */
 trait Finder
 {
@@ -67,7 +75,10 @@ trait Finder
         return $out;
     }
 
-    /** A listing as others may see it, or null when it has run out. */
+    /**
+     * The parts of any listing that others may see, or null when it has run out: all its races have passed, or it
+     * named none and is older than FINDER_DAYS.
+     */
     private function finderShow(stdClass $listing, array $races): ?array
     {
         $ahead = array_values(array_filter($listing->races ?? [], fn($raceId) => isset($races[$raceId])));
@@ -86,7 +97,10 @@ trait Finder
             : null;
     }
 
-    /** A boat's offer of places as another person may see it, or null if it should not show. */
+    /**
+     * A boat's offer as others may see it, or null if it should not show. Only races the boat still has an accepted
+     * entry for count.
+     */
     private function finderPlace(string $id, stdClass $listing, array $races): ?array
     {
         [$uid, $bid] = explode('~', $id, 2);
@@ -119,7 +133,7 @@ trait Finder
         ];
     }
 
-    /** What one person may know. */
+    /** What one person may know, for their own page. host/finder.js describes the parts. */
     public function finderView(array $user): array
     {
         $myId = $user['id'];
@@ -137,6 +151,7 @@ trait Finder
             'places' => [],
             'asks' => [],
         ];
+        // my own boats, and what they offer
         foreach ($boats as $bid => $ids) {
             $listing = $this->doc('places', "$myId~$bid");
             $ahead = array_values(array_filter($ids, fn($raceId) => isset($races[$raceId])));
@@ -176,6 +191,7 @@ trait Finder
                 $out['places'][] = $seeker;
             }
         }
+        // requests to me and from me. After a yes they hold how to reach the other person
         foreach ($this->all('asks') as $id => $listing) {
             if ($listing->from !== $myId && $listing->to !== $myId) {
                 continue;
@@ -206,7 +222,7 @@ trait Finder
         return $out;
     }
 
-    /** In this boat's crew already, or invited to it. */
+    /** Whether somebody is in this boat's crew already, or invited to it. */
     private function finderAboard(string $owner, string $bid, string $uid): bool
     {
         $this->crewTable();
@@ -216,7 +232,10 @@ trait Finder
         )->fetch();
     }
 
-    /** Details complete, and 18 or over: this puts people who do not know each other in touch. */
+    /**
+     * Refuses unless a person's details are complete and they are 18 or over, because this puts people in touch who
+     * do not know each other.
+     */
     private function finderMay(string $uid): void
     {
         $profile = $this->profile($uid);
@@ -235,7 +254,11 @@ trait Finder
         }
     }
 
-    /** Routes one crew finder action from the page. */
+    /**
+     * Everything a page can do with the crew finder; $input->do says what. 'seek' and 'offer' put a listing up,
+     * 'unseek' and 'unoffer' take it down, 'ask' asks to get in touch, 'yes', 'no' and 'drop' answer or end that,
+     * 'invite' goes from a yes to the boat's crew, and 'remove' is the race office taking a listing down.
+     */
     public function finderDo(array $user, stdClass $input): array
     {
         $myId = $user['id'];
@@ -256,7 +279,10 @@ trait Finder
         };
     }
 
-    /** Saves or removes the person's own listing: looking for a boat, or offering places. */
+    /**
+     * Saves my listing: looking for a boat ('seek'), or offering places on one ('offer'). $text reads one field of
+     * $input. A changed listing keeps its ref, so requests about it still belong to it.
+     */
     private function finderList(string $myId, callable $text, stdClass $input): array
     {
         $this->finderMay($myId);
@@ -322,7 +348,11 @@ trait Finder
         throw new Refused('gone', 404, 'That listing has been taken down.');
     }
 
-    /** One side asks the other to get in touch. Nothing is revealed yet. */
+    /**
+     * One side asks the other to get in touch. Nothing is given away yet. Asking about a person's listing makes
+     * this person the owner in it, asking about a boat's listing the crew. Nobody can ask the same person about the
+     * same boat twice.
+     */
     private function finderAsk(array $user, callable $text): array
     {
         $myId = $user['id'];
@@ -406,7 +436,10 @@ trait Finder
         return [];
     }
 
-    /** From a yes to the boat's crew: the same invitation as from the crew page, to the account's own address. */
+    /**
+     * From a yes to the boat's crew: the owner sends the same invitation as from the crew dialog, to the address of
+     * the other person's own account.
+     */
     private function finderInvite(array $user, string $id): array
     {
         $ask = $this->doc('asks', $id);
@@ -442,7 +475,7 @@ trait Finder
         });
     }
 
-    /** Emails a person about a request, when the site can send mail. */
+    /** Emails somebody about a request, when the site can send mail. Without mail they see it when they sign in. */
     private function finderTell(string $uid, string $subject, string $text): void
     {
         $to = $this->userById($uid)['email'] ?? '';
@@ -461,7 +494,7 @@ trait Finder
         }
     }
 
-    /** Someone's account is going. */
+    /** Somebody's account is going: their listings and requests go with it. */
     private function finderForget(int $rev, string $uid): void
     {
         $this->store($rev, 'seekers', $uid, null);

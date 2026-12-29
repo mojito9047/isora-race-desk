@@ -17,6 +17,10 @@ use Joomla\CMS\Uri\Uri;
 use Joomla\Event\Event;
 use Joomla\Event\SubscriberInterface;
 
+/**
+ * What the race desk does when Joomla works on accounts: it makes the sign-in and registration pages fit a phone,
+ * and removes a deleted person's details.
+ */
 final class Racedesk extends CMSPlugin implements SubscriberInterface
 {
     /** Joomla events this plugin answers: an account deleted, and a sign-in or registration form being built. */
@@ -25,7 +29,10 @@ final class Racedesk extends CMSPlugin implements SubscriberInterface
         return ['onUserAfterDelete' => 'forget', 'onContentPrepareForm' => 'frame'];
     }
 
-    /** Joomla's own sign-in, registration and password pages, when reached from the race desk, fill a phone's screen as the race desk does. */
+    /**
+     * Joomla is making one of its account forms. If the person came from the race desk, the page gets a script
+     * (media/users.js) that fills a phone's screen as the race desk does.
+     */
     public function frame(Event $event): void
     {
         try {
@@ -52,6 +59,7 @@ final class Racedesk extends CMSPlugin implements SubscriberInterface
                 return;
             }
 
+            // what the script needs to know
             $doc->addScriptOptions('com_racedesk.users', [
                 'desk' => $desk,
                 'site' => Uri::root(),

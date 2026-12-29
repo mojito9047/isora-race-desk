@@ -1,17 +1,27 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* On a phone, Joomla's sign-in and registration pages reached from the race desk fill the screen as the race desk does. */
+
+// On a phone the race desk fills the screen (joomla/js/mount.js). Joomla's sign-in and registration pages, when
+// reached from the race desk, do the same, so that people do not get the whole website, in small letters, in between.
+//
+// The user plugin (joomla/plg_user_racedesk) loads this on those pages and sends the options: desk and site
+// (addresses for the bar at the top), item (the race desk's menu item) and base (where Joomla is). The page has the
+// class rd-full until this has run, so it does not jump.
 (() => {
   const options = Joomla.getOptions('com_racedesk.users') || {},
     html = document.documentElement,
     phone = matchMedia('(max-width:760px)');
+  // Joomla's form on this page. Without one there is nothing to do.
   const box = document.querySelector(
     '.com-users-login,.com-users-registration,.com-users-reset,.com-users-remind,.com-users-reset-confirm,.com-users-reset-complete,.com-users-profile',
   );
   if (!box) return html.classList.remove('rd-full');
+  // The parts of the full screen: a bar with two links, and the form below it. marks: where each moved part came
+  // from.
   const frame = document.createElement('div'),
     bar = document.createElement('div'),
     body = document.createElement('div'),
     marks = new Map();
+  // A link with plain text.
   const makeLink = (text, href) => {
     const anchor = document.createElement('a');
     anchor.textContent = text;
@@ -23,27 +33,31 @@
   body.className = 'rd-body';
   bar.append(makeLink('ISORA Race Desk', options.desk || '/'), makeLink('ISORA website', options.site || '/'));
   frame.append(bar, body);
-  // Joomla's links to its other account pages leave the race desk's menu item behind, and with it the phone view
+  // Joomla's links to its other account pages leave the race desk's menu item behind, and with it the phone view.
+  // So the menu item is put back into them.
   if (options.item)
     for (const anchor of box.querySelectorAll('a[href]')) {
-      const message =
+      const page =
         /[?&]view=(registration|reset|remind|login)\b|\/component\/users\/(registration|reset|remind|login)\b/.exec(
           anchor.getAttribute('href'),
         );
-      if (message)
+      if (page)
         anchor.href =
           (options.base || '') +
           '/index.php?option=com_users&view=' +
-          (message[1] || message[2]) +
+          (page[1] || page[2]) +
           '&Itemid=' +
           options.item;
     }
-  // On a phone people expect to stay signed in, so Joomla's "Remember me" starts ticked there. They can still untick it, and Sign out ends it.
+  // On a phone people expect to stay signed in, so Joomla's "Remember me" starts ticked there. They can still
+  // untick it, and Sign out ends it.
   if (phone.matches) {
     const keep = box.querySelector('input[type=checkbox][name=remember]');
     if (keep) keep.checked = true;
   }
+  // What moves into the full screen: Joomla's messages and the form.
   const parts = [document.getElementById('system-message-container'), box].filter(Boolean);
+  // Moves the parts to where they belong for this width of screen, now and whenever it changes.
   const fit = () => {
     const full = phone.matches;
     html.classList.toggle('rd-full', full);

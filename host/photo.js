@@ -1,9 +1,13 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* A photo of the boat, for the race tracker. The browser makes it a small JPEG, so a phone's large picture uploads quickly. */
+
+// A photo of the boat, for the race tracker. The browser makes it a small JPEG first, so that a phone's large
+// picture uploads quickly and fits in one request. The server (host/inc/photo.php) keeps it and gives it an id,
+// which is saved in the boat's `photo` field.
 {
+  // The address of a photo.
   const src = id => Host.url('photo') + '&id=' + encodeURIComponent(id);
+  // Makes a picture smaller until it fits in one request: at most 1200 pixels along the longer side, then less.
   const shrink = async file => {
-    // the longest side at most 1200 px, and small enough for one request
     const img = await createImageBitmap(file).catch(() => null);
     if (!img) throw { text: 'That file is not a picture this browser can read. Choose a JPEG or PNG photo.' };
     for (const [side, quality] of [
@@ -26,6 +30,7 @@
     }
     throw { text: 'That picture is too detailed to send. Try another photo.' };
   };
+  // The photo's part of the boat dialog. The hidden field holds the photo's id and is saved with the boat.
   PLUG.boatForm = boat => html`
     <h3>Photo</h3>
     <p>A picture of the boat for the race tracker. Anyone following the race can see it.</p>
@@ -41,7 +46,8 @@
       ${btn('photodrop', 'Remove the photo', {}, 'text')}
     </div>
   `;
-  // Button action "photopick" (data-act="photopick").
+  // A picture was chosen: makes it smaller and sends it. `was` names a photo sent earlier from the same dialog, so
+  // the server can drop it. The boat still has to be saved.
   ACT.photopick = async (data, element) => {
     const file = element.files[0],
       err = $('#dlg-err'),
@@ -62,11 +68,11 @@
     element.disabled = false;
     element.value = '';
   };
-  // Button action "photodrop" (data-act="photodrop").
+  // Takes the photo off the boat. The boat still has to be saved.
   ACT.photodrop = () => {
     $('#d-photo').value = '';
     $('#d-photobox').innerHTML = '';
   };
-  // Hook "boatPhoto": the pages call it if it is there.
+  // A small photo beside a boat's name.
   PLUG.boatPhoto = boat => boat?.photo && html`<img class="thumb" src="${src(boat.photo)}" alt="" loading="lazy">`;
 }

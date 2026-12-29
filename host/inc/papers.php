@@ -11,8 +11,12 @@ use stdClass;
 
 /**
  * A race's papers: the sailing instructions and the race officer's risk assessment, as PDF files the race office
- * uploads. A file arrives in parts, because a request is limited in size. Anyone with a file's address can open it:
- * both papers are published with the race.
+ * uploads with host/papers.js. The race's own record holds the file's id.
+ *
+ * A file arrives in parts, because a request is limited in size. files/<id> says what it is: { name, parts, got,
+ * size, uid, at }, where `got` counts the parts that have arrived. The parts are files/<id>.0, <id>.1 and so on.
+ *
+ * Anybody with a file's address can open it, because both papers are published with the race.
  */
 trait Papers
 {
@@ -20,7 +24,11 @@ trait Papers
     private const PAPER_PARTS = 80; // about 10 MB
     private const PAPER_ID = '/^[0-9a-f]{32}$/';
 
-    /** The race office sends one part of a file. The answer to the first part gives the file's id. */
+    /**
+     * The race office sends one part of a file: $input->n is its number, from 0. The first part also brings the
+     * name and the number of parts, and its answer gives the file's id, which the later parts name. The parts have
+     * to arrive in order.
+     */
     public function paperPut(array $user, stdClass $input): array
     {
         $part = is_int($input->n ?? null) ? $input->n : -1;
@@ -30,6 +38,7 @@ trait Papers
             throw new Refused('paper', 400, 'That file could not be read.');
         }
         if ($part === 0) {
+            // the first part: check that it is a PDF, and give it a tidy name that ends in .pdf
             $parts = is_int($input->parts ?? null) ? $input->parts : 0;
             $name = trim(
                 (string) preg_replace(

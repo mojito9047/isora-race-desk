@@ -1,5 +1,12 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* season and races */
+
+// Race office page "Season and races": the seasons with their fees, deadlines and IRC class limits, and the races
+// in each. The records are described in docs/RECORDS.md.
+//
+// A race's deadlines are always saved with the race as clock times. The season only holds the defaults, as hours
+// before the start, and a race gets its deadlines from them when it is made.
+
+// The states of a season, in the order it goes through them.
 const SSTAT = [
   ['draft', 'Draft, hidden from competitors'],
   ['published', 'Published, entries not open yet'],
@@ -113,7 +120,7 @@ VIEW['admin-season'] = () => {
     `,
   );
 };
-// Button action "pubraces" (data-act="pubraces").
+// Publishes every race of the season that is still hidden.
 ACT.pubraces = async (data, element) => {
   element.disabled = true;
   await Store.many(
@@ -123,10 +130,14 @@ ACT.pubraces = async (data, element) => {
   );
   toast('Races published');
 };
+// ---------- Deadlines in a form ----------
+// A number of hours in words: "7 days", "36 hours".
 const span = hours =>
   hours && hours % 24 === 0
     ? `${hours / 24} ${hours === 24 ? 'day' : 'days'}`
     : `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+// Two fields for a time before the start: an amount, and days or hours. The form sends them as key and keyUnit, and
+// the unit's value is the number of hours in it.
 const lead = (key, label, hours) => {
   const inDays = hours && hours % 24 === 0;
   return html`
@@ -144,6 +155,8 @@ const lead = (key, label, hours) => {
     </div>
   `;
 };
+// When declarations close: when the race office says so (hours is null), or so long before the start (hours above
+// 0) or after it (below 0).
 const declLead = hours => {
   const amount = Math.abs(hours || 0),
     inDays = amount && amount % 24 === 0;
@@ -176,7 +189,8 @@ const declLead = hours => {
     </div>
   `;
 };
-// The IRC class an entry falls in for its race, from the season's bands and the rating the race uses now.
+// The IRC class an entry is in for its race now, from the season's limits and the rating the race uses. '' when it
+// cannot be worked out, for example for a race that was deleted.
 const bandOf = entry => {
   try {
     return Rules.ircClass(get('seasons', entry.seasonId), entry.cls, Rules.num(Admin.need(entry).rate.tcc));
@@ -184,7 +198,9 @@ const bandOf = entry => {
     return '';
   }
 };
-// Dialog "season": returns its title, body and what Save does.
+// ---------- Dialogs ----------
+// Adds or changes a season. A new one starts with ISORA's usual 7 days (168 hours) for entries and ratings,
+// declarations left open, and the newest season's declaration text.
 DLG.season = args => {
   const season = get('seasons', args.id) || {
     year: new Date().getFullYear() + 1,
@@ -263,6 +279,7 @@ DLG.season = args => {
       const hours = Object.fromEntries(['entry', 'rating'].map(key => [key, +values[key] * +values[key + 'Unit']]));
       hours.decl =
         values.declMode === 'open' ? null : +values.decl * +values.declUnit * (values.declMode === 'after' ? -1 : 1);
+      // A season's id is its year, with a few letters after it when there is one for that year already.
       const id =
         args.id || String(values.year) + (get('seasons', String(values.year)) ? '-' + Rules.uid().slice(0, 3) : '');
       await Store.set('seasons', id, {
@@ -282,21 +299,24 @@ DLG.season = args => {
         },
         hours,
         declaration: values.declaration,
+        // A new number when the wording changed, so that each signature shows which wording it was for.
         declVer: (season.declVer || 0) + (values.declaration !== season.declaration || !season.declVer ? 1 : 0),
       });
       State.season = id;
+      // The default deadlines may have changed. Move every race ahead that still had exactly the old default. A
+      // race with its own deadline stays, and so does a rating deadline at which ratings have already been fixed.
       const moved = [];
       if (args.id)
         for (const race of aRaces(id)) {
           // races still on the old default follow the new one
           if (Rules.start(race) <= now()) continue;
           const old = deadlines(race, season.hours),
-            neu = deadlines(race, hours),
+            fresh = deadlines(race, hours),
             locked = list('entries').some(entry => entry.raceId === race.id && entry.lock),
             changes = {};
           for (const key in old)
-            if (race[key] === old[key] && neu[key] !== old[key] && !(locked && key === 'ratingBy'))
-              changes[key] = neu[key];
+            if (race[key] === old[key] && fresh[key] !== old[key] && !(locked && key === 'ratingBy'))
+              changes[key] = fresh[key];
           if (Object.keys(changes).length) moved.push(['races', race.id, { ...race, ...changes }]);
         }
       await Store.many(moved);
@@ -305,6 +325,7 @@ DLG.season = args => {
     },
   };
 };
+// A race's three deadlines from the season's hours. A race with no start time yet is counted from 09:00.
 const deadlines = (race, hours) => {
   const start = race.date + 'T' + (race.time || '09:00');
   return {
@@ -313,7 +334,7 @@ const deadlines = (race, hours) => {
     declBy: hours.decl == null ? '' : Rules.shiftHours(start, -hours.decl),
   };
 };
-// Dialog "race": returns its title, body and what Save does.
+// Adds or changes a race. A race with entries cannot be deleted.
 DLG.race = args => {
   const race = get('races', args.id) || { seasonId: args.sid, series: 'O', status: 'scheduled' },
     season = get('seasons', race.seasonId),
@@ -371,9 +392,12 @@ DLG.race = args => {
       ${check('published', 'Show this race to competitors', race.published)}
     `,
     save: async values => {
+      // A race's id is the season's id and its code, "2027-6o1".
       const key = Rules.raceKey(values.code) || values.code,
         id = args.id || race.seasonId + '-' + Rules.slug(key);
       if (!args.id && get('races', id)) return 'That race code is already in this season.';
+      // When only the start moved, and no deadline was typed, the deadlines move with it. Otherwise a deadline left
+      // empty gets the default.
       const moved =
           args.id &&
           (values.date !== race.date || values.time !== (race.time || '')) &&
@@ -399,14 +423,16 @@ DLG.race = args => {
     },
   };
 };
-// Button action "delrace" (data-act="delrace").
+// Deletes a race that has no entries, after a second press.
 ACT.delrace = async (data, element) => {
   if (!twice(element, 'Press again to delete')) return;
   await Store.del('races', data.id);
   $('#dlg').close();
   toast('Race deleted');
 };
-// Dialog "copyraces": returns its title, body and what Save does.
+// Makes next season's races from an earlier one's. Each keeps its weekday: the dates move by a whole number of
+// weeks, as near a year as that gets. They are hidden until checked. A race whose code is in the new season already
+// is skipped.
 DLG.copyraces = args => {
   const to = get('seasons', args.sid),
     from = list('seasons')

@@ -1,14 +1,22 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* Distress beacons: the boat's EPIRB, each person's PLB and AIS man overboard device, and the race office's safety list. */
+
+// Distress beacons, so that a signal can be matched to a boat or a person: the boat's EPIRB, and each person's PLB
+// and AIS man overboard device. Also the race office's safety list for a race.
+//
+// A boat keeps `epirb`. A person keeps `plb` and `aisMob` with their own details. The same checks are made by the
+// server in host/inc/safety.php. None of these numbers are ever public.
 {
+  // A beacon's hex ID without spaces and dashes; whether it is a good one; and a device number without spaces.
   const hex = value =>
       String(value || '')
         .toUpperCase()
         .replace(/[\s-]+/g, ''),
     okHex = value => /^(?:[0-9A-F]{15}|[0-9A-F]{23})$/.test(value),
     mob = value => String(value || '').replace(/\s+/g, '');
+  // How to give a hex ID, for the error messages.
   const HEX =
     'the hex ID printed on the beacon: 15 characters (23 on the newest beacons), using only 0 to 9 and A to F';
+  // Tidies the numbers in a dialog's values, and gives what is wrong with them, if anything.
   const fixBoat = values => {
     values.epirb = hex(values.epirb);
     if (values.epirb && !okHex(values.epirb)) return `EPIRB: give ${HEX}.`;
@@ -20,6 +28,8 @@
     if (values.aisMob && !/^972\d{6}$/.test(values.aisMob))
       return 'AIS MOB device: give its nine-digit number, which starts 972.';
   };
+  // Adds to a dialog that another file made. fix runs before it is saved, and stops that by returning an error.
+  // more, if given, adds to the end of the form.
   const wrap = (name, fix, more) => {
     const was = DLG[name];
     DLG[name] = args => {
@@ -32,8 +42,9 @@
       };
     };
   };
-  // Hook "boatSafety": the pages call it if it is there.
+  // The EPIRB field in the boat dialog.
   PLUG.boatSafety = boat => field('epirb', 'EPIRB hex ID', boat.epirb, { hint: 'On the beacon label, 15 characters' });
+  // The owner's boat dialog and the race office's are checked, and "Your details" gains the person's own devices.
   wrap('myboat', fixBoat);
   wrap('boat', fixBoat);
   wrap('profile', fixPerson, () => {
@@ -52,7 +63,7 @@
       </div>
     `;
   });
-  // Hook "crewDevices": the pages call it if it is there.
+  // A person's devices, for the owner on the boat's crew list.
   PLUG.crewDevices = person =>
     (person.plb || person.mob) &&
     html`
@@ -62,14 +73,17 @@
       </small>
     `;
 
-  /* The race office's list for one race. */
+  // ---------- The race office's safety list for one race ----------
+  // data: the list as the server sent it (safetyList in host/inc/safety.php), and asked: the race it was asked for.
   let data = null,
     asked = '';
   const formerTools = PLUG.raceTools;
-  // Hook "raceTools": the pages call it if it is there.
+  // The "Safety list" button on the Entries page.
   PLUG.raceTools = rid => html`${formerTools?.(rid)}${link('admin-safety-' + rid, 'Safety list', 'cta ghost')}`;
   const LIST = { confirmed: 'Crew list confirmed', draft: 'Crew list not confirmed', none: 'No crew list' };
-  const sheet = sheet =>
+  // The list as a table, one row for each person. The boat's own cells span the rows of its people. who(i) gives
+  // the cells of the boat's person i, or what is known when it has no crew list.
+  const safetyTable = sheet =>
     html`
       <table class="safety">
         <thead>
@@ -122,7 +136,8 @@
       </table>
     `;
   const title = sheet => `${sheet.race.code} ${sheet.race.name}, ${Rules.fFull(sheet.race.date)}`;
-  // Page #admin-safety.
+  // Page #admin-safety-<race>. The list is asked for each time the page is opened for another race, and is not kept
+  // up to date by itself: it says when it was made.
   VIEW['admin-safety'] = () => {
     const rid = State.arg;
     if (State.admin && asked !== rid) {
@@ -156,19 +171,19 @@
           </p>
           ${
             data.boats.length
-              ? html`<div class="scroll">${sheet(data)}</div>`
+              ? html`<div class="scroll">${safetyTable(data)}</div>`
               : html`<p class="none">No boats are entered in this race.</p>`
           }
         `,
       html`${btn('safetyprint', 'Print')}${btn('safetyagain', 'Refresh')}`,
     );
   };
-  // Button action "safetyagain" (data-act="safetyagain").
+  // Asks for the list again.
   ACT.safetyagain = () => {
     asked = '';
     render();
   };
-  // How the printed safety list looks: small type, ruled table, A4 landscape.
+  // How the printed list looks: small type, ruled table, A4 landscape.
   const PRINT_STYLE = `
     body { font: 11px/1.35 system-ui, sans-serif; margin: 12mm }
     h1 { font-size: 16px; margin: 0 0 4px }
@@ -178,7 +193,7 @@
     tr.first td { border-top: 2px solid #000 }
     @page { size: A4 landscape; margin: 8mm }
   `;
-  // Button action "safetyprint" (data-act="safetyprint").
+  // Opens the list alone in a new window and prints it.
   ACT.safetyprint = () => {
     if (!data) return;
     const printWindow = window.open('', '_blank');
@@ -193,7 +208,7 @@
             <body>
               <h1>ISORA safety list: ${heading}</h1>
               <p>As at ${Rules.fDT(data.at)}. Personal details: for the race office and the rescue services only.</p>
-              ${sheet(data)}
+              ${safetyTable(data)}
             </body>
           </html>
         `,

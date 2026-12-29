@@ -14,17 +14,22 @@ use Isora\RaceDesk\Refused;
 use Joomla\CMS\MVC\Controller\BaseController;
 
 /**
- * JSON for the race desk's own pages, and a read-only feed for other race software.
+ * Every request to the server from the race desk's pages, and the feed for other race software. In the version
+ * without Joomla, host/api.php does this. Each address starts with index.php?option=com_racedesk&format=json and
+ * then:
  *
- *   index.php?option=com_racedesk&task=api.call&format=json&a=…          the app itself, for the signed-in person
- *   index.php?option=com_racedesk&task=api.races&format=json             every published race (add &entries=1 for the boats)
- *   index.php?option=com_racedesk&task=api.entries&race=ID&format=json   one race and its boats
+ * - &task=api.call&a=<action>: the app itself, for the person who is signed in to Joomla;
+ * - &task=api.races: every published race (add &entries=1 for the boats);
+ * - &task=api.entries&race=<id>: one race and its boats.
  *
  * The feed needs the key made in the race office, in an "X-Api-Key" header or as "Authorization: Bearer <key>".
  */
 class ApiController extends BaseController
 {
-    /** Every request from the pages: task=api.call&a=<what>. */
+    /**
+     * A request from the pages. Photos, papers and the fleet sheet are files and are sent here; everything else
+     * goes to App::serve().
+     */
     public function call()
     {
         $this->answer(function (JoomlaApp $desk) {
@@ -93,7 +98,7 @@ class ApiController extends BaseController
         }, true);
     }
 
-    /** The feed key from the request: the X-API-Key header, or "Authorization: Bearer ...". */
+    /** The feed's key from the request. */
     private function key(): string
     {
         $server = $this->input->server;
@@ -103,7 +108,11 @@ class ApiController extends BaseController
         return trim($server->getString('HTTP_X_API_KEY', '') ?: preg_replace('/^Bearer\s+/i', '', $bearer));
     }
 
-    /** Runs the work and sends its result as JSON, turning a refusal into its status and message. */
+    /**
+     * Runs $work and sends what it gives as JSON, then stops Joomla before it adds a page around it. A refusal is
+     * sent with its own status and words; anything else that goes wrong is written to the error log. $feed: the
+     * feed's errors have only the message.
+     */
     private function answer(callable $work, bool $feed): void
     {
         ini_set('display_errors', '0'); // a warning in the middle would spoil the answer

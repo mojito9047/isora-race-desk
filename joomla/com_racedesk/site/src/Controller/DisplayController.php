@@ -10,6 +10,7 @@ namespace Isora\Component\Racedesk\Site\Controller;
 
 use Joomla\CMS\MVC\Controller\BaseController;
 
+/** Shows a page of the extension when the address names no task. There is only one: the race desk. */
 class DisplayController extends BaseController
 {
     protected $default_view = 'desk';

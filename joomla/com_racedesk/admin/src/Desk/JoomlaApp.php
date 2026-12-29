@@ -22,17 +22,29 @@ use Joomla\Database\ParameterType;
 require_once \dirname(__DIR__, 2) . '/lib/app.php';
 
 /**
- * The race desk on Joomla's own database, accounts and mail. The rules themselves are in lib/, shared with the
- * version that runs outside Joomla. A person's id here is 'j' and their Joomla user number.
+ * The race desk inside Joomla. The rules are all in App (host/inc, copied to lib/ in the package), shared with the
+ * version that runs without Joomla. This class only replaces what Joomla does itself: the database, the accounts,
+ * the mail and the addresses of pages.
+ *
+ * A person's id is 'j' and their Joomla user number, such as 'j42'. Race office access is a Joomla permission,
+ * racedesk.office.
  */
 class JoomlaApp extends App
 {
+    /** Joomla's database connection. */
     private DatabaseInterface $joomla;
 
-    /** @var array<string, ?array> */
+    /**
+     * Accounts looked up during this request: id => person, or null for one that does not exist.
+     *
+     * @var array<string, ?array>
+     */
     private array $people = [];
 
-    /** Uses Joomla's own database connection and site settings in place of config.php. */
+    /**
+     * Takes the settings from Joomla and from the extension's Options, where the other version reads config.php.
+     * The parent's constructor is not called, because it would open a database connection of its own.
+     */
     public function __construct()
     {
         $this->joomla = Factory::getContainer()->get(DatabaseInterface::class);
@@ -68,7 +80,10 @@ class JoomlaApp extends App
         ];
     }
 
-    /** Runs one query through Joomla's database driver. {name} becomes #__racedesk_name. */
+    /**
+     * Runs one query through Joomla's database driver: {name} becomes the table #__racedesk_name, and each ? a
+     * named value. A SELECT gives its rows, anything else how many rows it changed.
+     */
     public function q(string $sql, array $args = []): Rows
     {
         $count = 0;
@@ -122,7 +137,11 @@ class JoomlaApp extends App
         }
     }
 
-    /** Clubs, the 2026 season and the draft 2027 season, once, when the race office first opens a new installation. */
+    /**
+     * Puts in the starting data (lib/seed.php): the clubs, the 2026 season and the draft 2027 season. It happens
+     * once, when the race office first opens a new installation, and only if nothing has been saved yet. {meta}
+     * 'seeded' remembers it.
+     */
     public function seed(): void
     {
         if ($this->q("SELECT v FROM {meta} WHERE k = 'seeded'")->fetch()) {
@@ -154,6 +173,7 @@ class JoomlaApp extends App
     }
 
     /* ---------- people are the site's own users ---------- */
+    /** A Joomla user as the race desk sees people, or null for a visitor or a blocked account. */
     public static function person(?User $user): ?array
     {
         if (!$user || !$user->id || $user->block) {
@@ -168,7 +188,7 @@ class JoomlaApp extends App
         ];
     }
 
-    /** A Joomla account as the race desk sees it. Race desk ids are 'j' and the Joomla user id. */
+    /** The same, by race desk id. */
     public function userById(string $id): ?array
     {
         if (!\array_key_exists($id, $this->people)) {
@@ -194,7 +214,10 @@ class JoomlaApp extends App
         return $this->people[$id];
     }
 
-    /** A Joomla user has been deleted: their contact details, crew places and lists go too. Accepted entries and payments stay. */
+    /**
+     * A Joomla user has been deleted: their contact details, crew places and lists go too. Accepted entries and
+     * payments stay. The user plugin calls this.
+     */
     public function forget(int $userId): void
     {
         $id = 'j' . $userId;
@@ -232,12 +255,13 @@ class JoomlaApp extends App
     }
 
     /* ---------- where the app is on this site ---------- */
+    /** The address of My entries, with something for it to act on, such as an invitation. */
     protected function page(string $query): string
     {
         return self::address('enter', $query);
     }
 
-    /** The menu item that opens this page of the app if there is one, else any menu item for the app. */
+    /** The menu item that opens this page of the app if there is one, else any menu item for the app, else null. */
     public static function item(string $page): ?object
     {
         $items = Factory::getApplication()->getMenu('site')->getItems('component', 'com_racedesk') ?: [];
@@ -252,7 +276,9 @@ class JoomlaApp extends App
         return $best;
     }
 
-    /** The address of the app's page. */
+    /**
+     * The address of one of the app's pages, through its menu item so that the website shows it in the right place.
+     */
     public static function address(string $page, string $query = ''): string
     {
         $best = self::item($page);

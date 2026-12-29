@@ -10,6 +10,7 @@ namespace Isora\Component\Racedesk\Administrator\Controller;
 
 use Joomla\CMS\MVC\Controller\BaseController;
 
+/** Shows the extension's only page in Joomla's administrator: Components, ISORA Race Desk. */
 class DisplayController extends BaseController
 {
     protected $default_view = 'dashboard';

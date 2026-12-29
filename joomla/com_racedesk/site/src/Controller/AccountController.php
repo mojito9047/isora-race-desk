@@ -13,9 +13,14 @@ use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\Uri\Uri;
 
+/** Links between the race desk and Joomla's own account pages. */
 class AccountController extends BaseController
 {
-    /** To Joomla's own registration page. Joomla would then sign people in to their profile, so tell it to bring them back here. */
+    /**
+     * task=account.create: goes to Joomla's registration page. Joomla would afterwards sign people in to their
+     * profile, so it is told to bring them back to the race desk. Somebody already signed in, or a site that does
+     * not let people register, goes straight back.
+     */
     public function create()
     {
         $back = JoomlaApp::address('enter') . '#enter';

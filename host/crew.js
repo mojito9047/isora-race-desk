@@ -1,5 +1,29 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* Crew accounts and the crew list for each race. Only on ISORA's own hosting, where every person can have an account. */
+
+// Crew: joining a boat's crew, and the crew list for each race. It needs the server, because every crew member has
+// an account and keeps their own contact details.
+//
+// How it fits together:
+// - An owner invites somebody to a boat's crew (dialog "crew"). That makes a link, and an email if there is an
+//   address. Whoever opens the link signs in or registers and accepts.
+// - For each race the owner ticks who is sailing and names the Person In Charge (dialog "crewlist"). That is saved
+//   as crewlists/<owner's account>~<entry id>.
+// - The race office sees all lists, can change one, and prints emergency sheets (pages admin-crew and
+//   admin-crewsheet).
+// The server (host/inc/crew.php) decides who may do what; everything here goes to it through act().
+//
+// What the server sends a signed-in person is kept in `mine`:
+// - ready: whether their own details are complete;
+// - boats: the crew of each of their boats, by the owner's boat id. A person is { id, name, joined, ready, expired,
+//   plb, mob };
+// - lists: the crew list of each of their entries, by entry id: { people, confirmed, pic, two, at }. In these lists
+//   the owner's own id is 'me';
+// - aboard: the boats they sail on as crew, with the races they are listed for;
+// - invites: invitations waiting for their answer.
+// The race office reads the lists as saved, from State.all.crewlists, where people are named by account id (uid).
+//
+// `asked` is the invitation whose link was just opened. The link's secret is kept in the browser (KEY) until it is
+// accepted, because registering leads through other pages in between.
 {
   const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
     KEY = 'rd-invite';
@@ -7,27 +31,34 @@
   let mine = NONE,
     asked = null;
   State.all.crewlists = new Map();
+  // Names in one line.
   const people = (persons, sep = ', ') => persons.map(person => person.name).join(sep);
+  // The server's part for this file has arrived (see Host.part in host/sync.js).
   Host.part('crew', update => {
     mine = { ...NONE, ...update };
     changed();
   });
+  // Asks the server to do something with crews: body.do says what (see crewDo in host/inc/crew.php). said is shown
+  // when it is done.
   const act = async (body, said) => {
     const reply = await Host.api('crew', body);
     if (said) toast(said);
     return reply;
   };
+  // Runs an action and shows the server's own words if it refuses.
   const told = async work => {
     try {
       return await work();
     } catch (error) {
       toast(error.text || why(error), true);
     }
-  }; // the server's own words
+  };
   const token = () => localStorage.getItem(KEY) || '';
 
+  // Runs once, before the first drawing. If the person came with an invitation, find out whose it is, and ask a
+  // visitor to register or sign in first. sign(mode, note) shows the sign-in page with a note. The race office also
+  // starts listening to all crew lists.
   Host.start = async sign => {
-    // runs once, before the first drawing
     if (token()) {
       try {
         asked = await Host.api('invited', { token: token() });
@@ -55,15 +86,16 @@
       );
   };
 
-  /* ---------- the person's own side ---------- */
+  // ---------- The person's own side ----------
   const seasonOf = race => pubSeasons().find(season => season.id === race.seasonId) || get('seasons', race.seasonId);
+  // When a race's crew list is due, and whether its season collects crew lists at all.
   const due = race => Rules.crewBy(seasonOf(race), race);
   const off = race => !!seasonOf(race)?.crew?.off;
-  // Hook "steps": the pages call it if it is there.
+  // Adds "Crew lists due" to a race's deadlines.
   PLUG.steps = race => (due(race) ? [['Crew lists due', due(race)]] : []);
-  // Hook "privacy": the pages call it if it is there.
+  // Added to the privacy line under "Your details".
   PLUG.privacy = ' If you sail as crew, the owner sees your name and whether your details are complete, nothing else.';
-  // Hook "person": the pages call it if it is there.
+  // The age fields in "Your details".
   PLUG.person = person =>
     html`
       ${field('age', 'Age', person.age, {
@@ -80,7 +112,7 @@
       })}
     `;
   const profile = DLG.profile;
-  // Dialog "profile": returns its title, body and what Save does.
+  // "Your details" with the age checked: a date of birth is needed under 25, and is not kept for anyone else.
   DLG.profile = args => {
     const dialog = profile(args),
       save = dialog.save;
@@ -93,11 +125,13 @@
       },
     };
   };
-  // Hook "crewOnly": the pages call it if it is there.
+  // Whether this person is here as crew, so that My entries does not ask them for a boat.
   PLUG.crewOnly = () => mine.aboard.length || mine.invites.length || !!asked;
 
+  // How a crew list stands, as [colour, words]. crewList is null when there is none; each of its people has ready.
+  // A confirmed list is still amber while somebody's details are missing. The server takes the confirmation away
+  // when somebody comes off the list, and then it has to be confirmed again.
   const listState = (crewList, race, time) => {
-    // l: { confirmed, people: [{ ready }] } or nothing
     const shut = time >= Rules.crewShut(race);
     if (crewList?.confirmed)
       return crewList.people.every(person => person.ready) ? ['ok', 'Confirmed'] : ['warn', 'Some details missing'];
@@ -108,7 +142,7 @@
         ? ['bad', 'Overdue']
         : ['warn', 'Not confirmed'];
   };
-  // Hook "need": the pages call it if it is there.
+  // The crew list line in what an entry still needs.
   PLUG.need = (entry, race) =>
     off(race)
       ? []
@@ -121,23 +155,25 @@
             due(race),
           ],
         ];
-  // Hook "act": the pages call it if it is there.
+  // The "Crew list" button on an entry.
   PLUG.act = entry => !off(entry.race) && btn('open', 'Crew list', { dialog: 'crewlist', eid: entry.id });
-  // Hook "boat": the pages call it if it is there.
+  // The "Crew" button on one of my boats.
   PLUG.boat = boat => btn('open', 'Crew', { dialog: 'crew', bid: boat.id });
-  // Hook "picName": the pages call it if it is there.
+  // The Person In Charge's name on one of my entries. pic is a person's id on that list, or 'me'.
   PLUG.picName = eid => {
     const crewList = mine.lists[eid];
     return crewList?.people.find(person => person.id === crewList.pic)?.name;
   };
-  // Hook "picOther": the pages call it if it is there.
+  // The same, but only when it is somebody other than the owner.
   PLUG.picOther = eid => {
     const crewList = mine.lists[eid];
     return crewList?.pic && crewList.pic !== 'me'
       ? crewList.people.find(person => person.id === crewList.pic)?.name
       : '';
   };
-  // Hook "mine": the pages call it if it is there.
+  // "Sailing as crew" on My entries: invitations to answer, and the boats this person sails on with their races
+  // ahead. An invitation from a link that was just opened is accepted with the link's token, one found by the
+  // person's email address by its id.
   PLUG.mine = () => {
     const inv = [
         ...(asked && !mine.invites.some(invitation => invitation.id === asked.id) ? [{ ...asked, token: 1 }] : []),
@@ -212,7 +248,7 @@
       })}
     `;
   };
-  // Button action "crewjoin" (data-act="crewjoin").
+  // Accepts an invitation, then asks for the person's own details if they are not complete.
   ACT.crewjoin = data =>
     told(async () => {
       await act({ do: 'join', ...(data.id ? { id: data.id } : { token: token() }) }, 'You have joined the crew');
@@ -223,21 +259,23 @@
       render();
       if (!mine.ready) openDlg('profile');
     });
-  // Button action "crewnot" (data-act="crewnot").
+  // The link was meant for somebody else: forget it.
   ACT.crewnot = () => {
     localStorage.removeItem(KEY);
     asked = null;
     render();
   };
-  // Button action "crewleave" (data-act="crewleave").
+  // Leaves a boat's crew.
   ACT.crewleave = (data, element) =>
     twice(element, 'Press again to leave') && told(() => act({ do: 'leave', id: data.id }, 'You have left the crew'));
-  // Button action "crewoff" (data-act="crewoff").
+  // Comes off the list for one race. The list then has to be confirmed again.
   ACT.crewoff = (data, element) =>
     twice(element, 'Press again to come off the list') &&
     told(() => act({ do: 'off', id: data.id, eid: data.eid }, 'You are off the list. Tell the owner too.'));
 
-  /* ---------- the owner ---------- */
+  // ---------- The owner's side ----------
+  // A boat's crew: who is in it, and inviting more. After an invitation the dialog opens again with args.link, the
+  // link to send, and args.mailed when an email has gone too.
   DLG.crew = args => {
     const boat = State.mine.boats[args.bid],
       crew = mine.boats[args.bid] || [];
@@ -302,10 +340,11 @@
       `,
     };
   };
-  const say = work => {
-    $('#dlg-err').textContent = work.text || why(work);
+  // Shows an error in the dialog that is open.
+  const say = error => {
+    $('#dlg-err').textContent = error.text || why(error);
   };
-  // Button action "crewinvite" (data-act="crewinvite").
+  // Invites somebody by the name and email in the dialog.
   ACT.crewinvite = async (data, element) => {
     const who = $('#d-cname').value.trim(),
       email = $('#d-cemail').value.trim();
@@ -319,7 +358,7 @@
       element.disabled = false;
     }
   };
-  // Button action "crewlink" (data-act="crewlink").
+  // Makes a new link for somebody who has not joined yet. The old link stops working.
   ACT.crewlink = async data => {
     try {
       const reply = await act({ do: 'link', id: data.id });
@@ -329,7 +368,7 @@
       say(error);
     }
   };
-  // Button action "crewcopy" (data-act="crewcopy").
+  // Copies the invitation link. The second way is for browsers that do not let a page use the clipboard.
   ACT.crewcopy = async () => {
     const input = $('#d-invlink');
     input.select();
@@ -340,7 +379,7 @@
       document.execCommand('copy') ? toast('Link copied') : toast('Copy the selected link');
     }
   };
-  // Button action "crewdrop" (data-act="crewdrop").
+  // Takes somebody out of the boat's crew.
   ACT.crewdrop = async (data, element) => {
     if (!twice(element, 'Press again to remove')) return;
     try {
@@ -351,6 +390,11 @@
     }
   };
 
+  // The form for a crew list, used by the owner and by the race office: who is sailing, who is in charge, and
+  // double-handed.
+  // - all: the people who can be chosen, on: the ids that are ticked;
+  // - waiting: people invited who have not joined yet, named as a reminder;
+  // - pic: the id of the Person In Charge, two: whether the boat sails double-handed.
   const pick = (all, on, waiting = [], pic = '', two = false) =>
     html`
       ${check('two', html`<b>Sailing double-handed</b> in this race: two people aboard`, two)}
@@ -385,7 +429,8 @@
         html`<p class="sub">Invited but not joined, so they cannot be chosen yet: ${people(waiting)}.</p>`
       }
     `;
-  // Dialog "crewlist": returns its title, body and what Save does.
+  // The crew list for one race. The owner is on it to begin with. From the start of the race it can only be read,
+  // because a change then has to go through the race office (Rules.crewShut).
   DLG.crewlist = args => {
     const entry = State.mine.entries[args.eid],
       race = site().races.find(x => x.id === entry.raceId),
@@ -449,6 +494,7 @@
       save: async (values, formData) => {
         if (!values.agree) return 'Tick to say that these are all the people who will be aboard.';
         try {
+          // The server checks these two again; here they only save a round trip.
           if (values.two && formData.getAll('who').length > 2)
             return 'A boat sailing double-handed has two people aboard. Untick it, or choose the two who are sailing.';
           if (!formData.getAll('who').includes(values.pic))
@@ -464,8 +510,11 @@
     };
   };
 
-  /* ---------- the race office ---------- */
+  // ---------- The race office's side ----------
+  // A person's own details, from the record only they can change.
   const detailsOf = uid => get('portal', uid)?.profile;
+  // An entry's crew list with each person's details added. Nothing for an entry the race office made itself,
+  // because no owner's account belongs to it.
   const listOf = entry => {
     const crewList = entry.portal && State.all.crewlists.get(entry.portal.uid + '~' + entry.portal.eid);
     return (
@@ -479,23 +528,24 @@
       }
     );
   };
-  // Hook "officeTwo": the pages call it if it is there.
+  // Whether a boat sails double-handed in this race.
   PLUG.officeTwo = entry => !!listOf(entry)?.two;
-  // Hook "officePic": the pages call it if it is there.
+  // The Person In Charge's name. The owner, unless the list names someone else.
   PLUG.officePic = entry => {
     const crewList = listOf(entry);
     if (!entry.portal) return '';
     const uid = crewList?.pic || entry.portal.uid;
     return detailsOf(uid)?.name || crewList?.people.find(person => person.uid === uid)?.name || '';
   };
+  // Whether the last change to a list came after it was due.
   const wasLate = (crewList, race) => {
     const ms = Rules.toMs(due(race));
     return crewList && crewList.at > ms;
   };
-  // Hook "officeNeed": the pages call it if it is there.
+  // The crew list's state in the race office's list of entries. null when the season does not collect them.
   PLUG.officeNeed = (entry, race) =>
     off(race) ? null : entry.portal ? listState(listOf(entry), race, now()) : ['', 'Not collected here'];
-  // Hook "todo": the pages call it if it is there.
+  // To do: races whose crew lists are overdue, until a day after the start.
   PLUG.todo = season =>
     aRaces(season.id)
       .filter(
@@ -512,7 +562,8 @@
           ]
         );
       });
-  // Hook "seasonForm": the pages call it if it is there.
+  // The crew list deadline in the season dialog. PLUG.seasonSave turns those fields into season.crew: { day, time
+  // }, or { off: true }.
   PLUG.seasonForm = season => {
     const crew = season.crew || Rules.CREW_DUE;
     return html`
@@ -529,18 +580,19 @@
       </div>
     `;
   };
-  // Hook "seasonSave": the pages call it if it is there.
+  // What the season dialog's crew fields save.
   PLUG.seasonSave = values => ({
     crew:
       values.crewDay === 'off' ? { off: true } : { day: +values.crewDay, time: values.crewTime || Rules.CREW_DUE.time },
   });
-  // Hook "raceForm": the pages call it if it is there.
+  // A race's own crew list deadline, if it differs from the season's.
   PLUG.raceForm = (race, season) =>
     !season.crew?.off &&
     field('crewBy', 'Crew lists due', race.crewBy, {
       type: 'datetime-local',
       hint: race.crewBy || !race.date ? '' : `Season default: ${Rules.fDT(Rules.crewBy(season, race))}`,
     });
+  // A column for the list of entries, before the last two (fee and state).
   entryCols.splice(-2, 0, [
     'crew',
     'Crew list',
@@ -551,7 +603,8 @@
   ]);
 
   DESK.splice(4, 0, ['crew', 'Crew lists']);
-  // Page #admin-crew.
+  // Page #admin-crew: the crew lists of one race. It starts on the next race, and stays on a race until two days
+  // after its start.
   VIEW['admin-crew'] = () => {
     const season = currentSeason();
     if (!season) return desk('Crew lists', noSeason());
@@ -649,7 +702,8 @@
       entries.some(entry => entry.crewList) && link('admin-crewsheet-' + race.id, 'Emergency sheets', 'cta'),
     );
   };
-  // Dialog "crewoffice": returns its title, body and what Save does.
+  // One boat's crew list for the race office, who can change it for the owner. The people to choose from come from
+  // the server after the dialog has opened.
   DLG.crewoffice = args => {
     const entry = Admin.full(get('entries', args.id)),
       race = get('races', entry.raceId),
@@ -753,7 +807,9 @@
     };
   };
 
-  // One person's row on an emergency sheet. pic is the Person In Charge's account.
+  // ---------- Emergency sheets ----------
+  // One person's row on an emergency sheet. pic is the Person In Charge's account. What is missing is written out,
+  // so that nobody takes a gap for "none".
   const emergencyRow = ({ name, details, uid }, pic) => {
     const missing = html`<i>missing</i>`;
     const bornOn = value =>
@@ -824,7 +880,8 @@
       </article>
     `;
   };
-  // Page #admin-crewsheet.
+  // Page #admin-crewsheet-<race id> or -<entry id>: the emergency sheets to print, for a whole race or for one
+  // boat.
   VIEW['admin-crewsheet'] = () => {
     if (!State.admin) return VIEW['admin-crew']();
     const one = get('entries', State.arg),
@@ -846,9 +903,9 @@
       </section>
     `;
   };
-  // Button action "print" (data-act="print").
+  // Prints the page.
   ACT.print = () => print();
-  // Button action "crewsheet" (data-act="crewsheet").
+  // Opens one boat's emergency sheet from its dialog.
   ACT.crewsheet = data => {
     $('#dlg').close();
     location.hash = '#admin-crewsheet-' + data.id;

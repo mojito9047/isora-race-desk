@@ -17,6 +17,7 @@ if (PHP_SAPI !== 'cli') {
     exit();
 }
 
+// Reach the same database as the website.
 $root = rtrim($argv[1] ?? '', '/');
 
 if (!is_file($root . '/configuration.php')) {
@@ -35,6 +36,7 @@ $at = $port[0] === '/' ? "unix_socket=$port" : "host=$host;port=$port";
 $db = new PDO("mysql:$at;dbname=$config->db;charset=utf8mb4", $config->user, $config->password, [
     PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
 ]);
+// Read everything there is, deleted records too, inside a transaction that is only finished with --go.
 $db->beginTransaction();
 $db->exec("UPDATE $meta SET v = v + 1 WHERE k = 'rev'"); // also holds back anyone saving at the same moment
 $rev = (int) $db->query("SELECT v FROM $meta WHERE k = 'rev'")->fetchColumn();
@@ -48,6 +50,7 @@ foreach ($db->query("SELECT col, id, gone, body FROM $docs") as $row) {
     $have[$row['col'] . '/' . $row['id']] = $row['gone'] ? null : json_decode($row['body']);
 }
 
+// Which boats already have an entry in which race?
 $live = array_filter($have);
 
 foreach ($live as $path => $doc) {
@@ -61,6 +64,7 @@ foreach ($live as $path => $doc) {
 echo 'Races now, by season: ', json_encode($races), "\n";
 $add = $skip = [];
 
+// Choose what to add: boats and owners first, because entries need them.
 foreach (['boats', 'skippers', 'entries'] as $col) {
     $names = [];
 
@@ -73,6 +77,7 @@ foreach (['boats', 'skippers', 'entries'] as $col) {
             continue;
         }
 
+        // why this one is left out, or ''
         $why = match (true) {
             $col !== 'entries' => isset($names[mb_strtolower($doc->name)])
                 ? 'same name as ' . $names[mb_strtolower($doc->name)]
@@ -107,6 +112,7 @@ if (($argv[2] ?? '') !== '--go') {
     exit("Nothing has been changed. Add --go to do it.\n");
 }
 
+// Add it.
 $put = $db->prepare("INSERT INTO $docs (col, id, rev, gone, body) VALUES (?, ?, ?, 0, ?)");
 
 foreach ($add as $path => $doc) {

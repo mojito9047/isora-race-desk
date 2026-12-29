@@ -1,8 +1,13 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* boats, skippers, clubs */
+
+// Race office pages "Boats", "Owners" and "Clubs". Each is a searched list, and a dialog to add, change or delete
+// one. A record that something still uses cannot be deleted.
+
+// A boat's rating today for one certificate: from the published list or, without Rules.byList, as last typed.
 const rateOf = (boat, cert = 'primary') =>
   Rules.byList ? Rules.listed(boat, boat.cls, cert) : currentRating(boat)[cert === 'secondary' ? 'tcc2' : 'tcc'];
-// Page #admin-boats.
+// Page #admin-boats. A boat without a rating shows why: not on the list, listed more than once, and so on.
+// PLUG.lists shows when the lists were last read.
 VIEW['admin-boats'] = () => {
   const rows = list('boats').filter(
     boat =>
@@ -53,7 +58,8 @@ VIEW['admin-boats'] = () => {
     btn('open', 'Add boat', { dialog: 'boat' }, 'primary'),
   );
 };
-// Dialog "boat": returns its title, body and what Save does.
+// Adds or changes a boat. A sail number can be on file only once. Typed ratings are added to the boat's history,
+// never replaced.
 DLG.boat = args => {
   const boat = get('boats', args.id) || {},
     used = args.id && list('entries').some(entry => entry.boatId === args.id);
@@ -111,7 +117,7 @@ DLG.boat = args => {
     },
   };
 };
-// Page #admin-skippers.
+// Page #admin-skippers, "Owners" on the screen. The data and the addresses keep the older word "skipper".
 VIEW['admin-skippers'] = () => {
   const rows = list('skippers').filter(owner =>
     hit(State.filters.kq, owner.name, owner.email, owner.club, owner.mobile),
@@ -146,7 +152,7 @@ VIEW['admin-skippers'] = () => {
     btn('open', 'Add owner', { dialog: 'skipper' }, 'primary'),
   );
 };
-// Dialog "skipper": returns its title, body and what Save does.
+// Adds or changes an owner's details.
 DLG.skipper = args => {
   const owner = get('skippers', args.id) || {},
     used =
@@ -181,7 +187,7 @@ DLG.skipper = args => {
     },
   };
 };
-// Page #admin-clubs.
+// Page #admin-clubs. These are the clubs offered when somebody adds a boat.
 VIEW['admin-clubs'] = () => {
   const rows = list('clubs').filter(club => hit(State.filters.cq, club.name, club.short, club.place));
   return desk(
@@ -213,7 +219,8 @@ VIEW['admin-clubs'] = () => {
     btn('open', 'Add club', { dialog: 'club' }, 'primary'),
   );
 };
-// Dialog "club": returns its title, body and what Save does.
+// Adds or changes a club. Boats hold their club by name and not by id, so a changed name is changed on its boats
+// too.
 DLG.club = args => {
   const club = get('clubs', args.id) || {};
   return {
@@ -245,13 +252,15 @@ DLG.club = args => {
     },
   };
 };
-// Button action "del" (data-act="del").
+// Deletes a boat, an owner or a club, after a second press.
 ACT.del = async (data, element) => {
   if (!twice(element, 'Press again to delete')) return;
   await Store.del(data.collection, data.id);
   $('#dlg').close();
   toast('Deleted');
 };
+// A club's full name from the full or the short one, as Sailwave may show "CHPSC". Text that matches no club is
+// kept as it is.
 const clubName = clubText =>
   list('clubs').find(
     club => Rules.sameName(club.name, clubText) || (club.short && Rules.sameName(club.short, clubText)),

@@ -1,7 +1,14 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* Inside a Joomla page the app draws in its own shadow root, so the site's template and the app cannot restyle or break each other. */
+
+// Puts the race desk into a Joomla page. This runs before all the other scripts.
+//
+// The app draws in its own shadow root, a closed-off part of the page, so the website's template and the app cannot
+// restyle or break each other. RACEDESK.root is that part, and the app looks for its elements there instead of in
+// the document (ROOT in app/core.js). The parts put in here are the same as in app/index.html, plus a heading for
+// the full screen on phones.
 const RACEDESK = (globalThis.RACEDESK = { ...Joomla.getOptions('com_racedesk') });
 {
+  // host: the element the extension's page left for the app. at(): an address made safe for an attribute.
   const host = document.getElementById('racedesk'),
     at = address => String(address || '/').replace(/"/g, '&quot;');
   RACEDESK.root = host.attachShadow({ mode: 'open' });
@@ -35,7 +42,9 @@ const RACEDESK = (globalThis.RACEDESK = { ...Joomla.getOptions('com_racedesk') }
       <div id="toast" role="status"></div>
     </div>
   `.replace(/\n\s*/g, '');
-  // On a phone the website's header, menus and side columns leave the race desk little room, so it takes the whole screen there.
+  // On a phone the website's header, menus and side columns leave the race desk little room, so it takes the whole
+  // screen there: it moves to the end of the page's body, and css hides the rest. `mark` keeps its old place, for
+  // when the screen gets wider again, for instance when a tablet is turned.
   const phone = matchMedia('(max-width:760px)'),
     mark = document.createComment('racedesk');
   const fit = () => {

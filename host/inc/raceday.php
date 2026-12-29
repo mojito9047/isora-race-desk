@@ -11,7 +11,16 @@ use DateTimeImmutable;
 use DateTimeZone;
 use stdClass;
 
-/** Race day: intent to start, retirement and finish, and the read-only entries feed for other race software. */
+/**
+ * Race day, and the feed for other race software. The pages for it are in host/raceday.js.
+ *
+ * What a boat says on the day is kept as raceday/<owner>~<entry id>, or raceday/office~<entry> for an entry the
+ * race office made: { raceId, start, finish, retired, log }. Missing declarations are only shown to the race
+ * office; nothing is decided here about a boat's result.
+ *
+ * The feed (raceFeed) gives other race software, with a key, the published races and accepted boats.
+ * host/ENTRIES-FEED.md describes it for whoever reads it, so its field names must not change.
+ */
 trait RaceDay
 {
     /** A local date and time as typed on the pages (Irish time) in milliseconds. */
@@ -50,6 +59,7 @@ trait RaceDay
             }
             $portal = $this->doc('portal', $crewList->owner);
             $sent = $portal->entries->{$crewList->eid} ?? null;
+            // the race office's record of this entry, which says whether it was declined
             $entry = null;
             foreach ($this->all('entries') as $onFile) {
                 if (
@@ -96,11 +106,17 @@ trait RaceDay
         return ['days' => (object) $out, 'charge' => $this->inCharge($user['id'])];
     }
 
-    /** A skipper's declaration for their own entry, or the race office's on their behalf (entry is then the office's id). */
+    /**
+     * Everything that is said on race day; $input->do says what. Three people can do it:
+     * - the owner, for their own entry ($input->eid);
+     * - the Person In Charge the owner named on the crew list, for that one race ($input->owner and eid);
+     * - the race office, for any boat ($input->entry, the id in its own records).
+     */
     public function dayDo(array $user, stdClass $input): array
     {
         $text = fn(string $name): string => self::word($input->$name ?? null);
         return $this->change(function (int $rev) use ($user, $text, $input) {
+            // Which entry is it, and may this person speak for it?
             $office = $user['role'] === 'admin' && $text('entry') !== '';
             if ($office) {
                 $entry =
@@ -123,6 +139,8 @@ trait RaceDay
                 $key = $owner . '~' . $text('eid');
                 $raceId = $entry->raceId;
             }
+            // Who said it, for the history, and when the race started. A race with no start time counts as starting
+            // at midnight.
             $race = $this->doc('races', $raceId) ?? throw new Refused('entry', 404, 'That race is not on file.');
             $now = $this->now();
             $who =
@@ -132,6 +150,7 @@ trait RaceDay
             $day = $this->doc('raceday', $key) ?? new stdClass();
             $note = mb_substr($text('note'), 0, 500);
             switch ($text('do')) {
+                // whether the boat will start. The owner can change it until the start
                 case 'start':
                     if (!$office && $this->started($race)) {
                         throw new Refused('closed', 400, 'The race has started. Contact the race office.');
@@ -149,6 +168,7 @@ trait RaceDay
                     $this->signForOwner($rev, $text, $input, $owner, $user['id'], $race);
                     $msg = 'Declaration signed by ' . mb_substr($text('name'), 0, 190) . ', Person In Charge';
                     break;
+                // retired. Takes the place of a finish given by mistake
                 case 'retire':
                     if ($now < $start) {
                         throw new Refused(
@@ -162,6 +182,7 @@ trait RaceDay
                     unset($day->finish);
                     $msg = 'Retired at ' . str_replace('T', ' ', $time) . ($note !== '' ? ": $note" : '');
                     break;
+                // finished, with the finish declaration. Takes the place of a retirement
                 case 'finish':
                     if ($now < $start) {
                         throw new Refused('early', 400, 'The race has not started.');
@@ -179,6 +200,7 @@ trait RaceDay
                         (isset($day->finish->authority) ? ". Instructions from {$day->finish->authority->who}" : '') .
                         ($note !== '' ? ". Note: $note" : '');
                     break;
+                // the race office takes back a finish or retirement
                 case 'clear':
                     if (!$office) {
                         throw new Refused('invalid_argument', 403);
@@ -201,7 +223,11 @@ trait RaceDay
         });
     }
 
-    /** The declaration before the race, signed by the Person In Charge in the owner's place. */
+    /**
+     * The declaration before the race, signed by the Person In Charge in the owner's place. It goes into the
+     * owner's own record, where the owner's signature would be, and `pic` says whose account signed it. The same
+     * checks as for the owner: declarations are open, and it is not signed already.
+     */
     private function signForOwner(
         int $rev,
         callable $text,
@@ -243,7 +269,10 @@ trait RaceDay
         );
     }
 
-    /** The finish declaration as sent, checked and made into what is stored. $text reads one field of $input. */
+    /**
+     * Checks a finish declaration and makes what is stored from it. $text reads one field of $input. The questions
+     * about penalties and instructions both have to be answered, even if the answer is none.
+     */
     private function finishDeclared(
         callable $text,
         stdClass $input,
@@ -300,7 +329,10 @@ trait RaceDay
         ] + ($told ? ['authority' => $told] : []));
     }
 
-    /** A time as typed, Irish and UK time, checked against the start and the clock. */
+    /**
+     * A time as typed (Irish and UK time) for a finish or a retirement ($what), checked against the start and
+     * against now. Five minutes ahead are allowed, for a phone with a fast clock.
+     */
     private function clock(string $time, int $start, int $now, string $what): string
     {
         if (
@@ -322,7 +354,7 @@ trait RaceDay
     }
 
     /* ---------- the feed for other race software ---------- */
-    /** Makes a new key, shown once, or switches the feed off. Only its fingerprint is kept. */
+    /** Switches the feed on with a new key, or off. The key is shown once; only its fingerprint is kept. */
     public function feedKey(bool $on): array
     {
         $key = $on ? 'isora_' . bin2hex(random_bytes(20)) : '';
@@ -357,7 +389,10 @@ trait RaceDay
         return $best;
     }
 
-    /** Published races, with or without their boats, or one race. No contact or crew details. */
+    /**
+     * The answer of the feed: one race by its id, or all published races, with their boats when $boats is true.
+     * Never contact or crew details.
+     */
     public function raceFeed(?string $id, bool $boats): array
     {
         if ($boats || $id !== null) {
@@ -399,7 +434,10 @@ trait RaceDay
             ($id === null ? ['races' => $out] : ['race' => $out[0], 'entries' => $by[$id] ?? []]);
     }
 
-    /** The rating and certificate are worked out here and now by the rule in lib.js, so no office page has to be open. */
+    /**
+     * The boats of these races for the feed: race id => boats. Only accepted entries. The rating and certificate
+     * are worked out here and now, so no race office page has to be open.
+     */
     private function feedEntries(array $races): array
     {
         $boats = $this->all('boats');

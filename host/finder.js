@@ -1,5 +1,23 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* Registering, and the crew finder: crew looking for a boat, and boats with places to offer. Who may see what is decided in inc/finder.php. */
+
+// The Register page, and the crew finder: crew looking for a boat, and boats with places to offer.
+//
+// How the crew finder works:
+// - somebody looking for a boat lists themselves (dialog "seek"), and an owner with an accepted entry offers places
+//   (dialog "offer");
+// - one side asks the other to get in touch (dialog "fask"), and the other says yes or no;
+// - only after a yes do both see each other's mobile number and email address. The owner can then invite the person
+//   to the boat's crew.
+// The server (host/inc/finder.php) decides who sees what, and leaves out whatever this person may not see. Nothing
+// here has to be hidden.
+//
+// What the server sends is kept in `finder`:
+// - ready: whether this person's own details are complete. Listing and asking need that;
+// - sees: whether they may see who is looking (owners with an accepted entry, and the race office);
+// - races: ids of the races a listing can name, and boats: their own boats with an accepted entry ahead;
+// - seek: their own listing as crew, or null;
+// - crew and places: other people's listings. Each has a `ref`, a random name that gives nothing away;
+// - asks: requests this person sent (mine: true) or received.
 {
   const NONE = { ready: false, sees: false, races: [], boats: [], seek: null, crew: [], places: [], asks: [] },
     ACCOUNT_KEY = 'rd-as';
@@ -9,16 +27,21 @@
     regular: 'Regular racing crew',
     offshore: 'Experienced offshore',
   };
+  // What the server sent last.
   let finder = NONE;
-  Host.part('finder', x => {
-    finder = { ...NONE, ...x };
+  Host.part('finder', update => {
+    finder = { ...NONE, ...update };
     changed();
   });
+  // The account's id, or nothing for a visitor.
   const me = () => Host.me().id,
+    // Asks the server to do something: body.do says what (finderDo in host/inc/finder.php). said is shown when it
+    // is done.
     act = async (body, said) => {
       await Host.api('finder', body);
       if (said) toast(said);
     };
+  // Runs an action from a button, and shows the server's own words if it refuses.
   const told = async work => {
     try {
       return await work();
@@ -26,14 +49,19 @@
       toast(error.text || why(error), true);
     }
   };
+  // The same for a dialog's save: gives '' when it went well, or what is wrong.
   const sent = (body, said) =>
     act(body, said).then(
       () => '',
       error => error.text || why(error),
-    ); // for a dialog: '' or what is wrong
+    );
+  // Requests this person still has to answer.
   const waiting = () => finder.asks.filter(ask => !ask.mine && ask.state === 'asked');
 
-  /* ---------- the menu: what a visitor needs, or what someone signed in needs ---------- */
+  // ---------- The menu and the first page ----------
+  // The menu's pages. A visitor gets "Register" in place of "My entries", because people who have no account yet
+  // did not see that My entries was where to start. Signed-in people also get the crew finder, with the number of
+  // requests to answer.
   PLUG.tabs = all =>
     me()
       ? [
@@ -41,22 +69,26 @@
           ['finder', html`Crew finder${waiting().length > 0 && html` <span class="n">${waiting().length}</span>`}`],
         ]
       : [...all.filter(tab => tab[0] !== 'enter'), ['register', 'Register']];
-  // Hook "pages": the pages call it if it is there.
+  // These pages can be linked to from the website's own menu: they are offered on the race office's Share page.
   PLUG.pages = [
     ['Register', 'register'],
     ['Crew finder', 'finder'],
   ];
-  // Hook "hero": the pages call it if it is there.
+  // A visitor's button at the top of the schedule.
   PLUG.hero = () => !me() && html`<p>${link('register', 'Register to race', 'cta')}</p>`;
 
-  /* ---------- registering ---------- */
+  // ---------- Registering ----------
+  // Whether the Joomla site does not let people make their own accounts. RACEDESK exists only inside Joomla.
   const closed = () => globalThis.RACEDESK && !RACEDESK.register;
+  // The "Sign in" link: Joomla's own page, or this app's.
   const signin = () => (globalThis.RACEDESK ? html`<a href="${RACEDESK.login}">Sign in</a>` : link('enter', 'Sign in'));
-  // Button action "join" (data-act="join").
+  // Starts registering, as 'skipper' (an owner) or 'crew'. The choice is kept in the browser until the person is
+  // back with an account, and only decides which page they land on: an account is the same for both.
   ACT.join = data => {
     localStorage.setItem(ACCOUNT_KEY, data.as);
     globalThis.RACEDESK ? location.assign(RACEDESK.register) : Host.join();
   };
+  // Back with a new account: crew go to the crew finder, unless they came to answer an invitation.
   const start = Host.start;
   Host.start = async sign => {
     await start(sign);
@@ -65,7 +97,7 @@
     localStorage.removeItem(ACCOUNT_KEY);
     if (role === 'crew' && !localStorage.getItem('rd-invite')) location.hash = '#finder';
   };
-  // Page #register.
+  // Page #register: what to do as an owner, and what to do as crew.
   VIEW.register = () => {
     const go = (role, label) =>
       me()
@@ -124,28 +156,37 @@
     `;
   };
 
-  /* ---------- the crew finder ---------- */
+  // ---------- The crew finder ----------
   const raceOf = id => site().races.find(race => race.id === id);
+  // Races as list items with their dates, in date order.
   const when = ids => {
     const races = ids.map(raceOf).filter(Boolean).sort(byDate);
     return races.length
       ? races.map(race => html`<li>${link('race-' + race.id, raceName(race))}, ${Rules.fDay(race.date)}</li>`)
       : '';
   };
+  // The races of a listing. None ticked means any race.
   const racesText = x =>
     x.races.length ? html`<ul class="log">${when(x.races)}</ul>` : html`<p>Any race this season.</p>`;
+  // The request about one listing, if there is one. With `mine`, only a request this person made.
   const openAsk = (ref, mine) => finder.asks.find(ask => ask.ref === ref && (!mine || ask.mine));
+  // How a request stands, shown on the listing it is about.
   const asked = ask =>
     ask.state === 'yes'
       ? chip('ok', 'In touch, see above')
       : ask.state === 'no'
         ? chip('', 'No thanks')
         : chip('warn', ask.mine ? 'You have asked' : 'Has asked you, see above');
+  // The race office may take any listing down.
   const office = x => State.admin && btn('fremove', 'Remove listing', { ref: x.ref }, 'text bad');
+  // Whether a listing fits the race chosen in the filter.
   const inRace = x => !State.filters.frace || !x.races.length || x.races.includes(State.filters.frace);
+  // Whether my own listing still shows. It stops when its races have passed, or after 90 days when it names none.
   const live = x => (x.live ? chip('ok', 'Showing') : chip('warn', 'Not showing'));
 
-  const ask = ask => {
+  // One request under "Getting in touch". ask.skipper means that this person is the owner in it, and ask.contact is
+  // there only after a yes.
+  const askCard = ask => {
     const who = ask.skipper ? ask.name : `${ask.name}, owner of ${ask.boat}`,
       contact = ask.contact;
     const text =
@@ -239,7 +280,7 @@
       </article>
     `;
   };
-  // One of my boats, and the place it offers.
+  // One of my boats, and the places it offers.
   const boatPlace = boat =>
     html`
       <p><b>${boat.name}</b> ${boat.place ? live(boat.place) : ''}</p>
@@ -303,7 +344,8 @@
       </article>
     `;
   };
-  // Someone looking for a boat, as owners see them.
+  // Somebody looking for a boat, as owners see them. An owner of several boats can ask once for each, so the button
+  // stays.
   const crewCard = person => {
     const ask = finder.boats.length < 2 ? openAsk(person.ref, true) : null;
     return html`
@@ -329,7 +371,7 @@
       </article>
     `;
   };
-  // Page #finder.
+  // Page #finder. A visitor is only told what it is: listings are for people with an account.
   VIEW.finder = () => {
     const head = html`
       <section class="band hero slim">
@@ -367,7 +409,7 @@
             </p>
           `
         }
-        ${asks.length > 0 && html`<h2>Getting in touch</h2>${asks.map(ask)}`}
+        ${asks.length > 0 && html`<h2>Getting in touch</h2>${asks.map(askCard)}`}
         <div class="cards two-up">${myListing()}${myPlaces()}</div>
         ${
           races.length > 0 &&
@@ -396,6 +438,7 @@
     `;
   };
 
+  // Tick boxes for choosing races. ids: the races to choose from, on: those ticked already.
   const ticks = (ids, on, legend) =>
     html`
       <fieldset>
@@ -409,7 +452,7 @@
           )}
       </fieldset>
     `;
-  // Dialog "seek": returns its title, body and what Save does.
+  // List myself as crew, or change my listing.
   DLG.seek = () => {
     const seeking = finder.seek || { races: [] };
     return {
@@ -450,7 +493,7 @@
         sent({ do: 'seek', ...values, races: formData.getAll('races') }, 'Owners can now see your listing'),
     };
   };
-  // Dialog "offer": returns its title, body and what Save does.
+  // Offer places on one of my boats (args.bid), for races it has an accepted entry in.
   DLG.offer = args => {
     const boat = finder.boats.find(x => x.bid === args.bid),
       place = boat.place || { races: [], n: 1 };
@@ -475,7 +518,8 @@
         sent({ do: 'offer', bid: args.bid, ...values, races: formData.getAll('races') }, 'Crew can now see the place'),
     };
   };
-  // Dialog "fask": returns its title, body and what Save does.
+  // Ask to get in touch about a listing (args.ref). Asking about a boat's place comes from crew; asking a person
+  // comes from an owner, who also says for which boat.
   DLG.fask = args => {
     const place = finder.places.find(x => x.ref === args.ref),
       person = finder.crew.find(x => x.ref === args.ref);
@@ -501,21 +545,21 @@
       save: values => sent({ do: 'ask', ref: args.ref, ...values }, 'Sent'),
     };
   };
-  // Button action "fyes" (data-act="fyes").
+  // Says yes: both can now see how to reach each other.
   ACT.fyes = data => told(() => act({ do: 'yes', id: data.id }, 'You can now see how to reach each other'));
-  // Button action "fno" (data-act="fno").
+  // Says no. That is final, and they cannot ask again.
   ACT.fno = data => told(() => act({ do: 'no', id: data.id }));
-  // Button action "fdrop" (data-act="fdrop").
+  // Takes back my own request, or stops sharing after a yes.
   ACT.fdrop = (data, element) =>
     twice(element, 'Press again to confirm') && told(() => act({ do: 'drop', id: data.id }, 'Done'));
-  // Button action "finvite" (data-act="finvite").
+  // After a yes, invites the person to the boat's crew.
   ACT.finvite = data =>
     told(() => act({ do: 'invite', id: data.id }, 'Invited. They accept on their My entries page.'));
-  // Button action "funseek" (data-act="funseek").
+  // Takes my own listing as crew down.
   ACT.funseek = () => told(() => act({ do: 'unseek' }, 'Your listing is down'));
-  // Button action "funoffer" (data-act="funoffer").
+  // Takes down the places one of my boats offers.
   ACT.funoffer = data => told(() => act({ do: 'unoffer', bid: data.bid }, 'The listing is down'));
-  // Button action "fremove" (data-act="fremove").
+  // The race office takes somebody's listing down.
   ACT.fremove = (data, element) =>
     twice(element, 'Press again to remove') && told(() => act({ do: 'remove', ref: data.ref }, 'Listing removed'));
 }

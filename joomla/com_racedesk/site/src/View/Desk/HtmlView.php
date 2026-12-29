@@ -16,20 +16,27 @@ use Joomla\CMS\Router\Route;
 use Joomla\CMS\Session\Session;
 use Joomla\CMS\Uri\Uri;
 
-/** The page the app draws itself in. Everything else comes through ApiController. */
+/**
+ * The page the app draws itself in: an empty element (tmpl/desk/default.php), the app's script, and the options the
+ * script needs. joomla/js/mount.js takes it from there, and everything else comes through ApiController.
+ */
 class HtmlView extends BaseHtmlView
 {
+    /** Sends the page. */
     public function display($tpl = null)
     {
         $app = Factory::getApplication();
         $params = $app->getParams();
         $active = $app->getMenu()->getActive();
         $page = $params->get('page');
+        // A media file's address with a few letters made from its contents, so that browsers fetch it again after
+        // an update.
         $stamp = static fn(string $file): string => Uri::root(true) .
             '/media/com_racedesk/' .
             $file .
             '?' .
             substr(md5_file(JPATH_ROOT . '/media/com_racedesk/' . $file), 0, 8);
+        // This page's own address, and how to come back to it from Joomla's sign-in.
         $here = Route::_(
             'index.php?option=com_racedesk&view=desk' . ($active ? '&Itemid=' . $active->id : ''),
             false,
@@ -38,6 +45,7 @@ class HtmlView extends BaseHtmlView
         );
         $back = static fn(string $hash): string => '&return=' . base64_encode($here . $hash);
 
+        // RACEDESK in joomla/js/mount.js. `page` is the one the menu item opens.
         $app->allowCache(false);
         $this->getDocument()->addScriptOptions('com_racedesk', [
             'page' => \in_array($page, ['schedule', 'entries', 'results', 'enter', 'register', 'finder', 'admin'], true)

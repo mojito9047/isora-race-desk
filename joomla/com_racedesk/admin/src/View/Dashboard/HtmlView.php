@@ -15,14 +15,23 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\CMS\Toolbar\ToolbarHelper;
 
-/** What the site administrator sees: where the race desk is and what is still to set up. */
+/**
+ * The extension's page in Joomla's administrator (tmpl/dashboard/default.php): a link to the race desk, and what is
+ * still to be set up. The race office itself works on the website, not here.
+ */
 class HtmlView extends BaseHtmlView
 {
-    /** @var array<int, array{0: bool, 1: string, 2: string}> done, title, what to do */
+    /**
+     * What has to be set up: done, title, what to do.
+     *
+     * @var array<int, array{0: bool, 1: string, 2: string}>
+     */
     public array $steps = [];
 
+    /** Where the race office is on the website. */
     public string $address = '';
 
+    /** Works out which steps are done, and draws the page. */
     public function display($tpl = null)
     {
         $app = Factory::getApplication();

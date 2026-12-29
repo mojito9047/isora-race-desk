@@ -12,6 +12,7 @@ use Joomla\CMS\Component\Router\RouterServiceInterface;
 use Joomla\CMS\Component\Router\RouterServiceTrait;
 use Joomla\CMS\Extension\MVCComponent;
 
+/** The extension as Joomla knows it. The trait is what makes Joomla use our Router. */
 class RacedeskComponent extends MVCComponent implements RouterServiceInterface
 {
     use RouterServiceTrait;

@@ -6,6 +6,8 @@
 
 \defined('_JEXEC') or die;
 
+// The page in Joomla's administrator. What it shows is worked out in src/View/Dashboard/HtmlView.php.
+
 use Joomla\CMS\Language\Text;
 
 /** @var \Isora\Component\Racedesk\Administrator\View\Dashboard\HtmlView $this */

@@ -1,5 +1,11 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* fees */
+
+// Race office page "Fees": what each boat owes for the season and has paid, and recording payments made outside
+// PayPal. The sums come from Admin.account (app/admin.js) and Rules.feeDue (app/lib.js). host/pay.js adds the
+// PayPal parts through hooks.
+
+// Page #admin-fees. It lists every boat with an entry this season or with an account on file, so that a payment
+// stays visible when the entry is gone. fst is the filter "Payment".
 VIEW['admin-fees'] = () => {
   const season = currentSeason();
   if (!season) return desk('Fees', noSeason());
@@ -20,7 +26,7 @@ VIEW['admin-fees'] = () => {
         (!State.filters.fst ||
           (State.filters.fst === 'due' ? account.paid < account.due : account.paid >= account.due)),
     ),
-    sum = key => all.reduce((sum, account) => sum + account[key], 0);
+    sum = key => all.reduce((total, account) => total + account[key], 0);
   return desk(
     'Fees',
     html`
@@ -87,7 +93,9 @@ VIEW['admin-fees'] = () => {
     `,
   );
 };
-// Dialog "account": returns its title, body and what Save does.
+// One boat's fees: how it pays, the payments recorded by hand, and adding one. A minus amount is a refund. When the
+// race office changes how the boat pays, the owner's last request is marked as dealt with (asked), so that it does
+// not come back under Submissions.
 DLG.account = data => {
   const season = get('seasons', data.sid),
     account = Admin.account(data.sid, data.bid);
@@ -135,8 +143,8 @@ DLG.account = data => {
     `,
     save: async values => {
       const amount = Rules.num(values.amt),
-        boat = get('boats', data.bid)?.portal,
-        asked = boat && get('portal', boat.uid)?.cats?.[data.sid + '_' + boat.bid];
+        sentBy = get('boats', data.bid)?.portal,
+        asked = sentBy && get('portal', sentBy.uid)?.cats?.[data.sid + '_' + sentBy.bid];
       await Store.set('accounts', account.id, {
         cat: values.cat,
         ...(values.cat !== account.cat && asked ? { asked } : account.asked && { asked: account.asked }),

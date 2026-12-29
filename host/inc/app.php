@@ -26,16 +26,44 @@ require_once __DIR__ . '/photo.php';
 require_once __DIR__ . '/papers.php';
 require_once __DIR__ . '/safety.php';
 
-/** The race desk server: documents, accounts and who may touch what. */
+/**
+ * A refusal the person is told about, such as a race that has closed. Anything else that goes wrong is a fault: it
+ * goes to the server's error log, and the person only learns that something failed.
+ */
 final class Refused extends Exception
 {
-    /** A refusal the person is told about: a short reason for the page, the HTTP status, and the sentence to show. */
+    /**
+     * reason: a short word for the page's script, such as 'closed'. status: the HTTP status. text: the sentence to
+     * show.
+     */
     public function __construct(public string $reason, public int $status = 400, string $text = '')
     {
         parent::__construct($text ?: $reason);
     }
 }
 
+/**
+ * The race desk's server: records, accounts, and who may see or change what.
+ *
+ * Requests come in through host/api.php, or in Joomla through ApiController.php. Those deal with signing in and
+ * then call serve(). In Joomla this class is extended by JoomlaApp, which uses Joomla's database, users and mail
+ * instead.
+ *
+ * Records ("documents") are pieces of JSON in one table, {docs}: a collection such as 'races', an id, and the body.
+ * docs/RECORDS.md describes every collection. Each change gets the next number from one counter, the revision, and
+ * marks its records with it. A browser says which revision it has, and is sent everything newer.
+ *
+ * Who may read and write what:
+ * - the race office (role 'admin'): the collections in OFFICE, and also 'public' and 'feedback', which hold what
+ *   others see;
+ * - everybody signed in: their own portal/<id>, checked by stamp(), and reading their own feedback/<id>;
+ * - visitors: reading 'public', the published copy without contact details.
+ * Crew lists, race day, payments and the crew finder are not written that way: each has methods of its own that
+ * check every change.
+ *
+ * The rest of the server's work is in the traits, one file each in this folder. Times are in milliseconds since
+ * 1970, and a time as typed on a page is Irish time.
+ */
 class App
 {
     use Crew;
@@ -49,6 +77,7 @@ class App
     use Papers;
     use Safety;
 
+    /** The largest record that can be saved, in bytes. */
     public const MAX_DOC = 262144;
     public const COLUMN = 7; // PDO::FETCH_COLUMN, for servers without PDO
     /** Collections the race office works in. Nobody else can read or write them. */
@@ -67,7 +96,7 @@ class App
 
     public PDO $db;
     private string $prefix;
-    /** @var callable|null */
+    /** @var callable|null the automated tests put a function here, to catch emails instead of sending them */
     public $mailer = null;
 
     /** Opens the database named in the settings. The table prefix lets several sites share one database. */
@@ -96,6 +125,16 @@ class App
     }
 
     /* ---------- set-up ---------- */
+    /**
+     * Makes the tables:
+     * - docs: every record. A deleted one stays as a row with gone = 1, so that browsers hear of it;
+     * - users: accounts. epoch goes up when the password or role changes, which ends older sign-ins;
+     * - tokens: links sent by email. Only a fingerprint of each token is kept;
+     * - tries: when somebody tried something that is limited, see limit();
+     * - meta: single numbers. rev is the newest revision. The others say that a table was made, or when something
+     *   was last done.
+     * Crew, payments and rating lists add their own tables the first time they are needed.
+     */
     public function install(): void
     {
         $table = str_starts_with($this->config['dsn'], 'mysql')
@@ -191,6 +230,7 @@ class App
     }
 
     /* ---------- documents ---------- */
+    /** A path such as "races/r12" as its collection and id, or a refusal if it is not a proper path. */
     private static function split(string $path): array
     {
         if (!preg_match('#^([a-z]{1,20})/([A-Za-z0-9_\-.~:@+]{1,120})$#', $path, $parts)) {
@@ -199,7 +239,11 @@ class App
         return [$parts[1], $parts[2]];
     }
 
-    /** One revision counter, locked until commit, so a reader never skips a change that commits late. */
+    /**
+     * Runs $work in a database transaction and hands it the next revision number. Every change to records goes
+     * through here. The counter stays locked until the change is finished, so changes happen one after another, and
+     * a reader can never miss one that finishes late. If anything is thrown, nothing at all is saved.
+     */
     protected function change(callable $work): mixed
     {
         $lite = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite';
@@ -241,7 +285,10 @@ class App
         $this->change(fn(int $rev) => $this->store($rev, $collection, $id, $body));
     }
 
-    /** Documents a signed-in person asked to save, each with a path and either data or delete. All are saved, or none. */
+    /**
+     * Saves the records a signed-in person sent, each with a path and either data or delete. All are saved, or
+     * none. Afterwards follow() does what the change leads to, such as accepting entries.
+     */
     public function write(array $user, array $list): void
     {
         $this->change(function (int $rev) use ($user, $list) {
@@ -256,8 +303,8 @@ class App
     }
 
     /**
-     * One write asked for by a browser. Decides here, never in the page, whether this person may write that
-     * document.
+     * One record sent by a browser. This is where it is decided whether the person may write it. What the page
+     * shows or hides is only for convenience.
      */
     private function writeOne(int $rev, array $user, string $path, mixed $doc, bool $delete): void
     {
@@ -270,6 +317,7 @@ class App
         if (!$delete && !($doc instanceof stdClass)) {
             throw new Refused('invalid_argument');
         }
+        // an owner's own record is not taken as sent: see stamp()
         if ($own) {
             $was = $this->q("SELECT body FROM {docs} WHERE col = 'portal' AND id = ? AND gone = 0", [
                 $id,
@@ -306,12 +354,21 @@ class App
     }
 
     /**
-     * What a competitor sent, with every time set by this server's clock. Certificate choices can only be
-     * added to, a signed declaration stays signed, and nothing sent earlier disappears.
+     * Makes an owner's record from what is on file ($was) and what their browser sent ($new). A browser can send
+     * anything, so:
+     * - every time is set by this server's clock. Certificate choices and declarations count by when they were
+     *   made;
+     * - a certificate choice can be added, never changed or taken away. The rating deadline decides which one
+     *   counts;
+     * - a signed declaration stays as it was signed;
+     * - boats and entries sent earlier do not disappear when they are left out;
+     * - an entry cannot be withdrawn, because its fee stays due. An owner who will not race says "not starting"
+     *   instead.
      */
     public static function stamp(stdClass $was, stdClass $new, int $now): stdClass
     {
         $out = new stdClass();
+        // their own contact details
         $out->profile = $was->profile ?? null;
         if (($new->profile ?? null) instanceof stdClass) {
             $out->profile = $new->profile;
@@ -320,6 +377,7 @@ class App
         if ($out->profile === null) {
             unset($out->profile);
         }
+        // the kind of entry for each boat and season: pay per race, block entry or sponsor
         $out->cats = new stdClass();
         foreach ([$was, $new] as $src) {
             foreach (self::obj($src->cats ?? null) as $key => $value) {
@@ -328,6 +386,8 @@ class App
                 }
             }
         }
+        // boats: the time changes only when something on the boat did, so the race office is not asked to look at
+        // it again
         $out->boats = clone self::obj($was->boats ?? null);
         foreach (self::obj($new->boats ?? null) as $key => $boat) {
             if (!($boat instanceof stdClass)) {
@@ -337,6 +397,7 @@ class App
             $boat->at = $old && self::plain($old) === self::plain($boat) ? $old->at : $now;
             $out->boats->$key = $boat;
         }
+        // entries: the key always is <race>__<boat>, so a boat cannot enter a race twice
         $out->entries = clone self::obj($was->entries ?? null);
         foreach (self::obj($new->entries ?? null) as $key => $entry) {
             if (
@@ -349,6 +410,7 @@ class App
             }
             $old = $out->entries->$key ?? null;
             $certs = is_array($old->certs ?? null) ? $old->certs : [];
+            // only what comes after the choices on file is new
             foreach (array_slice(is_array($entry->certs ?? null) ? $entry->certs : [], count($certs)) as $cert) {
                 if (in_array($cert->v ?? null, ['primary', 'secondary'], true)) {
                     $certs[] = (object) ['v' => $cert->v, 'at' => $now];
@@ -377,10 +439,15 @@ class App
         return $out;
     }
 
-    /** Everything this person may read that changed after $since, as raw JSON. */
+    /**
+     * Everything this person may read that has changed after revision $since, as JSON text: { rev, since, now,
+     * docs: [[collection, id, body or null]] }. The bodies go out as they are stored, without decoding them,
+     * because this is by far the most frequent request.
+     */
     public function changes(?array $user, int $since): string
     {
         try {
+            // an update of the race desk may have changed what a published entry list holds
             $this->republish();
         } catch (\Throwable $error) {
             error_log(
@@ -396,6 +463,8 @@ class App
         if ($since > $top) {
             $since = 0; // the database was restored from an older copy
         }
+        // What this person may read, as part of the query. Crew finder messages are private, so the race office
+        // does not get them here. Photos and files have addresses of their own.
         [$who, $args] = match (true) {
             ($user['role'] ?? '') === 'admin' => [
                 "col NOT IN ('asks', 'seekers', 'places', 'photos', 'files')",
@@ -436,7 +505,10 @@ class App
             ']}';
     }
 
-    /** Published data for other sites and scripts. */
+    /**
+     * The public records as one JSON file, for other websites and scripts. Leaves out `ref`, which says whose entry
+     * it is.
+     */
     public function feed(): array
     {
         $out = [
@@ -466,8 +538,9 @@ class App
     }
 
     /**
-     * All that a page needs, in one answer: who this is, what changed after $since, and their crew, fees and race days.
-     * Many web servers refuse a browser that asks several times in a second, so the app asks once.
+     * All that a page needs in one answer: who this is, what has changed after $since, and their crew, fees, race
+     * days and crew finder. Many web servers refuse a browser that asks several times in a second, so the app asks
+     * once.
      */
     public function everything(?array $user, int $since): string
     {
@@ -524,7 +597,10 @@ class App
         return $out;
     }
 
-    /** Routes one request of the version without Joomla to the method that answers it. */
+    /**
+     * Finds the method that answers an action. Without a body ($input) it is a request to read. $office guards what
+     * is only for the race office.
+     */
     private function reply(?array $user, string $action, array $get, ?stdClass $input): string|array
     {
         $office = ($user['role'] ?? '') === 'admin';
@@ -576,10 +652,13 @@ class App
         };
     }
 
-    /** The body of a POST from the app's own pages, or a refusal. */
+    /**
+     * What the app's own page sent with a POST, or a refusal. The X-Race-Desk header protects against another
+     * website making a signed-in person's browser send something: a browser lets no other site add such a header
+     * without this server's permission, which it never gives.
+     */
     public static function body(): stdClass
     {
-        // Another site cannot send this header without permission, which is never given.
         if (
             ($_SERVER['HTTP_X_RACE_DESK'] ?? '') !== '1' ||
             in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? 'same-origin', ['cross-site', 'same-site'], true)
@@ -594,13 +673,17 @@ class App
         return $input instanceof stdClass ? $input : throw new Refused('invalid_argument');
     }
 
-    /** The address of the app's page, with something for it to act on. */
+    /** The address of the app's page, with something for it to act on, such as an invitation. */
     protected function page(string $query): string
     {
         return "{$this->config['url']}/?$query";
     }
 
     /* ---------- accounts ---------- */
+    /**
+     * Counts a try, and refuses when there were more than $max within $seconds. $key says what is counted and for
+     * whom.
+     */
     private function limit(string $key, int $max, int $seconds): void
     {
         $hash = hash('sha256', $key);
@@ -733,8 +816,8 @@ class App
     }
 
     /**
-     * Makes a single-use link token of one kind (such as confirming an address or resetting a password) for an account, replacing any older
-     * one.
+     * Makes a link that works once, for an account: 'verify' confirms the email address and lasts three days,
+     * 'reset' lets them choose a new password and lasts two hours. An older link of the same kind stops working.
      */
     public function link(array $user, string $kind): string
     {
@@ -753,7 +836,7 @@ class App
         return $this->page("$kind=$token");
     }
 
-    /** Emails that link, at most a few times an hour per address. */
+    /** Emails such a link, at most five an hour to one address. */
     private function sendLink(array $user, string $kind): void
     {
         try {
@@ -815,7 +898,10 @@ class App
         return $this->q('SELECT id, email, name, role, verified, created, seen FROM {users} ORDER BY name')->fetchAll();
     }
 
-    /** Race office actions on someone's account. */
+    /**
+     * What the race office does with an account: give or take away race office access, make a password link, or
+     * delete it. An administrator cannot do it to themselves, so there is always one left.
+     */
     public function manage(array $by, string $id, string $do): array
     {
         $user = $this->userById($id) ?? throw new Refused('invalid_argument', 404);
@@ -830,6 +916,8 @@ class App
             case 'link':
                 return ['link' => $this->link($user, 'reset')];
             case 'delete':
+                // first crew, lists, photos and crew finder. Accepted entries stay, with the race office's own copy
+                // of the names
                 $this->crewForget($id);
                 $this->q('DELETE FROM {tokens} WHERE user_id = ?', [$id]);
                 $this->q('DELETE FROM {users} WHERE id = ?', [$id]);

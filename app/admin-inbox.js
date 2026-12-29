@@ -1,4 +1,8 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
+
+// Race office page "Submissions": the boats, entries and changes that competitors sent, each with Accept and
+// Decline. The list itself comes from Admin.inbox() and accepting is done by Admin.accept(), both in app/admin.js.
+
 // What a boat's submission changes, in words: "Changed: sail number IRL1 to IRL2".
 const changedText = item => {
   const show = (boat, key) => (/tcc/.test(key) ? Rules.tcc(boat[key]) : boat[key]);
@@ -92,23 +96,24 @@ VIEW['admin-inbox'] = () => {
     waiting.length > 1 && btn('acceptall', 'Accept all ' + waiting.length),
   );
 };
-// Button action "accept" (data-act="accept").
+// Accepts one submission. Store.batch sends everything that changes as one save.
 ACT.accept = async (data, element) => {
   element.disabled = true;
   await Store.batch(() => Admin.accept(Admin.inbox()[data.index]));
   toast('Accepted');
 };
-// Button action "acceptall" (data-act="acceptall").
+// Accepts everything on the page, in the order shown, as one save.
 ACT.acceptall = async (data, element) => {
   const waiting = Admin.inbox();
   element.disabled = true;
   element.textContent = 'Accepting ' + waiting.length;
   await Store.batch(async () => {
-    for (const i of waiting) await Admin.accept(i);
+    for (const item of waiting) await Admin.accept(item);
   });
   toast(`All ${waiting.length} accepted`);
 };
-// Button action "decline" (data-act="decline").
+// Declines a submission. For a way of paying, only the answer is recorded. An entry is first accepted like any
+// other and then marked as declined: the race office keeps a record of it, and the owner is told.
 ACT.decline = async data => {
   const item = Admin.inbox()[data.index];
   if (item.kind === 'cat') {

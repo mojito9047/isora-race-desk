@@ -1,6 +1,23 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* What competitors see, and what a competitor fills in. Reads only published data and the visitor's own records. */
 
+// The pages that competitors and visitors see: the schedule, a race, entry lists, results, and an owner's own "My
+// entries" with its dialogs.
+//
+// These pages read only two kinds of data, because a competitor's browser is given nothing else:
+// - the published records, through site(), pubRaces() and get('public', ...) in app/core.js;
+// - the signed-in person's own two records: State.mine (what they sent: profile, boats, entries, cats) and
+//   State.feedback (what the race office or the server decided about it).
+//
+// An owner never changes the race office's records. Everything the dialogs here save goes into State.mine through
+// Store.setMine; the race office accepts it (app/admin-inbox.js) or the server does (host/inc/accept.php), and the
+// answer comes back in State.feedback.
+//
+// Two things often used below: an owner's entry has the id "<race id>__<boat id>" (eid), where the boat id (bid) is
+// the owner's own number for the boat and not the race office's. And PLUG.something?.() is a hook a file in host/
+// may fill (docs/HOOKS.md).
+
+// ---------- The schedule and its season board ----------
+// How a race stands, as [colour, words] for a chip.
 const raceState = race => {
   const time = now(),
     res = get('public', 'r_' + race.id);
@@ -11,18 +28,23 @@ const raceState = race => {
   if (currentSeason()?.status !== 'open') return ['', 'Entries not open'];
   return Rules.toMs(race.entryBy) > time ? ['ok', 'Entries open'] : ['warn', 'Entries closed'];
 };
-/* The season as a board: one column a race, one row a series. */
+// The season board: the picture at the top of the schedule with one column for each race and one row for each
+// series. How it is laid out depends on the width it gets, so board() only leaves an empty box and remembers the
+// races, and the function added to Fit below fills the box once it is on the screen.
 let boardRaces = [];
 const board = races => {
   boardRaces = races;
   return html`<div id="board"></div>`;
 };
-/* With no room for a column a race, it goes on for two lines, broken between months where it can, or on a phone becomes a run of dates under each month. */
+// The month a race is in, "Apr", for grouping the board.
 const monthOf = race => Rules.fDay(race.date).split(' ')[2];
+// Draws the season board into its box, in the widest layout that fits: one line with all the races; two lines,
+// broken between two months; or, on a phone, a list of dates under each month.
 Fit.push(element => {
   const at = $('#board', element),
     count = boardRaces.length;
   if (!at || !count) return;
+  // How many races fit on a line: 112 pixels go to the series names and each race needs 40.
   const room = Math.max(1, Math.floor((at.clientWidth - 112) / 40)),
     next = nextRace(boardRaces)?.id;
   let parts = [boardRaces];
@@ -40,6 +62,7 @@ Fit.push(element => {
     at.innerHTML = esc(parts.map(part => boardLine(part, size, next)));
     return;
   }
+  // Not even two lines fit: collect the races by month, as [month, races].
   const months = [];
   for (const race of boardRaces) {
     if (months.at(-1)?.[0] !== monthOf(race)) months.push([monthOf(race), []]);
@@ -71,10 +94,15 @@ Fit.push(element => {
     `,
   );
 });
+// Whether the signed-in owner has a boat in this race.
 const entered = race =>
   !!State.me && Object.values(State.mine?.entries || {}).some(entry => entry.raceId === race.id && !entry.withdrawn);
+// How a race looks on the board: cancelled, the next one, past, or ordinary.
 const boardClass = (race, next) =>
   race.status === 'cancelled' ? 'off' : race.id === next ? 'next' : Rules.start(race) < now() ? 'past' : '';
+// One line of the board. size is the number of columns, the same for both lines when there are two, so that they
+// line up. next is the id of the next race. firsts are the places where a new month begins, used for the month
+// names above the columns. Row 1 is the months; the series follow from row 2.
 function boardLine(races, size, next) {
   const firsts = races.map((race, i) => i).filter(i => !i || monthOf(races[i]) !== monthOf(races[i - 1]));
   return html`
@@ -106,6 +134,9 @@ function boardLine(races, size, next) {
     </div>
   `;
 }
+// A race's deadlines in the order they fall, with the one coming next marked. PLUG.steps adds the crew list
+// deadline. Deadlines that are not set go last. cur is the place of the first one still ahead, -1 when all have
+// passed.
 const steps = race => {
   const time = now(),
     steps = [
@@ -141,7 +172,7 @@ const steps = race => {
   `;
 };
 
-// Page #schedule.
+// Page #schedule, where visitors arrive: the season board, the list of races and the entry fees.
 VIEW.schedule = () => {
   const season = currentSeason();
   if (!season)
@@ -265,6 +296,10 @@ VIEW.schedule = () => {
   `;
 };
 
+// The columns of a public entry list (see table() in app/core.js). Each row is one boat as Admin.projection wrote
+// it: band is the IRC class ('IRC Class 1'), '' for YTC and null while it is not known; two is true for a boat
+// sailing double-handed; old is true for an entry worked out from a finished season's results, for which no
+// declaration is asked.
 const pubCols = [
   ['boat', 'Boat', entry => html`<b>${entry.boat}</b> <span class="sub">${entry.sail}</span>`],
   ['design', 'Design', entry => entry.design, , 1],
@@ -304,7 +339,9 @@ const pubCols = [
   ],
 ];
 
-// Page #race.
+// Page #race-<id>: one race with its deadlines, documents, results and entry list. A signed-in owner sees at the
+// top whether they have entered it already, and otherwise a button to enter while entries are open. mine holds the
+// owner's entries in this race as [id, entry]; more says whether they have another boat that is not in it.
 VIEW.race = () => {
   const race = site().races.find(x => x.id === State.arg);
   if (!race)
@@ -390,7 +427,8 @@ VIEW.race = () => {
   `;
 };
 
-// Page #entries.
+// Page #entries: the entry list for one race, chosen in a list. It starts on the next race or, when the season is
+// over, the last race that has entries.
 VIEW.entries = () => {
   const season = currentSeason(),
     races = season ? pubRaces(season.id) : [],
@@ -423,7 +461,13 @@ VIEW.entries = () => {
   `;
 };
 
+// ---------- Results ----------
+// Columns of a Sailwave results table that few people read. They are left out until "Every column" is ticked.
 const MINOR = /^(fleet|type|club|start|bce|bcr|ave.?speed|division)$/i;
+// Draws results tables as Sailwave made them: one for each class. tables are { title, caption, cols, rows } (see
+// Rules.parseSailwaveHTML), and id keeps the names of the tables on a page apart. The place and the boat come
+// first. fit() in app/core.js hides columns that do not fit, in the order cut() gives, and a press on a boat shows
+// its whole row below it.
 function resultTables(tables, id) {
   const query = State.filters.rq;
   return html`${tables.map((table, index) => {
@@ -435,7 +479,9 @@ function resultTables(tables, id) {
     const rowKey = cells => `${id}-${index}-${table.rows.indexOf(cells)}`,
       rows = table.rows.filter(row => hit(query, ...row.c.slice(0, 8)));
     if (!rows.length) return '';
-    // what gives way first when there is little room: the boat's details, then race scores from the oldest, then times
+    // Which column gives way first when there is little room, lowest number first: the boat's details, then the
+    // race scores from the oldest, then the times. The place, the boat and the last total never go, so they get no
+    // number.
     const at = columnOf => table.cols.findIndex(col => columnOf.test(col)),
       last = [at(/^nett$/i), at(/^points$/i), table.cols.length - 1].find(i => i >= 0);
     const cut = i =>
@@ -501,13 +547,14 @@ function resultTables(tables, id) {
     `;
   })}`;
 }
-// Page #results.
+// Page #results: one set of results, chosen in a list of the season's standings (public records s_...) and races
+// (r_...).
 VIEW.results = () => {
   const season = currentSeason(),
     races = season ? pubRaces(season.id).filter(race => get('public', 'r_' + race.id)) : [],
-    x = list('public').filter(standing => standing.id.startsWith('s_') && standing.seasonId === season?.id);
+    standings = list('public').filter(standing => standing.id.startsWith('s_') && standing.seasonId === season?.id);
   const pick = [
-      ...x.map(standing => [standing.id, standing.title]),
+      ...standings.map(standing => [standing.id, standing.title]),
       ...races.map(race => ['r_' + race.id, `${raceName(race)}, ${Rules.fDay(race.date)}`]),
     ],
     cur = get('public', pick.find(choice => choice[0] === State.filters.rrace)?.[0] || pick[0]?.[0]);
@@ -538,20 +585,24 @@ VIEW.results = () => {
     </section>
   `;
 };
-// Button action "resrow" (data-act="resrow").
+// Shows or hides a boat's whole row under it in a results table.
 ACT.resrow = data => {
   State.filters.resrow = State.filters.resrow === data.key ? '' : data.key;
   render();
 };
-// Button action "allcols" (data-act="allcols").
+// The "Every column" tick on the results page.
 ACT.allcols = (data, element) => {
   State.filters.allcols = element.checked;
   render();
 };
 
-/* ---------- my entries ---------- */
+// ---------- My entries: details and boats ----------
+// Who the contact ashore is to the sailor.
 const REL = ['', 'Spouse or partner', 'Family', 'Friend', 'Club officer', 'Other'];
+// The owner's boats as a list, each with its id.
 const myBoats = () => Object.entries(State.mine.boats || {}).map(([id, boat]) => ({ ...boat, id }));
+// The form for a boat, used by the owner (DLG.myboat) and by the race office (DLG.boat). PLUG.boatSafety adds the
+// EPIRB and PLUG.boatForm the photo.
 const boatFields = (boat, clubs) => html`
   <div class="grid">
     ${field('name', 'Boat name', boat.name, { req: 1 })}
@@ -601,15 +652,23 @@ const boatFields = (boat, clubs) => html`
   </div>
   ${PLUG.boatForm?.(boat)}
 `;
+// A sent boat form with its two ratings as numbers.
 const readBoat = values => ({ ...values, tcc: Rules.num(values.tcc), tcc2: Rules.num(values.tcc2) });
 
-/* Where ratings come from the published lists: what the list says about my boat. */
+// ---------- What the rating lists say about my boat ----------
+// With Rules.byList the server looks each accepted boat up in the published lists and puts what it found in
+// State.feedback.boats, by the owner's boat id (see Rules.listed for its shape).
+
+// The rating on today's list for one of my boats and one of its certificates, or null.
 const onList = (boat, cert = 'primary') => Rules.listed({ list: State.feedback.boats?.[boat?.id] }, boat?.cls, cert);
+// Whether the boat has a secondary certificate, so that there is a choice to make.
 const has2 = boat =>
   Rules.byList && State.feedback.boats?.[boat?.id]?.st === 'ok'
     ? !!State.feedback.boats[boat.id].s
     : boat?.tcc2 != null;
 const LIST_NAME = boat => (Rules.isYtc(boat?.cls) ? 'YTC' : 'IRC');
+// The rating line of one entry, as [colour, words]. In this order: the fixed rating; after the deadline and not
+// fixed, whether the look-up failed or is still to come; before it, what today's list says.
 const listRating = (entry, race, boat, feedback) => {
   const listed = State.feedback.boats?.[boat?.id],
     listName = LIST_NAME(boat),
@@ -627,6 +686,16 @@ const listRating = (entry, race, boat, feedback) => {
       ? ['bad', `No match on the ${listName} list`]
       : ['', 'To be looked up'];
 };
+// ---------- One entry and what is outstanding for it ----------
+// Works out everything an entry needs before it is ready to race.
+// Gives { items, said, open, locked, note }:
+// - items: one line for each thing, as [label, [colour, words], deadline], in the order shown;
+// - said: the race office's answer, 'accepted', 'rejected' or nothing yet;
+// - open: how many are red or amber, so still to do;
+// - locked: true once the rating and certificate can no longer change;
+// - note: the race office's note to the owner.
+// Here pub is the entry as published, feedback the race office's answer, and acc what is due and paid for the boat
+// this season.
 const mustDo = (entry, race, boat) => {
   // the outstanding items for one entry, in deadline order
   const pub = get('public', 'e_' + race.id)?.items.find(x => x.ref === State.me + '/' + entry.id),
@@ -702,6 +771,8 @@ const mustDo = (entry, race, boat) => {
     note: feedback?.note,
   };
 };
+// The rating shown under the owner's boat: what they typed or, with Rules.byList, what the list says, and what they
+// typed if it differs.
 const boatRating = boat => {
   if (!Rules.byList)
     return html`
@@ -721,7 +792,9 @@ const boatRating = boat => {
     ${boat.tcc != null && Rules.tcc(boat.tcc) !== Rules.tcc(primary) ? ` (you gave ${Rules.tcc(boat.tcc)})` : ''}
   `;
 };
-// One entry in full: what is outstanding and every button for it. Used under Your races and for the race at the top of the page.
+// One entry in full: what is outstanding and every button for it. Used for the list of races on My entries and for
+// the "Your next race" panel (host/raceday.js), so that both always show the same. PLUG.head, PLUG.act and
+// PLUG.after add the race day state and buttons.
 const entryCard = entry => {
   const boat = State.mine.boats?.[entry.bid] && { ...State.mine.boats[entry.bid], id: entry.bid },
     todo = mustDo(entry, entry.race, boat),
@@ -777,7 +850,9 @@ const entryCard = entry => {
     </article>
   `;
 };
-// Page #enter.
+// Page #enter, "My entries": the owner's details, boats and races. stage is the step to point out to someone new: 0
+// add your details, 1 add your boat, 2 choose races, and -1 for someone who only sails as crew and needs no boat.
+// Races ahead come first, then the latest sailed.
 VIEW.enter = () => {
   const season = pubSeasons().find(x => x.status === 'open'),
     head = html`
@@ -804,11 +879,11 @@ VIEW.enter = () => {
     entries = Object.entries(State.mine.entries || {})
       .map(([id, entry]) => ({ ...entry, id, race: races.find(race => race.id === entry.raceId) }))
       .filter(entry => entry.race && !entry.withdrawn)
-      .sort((x, b) => {
+      .sort((a, b) => {
         const time = now(),
-          startedA = Rules.start(x.race) <= time,
+          startedA = Rules.start(a.race) <= time,
           startedB = Rules.start(b.race) <= time;
-        return startedA - startedB || (startedA ? byDate(b.race, x.race) : byDate(x.race, b.race));
+        return startedA - startedB || (startedA ? byDate(b.race, a.race) : byDate(a.race, b.race));
       }); // races ahead first, then the latest sailed
   const up = entries.filter(entry => Rules.start(entry.race) > now()),
     stage = !person ? 0 : !boats.length ? (PLUG.crewOnly?.() ? -1 : 1) : 2;
@@ -861,6 +936,7 @@ VIEW.enter = () => {
       </div>
       ${PLUG.mine?.()}
       ${(() => {
+        // Entries already shown in the panel at the top are not repeated here.
         const top = PLUG.nowIds?.() || [],
           rest = entries.filter(entry => !top.includes(entry.id));
         return (
@@ -870,7 +946,8 @@ VIEW.enter = () => {
     </section>
   `;
 };
-// Dialog "profile": returns its title, body and what Save does.
+// The owner's own contact details and shore contact. host/crew.js adds the age and host/safety.js the personal
+// beacons.
 DLG.profile = () => {
   const person = State.mine.profile || {};
   return {
@@ -900,7 +977,7 @@ DLG.profile = () => {
       }),
   };
 };
-// Dialog "myboat": returns its title, body and what Save does.
+// Adds or changes one of the owner's boats. Changes reach the race office's records once accepted there.
 DLG.myboat = args => {
   const boat = State.mine.boats?.[args.bid] || {};
   return {
@@ -914,16 +991,20 @@ DLG.myboat = args => {
       }),
   };
 };
-// Dialog "choose": returns its title, body and what Save does.
+// Enters races: choose the boat, how to pay and the races, and see what the entry will cost. Races already entered
+// are ticked and cannot be unticked, because an owner cannot withdraw (docs/RULES.md).
 DLG.choose = args => {
   const season = pubSeasons().find(x => x.id === args.sid),
     boats = myBoats(),
     time = now(),
     open = pubRaces(args.sid).filter(race => race.status !== 'cancelled' && Rules.toMs(race.entryBy) > time);
+  // Whether this boat is already in a race.
   const had = (bid, race) => {
     const entry = State.mine.entries?.[race.id + '__' + bid];
     return entry && !entry.withdrawn;
   };
+  // Shows the season's fee for this boat with the ticks as they are now, counting races it entered earlier that
+  // have closed since. The server works out the real amount by the same rule.
   const total = () => {
     const form = $('#dlg-form'),
       bid = form.bid.value,
@@ -939,6 +1020,7 @@ DLG.choose = args => {
       season.currency,
     );
   };
+  // Another boat was chosen: tick and lock the races that boat is in already, and show how it pays.
   const sync = () => {
     const bid = $('#dlg-form').bid.value;
     for (const tick of ROOT.querySelectorAll('#dlg-form [name=races]')) {
@@ -1001,6 +1083,7 @@ DLG.choose = args => {
         entries = { ...State.mine.entries };
       if (!pick.length && values.cat === (State.mine.cats?.[args.sid + '_' + values.bid] || 'single'))
         return 'Choose at least one race.';
+      // Sending the same race again keeps what the entry already had, such as its certificate choice.
       for (const id of pick) {
         const entryId = id + '__' + values.bid;
         entries[entryId] = {
@@ -1014,7 +1097,7 @@ DLG.choose = args => {
         };
       }
       return Store.setMine({
-        entries: entries,
+        entries,
         cats: { ...State.mine.cats, [args.sid + '_' + values.bid]: values.cat },
       }).then(() => {
         toast(pick.length ? 'Entry sent to the race office' : 'Entry type sent to the race office');
@@ -1023,9 +1106,11 @@ DLG.choose = args => {
     },
   };
 };
+// Saves a change to one of the owner's entries.
 const mineEntry = (eid, changes) =>
   Store.setMine({ entries: { ...State.mine.entries, [eid]: { ...State.mine.entries[eid], ...changes } } });
-// Dialog "mycert": returns its title, body and what Save does.
+// The owner says which certificate applies to one race. Each choice is added to the entry's list and none is
+// replaced, because the last one before the rating deadline is the one that counts (Rules.latest).
 DLG.mycert = args => {
   const entry = State.mine.entries[args.eid],
     race = site().races.find(x => x.id === entry.raceId),
@@ -1043,13 +1128,13 @@ DLG.mycert = args => {
           ['primary', Rules.byList ? onList(boat) : boat.tcc],
           ['secondary', Rules.byList ? onList(boat, 'secondary') : boat.tcc2],
         ].map(
-          ([cert, name]) =>
+          ([cert, rating]) =>
             html`
               <label class="check">
                 <input type="radio" id="d-v-${cert}" name="v" value="${cert}" required ${
                   current === cert && raw('checked')
                 }>
-                <span><b>${cert === 'primary' ? 'Primary' : 'Secondary'} certificate</b> ${Rules.tcc(name)}</span>
+                <span><b>${cert === 'primary' ? 'Primary' : 'Secondary'} certificate</b> ${Rules.tcc(rating)}</span>
               </label>
             `,
         )}
@@ -1063,7 +1148,8 @@ DLG.mycert = args => {
           }),
   };
 };
-// Dialog "sign": returns its title, body and what Save does.
+// Signs the entry declaration, for this race and, if ticked, for all the boat's other unsigned races this season
+// (same). What is kept is the name typed, the moment, and the version of the wording that was on the screen.
 DLG.sign = args => {
   const entry = State.mine.entries[args.eid],
     race = site().races.find(x => x.id === entry.raceId),
@@ -1114,7 +1200,7 @@ DLG.sign = args => {
         entries = { ...State.mine.entries };
       for (const entryId of [args.eid, ...(values.all ? same : [])])
         entries[entryId] = { ...entries[entryId], decl: declaration };
-      return Store.setMine({ entries: entries }).then(() => {
+      return Store.setMine({ entries }).then(() => {
         toast('Declaration signed');
       });
     },

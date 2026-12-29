@@ -1,5 +1,11 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* entries */
+
+// Race office page "Entries": every entry, what is outstanding for it, adding entries for owners who did not use
+// the website, correcting one, and the competitor list for Sailwave.
+
+// Page #admin-entries. The filters: erace the race, ecls the class, est the entry's state, eq the search, and eneed
+// what is outstanding. eneed is a key of what Admin.need gives ('rating', 'cert', 'decl', 'crew', 'fee'), 'any' or
+// 'none' for ready to race.
 VIEW['admin-entries'] = () => {
   const season = currentSeason();
   if (!season) return desk('Entries', noSeason());
@@ -69,7 +75,8 @@ VIEW['admin-entries'] = () => {
     `,
   );
 };
-// Dialog "addentries": returns its title, body and what Save does.
+// Enters boats in a race for their owners. They are accepted straight away and have no `portal` link, because no
+// owner's account sent them.
 DLG.addentries = args => {
   const season = currentSeason(),
     races = aRaces(season.id),
@@ -123,7 +130,11 @@ DLG.addentries = args => {
     },
   };
 };
-// Dialog "entry": returns its title, body and what Save does.
+// One entry in full, and everything the race office may change about it: its state, class and owner; the
+// certificate, before the rating deadline; the rating, by overriding it with a reason; a declaration that came on
+// paper; and a note to the owner.
+// base is the entry as saved and entry the same with the owner's own choices joined in (Admin.full). Only base may
+// be saved again; the owner's part stays in the owner's record.
 DLG.entry = args => {
   const base = get('entries', args.id),
     entry = Admin.full(base),
@@ -133,6 +144,7 @@ DLG.entry = args => {
     current = currentRating(boat),
     passed = now() >= Rules.toMs(race.ratingBy),
     time = now();
+  // The certificate last chosen, whenever that was.
   const said = Rules.latest(entry.certs, Infinity);
   return {
     title: `${boat.name}, ${raceName(race)}`,
@@ -253,6 +265,7 @@ DLG.entry = args => {
       </details>
     `,
     save: async values => {
+      // Collect what changed, and write a line in the entry's history for each change. say() adds a line to log.
       const changes = { status: values.status, cls: values.cls, skipperId: values.skipperId, note: values.note };
       let log = base,
         say = x => (log = { log: note(log, x) });
@@ -263,6 +276,8 @@ DLG.entry = args => {
         changes.certs = [...(base.certs || []), { v: values.cert, at: now(), by: 'office' }];
         say(`${values.cert === 'secondary' ? 'Secondary' : 'Primary'} certificate recorded`);
       }
+      // A rating typed here becomes the entry's lock: it is fixed for this race, and no look-up changes it any
+      // more.
       if (passed || Rules.byList) {
         const amount = Rules.num(values.otcc);
         if (amount != null && (amount !== entry.lock?.tcc || values.ocert !== entry.lock?.cert)) {
@@ -281,6 +296,7 @@ DLG.entry = args => {
           say(`Rating set to ${Rules.tcc(amount)} (${values.ocert}) by the race office: ${values.why}`);
         }
       }
+      // A declaration on paper or by email: who signed, how it came, and which wording was current.
       if (values.dname) {
         changes.decl = {
           name: values.dname,
@@ -296,14 +312,16 @@ DLG.entry = args => {
     },
   };
 };
-// Button action "delentry" (data-act="delentry").
+// Deletes an entry, after a second press. If the owner sent it, it shows up under Submissions again.
 ACT.delentry = async (data, element) => {
   if (!twice(element, 'Press again to delete')) return;
   await Store.del('entries', data.id);
   $('#dlg').close();
   toast('Entry deleted');
 };
-// Button action "csventries" (data-act="csventries").
+// Saves the competitor list for Sailwave: the boats in the chosen race with the ratings that race uses, or every
+// boat of the season once, with its rating of today. The headings are the ones Sailwave recognises. Class is the
+// IRC class.
 ACT.csventries = () => {
   const season = currentSeason(),
     race = get('races', State.filters.erace),

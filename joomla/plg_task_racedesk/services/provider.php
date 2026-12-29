@@ -14,6 +14,7 @@ use Joomla\DI\Container;
 use Joomla\DI\ServiceProviderInterface;
 use Joomla\Event\DispatcherInterface;
 
+// Tells Joomla how to make the task plugin. Joomla reads this file by itself.
 return new class implements ServiceProviderInterface {
     public function register(Container $container): void
     {

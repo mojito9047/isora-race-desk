@@ -10,14 +10,20 @@ namespace Isora\RaceDesk;
 use stdClass;
 
 /**
- * Accepting entries by themselves, when a season asks for it ("auto": 'now', or 'paid' once nothing is owed), and
- * keeping the public entry lists up to date, so that neither needs a race office page to be open.
+ * Two things the server does by itself, so that no race office page has to be open:
  *
- * Anyone can make an account, so whatever would touch a record the race office already has is left to the office: a
- * boat whose sail number is on file but not linked to this person, or a skipper of the same name.
+ * 1. Accepting entries, when a season asks for it. Its `auto` is 'now', or 'paid' for once nothing is owed.
+ * 2. Keeping the published entry lists (public/e_<race>) up to date.
+ *
+ * Anybody can make an account, so whatever would touch a record the race office already has is left to the race
+ * office: a boat whose sail number is on file but not linked to this person, or an owner of the same name. Such
+ * entries wait under Submissions, and so do late ones.
+ *
+ * The race office accepts entries by hand in app/admin.js (accept), which makes the same records.
  */
 trait Accept
 {
+    /** The fields of a boat that are copied as they are from the owner's record. */
     private const BOAT_TEXT = [
         'name',
         'sail',
@@ -35,9 +41,17 @@ trait Accept
         'photo',
         'epirb',
     ];
+    /**
+     * The classes a boat can race in. 'IRC 2-Handed' can no longer be chosen, but boats saved with it still have
+     * it.
+     */
     private const CLASSES = ['IRC', 'IRC 2-Handed', 'IRC Non-Spinnaker', 'YTC'];
 
-    /** After a save: $paths are what changed. Runs inside the same transaction. */
+    /**
+     * Runs after every save, inside the same transaction, and does what the change leads to. $paths are the records
+     * that were saved. A changed boat, entry or race may mean a rating to look up; a changed season, race or
+     * account may let entries in that were waiting; an owner's own record may do both and changes the entry lists.
+     */
     private function follow(int $rev, array $paths): void
     {
         $uids = [];
@@ -57,6 +71,7 @@ trait Accept
                 }
             }
         }
+        // for each person whose entries may be affected
         foreach (array_keys($uids) as $uid) {
             $uid = (string) $uid;
             $done = $this->autoAccept($rev, $uid);
@@ -69,7 +84,7 @@ trait Accept
         }
     }
 
-    /** Accepts what may be accepted for one person. Gives the ids of their entries that were. */
+    /** Accepts what may be accepted for one person, and gives the ids of those entries. */
     private function autoAccept(int $rev, string $uid): array
     {
         $portal = $this->doc('portal', $uid);
@@ -82,6 +97,7 @@ trait Accept
         }
         $now = $this->now();
         $races = $this->all('races');
+        // entries the race office already has a record of
         $dealt = [];
         foreach ($this->all('entries') as $entry) {
             if (($entry->portal->uid ?? '') === $uid) {
@@ -105,7 +121,8 @@ trait Accept
             ) {
                 continue;
             }
-            // sent in time, and complete in time: anything later is for the race office
+            // Sent in time, and complete in time: anything later is for the race office. With no deadline the
+            // race's start counts.
             $shut = empty($race->entryBy)
                 ? $this->startOf($race) ?? $this->irish("{$race->date} 00:00")
                 : $this->irish($race->entryBy);
@@ -126,10 +143,12 @@ trait Accept
                 continue; // the office added, declined or deleted this boat's entry itself
             }
             $sid = (string) $race->seasonId;
+            // the boat's account for the season, with the kind of entry the owner chose
             $cat = $portal->cats->{"{$sid}_{$entry->bid}"} ?? null;
             if ($cat && !$this->doc('accounts', "{$sid}__$boatId")) {
                 $this->keep($rev, 'accounts', "{$sid}__$boatId", ['payments' => [], 'cat' => $cat, 'asked' => $cat]);
             }
+            // the entry itself, as app/admin.js would make it
             $this->keep($rev, 'entries', $id, [
                 'raceId' => $entry->raceId,
                 'boatId' => $boatId,
@@ -157,7 +176,10 @@ trait Accept
         return $done;
     }
 
-    /** This person's boat in the office records, added if it is new. Null when the office has to look at it. */
+    /**
+     * The race office's record of this person's boat: the one linked to it, or a new one. Null when the race office
+     * has to look at it, because the boat is incomplete or its sail number is already on file.
+     */
     private function autoBoat(int $rev, string $uid, string $bid, stdClass $boat, stdClass $profile): ?string
     {
         $plain = fn($text): string => preg_replace('/[^A-Z0-9]/', '', strtoupper(self::word($text)));
@@ -181,6 +203,7 @@ trait Accept
         if ($skipperId === null) {
             return null;
         }
+        // a new boat, with the ratings the owner typed as the first in its list
         $doc = [
             'cls' => $boat->cls,
             'skipperId' => $skipperId,
@@ -207,7 +230,11 @@ trait Accept
         return $id;
     }
 
-    /** The skipper's record. For the person themselves, null when someone of that name is on file without an account. */
+    /**
+     * The race office's record of a person, in the collection that is still called skippers: the one on file, or a
+     * new one. For the account's own person it is null when somebody of the same name is on file without this
+     * account, because it may be somebody else.
+     */
     private function autoSkipper(int $rev, string $name, string $uid, stdClass $profile): ?string
     {
         $self = $this->sameName($name, self::word($profile->name ?? null));
@@ -255,7 +282,7 @@ trait Accept
         return $slug($one) === $slug($other);
     }
 
-    /** Stores a document from an array, encoded the one way every part of the system expects. */
+    /** Stores a record given as an array, encoded in the one way every part of the system expects. */
     private function keep(int $rev, string $col, string $id, array $doc): void
     {
         $this->store(
@@ -270,6 +297,10 @@ trait Accept
     }
 
     /* ---------- the public entry lists, by the same rules as Admin.projection in admin.js ---------- */
+    /**
+     * Rewrites the published entry lists of the races one person is in, and tells them which of their entries were
+     * accepted ($done) and what they owe.
+     */
     private function publishFor(int $rev, string $uid, array $done): void
     {
         $portal = $this->doc('portal', $uid);
@@ -338,7 +369,8 @@ trait Accept
 
     /**
      * Rewrites the published entry list (public/e_<race>) of each race given: what visitors see, with no contact
-     * details. The race office's page writes the same list from admin.js; keep the two in step.
+     * details. $entries are all entries. The race office's page writes the same list in Admin.projection
+     * (app/admin.js); keep the two in step.
      */
     private function publishRaces(int $rev, array $ids, array $entries): void
     {
@@ -350,6 +382,7 @@ trait Accept
         $portals = $this->all('portal');
         foreach ($ids as $rid) {
             $race = $races[$rid] ?? null;
+            // nothing is published about a draft season, or a race that is not published yet
             if (!$race || !($race->published ?? false) || ($seasons[$race->seasonId]->status ?? 'draft') === 'draft') {
                 continue;
             }

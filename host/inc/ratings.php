@@ -13,20 +13,33 @@ use stdClass;
 use Throwable;
 
 /**
- * Ratings from the published lists, the way the ISORA Race Office extension does it: IRC from the published IRC list, YTC from
- * the YTC sheet. The lists are read once a day, and again as soon as a race's rating deadline has passed.
+ * Ratings from the published lists, the way the ISORA Race Office extension does it: IRC from the published IRC
+ * list, YTC from the YTC sheet. host/ratings.js shows them.
  *
- * A race uses the first copy of the list read at or after its deadline. A certificate issued after the deadline date
- * does not count: the boat keeps the one it had in the last copy read before the deadline.
+ * The rules (docs/RULES.md, "Ratings"):
+ * - the lists are read once a day, and again as soon as a race's rating deadline has passed;
+ * - a race uses the first copy of the list read at or after its deadline;
+ * - a certificate issued after the day of the deadline does not count. The boat keeps the one it had in the last
+ *   copy read before the deadline;
+ * - only a boat whose name and sail number both agree with one certificate gets a rating. Anything else is left to
+ *   the race office;
+ * - a rating the race office has set is never changed here.
  *
- * Only a boat whose name and sail number both agree with one certificate gets a rating. Anything else is left for the
- * race office. A rating the race office has set is never changed here.
- *
- * On a boat, "list" is what today's lists say. On an entry, "look" is what was found for its race, and "lock" is the
- * rating the race uses: "by" is 'list', or 'office' for an override. ('deadline' is from before the lists were used.)
+ * What is kept:
+ * - on a boat, `list`: what today's lists say, as brief() makes it;
+ * - on an entry, `look`: what was found for its race, and `lock`: the rating the race uses. lock.by is 'list',
+ *   'office' for one set by the race office, or 'deadline' on old entries from before the lists were used;
+ * - in the table {lists}, every copy read, by list (`scheme`, irc or ytc) and time (`at`). When a list has not
+ *   changed since the last time, only a row pointing to the earlier copy is added (`src`);
+ * - in settings/ratings, for the race office's page: when each list was read, how many boats it has, and what went
+ *   wrong.
  */
 trait Ratings
 {
+    /**
+     * Where the lists are, and what their columns are called: sail number, rating, rating without a spinnaker, and
+     * certificate number. The numbers are divided by `scale`.
+     */
     private const LISTS = [
         'irc' => [
             'name' => 'IRC',
@@ -50,6 +63,7 @@ trait Ratings
         ],
     ];
     private const LIST_MIN = 100; // fewer boats than this means the list is broken, so it is not used
+    /** a day in milliseconds, and how long copies are kept */
     private const LIST_DAY = 86400000;
     private const LIST_KEEP = 60 * 86400000;
 
@@ -108,21 +122,25 @@ trait Ratings
         return $next === false || (int) $next <= $this->now();
     }
 
-    /** After a change to boats, entries or races, look again at the next request. */
+    /** Something changed about boats, entries or races: look again at the next request. */
     private function ratingsSoon(): void
     {
         $this->q("UPDATE {meta} SET v = 0 WHERE k = 'ratenext'");
     }
 
     /**
-     * Reads the lists if they are due, then fills in every rating that can be. Safe to call at any time and by anyone:
-     * nothing happens unless something is due, and only one request does the work. $force is the race office asking.
+     * Reads the lists if that is due, and fills in every rating that can be. It can be called at any time and by
+     * anybody: nothing happens unless something is due, and when two requests come at once only one does the work.
+     * $force is the race office asking for it now.
+     *
+     * {meta} 'ratenext' holds when there is something to do next.
      */
     public function ratingsRun(bool $force = false): array
     {
         $this->listTable();
         $now = $this->now();
         $claim = $now + 120000; // if this request dies, another may try after two minutes
+        // Whoever moves the time on first does the work.
         $got = $this->q(
             "UPDATE {meta} SET v = ? WHERE k = 'ratenext'" . ($force ? '' : ' AND v <= ?'),
             $force ? [$claim] : [$claim, $now],
@@ -137,6 +155,8 @@ trait Ratings
         $boats = $this->all('boats');
         $state = $this->doc('settings', 'ratings') ?? new stdClass();
         $next = $now + self::LIST_DAY;
+        // Which lists are needed, and since when? $wants: list => the latest deadline of an entry still without a
+        // rating, or 0. $next: when to look again.
         $wants = [];
         foreach ($boats as $boat) {
             $wants[self::schemeOf($boat->cls ?? '')] ??= 0;
@@ -160,6 +180,7 @@ trait Ratings
                 $wants[$scheme] = max($wants[$scheme], $by);
             }
         }
+        // Read each list that is needed, unless it was read less than a day ago and after that deadline.
         $wrong = [];
         foreach ($wants as $scheme => $by) {
             if ($this->listUrl($scheme) === '') {
@@ -210,6 +231,10 @@ trait Ratings
     }
 
     /* ---------- reading and keeping the lists ---------- */
+    /**
+     * Reads one list from its website and keeps the copy. $listState is that list's part of settings/ratings,
+     * filled in here. Copies older than LIST_KEEP are deleted, except one that a newer row still points to.
+     */
     private function readList(string $scheme, int $now, stdClass $listState): void
     {
         [$text, $modified] = $this->download($this->listUrl($scheme));
@@ -238,7 +263,10 @@ trait Ratings
         $listState->published = $modified ?: null;
     }
 
-    /** The text of the list, and when it was published if the server says. */
+    /**
+     * Gets a list from its website: its text, and when it was published if the website says (else 0). Throws in
+     * words the race office can read. The tests replace this.
+     */
     protected function download(string $url): array
     {
         $agent = 'Mozilla/5.0 (compatible; ratings-import/1.1)';
@@ -281,7 +309,13 @@ trait Ratings
         return [$text, $modified];
     }
 
-    /** @return array<int, array{name: string, sail: string, tcc: float, nsp: ?float, sec: bool, no: string, issued: string}> */
+    /**
+     * Reads a list's text into rows, one for each certificate: name, sail, tcc, nsp (rating without a spinnaker),
+     * sec (whether it is a secondary certificate), no (certificate number) and issued (its date). Rows without a
+     * name or a rating are left out. Throws when a column it needs is missing.
+     *
+     * @return array<int, array{name: string, sail: string, tcc: float, nsp: ?float, sec: bool, no: string, issued: string}>
+     */
     public static function parseList(string $csv, string $scheme): array
     {
         $layout = self::LISTS[$scheme];
@@ -330,6 +364,7 @@ trait Ratings
     }
 
     /* ---------- finding a boat ---------- */
+    /** A name or sail number to compare by: capitals without accents, and only letters and digits. */
     private static function key(?string $text): string
     {
         $text = strtr(mb_strtoupper((string) $text), [
@@ -371,8 +406,11 @@ trait Ratings
     }
 
     /**
-     * Name and sail number both agreeing is a match; the sail number may lack its letters. One of the two agreeing
-     * is only something for the race office to look at. Gives st (ok, many, check, none), rows p and s, and near.
+     * Finds a boat in a list. Name and sail number both agreeing is a match, and the sail number may lack its
+     * letters. If only one of the two agrees, it is something for the race office to look at.
+     *
+     * Gives st: 'ok', 'many' (several certificates with different ratings), 'check' (only near ones) or 'none'; the
+     * primary certificate p and the secondary s, either of them null; and near, the rows to look at.
      */
     public static function matchBoat(string $name, string $sail, array $rows): array
     {
@@ -397,6 +435,7 @@ trait Ratings
             return ['st' => $near ? 'check' : 'none', 'p' => null, 's' => null, 'near' => array_slice($near, 0, 6)];
         }
         $out = ['st' => 'ok', 'near' => []];
+        // of several certificates of one kind the newest counts, as long as they do not disagree about the rating
         foreach (['p' => false, 's' => true] as $which => $sec) {
             $certs = array_values(array_filter($found, fn($row) => $row['sec'] === $sec));
             // listed twice with one rating is no doubt about the rating
@@ -409,7 +448,11 @@ trait Ratings
         return $out;
     }
 
-    /** The rating a class uses from what the lists say about a boat, or null. The same rule as Rules.listed in lib.js. */
+    /**
+     * The rating a class uses from what the lists say about a boat ($list), or null. $cert is 'primary' or
+     * 'secondary'. A class without a spinnaker uses the rating for that. The same rule as Rules.listed in
+     * app/lib.js.
+     */
     private static function listed(?stdClass $list, string $class, string $cert): ?stdClass
     {
         $row =
@@ -420,7 +463,7 @@ trait Ratings
         return $rating === null ? null : (object) ['tcc' => $rating, 'no' => $row->no, 'issued' => $row->issued];
     }
 
-    /** The parts of a list match that are kept with a boat: ratings, certificate numbers and dates. */
+    /** The parts of a match from matchBoat() that are kept with a boat. */
     private static function brief(array $match, string $scheme): array
     {
         $row = fn(?array $rating) => $rating
@@ -444,7 +487,7 @@ trait Ratings
         ];
     }
 
-    /** One copy of a list, read back from the database. */
+    /** The rows of one stored copy of a list. */
     private function listRows(string $scheme, int $src): array
     {
         static $held = [];
@@ -461,7 +504,10 @@ trait Ratings
         );
     }
 
-    /** The list as it counts for a deadline, and what was left out for being issued after it. Null when it has not been read since. */
+    /**
+     * The list as it counts for a deadline: { at, rows, late }, or null when it has not been read since the
+     * deadline. `late` holds certificates that were issued after the deadline and so do not count.
+     */
     private function listFor(string $scheme, int $deadline): ?array
     {
         static $held = [];
@@ -482,6 +528,8 @@ trait Ratings
         $id = fn(array $row): string => self::key($row['sail']) . '|' . self::nameKey($row) . '|' . (int) $row['sec'];
         $rows = $late = [];
         $was = null;
+        // a certificate issued too late is replaced by the one the same boat had in the last copy before the
+        // deadline
         foreach ($this->listRows($scheme, (int) $after['src']) as $row) {
             if ($row['issued'] <= $day) {
                 $rows[] = $row;
@@ -503,12 +551,67 @@ trait Ratings
     }
 
     /* ---------- filling in ---------- */
+    /**
+     * Fills in every rating that can be, and gives the number of entries that got one. $state is settings/ratings.
+     */
     private function fillRatings(int $rev, stdClass $state, int $now): int
     {
         $boats = $this->all('boats');
         $races = $this->all('races');
         $entries = $this->all('entries');
         $portals = $this->all('portal');
+        $people = []; // accounts to tell, as keys
+        $lists = []; // races whose published entry list has to be rewritten, as keys
+        $count = 0;
+
+        // 1. every boat against the newest list, for the "on the list today" ratings
+        $touched = $this->refreshBoats($rev, $boats, $state);
+        foreach ($touched as $id) {
+            $people[$boats[$id]->portal->uid ?? ''] = true;
+        }
+
+        // 2. every entry whose deadline has passed, against the list as it was at the deadline
+        foreach ($entries as $id => $entry) {
+            $race = $races[$entry->raceId] ?? null;
+            $boat = $boats[$entry->boatId] ?? null;
+            if (!$race || !$boat) {
+                continue;
+            }
+            if (in_array((string) $entry->boatId, $touched, true) && !isset($entry->lock)) {
+                $lists[$entry->raceId] = true;
+            }
+            $found = $this->lookUpEntry($rev, (string) $id, $entry, $boat, $race, $portals, $now);
+            if ($found !== null) {
+                $count += $found;
+                $lists[$entry->raceId] = true;
+                $people[$entry->portal->uid ?? ''] = true;
+            }
+        }
+
+        // 3. store the state of the lists, rewrite the entry lists and tell the owners
+        $was = $this->doc('settings', 'ratings');
+        if ((array) $state && json_encode($was) !== json_encode($state)) {
+            // nothing on an empty site, which still waits for its starting data
+            $this->keep($rev, 'settings', 'ratings', (array) $state);
+        }
+        if ($lists) {
+            $this->publishRaces($rev, array_map('strval', array_keys($lists)), $entries);
+        }
+        unset($people['']);
+        foreach (array_keys($people) as $uid) {
+            $this->tellRatings($rev, (string) $uid, $boats, $entries);
+        }
+        return $count;
+    }
+
+    /**
+     * Compares every boat with the newest lists and stores what they say in its `list`. A boat is skipped when
+     * neither its name, sail number and class (`sig`) nor the list has changed. Gives the ids of boats that
+     * changed.
+     */
+    private function refreshBoats(int $rev, array $boats, stdClass $state): array
+    {
+        $touched = [];
         $newest = [];
         foreach (array_keys(self::LISTS) as $scheme) {
             $newest[$scheme] =
@@ -517,10 +620,6 @@ trait Ratings
                 ])->fetch() ?:
                 null;
         }
-        $count = 0;
-        $people = $touched = []; // accounts to tell, boats whose match changed
-
-        // 1. every boat against the newest list, for the "on the list today" ratings
         foreach ($boats as $id => $boat) {
             $scheme = self::schemeOf($boat->cls ?? '');
             $sig = "$scheme|" . self::key($boat->sail ?? '') . '|' . self::key($boat->name ?? '');
@@ -546,10 +645,7 @@ trait Ratings
             if (json_encode($boat->list ?? null) !== json_encode($new)) {
                 $boat->list = $new;
                 $this->keep($rev, 'boats', (string) $id, (array) $boat);
-                $touched["b $id"] = true;
-                if (isset($boat->portal->uid)) {
-                    $people[$boat->portal->uid] = true;
-                }
+                $touched[] = (string) $id;
             }
         }
         foreach ($newest as $scheme => $latest) {
@@ -558,152 +654,144 @@ trait Ratings
                 $state->$scheme->used = $latest['hash'];
             }
         }
-
-        // 2. every entry whose deadline has passed, against the list as it was at the deadline
-        $lists = []; // races whose published entry list has to be rewritten
-        foreach ($entries as $id => $entry) {
-            $race = $races[$entry->raceId] ?? null;
-            $boat = $boats[$entry->boatId] ?? null;
-            if (!$race || !$boat) {
-                continue;
-            }
-            if (isset($touched["b {$entry->boatId}"]) && !isset($entry->lock)) {
-                $lists[$entry->raceId] = true;
-            }
-            $by = empty($race->ratingBy) ? null : $this->irish($race->ratingBy);
-            $ends = $this->sailed($race);
-            $lock = $entry->lock ?? null;
-            if (
-                !in_array($entry->status, ['accepted', 'pending'], true) ||
-                $race->status === 'cancelled' ||
-                $ends < $now - 30 * self::LIST_DAY ||
-                ($lock && $lock->by !== 'office' && $ends < $now)
-            ) {
-                continue;
-            }
-            $sent = isset($entry->portal->uid)
-                ? $portals[$entry->portal->uid]->entries->{$entry->portal->eid} ?? null
-                : null;
-            if ($by === null || $by > $now) {
-                // the deadline was moved: what was found for the old one no longer counts
-                if (isset($entry->look) || ($lock && $lock->by !== 'office')) {
-                    unset($entry->look);
-                    if ($lock && $lock->by !== 'office') {
-                        unset($entry->lock);
-                    }
-                    $this->noted(
-                        $rev,
-                        (string) $id,
-                        $entry,
-                        $now,
-                        'Rating deadline moved, so the rating will be looked up again after it',
-                    );
-                    $lists[$entry->raceId] = true;
-                    $people[$entry->portal->uid ?? ''] = true;
-                }
-                continue;
-            }
-            $scheme = self::schemeOf($entry->cls ?? '');
-            $cert =
-                $scheme === 'ytc'
-                    ? 'primary'
-                    : self::latest([...$entry->certs ?? [], ...$sent->certs ?? []], $by)->v ?? 'primary';
-            $sig = implode('|', [
-                $scheme,
-                self::key($boat->sail ?? ''),
-                self::key($boat->name ?? ''),
-                $entry->cls ?? '',
-                $cert,
-                $by,
-            ]);
-            if (
-                ($entry->look->sig ?? '') === $sig ||
-                $this->listUrl($scheme) === '' ||
-                !($list = $this->listFor($scheme, $by))
-            ) {
-                continue;
-            }
-            $match = self::matchBoat($boat->name ?? '', $boat->sail ?? '', $list['rows']);
-            $brief = json_decode(json_encode(self::brief($match, $scheme)));
-            $hit = self::listed($brief, $entry->cls ?? '', $cert);
-            $outcome = $hit ? 'ok' : ($match['st'] === 'ok' ? 'nocert' : $match['st']);
-            if (!$hit && $match['st'] !== 'many') {
-                // was it there, but issued too late?
-                $latest = json_decode(
-                    json_encode(
-                        self::brief(self::matchBoat($boat->name ?? '', $boat->sail ?? '', $list['late']), $scheme),
-                    ),
-                );
-                $outcome = self::listed($latest, $entry->cls ?? '', $cert) ? 'late' : $outcome;
-            }
-            $entry->look = (object) array_filter(
-                [
-                    'sig' => $sig,
-                    'st' => $outcome,
-                    'cert' => $cert,
-                    'tcc' => $hit->tcc ?? null,
-                    'no' => $hit->no ?? null,
-                    'issued' => $hit->issued ?? null,
-                    'at' => $list['at'],
-                    'near' => $brief->near ?: null,
-                ],
-                fn($value) => $value !== null && $value !== '',
-            );
-            $name = self::LISTS[$scheme]['name'];
-            $word = $cert === 'secondary' ? 'secondary' : 'primary';
-            if (($lock->by ?? '') !== 'office') {
-                unset($entry->lock);
-                if ($hit) {
-                    $entry->lock = (object) [
-                        'tcc' => $hit->tcc,
-                        'cert' => $cert,
-                        'at' => $now,
-                        'deadline' => $by,
-                        'by' => 'list',
-                    ];
-                    $count++;
-                }
-            }
-            $this->noted(
-                $rev,
-                (string) $id,
-                $entry,
-                $now,
-                $hit
-                    ? "$name list, as at the rating deadline: " .
-                        number_format($hit->tcc, 3) .
-                        " ($word)" .
-                        (($lock->by ?? '') === 'office' ? '. The race office\'s own rating stays' : '')
-                    : "No rating found for this boat in the $name list as at the rating deadline ($word)",
-            );
-            $lists[$entry->raceId] = true;
-            $people[$entry->portal->uid ?? ''] = true;
-        }
-
-        // 3. store the state of the lists, rewrite the entry lists and tell the owners
-        $was = $this->doc('settings', 'ratings');
-        if ((array) $state && json_encode($was) !== json_encode($state)) {
-            // nothing on an empty site, which still waits for its starting data
-            $this->keep($rev, 'settings', 'ratings', (array) $state);
-        }
-        if ($lists) {
-            $this->publishRaces($rev, array_map('strval', array_keys($lists)), $entries);
-        }
-        unset($people['']);
-        foreach (array_keys($people) as $uid) {
-            $this->tellRatings($rev, (string) $uid, $boats, $entries);
-        }
-        return $count;
+        return $touched;
     }
 
-    /** Adds a line to an entry's history and stores the entry. */
+    /**
+     * Looks one entry up in the list as it was at its race's rating deadline, and stores what was found in its
+     * `look` and `lock`. Gives null when there was nothing to do, otherwise 1 if the entry has a rating from the
+     * list now, and 0 if not.
+     */
+    private function lookUpEntry(
+        int $rev,
+        string $id,
+        stdClass $entry,
+        stdClass $boat,
+        stdClass $race,
+        array $portals,
+        int $now,
+    ): ?int {
+        $by = empty($race->ratingBy) ? null : $this->irish($race->ratingBy);
+        $ends = $this->sailed($race);
+        $lock = $entry->lock ?? null;
+        if (
+            !in_array($entry->status, ['accepted', 'pending'], true) ||
+            $race->status === 'cancelled' ||
+            $ends < $now - 30 * self::LIST_DAY ||
+            ($lock && $lock->by !== 'office' && $ends < $now)
+        ) {
+            return null;
+        }
+        $sent = isset($entry->portal->uid)
+            ? $portals[$entry->portal->uid]->entries->{$entry->portal->eid} ?? null
+            : null;
+        if ($by === null || $by > $now) {
+            // the deadline was moved: what was found for the old one no longer counts
+            if (isset($entry->look) || ($lock && $lock->by !== 'office')) {
+                unset($entry->look);
+                if ($lock && $lock->by !== 'office') {
+                    unset($entry->lock);
+                }
+                $this->noted(
+                    $rev,
+                    $id,
+                    $entry,
+                    $now,
+                    'Rating deadline moved, so the rating will be looked up again after it',
+                );
+                return 0;
+            }
+            return null;
+        }
+        // Which certificate counts? The last one the owner chose before the deadline. For YTC there is only one.
+        $scheme = self::schemeOf($entry->cls ?? '');
+        $cert =
+            $scheme === 'ytc'
+                ? 'primary'
+                : self::latest([...$entry->certs ?? [], ...$sent->certs ?? []], $by)->v ?? 'primary';
+        // Everything the result depends on. If none of it has changed since the last time, there is nothing to do.
+        $sig = implode('|', [
+            $scheme,
+            self::key($boat->sail ?? ''),
+            self::key($boat->name ?? ''),
+            $entry->cls ?? '',
+            $cert,
+            $by,
+        ]);
+        if (
+            ($entry->look->sig ?? '') === $sig ||
+            $this->listUrl($scheme) === '' ||
+            !($list = $this->listFor($scheme, $by))
+        ) {
+            return null;
+        }
+        $match = self::matchBoat($boat->name ?? '', $boat->sail ?? '', $list['rows']);
+        $brief = json_decode(json_encode(self::brief($match, $scheme)));
+        $hit = self::listed($brief, $entry->cls ?? '', $cert);
+        // 'nocert': the boat is in the list, but without the kind of certificate the owner chose
+        $outcome = $hit ? 'ok' : ($match['st'] === 'ok' ? 'nocert' : $match['st']);
+        if (!$hit && $match['st'] !== 'many') {
+            // was it there, but issued too late?
+            $latest = json_decode(
+                json_encode(self::brief(self::matchBoat($boat->name ?? '', $boat->sail ?? '', $list['late']), $scheme)),
+            );
+            $outcome = self::listed($latest, $entry->cls ?? '', $cert) ? 'late' : $outcome;
+        }
+        $entry->look = (object) array_filter(
+            [
+                'sig' => $sig,
+                'st' => $outcome,
+                'cert' => $cert,
+                'tcc' => $hit->tcc ?? null,
+                'no' => $hit->no ?? null,
+                'issued' => $hit->issued ?? null,
+                'at' => $list['at'],
+                'near' => $brief->near ?: null,
+            ],
+            fn($value) => $value !== null && $value !== '',
+        );
+        // The rating the race uses, unless the race office has set one.
+        $name = self::LISTS[$scheme]['name'];
+        $word = $cert === 'secondary' ? 'secondary' : 'primary';
+        if (($lock->by ?? '') !== 'office') {
+            unset($entry->lock);
+            if ($hit) {
+                $entry->lock = (object) [
+                    'tcc' => $hit->tcc,
+                    'cert' => $cert,
+                    'at' => $now,
+                    'deadline' => $by,
+                    'by' => 'list',
+                ];
+            }
+        }
+        $this->noted(
+            $rev,
+            $id,
+            $entry,
+            $now,
+            $hit
+                ? "$name list, as at the rating deadline: " .
+                    number_format($hit->tcc, 3) .
+                    " ($word)" .
+                    (($lock->by ?? '') === 'office' ? '. The race office\'s own rating stays' : '')
+                : "No rating found for this boat in the $name list as at the rating deadline ($word)",
+        );
+        return ($entry->lock->by ?? '') === 'list' ? 1 : 0;
+    }
+
+    /** Adds a line to an entry's history, which keeps its last 30, and stores the entry. */
     private function noted(int $rev, string $id, stdClass $entry, int $now, string $msg): void
     {
         $entry->log = array_slice([...$entry->log ?? [], (object) ['at' => $now, 'msg' => $msg]], -30);
         $this->keep($rev, 'entries', $id, (array) $entry);
     }
 
-    /** What a competitor is told about ratings, as Admin.background in admin.js would send it. */
+    /**
+     * Writes to an owner's feedback record what their pages may know about ratings: today's list for each boat, and
+     * the rating and the outcome of the look-up for each entry. The race office's page sends the same
+     * (Admin.background in app/admin.js).
+     */
     private function tellRatings(int $rev, string $uid, array $boats, array $entries): void
     {
         $feedback = $this->doc('feedback', $uid) ?? new stdClass();
@@ -746,8 +834,9 @@ trait Ratings
     }
 
     /**
-     * A boat's IRC class for a race, from the season's rating bands. The same rule as Rules.ircClass in lib.js:
-     * '' for a boat that is not rated under IRC, null while it has no rating.
+     * A boat's IRC class for a race: 0, 1 or 2 by the season's rating bands, which are two limits, highest first.
+     * '' for a boat that is not rated under IRC, null while it has no rating. The same rule as Rules.ircClass in
+     * app/lib.js.
      */
     protected function ircClass(?stdClass $season, string $cls, ?float $tcc): ?string
     {
@@ -762,7 +851,14 @@ trait Ratings
         return 'IRC Class ' . ($tcc >= $bands[0] ? 0 : ($tcc >= $bands[1] ? 1 : 2));
     }
 
-    /** The rating a race uses for a boat now. The same rule as Rules.ratingState in lib.js. */
+    /**
+     * The rating a race uses for a boat now: { tcc, cert, said, final, source, no, issued }. $sent is the entry as
+     * its owner has it. The same rule as Rules.ratingState in app/lib.js:
+     * - after the deadline it is the entry's `lock`, or nothing while there is none;
+     * - before the deadline it is what today's list says for the certificate the owner chose last, and can still
+     *   change.
+     * source is 'list', 'office' or 'deadline'; said is the owner's choice of certificate, or null.
+     */
     private function raceRating(stdClass $entry, stdClass $boat, stdClass $race, ?stdClass $sent, int $now): stdClass
     {
         $deadline = empty($race->ratingBy) ? null : $this->irish($race->ratingBy);

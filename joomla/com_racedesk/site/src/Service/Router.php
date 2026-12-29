@@ -16,6 +16,7 @@ use Joomla\CMS\Component\Router\Rules\NomenuRules;
 use Joomla\CMS\Component\Router\Rules\StandardRules;
 use Joomla\CMS\Menu\AbstractMenu;
 
+/** Readable addresses for the race desk's one page, by Joomla's standard rules. */
 class Router extends RouterView
 {
     public function __construct(SiteApplication $app, AbstractMenu $menu)

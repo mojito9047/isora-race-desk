@@ -10,14 +10,20 @@ namespace Isora\RaceDesk;
 use stdClass;
 
 /**
- * A photo of each boat, for the race tracker. The browser makes it a small JPEG before sending it. Anyone can fetch
- * a photo by its address, as YB Tracking has to: the address is long and random, and is only given out in the fleet sheet.
+ * A photo of each boat, for the race tracker. host/photo.js makes it a small JPEG before sending it. It is kept as
+ * photos/<id>, and the boat's `photo` field holds the id.
+ *
+ * Anybody can fetch a photo by its address without signing in, because YB Tracking has to. The id is long and
+ * random, and the address is only given out in the fleet sheet.
  */
 trait Photo
 {
     private const PHOTO_MAX = 190000; // bytes: what fits in one request
 
-    /** A signed-in person adds a photo. Gives its id, which they then save with the boat. */
+    /**
+     * A signed-in person adds a photo. Gives its id, which the page then saves with the boat. $input->was is a
+     * photo sent earlier from the same dialog and not used after all: it is deleted if it is theirs.
+     */
     public function photoPut(array $user, stdClass $input): array
     {
         $jpeg = base64_decode(is_string($input->data ?? null) ? $input->data : '', true);

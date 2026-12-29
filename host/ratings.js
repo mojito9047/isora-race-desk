@@ -1,9 +1,19 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* Ratings looked up in the published IRC and YTC lists. The server does it (inc/ratings.php): this asks it to when something is due,
-   and shows the race office what was found. */
+
+// Ratings looked up in the published IRC and YTC lists. The server reads the lists and does the matching
+// (host/inc/ratings.php). This file switches the pages over to that way of working, asks the server to look when
+// something is due, and shows the race office what was found and why a boat could not be matched.
+//
+// What the server finds is saved in two places:
+// - boat.list: what today's list says about a boat: { k, st, p, s, near } (see Rules.listed);
+// - entry.look: what the list said at the race's rating deadline: { st, tcc, cert, no, issued, near }. If a rating
+//   was found, entry.lock then holds it for good.
+// st is 'ok' or a key of Rules.LOOK. near holds rows of the list that nearly matched, to help the race office.
 Rules.byList = true;
 {
   let busy = false;
+  // Asks the server to look ratings up. now true reads the lists again at once, false only does what is due. busy
+  // stops a second request while one is under way.
   const look = async now => {
     if (busy) return;
     busy = true;
@@ -13,17 +23,22 @@ Rules.byList = true;
       busy = false;
     }
   };
+  // The server says that a look-up is due, because it cannot start one by itself. Whoever has a page open,
+  // competitor or race office, sets it off.
   Host.part('due', () => {
     look(false).catch(() => {});
   }); // whoever has a page open sets it off
 
+  // Names of the two lists, and one row of a list in words.
   const NAME = { irc: 'IRC', ytc: 'YTC' },
     one = row => html`${row.name} ${row.sail}${row.sec ? ', secondary' : ''}, ${Rules.tcc(row.tcc)}`;
+  // Which list an entry class uses, and the ratings the owner last typed.
   const scheme = cls => (Rules.isYtc(cls) ? 'ytc' : 'irc'),
     typed = boat => {
       const typedRating = Rules.latest(boat?.ratings, now());
       return { primary: typedRating?.p ?? null, secondary: typedRating?.s ?? null };
     };
+  // Why there is no rating, in full sentences. The keys are those of Rules.LOOK.
   const REASON = {
     none: listName => `No boat with this name or sail number is on the ${listName} list.`,
     check: listName =>
@@ -37,7 +52,7 @@ Rules.byList = true;
   const why = (state, cls, rows) =>
     state && REASON[state] && html`<p class="note">${REASON[state](NAME[scheme(cls)])}</p>${near(rows)}`;
 
-  /* For a boat: what the list says today, next to what was typed. */
+  // What today's list says about a boat, beside what its owner typed.
   const says = boat => {
     const listed = boat.list,
       typedRating = typed(boat);
@@ -86,7 +101,7 @@ Rules.byList = true;
       </dl>
     `;
   };
-  // Hook "boatRating": the pages call it if it is there.
+  // Added to the race office's boat dialog.
   PLUG.boatRating = boat =>
     boat.id &&
     html`
@@ -97,7 +112,9 @@ Rules.byList = true;
       </p>
     `;
 
-  /* For an entry: what the race uses and why. */
+  // Added to the race office's entry dialog: which rating the race uses and where it came from. In this order: set
+  // by the race office; from old results; fixed from the list, or before lists were used; after the deadline but
+  // not fixed, why not; and before the deadline, what the list says today.
   PLUG.entryRating = (entry, race, boat) => {
     const rating = Rules.ratingState(entry, boat, race, now()),
       looked = entry.look,
@@ -163,10 +180,10 @@ Rules.byList = true;
     `;
   };
 
-  /* The state of the lists, on the Boats page and, when something is wrong, under To do. */
+  // How the last reading of each list went (settings/ratings), and which lists the boats on file need.
   const state = () => get('settings', 'ratings') || {},
     used = () => [...new Set(list('boats').map(boat => scheme(boat.cls)))];
-  // Hook "lists": the pages call it if it is there.
+  // The state of the lists, on the Boats page.
   PLUG.lists = () =>
     html`
       <div class="facts lists">
@@ -192,7 +209,7 @@ Rules.byList = true;
         <div class="act">${btn('looknow', 'Read the lists now')}</div>
       </div>
     `;
-  // Button action "looknow" (data-act="looknow").
+  // Reads the lists now. The server refuses to do that too often.
   ACT.looknow = async (data, element) => {
     element.disabled = true;
     try {
@@ -203,7 +220,7 @@ Rules.byList = true;
     }
     element.disabled = false;
   };
-  // Button action "relook" (data-act="relook").
+  // Drops a rating the race office set by hand, so that the server looks the entry up again.
   ACT.relook = async (data, element) => {
     if (!twice(element, 'Press again to drop the override')) return;
     const entry = get('entries', data.id);
@@ -216,7 +233,7 @@ Rules.byList = true;
     toast('The rating is looked up again');
   };
   const todo = PLUG.todo;
-  // Hook "todo": the pages call it if it is there.
+  // To do: boats without a rating for a race ahead, and a list that failed to be read three times or more.
   PLUG.todo = season => {
     const time = now(),
       open = Admin.entries(entry => entry.seasonId === season.id).filter(entry => {

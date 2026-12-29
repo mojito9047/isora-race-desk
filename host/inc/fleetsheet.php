@@ -15,16 +15,21 @@ use stdClass;
 use ZipArchive;
 
 /**
- * The YB Tracking fleet information sheet for one race, laid out as the ISORA Race Office extension made it.
+ * The YB Tracking fleet information sheet for one race: an Excel file with a row for each boat, which YB needs to
+ * set up its trackers. Laid out as the ISORA Race Office extension made it.
  *
- * The workbook is YB's own sheet with the boat rows emptied (yb-fleetsheet-template.xlsx). Only the boat rows and
- * the leaderboard group headings are written. Tracker ID is filled in for boats that use their own tracker;
- * otherwise Serial and Tracker ID stay empty for whoever hands out the trackers.
+ * The workbook is YB's own sheet with the boat rows emptied (yb-fleetsheet-template.xlsx). An .xlsx file is a zip
+ * of XML files, so only the one with the boat rows is rewritten, and the rest of YB's sheet stays exactly as it
+ * was. Tracker ID is filled in for boats that use their own tracker; otherwise Serial and Tracker ID stay empty for
+ * whoever hands out the trackers.
  */
 trait Fleet
 {
     private const FLEET_TYPE = 'MEDIUM MONOHULL';
-    /** IRC class bands: heading and lowest TCC, highest band first. */
+    /**
+     * The headings of the IRC classes. Which class a boat is in comes from the season's rating bands (ircClass in
+     * ratings.php); the numbers here are only the usual ones.
+     */
     private const FLEET_BANDS = [['IRC Class 0', 1.07], ['IRC Class 1', 1.01], ['IRC Class 2', 0.0]];
     /** Country as people type it, in lower case, and the flag code YB uses. Any other country is left empty. */
     private const FLEET_FLAGS = [
@@ -43,13 +48,17 @@ trait Fleet
         'wales' => 'XW',
         'cymru' => 'XW',
     ];
+    /** The parts of YB's workbook this file relies on. */
     private const FLEET_NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
     private const FLEET_SHEET = 'xl/worksheets/sheet1.xml';
     private const FLEET_HEADER = 5; // the row of column headings
     private const FLEET_FIRST = 7; // the first boat's row
     private const FLEET_GROUP = 18; // the first leaderboard group column, R
 
-    /** The file's name and its bytes. Every boat entered and not declined, withdrawn or marked as not starting, by boat name, then sail number. */
+    /**
+     * The file for one race: its name, and its bytes. It has every boat entered, by name and then sail number,
+     * except those declined or marked as not starting.
+     */
     public function fleetSheet(string $raceId): array
     {
         $race = $this->doc('races', $raceId) ?? throw new Refused('race', 404, 'That race is not on file.');
@@ -88,6 +97,7 @@ trait Fleet
             $skipper = $people[$entry->skipperId ?? ''] ?? null;
             $irc = ($entry->cls ?? '') !== 'YTC';
             $tcc = $irc ? $this->raceRating($entry, $boat, $race, $sent, $now)->tcc : null;
+            // the leaderboards the boat is in: these become an X in the columns at the end of its row
             $groups = ['Line Honours'];
             if ($irc) {
                 $groups[] = 'IRC Overall';
@@ -181,7 +191,10 @@ trait Fleet
         }
     }
 
-    /** Writes the rows into the sheet's XML, keeping YB's own header rows, column styles and validation. */
+    /**
+     * Writes the rows into the sheet's XML, keeping YB's own heading rows, column styles and rules. $rows are those
+     * made in fleetSheet().
+     */
     private function fleetFill(string $xml, array $rows): string
     {
         $dom = new DOMDocument();
@@ -197,8 +210,10 @@ trait Fleet
         if (!$header || !$proto) {
             throw new RuntimeException('The fleet sheet template does not have the expected rows.');
         }
+        // The leaderboard columns, from column R on.
         $groups = ['Line Honours', 'IRC Overall', ...array_column(self::FLEET_BANDS, 0), 'IRC 2-Handed'];
         $last = self::FLEET_GROUP + count($groups) - 1;
+        // The style of each cell of a row of the template, by column number, so that new cells can look the same.
         $styles = function (DOMElement $row) use ($xpath): array {
             $out = [];
             foreach ($xpath->query('m:c', $row) as $cell) {
@@ -211,6 +226,7 @@ trait Fleet
         $head = $styles($header);
         $body = $styles($proto);
         $templateLast = max(array_keys($body));
+        // The headings of the leaderboard columns: ours in place of the template's.
         foreach (iterator_to_array($xpath->query('m:c', $header)) as $cell) {
             if (self::fleetColumn($cell->getAttribute('r')) > self::FLEET_GROUP) {
                 $header->removeChild($cell);
@@ -242,6 +258,7 @@ trait Fleet
             $data = $rows[$i] ?? null;
             $row = $dom->createElementNS(self::FLEET_NS, 'row');
             $row->setAttribute('r', (string) $number);
+            // the row's height and the like, as in the template
             foreach (['spans', 'ht', 'customHeight'] as $attribute) {
                 if ($proto->hasAttribute($attribute)) {
                     $row->setAttribute($attribute, $proto->getAttribute($attribute));
@@ -250,6 +267,7 @@ trait Fleet
             if ($i === 0 && $proto->hasAttribute('thickTop')) {
                 $row->setAttribute('thickTop', $proto->getAttribute('thickTop'));
             }
+            // what goes in which column; a sheet with no boats gets one empty row
             $values = $data
                 ? [
                     2 => $data['tracker'],
@@ -278,6 +296,7 @@ trait Fleet
             }
             $sheet->insertBefore($row, $after);
         }
+        // The sheet also says how far it goes.
         $dimension = $xpath->query('//m:dimension')->item(0);
         if ($dimension instanceof DOMElement) {
             $dimension->setAttribute(
@@ -288,7 +307,7 @@ trait Fleet
         return (string) $dom->saveXML();
     }
 
-    /** One spreadsheet cell holding a number or text, in the style of the cell it replaces. */
+    /** One cell, holding a number or text or nothing, with a style of the template. */
     private function fleetCell(DOMDocument $dom, int $col, int $row, mixed $value, ?string $style): DOMElement
     {
         $cell = $dom->createElementNS(self::FLEET_NS, 'c');

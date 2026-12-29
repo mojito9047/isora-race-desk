@@ -1,14 +1,45 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* The race office. Working records are readable by editors only; background() copies what may be public. */
+
+// The race office's own rules, on one object, Admin, and the overview page. The other race office pages are in the
+// admin-*.js files:
+// - admin-inbox.js: Submissions, where entries and boats sent by competitors are accepted;
+// - admin-season.js: seasons and races;
+// - admin-entries.js: entries;
+// - admin-fees.js: what each boat owes and has paid;
+// - admin-people.js: boats, owners and clubs;
+// - admin-results.js: bringing in results from Sailwave;
+// - admin-share.js: links and copies for the website.
+// Crew lists, race day, accounts and the safety list need the server, so they are in host/.
+//
+// Where the data comes from. The race office works on its own records (races, boats, skippers, entries, accounts),
+// read with list() and get(). What a competitor sends lies in that competitor's own record, portal/<their id>,
+// until it is accepted. An accepted entry or boat then has a field `portal` that points back to it: { uid, eid } or
+// { uid, bid }.
+//
+// Three ids are easy to mix up:
+// - the race office's boat id, as in entry.boatId and get('boats', id);
+// - the owner's own id for the same boat, called bid in their record and in boat.portal.bid;
+// - an entry's id: "<race id>__<race office's boat id>" in the race office's records, "<race id>__<owner's boat
+//   id>" (eid) in the owner's.
+//
+// What this file does, in order: works out how each entry stands, collects what waits for a decision, accepts it,
+// and publishes what competitors may see.
+
+// ---------- How an entry stands ----------
 const Admin = {};
+// A season's races in date order, also those not published yet.
 const aRaces = sid =>
   list('races')
     .filter(race => race.seasonId === sid)
     .sort(byDate);
 const boatName = id => get('boats', id)?.name || 'Unknown boat';
+// The owner's record for an entry. The data still calls the owner "skipper".
 const skipperOf = entry => get('skippers', entry.skipperId) || {};
 
-/* An entry with the competitor's own certificate choices, declaration and withdrawal folded in. */
+// An entry together with what the owner did to it since it was accepted. The certificate choices and the
+// declaration stay in the owner's own record, so that they take effect without the race office accepting them
+// again; this joins the two. A declaration recorded by the race office comes first. Use this, and not the bare
+// record, wherever certs, decl or status matter.
 Admin.full = entry => {
   const sent = entry.portal && get('portal', entry.portal.uid)?.entries?.[entry.portal.eid];
   return {
@@ -18,10 +49,15 @@ Admin.full = entry => {
     status: sent?.withdrawn && entry.status !== 'rejected' ? 'withdrawn' : entry.status,
   };
 };
+// All entries that pass a test, each made full.
 Admin.entries = keepEntry =>
   list('entries')
     .filter(keepEntry || (() => true))
     .map(Admin.full);
+// What a boat owes and has paid for a season. Here bid is the race office's boat id.
+// Gives the saved account (cat, payments, asked) and with it: races (the ones that count), due, paid (recorded by
+// hand and through PayPal), capped (it has reached the price of a block entry), and refund (paid too much after an
+// entry was declined).
 Admin.account = (sid, bid) => {
   const id = sid + '__' + bid,
     account = get('accounts', id) || { cat: 'single', payments: [] };
@@ -29,6 +65,7 @@ Admin.account = (sid, bid) => {
     .filter(Rules.active)
     .map(entry => get('races', entry.raceId))
     .filter(Boolean);
+  // A boat whose every entry was declined owes nothing, also with a block entry.
   const turned = list('entries').some(
     entry => entry.seasonId === sid && entry.boatId === bid && entry.status === 'rejected',
   );
@@ -48,6 +85,10 @@ Admin.account = (sid, bid) => {
     refund: turned && paid > due ? paid - due : 0,
   };
 };
+// What is outstanding for an entry, for the race office. The owner's own page has the same idea in mustDo
+// (app/public.js).
+// Gives rating, cert, decl, fee and crew, each as [colour, words]; open, how many are red or amber; and rate, the
+// rating itself from Rules.ratingState.
 Admin.need = entry => {
   const race = get('races', entry.raceId),
     boat = get('boats', entry.boatId),
@@ -55,6 +96,7 @@ Admin.need = entry => {
     rate = Rules.ratingState(entry, boat, race, time),
     certState = Rules.certState(entry, boat, race, time),
     account = Admin.account(entry.seasonId, entry.boatId);
+  // Who fixed the rating (entry.lock.by) in words.
   const from = { office: ' set by office', list: ' final', results: ' from results' }[rate.by] || ' captured';
   const rating = Rules.byList
     ? rate.tcc != null
@@ -65,6 +107,8 @@ Admin.need = entry => {
     : rate.tcc == null
       ? ['bad', rate.passed ? 'Missing at deadline' : 'Missing']
       : ['ok', Rules.tcc(rate.tcc) + (rate.locked ? ' captured' : rate.passed ? ' at deadline' : '')];
+  // An entry worked out from a finished season's results has no certificate or declaration on record, and nobody
+  // should be chased for them.
   const past = entry.src === 'results'; // filled in from a finished season's results: nothing to chase
   const cert = past
     ? ['', 'Not recorded']
@@ -99,7 +143,8 @@ Admin.need = entry => {
   };
 };
 
-/* ---------- submissions waiting for the race office ---------- */
+// ---------- Submissions waiting for the race office ----------
+// The fields of a boat that are compared to show the race office what an owner changed, and what to call each.
 const BOAT_KEYS = [
   'name',
   'sail',
@@ -140,15 +185,26 @@ const KEY_LABEL = {
   photo: 'photo',
   epirb: 'EPIRB',
 };
+// Finds the race office's record of a boat that an owner sent: the one linked to this owner's boat already, else a
+// boat on file with the same sail number that no account is linked to yet.
 Admin.boatFor = (uid, bid, sail) =>
   list('boats').find(boat => boat.portal?.uid === uid && boat.portal.bid === bid) ||
   list('boats').find(boat => !boat.portal && Rules.normSail(boat.sail) === Rules.normSail(sail));
+// Everything competitors sent that still needs a decision. Nothing marks a submission as "waiting": this compares
+// every owner's record with the race office's records each time, and what is not there yet is waiting. Each item
+// has kind and uid (the owner's account), and:
+// - kind 'boat', a new or changed boat: bid and boat as sent, cur (the boat on file, if any), diff (the fields that
+//   differ);
+// - kind 'entry': eid and entry as sent, its boat and race;
+// - kind 'cat', another way of paying: sid, bid, boat, cat (what is wanted) and was (what it is now).
+// Boats come first, then entries, then ways of paying, because an entry needs its boat.
 Admin.inbox = () => {
   const out = [];
   for (const portal of State.all.portal.values()) {
     for (const [bid, boat] of Object.entries(portal.boats || {})) {
       const cur = Admin.boatFor(portal.id, bid, boat.sail),
         linked = cur?.portal?.uid === portal.id;
+      // portalAt is when the version that was last accepted had been sent. Nothing newer means nothing to decide.
       if (linked && (cur.portalAt || 0) >= boat.at) continue;
       const was = cur && { ...cur, ...currentRating(cur) },
         diff = BOAT_KEYS.filter(key => cur && String(was[key] ?? '') !== String(boat[key] ?? ''));
@@ -171,7 +227,7 @@ Admin.inbox = () => {
   }
   for (const portal of State.all.portal.values())
     for (const [key, cat] of Object.entries(portal.cats || {})) {
-      // a change of entry type sent on its own; with an entry, it goes in when the entry is accepted
+      // The key is "<season id>_<owner's boat id>".
       const cut = key.lastIndexOf('_'),
         sid = key.slice(0, cut),
         bid = key.slice(cut + 1),
@@ -186,18 +242,23 @@ Admin.inbox = () => {
         continue;
       const account = get('accounts', sid + '__' + Admin.boatFor(portal.id, bid, boat.sail)?.id),
         was = account?.cat || 'single';
+      // Only when it is not what was asked for last time, whether that was agreed to or not.
       if (cat !== (account?.asked || was))
         out.push({ kind: 'cat', uid: portal.id, bid, boat, sid, cat, was, at: 0, who: portal.profile?.name });
     }
   const ORDER = { boat: 0, entry: 1, cat: 2 };
   return out.sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || a.at - b.at);
 };
-/* The competitor's boat in the office records, added or linked to their account first if need be. */
+// ---------- Accepting ----------
+// The race office's record of an owner's boat, accepting the boat first when it is not on file or not linked to
+// this owner yet.
 Admin.linked = async (uid, bid, boat) => {
   if (Admin.boatFor(uid, bid, boat.sail)?.portal?.uid !== uid) await Admin.accept({ kind: 'boat', uid, bid, boat });
   return Admin.boatFor(uid, bid, boat.sail);
 };
-/* asked: the last entry type the competitor sent that has been dealt with, so a later office change is not undone by it. */
+// Records how a boat pays for a season. asked is what the owner wants, and agree says whether the race office goes
+// along with it. What was asked is kept as well, so that the same request does not come up again and a later change
+// by the race office is not undone by it.
 Admin.setCat = async (sid, boatId, asked, agree = true) => {
   const id = sid + '__' + boatId,
     account = get('accounts', id),
@@ -207,18 +268,25 @@ Admin.setCat = async (sid, boatId, asked, agree = true) => {
     await Store.set('accounts', id, merged);
   }
 };
+// The ratings the owner last typed: { tcc, tcc2 } for the primary and the secondary certificate.
 const currentRating = boat => {
   const latest = Rules.latest(boat?.ratings, now());
   return { tcc: latest?.p ?? null, tcc2: latest?.s ?? null };
 };
+// A boat's list of typed ratings with a new pair added, or the same list when nothing changed. src says who gave
+// them. The history is kept because without Rules.byList the rating that counts is the one on file at the deadline.
 const addRating = (boat, primary, secondary, at, src) => {
   const current = currentRating(boat);
   return current.tcc === (primary ?? null) && current.tcc2 === (secondary ?? null)
     ? boat?.ratings || []
     : [...(boat?.ratings || []), { p: primary ?? null, s: secondary ?? null, at, src }];
 };
+// Accepts one item from Admin.inbox(). The changed records go into State.all at once, before they are saved,
+// because accepting several items in one go needs to see the result of the ones before.
 Admin.accept = async item => {
   const portal = get('portal', item.uid);
+  // A boat: its fields replace those on file, except that the typed ratings go into the rating history. The owner
+  // is added to the owners if need be.
   if (item.kind === 'boat') {
     const cur = Admin.boatFor(item.uid, item.bid, item.boat.sail),
       id = cur?.id || Rules.uid(),
@@ -241,17 +309,18 @@ Admin.accept = async item => {
     await Admin.setCat(item.sid, (await Admin.linked(item.uid, item.bid, item.boat)).id, item.cat);
     return;
   }
-  const boatId = await Admin.linked(item.uid, item.entry.bid, item.boat);
-  const id = item.entry.raceId + '__' + boatId.id,
+  // An entry: make sure of its boat, then add or renew the race office's entry for that race and boat.
+  const boat = await Admin.linked(item.uid, item.entry.bid, item.boat);
+  const id = item.entry.raceId + '__' + boat.id,
     was = get('entries', id),
     sid = item.race.seasonId;
   const accepted = {
     ...was,
     id,
     raceId: item.entry.raceId,
-    boatId: boatId.id,
+    boatId: boat.id,
     seasonId: sid,
-    cls: boatId.cls,
+    cls: boat.cls,
     skipperId: await Admin.skipper(
       item.entry.skipper,
       Rules.sameName(item.entry.skipper, portal.profile?.name) ? portal.profile : null,
@@ -265,10 +334,15 @@ Admin.accept = async item => {
   };
   State.all.entries.set(id, accepted);
   await Store.set('entries', id, accepted);
+  // The entry also brings how the owner wants to pay, if that is new. A declined entry changes nothing about that;
+  // admin-inbox.js sets declined.
   const cat = portal.cats?.[sid + '_' + item.entry.bid];
-  if (cat && !item.declined && get('accounts', sid + '__' + boatId.id)?.asked !== cat)
-    await Admin.setCat(sid, boatId.id, cat);
+  if (cat && !item.declined && get('accounts', sid + '__' + boat.id)?.asked !== cat)
+    await Admin.setCat(sid, boat.id, cat);
 };
+// Finds an owner in the race office's records, by account and then by name, or adds one. prof is the owner's own
+// details, if they are to be copied in. With batch, a list, the save is added to it and not done here. Gives the
+// owner's id, or '' without a name.
 Admin.skipper = async (name, prof, uid, batch) => {
   // find by name, or add
   if (!name) return '';
@@ -285,9 +359,14 @@ Admin.skipper = async (name, prof, uid, batch) => {
   }
   return id;
 };
+// An entry's history with a line added. Only the last thirty lines are kept.
 const note = (entry, msg) => [...(entry?.log || []), { at: now(), msg }].slice(-30);
 
-/* ---------- background: capture ratings at the deadline, then refresh the public copy ---------- */
+// ---------- Publishing ----------
+// Makes the public records from the race office's records: exactly what anyone may see and nothing more. Fields are
+// named one by one, so a new private field cannot slip out by itself.
+// Gives { site, e_<race id>: ... }: the season and race list, and an entry list for each race that has entries. The
+// server writes the same entry lists (host/inc/accept.php), so change both together and raise LISTS_FORMAT there.
 Admin.projection = () => {
   const pub = {},
     seasons = list('seasons').filter(season => season.status !== 'draft'),
@@ -345,11 +424,19 @@ Admin.projection = () => {
   }
   return pub;
 };
+// Runs after every change while a race office page is open, and does three things:
+// 1. fixes the rating of every entry whose rating deadline has passed. Only without Rules.byList; otherwise the
+//    server does it from the published lists;
+// 2. publishes what changed, and takes down entry lists that are now empty;
+// 3. tells each owner what was decided about their boats and entries (feedback/<account id>).
+// Only what differs from what is there already is saved. busy keeps two runs from overlapping.
 Admin.background = async () => {
   if (Admin.busy || State.importing?.saving) return;
   Admin.busy = true;
   try {
     const time = now(),
+      // Boats with a change waiting for a decision. Their rating is not fixed until that is decided, because the
+      // change may be the right rating, sent in time.
       waiting = new Set(
         Admin.inbox()
           .filter(item => item.kind === 'boat' && item.cur)
@@ -358,8 +445,8 @@ Admin.background = async () => {
     const locks = [],
       out = [],
       told = {};
-    for (const raw0 of list('entries')) {
-      const entry = Admin.full(raw0),
+    for (const saved of list('entries')) {
+      const entry = Admin.full(saved),
         race = get('races', entry.raceId),
         boat = get('boats', entry.boatId);
       if (entry.lock || !Rules.active(entry) || !race || !boat || waiting.has(boat.id)) continue;
@@ -369,9 +456,9 @@ Admin.background = async () => {
           'entries',
           entry.id,
           {
-            ...raw0,
+            ...saved,
             lock: { tcc: rating.tcc, cert: rating.cert, at: time, deadline: rating.deadline, by: 'deadline' },
-            log: note(raw0, `Rating ${Rules.tcc(rating.tcc)} (${rating.cert}) captured as at the deadline`),
+            log: note(saved, `Rating ${Rules.tcc(rating.tcc)} (${rating.cert}) captured as at the deadline`),
           },
         ]);
     }
@@ -398,6 +485,7 @@ Admin.background = async () => {
           cat: account.cat,
         };
       }
+      // What the rating lists say about each of this owner's boats, by the owner's own boat id.
       const seen = list('boats').filter(boat => boat.list && boat.portal?.uid === portal.id);
       if (seen.length)
         feedback.boats = Object.fromEntries(
@@ -420,8 +508,10 @@ Admin.background = async () => {
   Admin.busy = false;
 };
 
-/* ---------- views ---------- */
+// ---------- The race office's pages ----------
+// How a boat pays, in words.
 const CAT = { single: 'Per race', block: 'Block entry', sponsor: 'Sponsor entry' };
+// The race office's menu: [the page's name after "admin-", what the menu says]. Files in host/ add theirs.
 const DESK = [
   ['', 'Overview'],
   ['inbox', 'Submissions'],
@@ -434,7 +524,11 @@ const DESK = [
   ['results', 'Sailwave results'],
   ['share', 'Website links'],
 ];
+// Pages that are the same whichever season is chosen, so they show no season list.
 const NO_SEASON = new Set(['admin-inbox', 'admin-boats', 'admin-skippers', 'admin-clubs', 'admin-accounts']); // the same whichever season is chosen
+// The frame round every race office page: the menu with the number of waiting submissions, the title, the season
+// list and the page's own buttons (tools). It also keeps out anyone who is not the race office; the server never
+// sends such a person the records anyway. On a narrow screen the menu is folded up behind one button.
 const desk = (title, body, tools = '') => {
   if (!State.admin)
     return html`
@@ -475,16 +569,18 @@ const desk = (title, body, tools = '') => {
     </section>
   `;
 };
-// Button action "deskmenu" (data-act="deskmenu").
+// Opens or closes the folded menu. It remembers for which page it is open, so going to another page closes it.
 ACT.deskmenu = () => {
   State.filters.menu = State.filters.menu === State.route ? '' : State.route;
   render();
 };
+// What a page shows before the first season is made.
 const noSeason = () =>
   html`
     <p class="none">No season has been set up yet.</p>
     <p>${btn('open', 'Set up a season', { dialog: 'season' }, 'primary')}</p>
   `;
+// The columns of a list of entries, used here and on the Entries page. host/crew.js and host/raceday.js add theirs.
 const entryCols = [
   [
     'boat',
@@ -515,7 +611,8 @@ const entryCols = [
   ],
 ];
 
-// Page #admin.
+// Page #admin, the overview: what waits for the race office, the next deadlines, and the next race with the boats
+// that are not ready.
 VIEW.admin = () => {
   const season = currentSeason();
   if (!season) return desk('Overview', noSeason());
@@ -526,6 +623,7 @@ VIEW.admin = () => {
     inbox = Admin.inbox();
   const entries = next ? Admin.entries(entry => entry.raceId === next.id).filter(Rules.active) : [],
     bad = entries.filter(entry => Admin.need(entry).open);
+  // The next six deadlines of the races ahead.
   const due = up
     .flatMap(race =>
       [
@@ -538,10 +636,12 @@ VIEW.admin = () => {
     .filter(x => x.time > time)
     .sort((a, b) => a.time - b.time)
     .slice(0, 6);
+  // Results brought in but not published, or changed since.
   const draft = races.filter(race => {
     const results = get('results', race.id);
     return results && !Admin.isPublished('r_' + race.id, results);
   });
+  // Declarations not signed for races that have started and can still be signed.
   const unsigned = Admin.entries(entry => entry.seasonId === season.id && !entry.decl).filter(entry => {
     const race = get('races', entry.raceId);
     return (
@@ -553,6 +653,7 @@ VIEW.admin = () => {
       race.status !== 'cancelled'
     );
   }).length;
+  // Boats that paid and then had their entry declined, so that money has to go back.
   const owed = new Set(
     list('entries')
       .filter(
@@ -561,6 +662,8 @@ VIEW.admin = () => {
       )
       .map(entry => entry.boatId),
   ).size;
+  // Each thing to do is [words, the page it leads to]. What does not apply is false or 0 and is taken out at the
+  // end.
   const todo = [
     inbox.length && [
       `${inbox.length} competitor ${inbox.length === 1 ? 'submission needs' : 'submissions need'} a decision`,

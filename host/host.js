@@ -1,20 +1,34 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* Sign-in and accounts for the version that runs by itself on ISORA's hosting. */
+
+// Accounts for the version that runs by itself, without Joomla: signing in, making an account, a forgotten
+// password, the first set-up, and the race office's Accounts page. In Joomla the website's own accounts are used,
+// and joomla/js/joomla.js takes the place of this file.
+//
+// host/sync.js runs first and makes Host. It calls these, which each of the two versions fills in its own way:
+// - Host.arrive: the address may bring something from an email's link;
+// - Host.known: the server has said who this is;
+// - Host.sign: show the sign-in page, with a note;
+// - Host.notice: the note to show if the race desk could not start.
 {
+  // notice: what to tell the person above the form. mode: which of FORMS is showing. token: from a password link.
   let notice = '',
     mode = 'login',
     token = '';
+  // Shows a sign-in form with a note. Without a mode it only keeps the note.
   Host.sign = (newMode, newNote) => {
     mode = newMode || mode;
     notice = newNote;
     if (newMode && newNote) location.hash = '#enter';
   };
   Host.notice = () => notice;
+  // Goes to "Create an account".
   Host.join = () => {
     mode = 'register';
     notice = '';
     location.hash = '#enter';
   };
+  // Handles the links in this version's emails: ?verify= confirms an address, ?reset= starts choosing a new
+  // password.
   Host.arrive = async params => {
     if (params.has('verify')) {
       Host.clean();
@@ -31,6 +45,7 @@
       Host.clean();
     }
   };
+  // Puts "Sign in" or "Sign out" beside the menu. me.setup means that nobody has set this site up yet.
   Host.known = me => {
     if (me.setup) {
       mode = 'setup';
@@ -47,7 +62,8 @@
     if (token || notice) location.hash = '#enter';
   };
 
-  /* ---------- sign-in ---------- */
+  // ---------- The sign-in page ----------
+  // One form of the sign-in page. The form's data-mode is also the name of the server's action.
   const box = (title, intro, fields, cta, more) =>
     html`
       <section class="wrap sec">
@@ -61,10 +77,12 @@
         </form>
       </section>
     `;
+  // Parts used by several forms. swap() makes a button that changes to another form.
   const email = field('email', 'Email', '', { type: 'email', req: 1, ac: 'username' }),
     pass = (autocomplete, hint) => field('pass', 'Password', '', { type: 'password', req: 1, ac: autocomplete, hint }),
     swap = (mode, label) =>
       html`<button type="button" class="text" data-act="mode" data-mode="${mode}">${label}</button>`;
+  // The forms, by mode.
   const FORMS = {
     login: () =>
       box(
@@ -115,22 +133,25 @@
       ),
   };
   const enter = VIEW.enter;
-  // Page #enter.
+  // Page #enter: My entries for somebody signed in, otherwise the sign-in page.
   VIEW.enter = () => (Host.me().id && mode !== 'reset' ? enter() : FORMS[mode]());
+  // What to show when the app cannot run: on a new site that is the set-up form.
   const wait = offline;
   offline = () => (State.off === 'setup' ? esc(FORMS.setup()) : wait());
-  // Button action "mode" (data-act="mode").
+  // Changes to another form.
   ACT.mode = data => {
     mode = data.mode;
     notice = '';
     render();
   };
-  // Button action "logout" (data-act="logout").
+  // Signs out. Loading the page again forgets everything the browser held.
   ACT.logout = async () => {
     await Host.api('logout', {});
     location.hash = '#schedule';
     location.reload();
   };
+  // Sends whichever form is showing. After signing in the page loads again, so that everything starts with the new
+  // account.
   ROOT.addEventListener('submit', async event => {
     const form = event.target.closest('.sign');
     if (!form) return;
@@ -163,7 +184,8 @@
     }
   });
 
-  /* ---------- accounts, for the race office ---------- */
+  // ---------- Accounts, for the race office ----------
+  // Every account, or null before the page was first opened.
   let people = null;
   const load = async () => {
     people = await Host.api('users');
@@ -234,19 +256,19 @@
       `,
     );
   };
-  // Button action "ulink" (data-act="ulink").
+  // Copies a link with which somebody can choose a new password. It is for people whom the email did not reach.
   ACT.ulink = async data => {
     const reply = await Host.api('manage', { id: data.id, do: 'link' });
     await copy(reply.link, 'Password link');
   };
-  // Button action "urole" (data-act="urole").
+  // Gives somebody race office access, or takes it away.
   ACT.urole = async (data, element) => {
     if (!twice(element, 'Press again to change')) return;
     await Host.api('manage', { id: data.id, do: data.do });
     await load();
     toast('Access changed');
   };
-  // Button action "udel" (data-act="udel").
+  // Deletes an account.
   ACT.udel = async (data, element) => {
     if (!twice(element, 'Press again to delete')) return;
     await Host.api('manage', { id: data.id, do: 'delete' });

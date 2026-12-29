@@ -5,11 +5,18 @@
  */
 declare(strict_types=1);
 
+// Every request of the version without Joomla: api.php?a=<action>. In Joomla, ApiController.php does this instead.
+//
+// This file deals with what belongs to this version alone, which is accounts and the session cookie, and with
+// answers that are files. Everything else goes to App::serve() in inc/app.php. The answer is JSON, and a refusal is
+// { error, text } with its HTTP status.
+
 use Isora\RaceDesk\{App, Refused};
 
 ini_set('display_errors', '0');
 require __DIR__ . '/inc/app.php';
 
+/** Sends the answer and stops. A string is sent as it is. */
 function out(mixed $data, int $status = 200): never
 {
     http_response_code($status);
@@ -39,6 +46,7 @@ try {
         $app->paperSend((string) ($_GET['id'] ?? ''));
     }
 
+    // the public records, for other websites and scripts
     if ($action === 'feed' && !$post) {
         header('Access-Control-Allow-Origin: *');
         header('Cache-Control: public, max-age=60');
@@ -70,6 +78,7 @@ try {
         }
     }
 
+    // Who is this? The session holds the account's id and its epoch.
     $base = rtrim((string) $app->config['url'], '/');
     $app->config['url'] = $base;
     $https = str_starts_with($base, 'https://');
@@ -87,6 +96,7 @@ try {
     if ($user && (int) $user['epoch'] !== ($_SESSION['epoch'] ?? 0)) {
         $user = null; // the password or role changed since this sign-in
     }
+    // Signs somebody in. The session gets a new id, so one planted beforehand is worth nothing.
     $enter = function (array $user) use ($app): never {
         $app->q('UPDATE {users} SET seen = ? WHERE id = ?', [$app->now(), $user['id']]);
         session_regenerate_id(true);
@@ -96,6 +106,7 @@ try {
     };
     $ip = $_SERVER['REMOTE_ADDR'] ?? '';
 
+    // Requests to read.
     if (!$post) {
         if ($action === 'me') {
             out([
@@ -125,6 +136,7 @@ try {
         out($app->serve($user, $action, $_GET, null));
     }
 
+    // Requests that do something. $enter and out() stop, so no case falls through to the next.
     $input = App::body();
     $text = fn(string $name): string => is_string($input->$name ?? null) ? $input->$name : '';
 

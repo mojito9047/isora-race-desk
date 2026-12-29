@@ -1,5 +1,19 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* Entry fees and PayPal, on ISORA's own hosting. The server works out what is due; this only shows it. */
+
+// Entry fees and PayPal, for owners and for the race office. The server works out what is due and talks to PayPal
+// (host/inc/pay.php). Nothing here decides an amount; it shows what the server says and sends the owner to PayPal's
+// own page.
+//
+// How a payment goes:
+// 1. the owner presses Pay. The server makes an order with PayPal, and the browser goes to PayPal's page;
+// 2. PayPal sends the owner back with the order's number in the address. host/sync.js keeps it in the browser
+//    (KEY), because the owner may have to sign in again first;
+// 3. Host.start below asks the server to settle that order, and says how it went. Orders whose end the server is
+//    not sure of (pay.unsure) are asked about again as well.
+//
+// What the server sends is kept in `pay`: mode ('' when PayPal is not set up, 'sandbox' for tests, 'live'), fees
+// (by "<season id>_<owner's boat id>": boat, season, cat, due, paid, waiting, capped, currency), how (how to pay,
+// by season) and unsure.
 {
   let pay = { mode: '', fees: {}, unsure: [] };
   State.all.payments = new Map();
@@ -10,10 +24,14 @@
     pay = update;
     changed();
   });
+  // Asks the server to check an order with PayPal and record what was paid.
   const settle = order => Host.api('paid', { order });
+  // What earlier files put in these places.
   const start = Host.start,
     mine = PLUG.mine;
 
+  // When the race desk opens: finish a payment the owner has just come back from. The race office also listens to
+  // all payments.
   Host.start = async sign => {
     await start(sign);
     if (!Host.me().id) {
@@ -47,10 +65,11 @@
       setTimeout(() => openDlg('payresult', { text }), 900);
     }
   };
-  // Dialog "payresult": returns its title, body and what Save does.
+  // How the payment went.
   DLG.payresult = args => ({ title: 'Entry fees', body: html`<p>${args.text}</p>` });
 
-  /* ---------- the owner ---------- */
+  // ---------- The owner's side ----------
+  // What is still due, as a chip.
   const amount = fee =>
     html`${
       fee.waiting
@@ -60,13 +79,14 @@
           : chip('ok', 'Paid')
     }`;
   const TYPE = { single: 'per race', block: 'block entry', sponsor: 'sponsor entry' };
+  // The Pay button, if there is something to pay and PayPal is set up.
   const button = fee =>
     pay.mode &&
     !fee.waiting &&
     left(fee) > 0 &&
     btn('pay', `Pay ${Rules.money(left(fee), fee.currency)}`, { sid: fee.sid, bid: fee.bid }, 'primary');
   const seasonBy = id => pubSeasons().find(season => season.id === id) || get('seasons', id);
-  /* How to pay, in the race office's words. The only way when PayPal is not set up, otherwise the other way. */
+  // How to pay, in the race office's words: the only way when PayPal is not set up, otherwise the other way.
   const howTo = sid => {
     const note = (pay.how?.[sid] || '').trim();
     return note
@@ -83,6 +103,7 @@
             </p>
           `;
   };
+  // The three ways a season can accept entries by itself (season.auto). The server does it (host/inc/accept.php).
   const AUTO = {
     off: 'No, the race office accepts each one',
     paid: 'Yes, once the fees are paid',
@@ -101,7 +122,7 @@
       }
       ${howTo(sid)}
     `;
-  // Hook "mine": the pages call it if it is there.
+  // "Entry fees" on My entries, above "Sailing as crew" from host/crew.js.
   PLUG.mine = () => {
     const fees = Object.values(pay.fees);
     return html`
@@ -144,7 +165,7 @@
       ${mine()}
     `;
   };
-  // Hook "fee": the pages call it if it is there.
+  // The fee line in what an entry still needs.
   PLUG.fee = (entry, race) => {
     const fee = pay.fees[race.seasonId + '_' + entry.bid];
     return fee
@@ -155,20 +176,20 @@
           : ['ok', 'Paid']
       : ['ok', 'Nothing due'];
   };
-  // Hook "payText": the pages call it if it is there.
+  // Added to the "Choose races" dialog.
   PLUG.payText = sid =>
     html`
       ${pay.mode ? 'You can pay as soon as you send the entry.' : 'How to pay is shown once you send the entry.'}
       ${seasonBy(sid)?.auto === 'paid' ? ' Your entry is accepted once it is paid.' : ''}
     `;
-  // Hook "waiting": the pages call it if it is there.
+  // What an entry says while it waits, in a season that accepts entries once they are paid.
   PLUG.waiting = race => seasonBy(race.seasonId)?.auto === 'paid' && 'Accepted once paid';
-  // Hook "sentEntry": the pages call it if it is there.
+  // Runs after an entry was sent: shows what is due and how to pay. The short wait lets the first dialog close.
   PLUG.sentEntry = async (sid, bid) => {
     const fee = pay.fees[sid + '_' + bid];
     if (fee && left(fee) > 0 && !fee.waiting) setTimeout(() => openDlg('paynow', { key: sid + '_' + bid }), 60);
   };
-  // Dialog "paynow": returns its title, body and what Save does.
+  // Opens after an entry was sent: what is due, and the button to pay it.
   DLG.paynow = args => {
     const fee = pay.fees[args.key];
     return {
@@ -187,7 +208,8 @@
       `,
     };
   };
-  // Button action "pay" (data-act="pay").
+  // Starts a payment. The address the server gives is only followed when it is PayPal's own, or this computer's in
+  // tests.
   ACT.pay = async (data, element) => {
     element.disabled = true;
     try {
@@ -202,13 +224,15 @@
     }
   };
 
-  /* ---------- the race office ---------- */
+  // ---------- The race office's side ----------
+  // Whether a payment counts: a test payment only while PayPal is in test mode.
   const counts = payment => payment.mode === 'live' || test();
+  // A boat's PayPal payments for a season. uid is the owner's account and bid the owner's boat id.
   const online = (sid, uid, bid) =>
     [...State.all.payments.values()].filter(
       payment => payment.sid === sid && payment.uid === uid && payment.bid === bid && counts(payment),
     );
-  // Hook "online": the pages call it if it is there.
+  // How much a boat has paid through PayPal this season, less refunds.
   PLUG.online = (sid, boat) =>
     boat?.portal
       ? online(sid, boat.portal.uid, boat.portal.bid).reduce((sum, payment) => sum + payment.amt - payment.refunded, 0)
@@ -221,6 +245,7 @@
         : payment.refunded
           ? chip('', Rules.money(payment.refunded, payment.currency) + ' refunded')
           : chip('ok', 'Paid');
+  // A table of payments.
   const rows = (id, payments) =>
     table(
       id,
@@ -236,13 +261,13 @@
       payments,
       '',
     );
-  // Hook "onlineList": the pages call it if it is there.
+  // A boat's PayPal payments, in its fees dialog.
   PLUG.onlineList = (sid, bid) => {
     const boat = get('boats', bid),
       payments = boat?.portal ? online(sid, boat.portal.uid, boat.portal.bid) : [];
     return payments.length > 0 && html`<h3>Paid through PayPal</h3>${rows('payone', payments)}`;
   };
-  // Hook "feesTop": the pages call it if it is there.
+  // The top of the Fees page: whether PayPal is set up, and what owners are told about paying.
   PLUG.feesTop = season =>
     html`
       ${
@@ -271,7 +296,7 @@
         )}
       </p>
     `;
-  // Dialog "paynote": returns its title, body and what Save does.
+  // How to pay, as owners will read it.
   DLG.paynote = args => {
     const season = get('seasons', args.sid);
     return {
@@ -287,10 +312,11 @@
         }),
     };
   };
+  // What host/crew.js put in these places.
   const form = PLUG.seasonForm,
     saved = PLUG.seasonSave,
     todo = PLUG.todo;
-  // Hook "seasonForm": the pages call it if it is there.
+  // Accepting entries automatically, in the season dialog.
   PLUG.seasonForm = season =>
     html`
       ${form(season)}
@@ -309,9 +335,9 @@
         }
       </p>
     `;
-  // Hook "seasonSave": the pages call it if it is there.
+  // Saves it with what host/crew.js saves.
   PLUG.seasonSave = values => ({ ...saved(values), auto: values.auto });
-  // Hook "inboxNote": the pages call it if it is there.
+  // On the Submissions page: why something is listed there when the season accepts entries by itself.
   PLUG.inboxNote = () => {
     const season = currentSeason();
     return (
@@ -325,7 +351,7 @@
       `
     );
   };
-  // Hook "todo": the pages call it if it is there.
+  // To do: nobody told the owners how to pay.
   PLUG.todo = season =>
     [
       ...todo(season),
@@ -333,7 +359,7 @@
         !season.payNote &&
         season.status === 'open' && ['PayPal is not set up, and owners are not told how to pay', 'admin-fees'],
     ].filter(Boolean);
-  // Hook "feesExtra": the pages call it if it is there.
+  // Every PayPal payment of the season, below the fees.
   PLUG.feesExtra = season => {
     const payments = [...State.all.payments.values()]
       .filter(payment => payment.sid === season.id)
@@ -354,7 +380,7 @@
       `
     );
   };
-  // Button action "paycheck" (data-act="paycheck").
+  // Asks PayPal about a payment again, for example after a refund, which is made on PayPal's own site.
   ACT.paycheck = async (data, element) => {
     element.disabled = true;
     try {
@@ -365,7 +391,8 @@
     }
     element.disabled = false;
   };
-  /* What an entry that is waiting for a decision still owes, by the same rule as the server's feesOf. */
+  // What the boat of an entry under Submissions still owes, as a chip. The entry is not in the race office's
+  // records yet, so this works from the owner's own record, by the same rule as feesOf in host/inc/pay.php.
   PLUG.inboxFee = item => {
     const uid = item.uid,
       bid = item.entry.bid,
@@ -375,12 +402,15 @@
       linked = boat?.portal?.uid === uid ? boat : null,
       statuses = {},
       season = get('seasons', sid);
+    // The state of every race the boat is in this season: what the race office decided, and 'pending' for what was
+    // only sent.
     if (linked)
       for (const entry of list('entries'))
         if (entry.boatId === linked.id && entry.seasonId === sid) statuses[entry.raceId] = entry.status;
     for (const entry of Object.values(portal.entries))
       if (entry.bid === bid && get('races', entry.raceId)?.seasonId === sid)
         statuses[entry.raceId] = entry.withdrawn ? 'withdrawn' : statuses[entry.raceId] || 'pending';
+    // How the boat pays: what the owner asks for, unless the race office has dealt with that and decided something.
     const account = linked && get('accounts', sid + '__' + linked.id),
       wants = portal.cats?.[sid + '_' + bid],
       cat = account && (!wants || (account.asked || account.cat) === wants) ? account.cat : wants || 'single',

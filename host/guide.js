@@ -1,8 +1,17 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* The guides as pages of the race desk, so that anyone can open them. Their text is in guides/*.md: headings, paragraphs, lists, bold and links. */
+
+// The guides as pages of the race desk.
+//
+// The guides for owners and for crew are in guides/*.md. tools/guides.py turns them into a script that sets GUIDES:
+// { skipper: text, crew: text }, so anyone can read them. The race office's own guide must not be readable by
+// competitors, so it is in no script: the server gives its text to race office users only.
+//
+// The text uses a small part of Markdown: headings, paragraphs, lists, **bold** and [links](address). parse() turns
+// it into a list of blocks and page() draws them.
 {
+  // Bold and links inside a paragraph, as parts for the html tag. A link's address is a page of the app or starts with
+  // https://.
   const inline = source => {
-    // **bold** and [text](address); an address is a page of the app or starts with https://
     const out = [];
     let match,
       at = 0;
@@ -16,11 +25,17 @@
     }
     return [...out, source.slice(at)];
   };
+  // A heading as part of an address, such as "how-to-pay".
   const slug = text =>
     text
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '');
+  // Reads a guide into { title, blocks }. A block is one of:
+  // - { level, title }: a heading, level 2 or 3;
+  // - { ordered, items }: a list, numbered or not;
+  // - { text }: a paragraph.
+  // list and para are the block that the next line may belong to; a blank line ends both.
   const parse = text => {
     const blocks = [];
     let title = '',
@@ -47,7 +62,7 @@
         list.items.push(listItem[2]);
         para = null;
       } else if (list && /^\s{2,}/.test(raw))
-        list.items[list.items.length - 1] += ' ' + line; // a list item carried on
+        list.items[list.items.length - 1] += ' ' + line; // the item goes on, on an indented line
       else if (para) para.text += ' ' + line;
       else {
         end();
@@ -56,17 +71,21 @@
     }
     return { title, blocks };
   };
+  // What each guide is called. The owner's guide keeps its old name, skipper, in addresses that people may have
+  // saved.
   const NAME = { skipper: 'Owner guide', crew: 'Crew guide' };
+  // The question and the guide to suggest at the end of each guide.
   const OTHER = { skipper: ['Sailing as crew?', 'crew'], crew: ['Entering a boat of your own?', 'skipper'] };
-  // Hook "guide": the pages call it if it is there.
+  // A link to one guide, for the Register page.
   PLUG.guide = name => GUIDES[name] && link('guide-' + name, 'Read the ' + NAME[name].toLowerCase());
-  // Hook "pages": the pages call it if it is there.
+  // Adds the guides to the pages that a website's menu can link to.
   PLUG.pages = [
     ...(PLUG.pages || []),
     ...Object.keys(GUIDES)
       .filter(key => NAME[key])
       .map(key => [NAME[key], 'guide-' + key]),
   ];
+  // Draws a guide. One with more than three sections starts with a list of them. back: what to show at the end.
   const page = (guide, back) => {
     const heads = guide.blocks.filter(block => block.level === 2);
     return html`
@@ -102,7 +121,7 @@
       ${back}
     `;
   };
-  // Page #guide.
+  // Page #guide-skipper or #guide-crew. #guide alone lists the guides.
   VIEW.guide = () => {
     const text = Object.hasOwn(GUIDES, State.arg) ? GUIDES[State.arg] : null;
     if (text == null)
@@ -134,11 +153,12 @@
       </section>
     `;
   };
-  /* The organizers' guide is not in any script: the server gives its text to race office users only. */
+  // ---------- The race office's own guide ----------
+  // null: not asked for yet; '': on its way; otherwise the guide as parse() gives it.
   let office = null;
   DESK.push(['guide', 'Guide']);
   NO_SEASON.add('admin-guide');
-  // Page #admin-guide.
+  // Page #admin-guide. The first drawing asks the server for the text, and draws again when it arrives.
   VIEW['admin-guide'] = () => {
     if (State.admin && office == null) {
       office = '';
@@ -173,7 +193,7 @@
       `,
     );
   };
-  // Button action "gjump" (data-act="gjump").
+  // Goes to a section. An ordinary link would change the address after the #, which chooses the page here.
   ACT.gjump = data => {
     const heading = ROOT.getElementById(data.to);
     heading?.scrollIntoView({ block: 'start' });

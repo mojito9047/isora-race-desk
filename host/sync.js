@@ -1,23 +1,51 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* Storage and sync with the server, shared by the separate version and the Joomla extension. */
+
+// Talking to the server, for both versions that have one: the Joomla extension, and the version that runs by
+// itself.
+//
+// The pages in app/ were first written for a place that gives them a small database through an object called
+// `claude`. They still ask for their data that way, through Store in app/core.js: claude.use('db') to read and save
+// records, 'user' for who this is, 'downloads' to save a file. This file makes the same object, but with ISORA's
+// own server behind it.
+//
+// How it works:
+// - the browser keeps a copy of every record this person may see, in `docs`, by path such as "races/r12";
+// - each request says which revision the browser has (`rev`), and the server answers with everything newer: take();
+// - whoever watches a record or a collection is told when it has changed: send();
+// - that happens after every save, every 20 seconds, and when the page is looked at again.
+// On the server the other side of this is host/inc/app.php: everything(), changes() and write().
+//
+// Host is what the other host/*.js files use:
+// - Host.api(action, body): one request to the server;
+// - Host.part(name, handler): gives a file its own part of the server's answers, such as 'crew' or 'fees';
+// - Host.me(): who is signed in: { id, name, email, role };
+// - Host.start(sign): runs once before the first drawing. Files add to it by keeping the earlier one and calling
+//   it.
 const Host = {}; // for the other scripts of these versions
 {
+  // docs: the records, by path. subs: who is watching what. META: the pages expect it with each record, but nothing
+  // here is ever unsaved or out of date.
   const HERE = location.href.split(/[?#]/)[0].replace(/index\.php$/, ''),
     docs = new Map(),
     subs = new Set(),
     META = { fromCache: false, hasPendingWrites: false };
+  // me: who is signed in. rev: the newest revision the browser has. loaded: whether the first answer has come.
+  // busy: the request for news that is on its way.
   let me = {},
     rev = 0,
     loaded = false,
     busy = null;
   State.host = globalThis.RACEDESK?.url || HERE;
-  /* Many web servers block a browser for some seconds when it asks for the same address more than about twice in
-     a second, and every try during the block makes it longer. So: at most two requests a second, and after a
-     refusal, silence until the block has passed. The app itself always answers in JSON, a block does not. */
+  // ---------- Requests ----------
+  // Many web servers block a browser for some seconds when it asks for the same address more than about twice in a
+  // second, and every try during the block makes it longer. So: at most two requests a second, and after a refusal,
+  // silence until the block has passed. The app itself always answers in JSON; a block does not.
+  // starts: when the last two requests were sent. hold: no request before this time.
   const PAUSE = 11000,
     starts = [0, 0],
     sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   let hold = 0;
+  // Waits until the next request may go.
   const turn = async () => {
     const at = Math.max(Date.now(), starts.at(-2) + 1100, hold);
     starts.push(at);
@@ -25,6 +53,9 @@ const Host = {}; // for the other scripts of these versions
     if (at > Date.now()) await sleep(at - Date.now());
     if (hold > Date.now()) await turn();
   };
+  // Sends one request and gives the answer. With a body it is a POST, and the answer then also brings everything
+  // newer than the browser has (`all`). When the web server blocks us it waits and tries again, up to five times.
+  // An error is thrown as { code, text }, text being for the person.
   const api = async (action, body) => {
     for (let tries = 0; ; tries++) {
       let response, answer;
@@ -66,6 +97,8 @@ const Host = {}; // for the other scripts of these versions
     }
   };
   Object.assign(Host, { api, me: () => me, url: action => 'api.php?a=' + action });
+  // ---------- Records ----------
+  // Records are shared by everything that reads them, so nobody may change one by accident.
   const freeze = object => {
     if (object && typeof object === 'object') {
       Object.values(object).forEach(freeze);
@@ -73,7 +106,10 @@ const Host = {}; // for the other scripts of these versions
     }
     return object;
   };
+  // One record in the form the pages expect.
   const snap = (id, doc) => ({ id, exists: !!doc, data: () => doc, metadata: META });
+  // Tells a watcher what it watches now, unless that is the same as last time. `mark` remembers what was sent. A
+  // path with a / is one record, without it a whole collection.
   const send = watcher => {
     const doc = watcher.path.includes('/'),
       mark = doc ? docs.get(watcher.path) : [...docs].filter(([path]) => path.startsWith(watcher.path + '/'));
@@ -93,7 +129,10 @@ const Host = {}; // for the other scripts of these versions
         : { docs: mark.map(([path, doc]) => snap(path.slice(path.indexOf('/') + 1), doc)), metadata: META },
     );
   };
-  const parts = {}; // crew, fees and race days: each script takes its own part of what arrives
+  // The files that take a part of the server's answers: crew, fees, day and finder.
+  const parts = {};
+  // Takes in an answer: new and changed records, deleted ones (doc is null), each file's own part if it changed,
+  // and the server's clock. Then tells the watchers. An answer that starts from revision 0 replaces everything.
   const take = reply => {
     const changes = reply.sync;
     if (changes.rev < rev && changes.since) return; // an older answer that arrived late
@@ -113,6 +152,7 @@ const Host = {}; // for the other scripts of these versions
       }
     subs.forEach(send);
   };
+  // Asks for news. Asking while a request is on its way waits for that one.
   const sync = () =>
     (busy ||= (async () => {
       try {
@@ -123,6 +163,7 @@ const Host = {}; // for the other scripts of these versions
         busy = null;
       }
     })());
+  // Saves, and says so when the person has been signed out in the meantime.
   const save = async body => {
     try {
       await api('write', body);
@@ -133,9 +174,11 @@ const Host = {}; // for the other scripts of these versions
       throw error;
     }
   };
+  // Saves or deletes one record.
   const write = (path, write) => save({ path, ...write });
+  // Saves several records at once. list holds [path, data], or [path] to delete. They go in as few requests as the
+  // size limit allows: see PAUSE above.
   const many = async list => {
-    // [path, data], or [path] to delete
     let part = [],
       size = 0;
     const flush = async () => {
@@ -152,12 +195,14 @@ const Host = {}; // for the other scripts of these versions
     }
     await flush();
   };
+  // Calls back now and whenever a record or a collection changes. Gives a function that stops it.
   const watch = (path, callback) => {
     const watcher = { path, cb: callback };
     subs.add(watcher);
     if (loaded) send(watcher);
     return () => subs.delete(watcher);
   };
+  // The three things the pages ask `claude` for.
   const db = {
     many,
     doc: path => ({
@@ -182,7 +227,7 @@ const Host = {}; // for the other scripts of these versions
       setTimeout(() => URL.revokeObjectURL(anchor.href), 10000);
     },
   };
-  /* Takes what a link brought out of the address, so that a reload or a copied address does not repeat it. */
+  // Takes what a link brought out of the address, so that a reload or a copied address does not repeat it.
   Host.clean = (to = 'enter') => {
     const url = new URL(location.href);
     for (const param of ['verify', 'reset', 'invite', 'paid', 'token', 'PayerID', 'finder'])
@@ -191,6 +236,10 @@ const Host = {}; // for the other scripts of these versions
     history.replaceState(null, '', url);
     go();
   };
+  // ---------- Starting ----------
+  // Runs once. Takes what the address brought (an invitation, or coming back from PayPal) and keeps it in the
+  // browser, because the person may have to sign in first. Then gets the records, and lets each file do its own
+  // start. Gives false when the race desk cannot run, and says why on the page.
   const ready = (async () => {
     await new Promise(resolve =>
       document.readyState === 'loading' ? addEventListener('DOMContentLoaded', resolve) : resolve(),
@@ -225,9 +274,12 @@ const Host = {}; // for the other scripts of these versions
     document.addEventListener('visibilitychange', tick);
     return true;
   })();
+  // A page that asks before everything is ready waits. If the race desk cannot run, it waits for ever, and
+  // offline() below is what people see.
   window.claude = {
     use: async name => (!(await ready) ? new Promise(() => {}) : { db, user, downloads }[name] || null),
   };
+  // The page when the race desk could not start.
   const wait = offline;
   offline = () =>
     State.off === 'config'

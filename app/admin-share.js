@@ -1,5 +1,10 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* ---------- links and copies for the Joomla site ---------- */
+
+// Race office page "Website links": addresses for the website's menus and articles, published information as plain
+// HTML to paste into an article, and all published data as a file. Nothing here changes a record, except the
+// address of the race desk itself (settings/site).
+
+// A plain HTML table for an article, without the app's own styles.
 const plain = (cols, rows) =>
   esc(
     html`
@@ -9,7 +14,7 @@ const plain = (cols, rows) =>
       </table>
     `,
   );
-// Page #admin-share.
+// Page #admin-share. PLUG.pages adds the pages that files in host/ made, and PLUG.share the entries feed.
 VIEW['admin-share'] = () => {
   const season = currentSeason();
   if (!season) return desk('Website links', noSeason());
@@ -68,15 +73,15 @@ VIEW['admin-share'] = () => {
     `,
   );
 };
-// Button action "siteurl" (data-act="siteurl").
+// Saves the address used in the links, without the part after #.
 ACT.siteurl = async data => {
   if (data.value && !web(data.value)) return toast('The address must start with https://', true);
   await Store.set('settings', 'site', { url: data.value.replace(/#.*$/, '') });
   toast('Address saved');
 };
-// Button action "copylink" (data-act="copylink").
+// Copies the full address of one page.
 ACT.copylink = data => copy((get('settings', 'site')?.url || State.host || '') + '#' + data.to, 'Link');
-// Button action "snip" (data-act="snip").
+// Copies the schedule, the next race's entry list or the standings as a table, going by the button's key.
 ACT.snip = data => {
   const season = currentSeason(),
     races = pubRaces(season.id),
@@ -138,7 +143,7 @@ ACT.snip = data => {
     'Standings',
   );
 };
-// Button action "feed" (data-act="feed").
+// Gives all published data as one JSON file. ref, which points to an owner's account, is taken out.
 ACT.feed = () => {
   const withPrefix = prefix =>
     list('public')

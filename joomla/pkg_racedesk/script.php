@@ -9,6 +9,7 @@
 use Joomla\CMS\Factory;
 use Joomla\Database\DatabaseInterface;
 
+/** What Joomla runs around installing or updating the package. */
 class Pkg_RacedeskInstallerScript
 {
     /** Stops the install on a PHP that is too old. */
@@ -26,7 +27,11 @@ class Pkg_RacedeskInstallerScript
         return true;
     }
 
-    /** Plugins install switched off, so switch ours on the first time, and set up the scheduled task that looks up ratings. */
+    /**
+     * After an installation: switches our plugins on, because Joomla installs plugins switched off, and makes the
+     * scheduled task that looks up ratings every 15 minutes. Both only the first time, because afterwards switching
+     * them off is the administrator's choice.
+     */
     public function postflight($type, $parent)
     {
         if ($type === 'uninstall') {
@@ -66,6 +71,7 @@ class Pkg_RacedeskInstallerScript
                         ->where("type = 'plugin' AND folder = 'task' AND element = 'racedesk'"),
                 )->execute();
                 $now = Factory::getDate()->toSql();
+                // the task, as Joomla's own page for scheduled tasks would save it
                 $row = (object) [
                     'asset_id' => 0,
                     'title' => 'ISORA Race Desk: look up ratings',

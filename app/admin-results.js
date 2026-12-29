@@ -1,13 +1,27 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* ---------- Sailwave: read, review, save as draft, publish ---------- */
+
+// Race office page "Sailwave results". Scoring is done in Sailwave; this brings its results in, in steps:
+// 1. a file is chosen, dropped or pasted, and Admin.take reads it into State.importing. Nothing is saved yet;
+// 2. review() shows what was found, with everything that looks wrong (Admin.warnings), and lets the race office say
+//    which race and which boat each part belongs to;
+// 3. ACT.impsave saves it as a draft: a results record for each race and a standings record for each series, and
+//    boats that were not on file;
+// 4. publishing copies a draft to the public records, r_<race id> and s_<standings id>. Until then competitors see
+//    nothing, and a changed draft shows as "Changed since publishing".
+
+// ---------- Reading and checking ----------
+// A result as competitors get it: without its id, the name of the file and when it was brought in.
 Admin.pubDoc = published => {
   const { id, source, at, ...doc } = published;
   return doc;
 };
+// Whether the public copy is the same as this draft. pid is the public record's id.
 Admin.isPublished = (pid, published) => {
   const { id, ...current } = get('public', pid) || {};
   return Rules.canon(current) === Rules.canon(Admin.pubDoc(published));
 };
+// The boat on file with a sail number. Sailwave files sometimes leave out the country letters, so if nothing
+// matches exactly, "1234" also finds "IRL 1234", but only when that fits one boat and no more.
 Admin.findBoat = sail => {
   const sailKey = Rules.normSail(sail),
     all = list('boats'),
@@ -17,6 +31,12 @@ Admin.findBoat = sail => {
     near = all.filter(boat => tail(boat.sail) === tail(sailKey));
   return near.length === 1 ? near[0] : null;
 };
+// Reads a file and works out what belongs where. Gives what Rules.parseSailwave gives, with these added:
+// - source, the file's name; provisional, unless the file says "final";
+// - each race's raceId: the race in the season with the same code or, failing that, the same number; '' when there
+//   is none;
+// - boats: each boat in the file, with to, the id of the boat on file, 'new' or 'skip'.
+// Null when the file holds nothing usable.
 Admin.read = (text, name) => {
   const imported = Rules.parseSailwave(text, name),
     season = currentSeason(),
@@ -36,6 +56,9 @@ Admin.read = (text, name) => {
   });
   return imported;
 };
+// What the race office should look at before saving, each as [what, a sentence about it]: races that match nothing
+// or the same race twice, other dates, a boat twice in one table, boats with a result but no entry and the other
+// way round, and boats scored on another rating than the one the race uses.
 Admin.warnings = imported => {
   const warnings = [],
     used = {};
@@ -53,6 +76,8 @@ Admin.warnings = imported => {
         race.code,
         `is dated ${Rules.fFull(parsed.date)} in Sailwave and ${Rules.fFull(race.date)} in the schedule.`,
       ]);
+    // seen holds the boats of the whole race and here the sail numbers in one table, because a boat may be in
+    // several tables but only once in each.
     const entries = Admin.entries(entry => entry.raceId === race.id).filter(Rules.active),
       seen = new Set();
     for (const table of parsed.tables) {
@@ -69,6 +94,7 @@ Admin.warnings = imported => {
         const entry = entries.find(x => x.boatId === bid),
           amount = columns.rating != null ? Rules.num(cells[columns.rating]) : null;
         if (!entry) {
+          // A boat that did not come to the start (DNC) needs no entry.
           if (!/DNC/.test(cells.join(' ')))
             warnings.push([race.code, `${cells[columns.boat] || cells[columns.sail]} has a result but no entry.`]);
         } else {
@@ -87,7 +113,9 @@ Admin.warnings = imported => {
   }
   return warnings;
 };
-// Page #admin-results.
+// ---------- Pages ----------
+// Page #admin-results: the drafts and published results of the season or, while a file is being checked, review().
+// Each row of the list has doc, the record; collection, where it is saved; and pid, the id of its public copy.
 VIEW['admin-results'] = () => {
   const season = currentSeason();
   if (!season) return desk('Sailwave results', noSeason());
@@ -189,6 +217,8 @@ VIEW['admin-results'] = () => {
     sets.some(row => !Admin.isPublished(row.pid, row.doc)) && btn('puball', 'Publish all drafts', {}, 'primary'),
   );
 };
+// Checking a file before it is saved. Every choice changes State.importing and the page is drawn again, so that the
+// warnings follow.
 const review = imported => {
   const season = currentSeason(),
     races = aRaces(season.id),
@@ -285,9 +315,9 @@ const review = imported => {
           [
             'to',
             'On file as',
-            event =>
+            found =>
               html`
-                <select id="imp-b-${event.key}" aria-label="Match for ${event.name || event.sail}" data-act-change="impboat" data-key="${event.key}">
+                <select id="imp-b-${found.key}" aria-label="Match for ${found.name || found.sail}" data-act-change="impboat" data-key="${found.key}">
                   ${opts(
                     [
                       ['new', 'Add as a new boat'],
@@ -296,7 +326,7 @@ const review = imported => {
                         .sort((x, y) => x.name.localeCompare(y.name))
                         .map(boat => [boat.id, `${boat.name} ${boat.sail}`]),
                     ],
-                    event.to,
+                    found.to,
                   )}
                 </select>
               `,
@@ -319,6 +349,8 @@ const review = imported => {
     `,
   );
 };
+// ---------- Actions ----------
+// Reads a file and starts checking it. Gives false, with a message, when it holds no results.
 Admin.take = (text, name) => {
   const imported = Admin.read(text, name);
   if (!imported) {
@@ -334,7 +366,7 @@ Admin.take = (text, name) => {
   scrollTo(0, 0);
   return true;
 };
-// Button action "swfile" (data-act="swfile").
+// A file was chosen. A .blw file is Sailwave's own working file, which cannot be read here.
 ACT.swfile = async (data, element) => {
   const file = element.files[0];
   if (!file) return;
@@ -345,13 +377,14 @@ ACT.swfile = async (data, element) => {
     );
   Admin.take(Rules.decode(await file.arrayBuffer()), file.name);
 };
+// The same for a file dropped on the page. The browser would open the file unless both events are stopped.
 for (const type of ['dragover', 'drop'])
   ROOT.addEventListener(type, async event => {
     if (!$('#drop')) return;
     event.preventDefault();
     if (type === 'drop' && event.dataTransfer.files[0]) ACT.swfile({}, { files: event.dataTransfer.files });
   });
-// Dialog "paste": returns its title, body and what Save does.
+// Results pasted as text.
 DLG.paste = () => ({
   title: 'Paste from Sailwave',
   cta: 'Check it',
@@ -362,28 +395,29 @@ DLG.paste = () => ({
   })}`,
   save: values => (Admin.take(values.text, 'pasted') ? '' : 'No sail number column was found.'),
 });
-// Button action "imprace" (data-act="imprace").
+// "Goes to" for a race was changed.
 ACT.imprace = data => {
   State.importing.races[data.index].raceId = data.value;
   render();
 };
-// Button action "impboat" (data-act="impboat").
+// "On file as" for a boat was changed. touched keeps the boat in the list, so that the choice can be changed again.
 ACT.impboat = data => {
   const boat = State.importing.boats.find(x => x.key === data.key);
   boat.to = data.value;
   boat.touched = true;
   render();
 };
-// Button action "imptitle" (data-act="imptitle").
+// The name for the series tables was changed.
 ACT.imptitle = data => {
   State.importing.stTitle = data.value;
 };
-// Button action "impcancel" (data-act="impcancel").
+// Drops the file without saving anything.
 ACT.impcancel = () => {
   State.importing = null;
   render();
 };
-// Button action "impsave" (data-act="impsave").
+// Saves the checked file as drafts. First the boats, because results name boats by what is on file; then the
+// results.
 ACT.impsave = async (data, element) => {
   const imported = State.importing,
     season = currentSeason();
@@ -394,6 +428,9 @@ ACT.impsave = async (data, element) => {
   const batch = [],
     placed = [];
   try {
+    // Boats on file are left alone, except that a list of boats (kind 'boats') brings new ratings for them. Boats
+    // that are not on file are added, with their owner; the Sailwave fleet tells their class. All of it is
+    // collected in batch and saved in one go.
     for (const boat of imported.boats) {
       if (boat.to === 'skip') continue;
       const cur = get('boats', boat.to);
@@ -401,8 +438,8 @@ ACT.impsave = async (data, element) => {
       if (cur) {
         if (boat.rating != null) {
           const current = currentRating(cur),
-            added = addRating(cur, boat.rating, boat.rating2 ?? current.tcc2, now(), 'import');
-          if (added !== cur.ratings) batch.push(['boats', cur.id, { ...cur, ratings: added }]);
+            ratings = addRating(cur, boat.rating, boat.rating2 ?? current.tcc2, now(), 'import');
+          if (ratings !== cur.ratings) batch.push(['boats', cur.id, { ...cur, ratings }]);
         }
         continue;
       }
@@ -434,7 +471,10 @@ ACT.impsave = async (data, element) => {
       toast('Saving boats');
       await Store.many(batch);
     }
+    // If saving the results fails and is tried again, these boats are on file by now and are not added a second
+    // time.
     for (const [boat, id] of placed) boat.to = id;
+    // strip keeps only the parts of a table that are saved.
     const base = { provisional: imported.provisional, note: imported.note, source: imported.source, at: now() },
       strip = table => ({ title: table.title, caption: table.caption, cols: table.cols, rows: table.rows });
     await Store.many(
@@ -466,28 +506,28 @@ ACT.impsave = async (data, element) => {
     throw error;
   }
 };
-// Button action "pubset" (data-act="pubset").
+// Publishes one set of results.
 ACT.pubset = async data => {
   await Store.set('public', data.pid, Admin.pubDoc(get(data.collection, data.id)));
   toast('Published');
 };
-// Button action "unpub" (data-act="unpub").
+// Takes a set of results off the public pages. The draft stays.
 ACT.unpub = async (data, element) => {
   if (!twice(element, 'Press again to take down')) return;
   await Store.del('public', data.pid);
   toast('Taken down');
 };
-// Button action "delset" (data-act="delset").
+// Deletes a draft.
 ACT.delset = async (data, element) => {
   if (!twice(element, 'Press again to delete')) return;
   await Store.del(data.collection, data.id);
   toast('Deleted');
 };
-// Button action "provis" (data-act="provis").
+// Turns "Provisional" into "Final" and back. Publish again to show it.
 ACT.provis = async data => {
   await Store.patch(data.collection, data.id, { provisional: !get(data.collection, data.id).provisional });
 };
-// Button action "puball" (data-act="puball").
+// Publishes everything in this season that is not public yet or has changed.
 ACT.puball = async (data, element) => {
   element.disabled = true;
   const season = currentSeason();

@@ -17,6 +17,8 @@ use Joomla\CMS\MVC\Factory\MVCFactoryInterface;
 use Joomla\DI\Container;
 use Joomla\DI\ServiceProviderInterface;
 
+// Tells Joomla how to make the extension. Joomla reads this file by itself; it is the usual one for a component,
+// with a router.
 return new class implements ServiceProviderInterface {
     public function register(Container $container)
     {

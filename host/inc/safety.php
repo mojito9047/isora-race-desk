@@ -8,8 +8,9 @@ declare(strict_types=1);
 namespace Isora\RaceDesk;
 
 /**
- * Distress beacons: the boat's EPIRB, and each person's PLB and AIS man overboard device. People give their own;
- * a skipper sees those of the crew of their own boat; the race office gets one list for each race.
+ * Distress beacons: the boat's EPIRB, and each person's PLB and AIS man overboard device. People give their own; an
+ * owner sees those of their own boat's crew; the race office gets one list for each race. host/safety.js shows them
+ * and makes the same checks.
  */
 trait Safety
 {
@@ -34,7 +35,11 @@ trait Safety
         return ['plb' => self::hexId($profile->plb ?? null), 'mob' => self::mobId($profile->aisMob ?? null)];
     }
 
-    /** Every boat in a race with its beacon and the people aboard with theirs, for the race office. */
+    /**
+     * The safety list of one race: every boat with its beacon, and the people aboard with theirs. For the race
+     * office only. A boat with no crew list is still on it, and so is one that said it will not start, marked as
+     * such: somebody checking who is at sea needs both.
+     */
     public function safetyList(string $raceId): array
     {
         $this->crewTable();
@@ -57,6 +62,7 @@ trait Safety
             ) {
                 continue;
             }
+            // who is aboard, with their numbers as they are in their own details today
             $list = $uid !== '' ? $this->lists($uid)["$uid~$eid"] ?? null : null;
             $people = [];
             foreach ($list->people ?? [] as $person) {

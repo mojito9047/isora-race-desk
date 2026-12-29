@@ -15,11 +15,15 @@ use Joomla\Component\Scheduler\Administrator\Task\Status;
 use Joomla\Component\Scheduler\Administrator\Traits\TaskPluginTrait;
 use Joomla\Event\SubscriberInterface;
 
-/** Scheduled task: look up the ratings of races whose deadline has passed. It does nothing when nothing is due. */
+/**
+ * A job for Joomla's Scheduled Tasks: looks up the ratings of races whose deadline has passed. When nothing is due
+ * it does nothing. Without it, the first person to open the race desk after a deadline sets it off.
+ */
 final class Racedesk extends CMSPlugin implements SubscriberInterface
 {
     use TaskPluginTrait;
 
+    /** The jobs this plugin offers: their names, texts and methods. */
     protected const TASKS_MAP = [
         'racedesk.ratings' => ['langConstPrefix' => 'PLG_TASK_RACEDESK_RATINGS', 'method' => 'ratings'],
     ];
@@ -36,7 +40,7 @@ final class Racedesk extends CMSPlugin implements SubscriberInterface
         ];
     }
 
-    /** The scheduled task: read the rating lists if they are due. */
+    /** Runs the job, and says in Joomla's task log how it went. */
     private function ratings(ExecuteTaskEvent $event): int
     {
         if (!class_exists(JoomlaApp::class)) {

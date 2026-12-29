@@ -1,5 +1,24 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* Race day, on ISORA's own hosting: intent to start, retirement, finish time and the declaration after the race. */
+
+// Race day: whether a boat is going to start, and its finish, finish declaration or retirement afterwards. Also the
+// "Your next race" panel at the top of the first pages, and the entries feed's settings.
+//
+// What a boat says is saved by the server (host/inc/raceday.php) as raceday/<owner's account>~<entry id>, and
+// called a `day` here:
+// - start: { v: 'yes' or 'no' };
+// - finish: { time, name, note, penalties, authority };
+// - retired: { time, note };
+// - log: who said what and when;
+// - old: true when the race was over before the race desk was used.
+// For an entry the race office made, the record is raceday/office~<entry id>.
+//
+// Three people can say these things: the owner, for their own entries; the Person In Charge the owner named, for
+// that one race; and the race office, for any boat. The dialogs are the same for all three, and asked() below works
+// out who is asking.
+//
+// `days` holds the days of the signed-in owner's own entries, by entry id. `charge` holds the races in which
+// another boat's owner has named this person as Person In Charge: { owner, eid, raceId, boat, sail, ownerName,
+// signed, day }.
 {
   let days = {},
     charge = [];
@@ -9,6 +28,8 @@
     charge = update.charge || [];
     changed();
   });
+  // Sends one thing to the server, body.do saying what: start, finish, retire, sign or clear (dayDo in
+  // host/inc/raceday.php). Gives the error to show, or nothing when it went well, as a dialog's save expects.
   const send = async (body, said) => {
     try {
       await Host.api('day', body);
@@ -17,11 +38,13 @@
     }
     toast(said);
   };
+  // What earlier files put in these places. The versions below call them and add to them.
   const start = Host.start,
     need = PLUG.need,
     act = PLUG.act,
     officeNeed = PLUG.officeNeed,
     todo = PLUG.todo;
+  // The race office also listens to every boat's race day.
   Host.start = async sign => {
     await start(sign);
     if (Host.me().role === 'admin')
@@ -33,13 +56,17 @@
       );
   };
 
+  // due is when an owner should have said whether the boat is going to start.
   const seasonOf = race => pubSeasons().find(season => season.id === race.seasonId) || get('seasons', race.seasonId),
     due = race => Rules.dueBy(seasonOf(race), race);
+  // Small helpers: whether a race has started; the time out of "2027-04-17T18:04:05"; and a time with its day when
+  // that is not the day of the race.
   const begun = race => Rules.start(race) <= now(),
     hoursMinutes = time => time.slice(11),
     when = (time, race) =>
       hoursMinutes(time) + (time.slice(0, 10) === race.date ? '' : ' ' + Rules.fDay(time.slice(0, 10)));
   const STAY = 'This does not replace calling the race office or the Coastguard as the sailing instructions ask.';
+  // Whether a boat is going to start, as [colour, words]. A boat that finished or retired must have started.
   const intent = (day, race) =>
     day?.old
       ? ['', 'Not recorded']
@@ -54,6 +81,7 @@
             : Rules.toMs(due(race)) <= now()
               ? ['bad', 'Overdue']
               : ['warn', 'Not said'];
+  // How a race ended for a boat, as [colour, words].
   const after = (day, race) =>
     day?.old
       ? ['', 'See results']
@@ -71,7 +99,8 @@
             ? ['', 'Did not start']
             : ['warn', 'Not declared'];
 
-  /* ---------- the owner ---------- */
+  // ---------- The owner's side ----------
+  // What an entry still needs, with race day added. A boat that is not starting needs nothing else.
   PLUG.need = (entry, race) => {
     const day = days[entry.id];
     return [
@@ -80,13 +109,14 @@
       ['Finish declaration', begun(race) ? after(day, race) : ['', 'Due after the race']],
     ];
   };
-  // Hook "act": the pages call it if it is there.
+  // "Going to start?" beside the crew list button.
   PLUG.act = entry =>
     html`
       ${btn('open', days[entry.id]?.start ? 'Change start' : 'Going to start?', { dialog: 'daystart', eid: entry.id })}
       ${act(entry)}
     `;
-  // Hook "head": the pages call it if it is there.
+  // The state shown at the top of an entry, when race day has something to say about it. Otherwise app/public.js
+  // decides.
   PLUG.head = (entry, past) => {
     const day = days[entry.id];
     return !past
@@ -95,7 +125,7 @@
         ? entry.decl && chip(...after(day, entry.race))
         : chip('warn', 'Finish not declared');
   };
-  // Hook "after": the pages call it if it is there.
+  // The buttons on an entry once its race has started.
   PLUG.after = entry => {
     const day = days[entry.id];
     if (day?.start?.v === 'no') return '';
@@ -113,7 +143,12 @@
     `;
   };
   const raceOf = entry => site().races.find(x => x.id === entry.raceId);
-  // The race an owner is in now, or the next one, with the next thing to do: first on the screen when the race desk opens.
+  // The entries for the "Your race now" and "Your next race" panel, so that an owner sees at once what there is to
+  // do. Up to four of them:
+  // - races that started in the last 14 days and still have no finish or retirement, latest first;
+  // - races ahead that start within two days;
+  // - if nothing is still open, also the next race, however far off, with every boat the owner has in it.
+  // A boat that is not starting is left out.
   const current = () => {
     if (!State.me || !State.mine?.entries) return [];
     const time = now(),
@@ -149,6 +184,7 @@
       ),
     ].slice(0, 4);
   };
+  // The panel itself: first the races where this person is in charge of somebody else's boat, then their own.
   const nowCard = () => {
     const entries = current(),
       cards = chargeCards();
@@ -162,10 +198,10 @@
               <div class="full">
                 <small>${begun(entry.race) ? 'Your race now' : 'Your next race'}</small>
                 ${
-                  other(entry.id) &&
+                  namedPic(entry.id) &&
                   html`
                     <p class="sub">
-                      Person In Charge: <b>${other(entry.id)}</b>, who can also sign and declare for this race.
+                      Person In Charge: <b>${namedPic(entry.id)}</b>, who can also sign and declare for this race.
                     </p>
                   `
                 }
@@ -177,7 +213,7 @@
       </section>
     `;
   };
-  // Hook "nowIds": the pages call it if it is there.
+  // The entries the panel shows, so that My entries does not show them twice.
   PLUG.nowIds = () => {
     try {
       return State.route === 'enter' ? current().map(entry => entry.id) : [];
@@ -185,7 +221,8 @@
       return [];
     }
   };
-  // Someone the owner named as Person In Charge acts for that boat in that race from their own account.
+  // The races in which an owner named this person as Person In Charge. From here they can sign the declaration, say
+  // whether the boat starts, and declare the finish or a retirement, and nothing else.
   const chargeCards = () =>
     charge
       .map(duty => ({ ...duty, race: raceOf(duty) }))
@@ -249,9 +286,10 @@
           </article>
         `;
       });
-  // Dialog "picsign": returns its title, body and what Save does.
+  // The entry declaration, signed by a Person In Charge who is not the owner. The owner signs in DLG.sign
+  // (app/public.js); this goes through the server, because it changes another person's entry.
   DLG.picsign = args => {
-    const duty = charge.find(other => other.owner === args.owner && other.eid === args.eid),
+    const duty = charge.find(duty => duty.owner === args.owner && duty.eid === args.eid),
       race = raceOf(duty),
       season = pubSeasons().find(x => x.id === race.seasonId);
     return {
@@ -289,27 +327,29 @@
               ),
     };
   };
+  // Put the panel above the schedule and My entries. If it fails for any reason, the page is shown without it.
   for (const page of ['schedule', 'enter']) {
     const view = VIEW[page];
     VIEW[page] = () => {
-      const page = view();
+      const drawn = view();
       let card = '';
       try {
         card = nowCard();
       } catch (err) {
         console.error(err);
       }
-      return card ? html`${card}${page}` : page;
+      return card ? html`${card}${drawn}` : drawn;
     };
   }
-  // the Person In Charge named on the crew list, when the crew page part has loaded it; otherwise the owner signs as themselves
-  const other = eid => {
+  // The name of the Person In Charge when that is not the owner, else ''.
+  const namedPic = eid => {
     try {
       return PLUG.picOther?.(eid) || '';
     } catch {
       return '';
     }
   };
+  // The name to suggest when declaring: the Person In Charge on the crew list, else the owner.
   const picName = eid => {
     try {
       return PLUG.picName?.(eid) || State.mine.profile?.name || '';
@@ -317,8 +357,13 @@
       return '';
     }
   };
+  // The boat and race at the top of each dialog.
   const line = (boatText, race) => html`<p><b>${boatText}</b>, ${raceName(race)}, ${Rules.fFull(race.date)}.</p>`;
+  // The time now as a clock time with seconds, to start a finish time with.
   const nowLocal = () => Rules.toLocal(now()) + ':' + String(new Date(now()).getUTCSeconds()).padStart(2, '0');
+  // Who is asking, and about which race. args has `entry` when the race office opened the dialog, `owner` and `eid`
+  // when a named Person In Charge did, and `eid` alone when the owner did. Gives the race, the boat's name, its
+  // day, the fields that tell the server which entry is meant (to), and the name to suggest.
   const asked = args => {
     if (args.entry) {
       const entry = get('entries', args.entry);
@@ -331,7 +376,7 @@
       };
     }
     if (args.owner) {
-      const duty = charge.find(other => other.owner === args.owner && other.eid === args.eid);
+      const duty = charge.find(duty => duty.owner === args.owner && duty.eid === args.eid);
       return {
         race: raceOf(duty),
         boatText: duty.boat,
@@ -368,7 +413,7 @@
         )}
       </fieldset>
     `;
-  // Dialog "daystart": returns its title, body and what Save does.
+  // Says whether the boat is going to start.
   DLG.daystart = args => {
     const { race, boatText, day, to } = asked(args),
       dueAt = due(race);
@@ -382,6 +427,8 @@
       save: values => send({ ...to, do: 'start', v: values.v }, 'Recorded'),
     };
   };
+  // A yes or no question whose "yes" opens more fields, the element d-<name>-more. For penalties "no" is sent as
+  // "none".
   const yesNo = (name, legend, on, no, yes) =>
     html`
       <fieldset class="pick">
@@ -402,6 +449,8 @@
         )}
       </fieldset>
     `;
+  // The questions of the finish declaration, filled in with what was declared before, if anything: penalties taken,
+  // and instructions from the Coastguard or another authority.
   const finishForm = finish => {
     const authority = finish?.authority;
     return html`
@@ -442,12 +491,13 @@
       </div>
     `;
   };
-  // Button action "dayshow" (data-act="dayshow").
+  // Shows or hides the fields below a yes or no question.
   ACT.dayshow = data => {
     const on = $(`#d-${data.question}-yes`)?.checked,
       more = $(`#d-${data.question}-more`);
     if (more) more.hidden = !on;
   };
+  // A finish declaration as the race office reads it.
   const declared = finish =>
     finish &&
     html`
@@ -487,7 +537,8 @@
         ${finish.note && html`<div><dt>Note</dt><dd>${finish.note}</dd></div>`}
       </dl>
     `;
-  // Dialog "dayfinish": returns its title, body and what Save does.
+  // Declares the finish: the time and the finish declaration together. save checks the answers one after another
+  // and gives the first thing that is missing.
   DLG.dayfinish = args => {
     const { race, boatText, day, to } = asked(args);
     return {
@@ -549,7 +600,7 @@
                     ),
     };
   };
-  // Dialog "dayretire": returns its title, body and what Save does.
+  // Reports a retirement. It says plainly that this does not replace calling the race office or the Coastguard.
   DLG.dayretire = args => {
     const { race, boatText, day, to } = asked(args);
     return {
@@ -570,19 +621,21 @@
     };
   };
 
-  /* ---------- the race office ---------- */
+  // ---------- The race office's side ----------
+  // The race day of any entry. An entry worked out from old results counts as recorded elsewhere.
   const dayOf = entry =>
     State.all.raceday.get(entry.portal ? entry.portal.uid + '~' + entry.portal.eid : 'office~' + entry.id) ||
     (entry.src === 'results' ? { old: true } : undefined);
-  // Hook "officeNeed": the pages call it if it is there.
+  // A boat that is not starting needs no crew list.
   PLUG.officeNeed = (entry, race) => (dayOf(entry)?.start?.v === 'no' ? null : officeNeed(entry, race));
-  // Hook "officeDay": the pages call it if it is there.
+  // The race day state of an entry: before the start whether it is going to start, afterwards how it ended.
   PLUG.officeDay = (entry, race) => {
     const day = dayOf(entry),
       state = after(day, race);
     return begun(race) ? state : intent(day, race);
   };
-  // Hook "todo": the pages call it if it is there.
+  // To do: boats that retired, boats that have not said whether they start, and boats not accounted for. From two
+  // days before a race until 14 days after it.
   PLUG.todo = season => [
     ...todo(season),
     ...aRaces(season.id)
@@ -616,22 +669,25 @@
     },
   ]);
   DESK.splice(5, 0, ['day', 'Race day']);
+  // The boats in a race, each with its day.
   const dayRows = race =>
     Admin.entries(entry => entry.raceId === race.id)
       .filter(Rules.active)
       .map(entry => ({ ...entry, day: dayOf(entry) }));
+  // The YB fleet sheet is a file the server makes (host/inc/fleetsheet.php).
   const fleetLink = race =>
     html`
       <a class="cta ghost" href="${Host.url('fleetsheet')}&race=${encodeURIComponent(race.id)}" download>
         YB fleet sheet
       </a>
     `;
-  // Hook "raceTools": the pages call it if it is there.
+  // The fleet sheet button on the Entries page.
   PLUG.raceTools = rid => {
     const race = get('races', rid);
     return race && fleetLink(race);
   };
-  // Page #admin-day.
+  // Page #admin-day: every boat in one race and what was said about it. Missing declarations are marked, and the
+  // race office decides what they mean.
   VIEW['admin-day'] = () => {
     const season = currentSeason();
     if (!season) return desk('Race day', noSeason());
@@ -715,7 +771,7 @@
       `,
     );
   };
-  // Button action "daycsv" (data-act="daycsv").
+  // Saves the finish times as a file for the scorer. RET is retired and DNS did not start, as in Sailwave.
   ACT.daycsv = () => {
     const race = get('races', State.filters.drace);
     return save(
@@ -767,7 +823,7 @@
       'Finish times',
     );
   };
-  // Dialog "dayoffice": returns its title, body and what Save does.
+  // One boat's race day for the race office, who can record what an owner said by phone.
   DLG.dayoffice = args => {
     const entry = Admin.full(get('entries', args.id)),
       race = get('races', entry.raceId),
@@ -804,7 +860,7 @@
       `,
     };
   };
-  // Button action "dayclear" (data-act="dayclear").
+  // Takes back a finish or retirement entered by mistake. What was said stays in the history.
   ACT.dayclear = async (data, element) => {
     if (!twice(element, 'Press again to clear')) return;
     const err = await send({ entry: data.id, do: 'clear' }, 'Cleared');
@@ -812,7 +868,8 @@
     openDlg('dayoffice', { id: data.id });
   };
 
-  /* ---------- the entries feed ---------- */
+  // ---------- The entries feed ----------
+  // The feed's address and key, on the page "Website links". host/ENTRIES-FEED.md describes the feed.
   PLUG.share = () => {
     const feedKey = get('settings', 'feedkey');
     return html`
@@ -829,17 +886,18 @@
       </div>
     `;
   };
-  // Button action "feedkey" (data-act="feedkey").
+  // Makes a new key, which stops the old one, or switches the feed off. The server keeps only a scrambled copy of
+  // the key, so it can be shown just once.
   ACT.feedkey = async (data, element) => {
     if (
       get('settings', 'feedkey') &&
       !twice(element, data.on ? 'Press again: the old key stops working' : 'Press again to switch off')
     )
       return;
-    const event = await Host.api('feedkey', { on: !!data.on });
-    if (event.key)
+    const reply = await Host.api('feedkey', { on: !!data.on });
+    if (reply.key)
       openDlg('text', {
-        text: event.key,
+        text: reply.key,
         what: 'Key for the entries feed. It is shown only once, so give it to the other race office privately',
       });
     else toast('Switched off');

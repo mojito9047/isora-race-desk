@@ -1,17 +1,26 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-/* A race's papers: sailing instructions and the race officer's risk assessment, each a web link or an uploaded PDF. */
+
+// Race documents: the sailing instructions and the race officer's risk assessment, each a PDF or a web link. The
+// race office adds them in the race's dialog, and they show on the race's page.
+//
+// A race keeps them in its own record, with si for the sailing instructions and ra for the risk assessment: siUrl
+// (a link), siFile and siName (an uploaded PDF's id and name), and the same for ra. The PDF itself is held by the
+// server (host/inc/papers.php) and is sent in parts, because one request has a limited size.
 {
   const PAPERS = [
       ['si', 'Sailing instructions'],
       ['ra', 'Risk assessment'],
     ],
     PART = 135000; // bytes in one request
+  // The address of an uploaded PDF.
   const src = id => Host.url('paper') + '&id=' + encodeURIComponent(id);
-  const b64 = bytes => {
+  // Bytes as text for a request. In pieces, because a function cannot take a whole file's bytes as arguments.
+  const toBase64 = bytes => {
     let binary = '';
     for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
     return btoa(binary);
   };
+  // Links to a race's documents. An uploaded PDF goes before a web link.
   const paperLinks = race =>
     PAPERS.map(([kind, label]) => {
       const href = race[kind + 'File'] ? src(race[kind + 'File']) : web(race[kind + 'Url']);
@@ -25,12 +34,14 @@
         `
       );
     }).filter(Boolean);
-  // Hook "racePapers": the pages call it if it is there.
+  // "Race documents" on the race's page.
   PLUG.racePapers = race => {
     const links = paperLinks(race);
     return links.length > 0 && html`<h2>Race documents</h2><div class="act papers">${links}</div>`;
   };
+  // What earlier files show on the race office's Entries page. Used at the end of this file.
   const formerTools = PLUG.raceTools;
+  // The name of the file a race has now, inside its dialog.
   const box = (race, kind) =>
     html`
       <span id="d-${kind}box">
@@ -45,7 +56,8 @@
         }
       </span>
     `;
-  // Hook "raceDocs": the pages call it if it is there.
+  // The documents' part of the race dialog. The hidden fields hold the uploaded file's id and name, and are saved
+  // with the race like any other field.
   PLUG.raceDocs = race =>
     html`
       <h3>Race documents</h3>
@@ -68,7 +80,8 @@
         `,
       )}
     `;
-  // Button action "paperpick" (data-act="paperpick").
+  // A PDF was chosen: sends it part by part and puts its id in the hidden fields. The server gives the id with its
+  // answer to the first part. The race still has to be saved.
   ACT.paperpick = async (data, element) => {
     const file = element.files[0],
       kind = data.kind,
@@ -87,7 +100,7 @@
         boxEl.textContent = `Uploading, ${Math.round((part / parts) * 100)}%`;
         const reply = await Host.api('paper', {
           n: part,
-          data: b64(bytes.subarray(part * PART, (part + 1) * PART)),
+          data: toBase64(bytes.subarray(part * PART, (part + 1) * PART)),
           ...(part ? { id } : { parts, name: file.name }),
         });
         if (!part) {
@@ -108,19 +121,20 @@
     element.disabled = false;
     element.value = '';
   };
-  // Button action "paperdrop" (data-act="paperdrop").
+  // Takes the file off the race. The race still has to be saved.
   ACT.paperdrop = data => {
     $(`#d-${data.kind}File`).value = '';
     $(`#d-${data.kind}Name`).value = '';
     $(`#d-${data.kind}box`).textContent = 'No file';
   };
-  // files that a saved race no longer uses are taken away
+  // Runs after a race was saved. was: the race before, values: what was saved. A file the race no longer uses is
+  // deleted on the server. If that fails, a file is left over that nothing points to, which does no harm.
   PLUG.raceSaved = (was, values) => {
     for (const [kind] of PAPERS)
       if (was[kind + 'File'] && was[kind + 'File'] !== values[kind + 'File'])
         Host.api('paperdrop', { id: was[kind + 'File'] }).catch(() => {});
   };
-  // Hook "raceTools": the pages call it if it is there.
+  // The documents beside the other buttons on the Entries page when one race is chosen.
   PLUG.raceTools = rid => {
     const race = get('races', rid);
     return html`${formerTools?.(rid)}${race && paperLinks(race)}`;
