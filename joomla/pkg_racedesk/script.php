@@ -12,7 +12,10 @@ use Joomla\Database\DatabaseInterface;
 /** What Joomla runs around installing or updating the package. */
 class Pkg_RacedeskInstallerScript
 {
-    /** Stops the install on a PHP that is too old. */
+    /** Whether the plugin for signing in with an email address was here before. Versions before 0.13.0 did not have it. */
+    private bool $hadSignIn = false;
+
+    /** Stops the install on a PHP that is too old, and notes what was here before. */
     public function preflight($type, $parent)
     {
         if ($type !== 'uninstall' && PHP_VERSION_ID < 80200) {
@@ -24,13 +27,40 @@ class Pkg_RacedeskInstallerScript
             return false;
         }
 
+        $this->hadSignIn = $type === 'update' && $this->hasPlugin('authentication');
+
         return true;
+    }
+
+    /** Whether one of our plugins is installed, given the group it is in. */
+    private function hasPlugin(string $group): bool
+    {
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $query = $db
+            ->getQuery(true)
+            ->select('COUNT(*)')
+            ->from('#__extensions')
+            ->where("type = 'plugin' AND element = 'racedesk' AND folder = " . $db->quote($group));
+
+        return (bool) $db->setQuery($query)->loadResult();
+    }
+
+    /** Switches on one of our plugins, given the group it is in. */
+    private function switchOn(string $group): void
+    {
+        $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $query = $db
+            ->getQuery(true)
+            ->update('#__extensions')
+            ->set('enabled = 1')
+            ->where("type = 'plugin' AND element = 'racedesk' AND folder = " . $db->quote($group));
+        $db->setQuery($query)->execute();
     }
 
     /**
      * After an installation: switches our plugins on, because Joomla installs plugins switched off, and makes the
-     * scheduled task that looks up ratings every 15 minutes. Both only the first time, because afterwards switching
-     * them off is the administrator's choice.
+     * scheduled task that looks up ratings every 15 minutes. Each only the first time, because afterwards switching
+     * it off is the administrator's choice.
      */
     public function postflight($type, $parent)
     {
@@ -41,13 +71,11 @@ class Pkg_RacedeskInstallerScript
         $db = Factory::getContainer()->get(DatabaseInterface::class);
 
         if ($type === 'install') {
-            $db->setQuery(
-                $db
-                    ->getQuery(true)
-                    ->update('#__extensions')
-                    ->set('enabled = 1')
-                    ->where("type = 'plugin' AND folder = 'user' AND element = 'racedesk'"),
-            )->execute();
+            $this->switchOn('user');
+        }
+
+        if (!$this->hadSignIn) {
+            $this->switchOn('authentication');
         }
 
         // the first time only: afterwards, switching the task or its plugin off is the administrator's choice
@@ -63,13 +91,7 @@ class Pkg_RacedeskInstallerScript
                 ->loadResult()
         ) {
             try {
-                $db->setQuery(
-                    $db
-                        ->getQuery(true)
-                        ->update('#__extensions')
-                        ->set('enabled = 1')
-                        ->where("type = 'plugin' AND folder = 'task' AND element = 'racedesk'"),
-                )->execute();
+                $this->switchOn('task');
                 $now = Factory::getDate()->toSql();
                 // the task, as Joomla's own page for scheduled tasks would save it
                 $row = (object) [

@@ -29,9 +29,9 @@ To stay signed in, leave **Remember me** ticked when you sign in. It lasts for 1
 ## Register without an invitation
 
 1. Open **Register** and press **Register as crew**. If you already have an account, press **Sign in** instead.
-2. Give your name, a username, a password and your email address, then send the form.
+2. Give your name, your email address and a password, then send the form.
 3. If you are emailed a link to confirm your address, open it.
-4. Sign in with your username and password. The first time, this opens **Crew finder**, where you can look for a boat.
+4. Sign in with your email address and password. If you chose a username in the past, that still works too. The first time, this opens **Crew finder**, where you can look for a boat.
 
 One account does for everything. You can crew on several boats, and enter a boat of your own.
 

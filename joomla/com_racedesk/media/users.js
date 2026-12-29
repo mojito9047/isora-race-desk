@@ -34,14 +34,15 @@
   bar.append(makeLink('ISORA Race Desk', options.desk || '/'), makeLink('ISORA website', options.site || '/'));
   frame.append(bar, body);
   // Joomla's links to its other account pages leave the race desk's menu item behind, and with it the phone view.
-  // So the menu item is put back into them.
+  // So the menu item is put back into them. The link for a forgotten username goes, because nobody needs one.
   if (options.item)
     for (const anchor of box.querySelectorAll('a[href]')) {
       const page =
         /[?&]view=(registration|reset|remind|login)\b|\/component\/users\/(registration|reset|remind|login)\b/.exec(
           anchor.getAttribute('href'),
         );
-      if (page)
+      if (page && (page[1] || page[2]) === 'remind') anchor.remove();
+      else if (page)
         anchor.href =
           (options.base || '') + '/index.php?option=com_users&view=' + (page[1] || page[2]) + '&Itemid=' + options.item;
     }
@@ -51,7 +52,7 @@
     const keep = box.querySelector('input[type=checkbox][name=remember]');
     if (keep) keep.checked = true;
   }
-  // Joomla's messages, such as "You may now log in" or "The username is already in use". A website's template is supposed
+  // Joomla's messages, such as "You may now log in" or "The email address is already in use". A website's template is supposed
   // to show them, but not every one does, and then a form with a mistake just comes back without a word. So they are
   // shown here above the form, unless the template has done it.
   const container = document.getElementById('system-message-container'),
@@ -65,12 +66,12 @@
       line.textContent = message.text;
       list.append(line);
     }
-    // People often type their email address here, and Joomla does not say that this is the mistake.
+    // What usually helps after a sign-in that did not work. It must not depend on whether the account exists.
     if (box.matches('.com-users-login') && !options.messages.some(message => message.kind === 'good')) {
       const hint = document.createElement('p');
       hint.className = 'rd-message note';
       hint.textContent =
-        'Sign in with the username you chose, not your email address. New here? Create an account first.';
+        'Use the email address you registered with. If you chose a username, that works too. New here? Create an account first.';
       list.append(hint);
     }
     box.prepend(list);

@@ -40,9 +40,9 @@ Have your rating certificates to hand, and the name and phone number of a shore 
 ### 1. Create your account and sign in
 
 1. Open **Register**. If you already have an ISORA website account, press **Sign in** and go to step 4.
-2. If not, press **Register as a boat owner**. Give your name, a username, a password and your email address, then send the form.
+2. If not, press **Register as a boat owner**. Give your name, your email address and a password, then send the form.
 3. If you are emailed a link to confirm your address, open it. Look in your junk folder if it does not arrive.
-4. Sign in with your username and password. **My entries** is in the menu once you are signed in.
+4. Sign in with your email address and password. If you chose a username in the past, that still works too. **My entries** is in the menu once you are signed in.
 
 ### 2. Add your details
 

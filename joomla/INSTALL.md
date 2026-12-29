@@ -38,7 +38,7 @@ You do not need to build anything. The race desk comes as one file, `pkg_racedes
 
    One menu item is enough if you prefer a single link: every page has the race desk's own menu across the top, which shows each person the pages they can use. On a phone the race desk fills the whole screen, with a link back to the website.
 
-   The Register and sign-in pages are Joomla's own. People stay signed in on a phone when "Remember me" is ticked, for as long as Joomla's plugin **Authentication - Cookie** allows (60 days unless you change it).
+   The Register and sign-in pages are Joomla's own. People sign in on the website with their email address, or with a username if they have one, through the plugin **Authentication - ISORA Race Desk**. The administrator area still wants the username. People stay signed in on a phone when "Remember me" is ticked, for as long as Joomla's plugin **Authentication - Cookie** allows (60 days unless you change it).
 2. **Say who is in the race office.** Super Users always are. For anyone else, open **Components**, **ISORA Race Desk**, **Options**, **Permissions**, choose their user group and set "Work in the race office" to Allowed. They can see every competitor's contact details and fees, so keep the group small.
 3. **Let people create accounts.** Owners and crew sign in with ordinary website accounts. See "Letting people create their own accounts" below. Until that is on, an administrator has to add each person under Users.
 4. **Open the race office once.** Sign in on the public website as a Super User and open the Race office page. The clubs, the 2026 season and a hidden draft of the 2027 season load by themselves the first time.
@@ -47,7 +47,7 @@ You do not need to build anything. The race desk comes as one file, `pkg_racedes
 
 ## 4. Check that it worked
 
-- **Version:** in the administrator area open **System**, then under Manage choose **Extensions**, and search for "race desk". The package, the component and the two plugins should all show the version you downloaded, and be enabled.
+- **Version:** in the administrator area open **System**, then under Manage choose **Extensions**, and search for "race desk". The package, the component and the three plugins should all show the version you downloaded, and be enabled.
 - **Public pages:** sign out, or use a private browser window, and open the Race schedule page. It should show the schedule in the website's own design.
 - **Race office:** sign in as a Super User and open the Race office page. It should show an Overview with a "To do" list.
 - **Guides:** on the Register page, each choice links to a guide. The Race office has a Guide page for organizers.

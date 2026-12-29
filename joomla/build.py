@@ -99,7 +99,9 @@ def main() -> None:
     app, page = css()
     com |= {"media/app.css": app.encode(), "media/page.css": page.encode(), "media/app.js": script().encode()}
     com |= {f"media/fonts/{p.name}": p.read_bytes() for p in (ROOT / "host/fonts").iterdir()}
-    package = tree(HERE / "pkg_racedesk") | {"packages/com_racedesk.zip": zipped(com), "packages/plg_user_racedesk.zip": zipped(tree(HERE / "plg_user_racedesk")), "packages/plg_task_racedesk.zip": zipped(tree(HERE / "plg_task_racedesk"))}
+    package = tree(HERE / "pkg_racedesk") | {"packages/com_racedesk.zip": zipped(com)} | {
+        f"packages/{name}.zip": zipped(tree(HERE / name)) for name in ("plg_user_racedesk", "plg_authentication_racedesk", "plg_task_racedesk")
+    }
     # Joomla reads a version from each part. They have to be the same.
     versions = set(re.findall(r"<version>(.*?)</version>", "".join(p.read_text("utf-8") for p in HERE.rglob("*.xml"))))
     assert len(versions) == 1, versions

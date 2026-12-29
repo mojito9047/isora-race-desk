@@ -263,7 +263,8 @@ const wait = (page, ms = 1300) => page.waitForTimeout(ms);
           .join('')}) WHERE element='com_users' AND type='component'`,
       ),
     online = value => execSync(`php cli/joomla.php config:set mailonline=${value}`, { cwd: SITE });
-  const register = async (path, username) => {
+  // Registers on the race desk's form, which asks for no username. Gives back the page it ends on.
+  const register = async (path, username, email = username + '@example.com') => {
     const phonePage = await open(phone, path);
     if (/invite=/.test(path)) await phonePage.tap('#racedesk .cta >> text=Create an account');
     else {
@@ -272,20 +273,30 @@ const wait = (page, ms = 1300) => page.waitForTimeout(ms);
       await phonePage.tap('#racedesk >> text=Register as crew');
     }
     await wait(phonePage);
+    assert.equal(await phonePage.locator('#jform_username').count(), 0, 'nobody is asked for a username');
+    // the email address stands just before the password, marked as the name to sign in with, so that Chrome saves it
+    assert.equal(
+      await phonePage.evaluate(() =>
+        [...document.querySelectorAll('.com-users-registration input:not([type=hidden])')]
+          .map(input => input.id + ' ' + input.autocomplete)
+          .slice(1, 3)
+          .join(),
+      ),
+      'jform_email1 username,jform_password1 new-password',
+    );
     for (const [key, value] of Object.entries({
       name: username + ' New',
-      username: username,
+      email1: email,
       password1: PASSWORD,
       password2: PASSWORD,
-      email1: username + '@example.com',
     }))
       await phonePage.fill('#jform_' + key, value);
     await phonePage.locator('.com-users-registration__register').tap();
     await wait(phonePage, 2200);
     return phonePage;
   };
-  const login = async (name, username, page = 'enter') => {
-    await name.fill('#username', username);
+  const login = async (name, username, page = 'enter', typed = username + '@example.com') => {
+    await name.fill('#username', typed);
     await name.fill('#password', PASSWORD);
     await name.locator('.com-users-login__form button[type=submit]').tap();
     await wait(name, 2200);
@@ -306,7 +317,8 @@ const wait = (page, ms = 1300) => page.waitForTimeout(ms);
   );
   // alex has an account already, so the form comes back
   const taken = await register('/rd-enter', 'alex');
-  assert(/username.*(not available|in use)/i.test(await taken.innerText('.rd-message')));
+  const refusal = await taken.innerText('.rd-message');
+  assert(/email address.*in use/i.test(refusal) && !/username/i.test(refusal), refusal);
   assert.equal(await taken.inputValue('#jform_name'), 'alex New');
   await taken.screenshot({ path: '/tmp/j11.png' });
   // looking at the form again shows it filled in, and that is what the cache would keep
@@ -317,26 +329,57 @@ const wait = (page, ms = 1300) => page.waitForTimeout(ms);
   // the next visitor to the same address must not see what alex typed
   for (let i = 0; i < 2; i++) {
     const next = await (await fetch(taken.url())).text();
-    assert(/jform\[username\]/.test(next) && !/alex New|alex@example/.test(next));
+    assert(/jform\[email1\]/.test(next) && !/alex New|alex@example/.test(next));
   }
-  // a wrong sign-in says so too, and that the username is wanted, also from another of the race desk's menu items
+  // Sign-in with an email address, from another of the race desk's menu items. sendSignIn: types and sends the form.
+  const sendSignIn = async (typed, password) => {
+    await taken.fill('#username', typed);
+    await taken.fill('#password', password);
+    await taken.locator('.com-users-login__form button[type=submit]').tap();
+    await wait(taken, 2200);
+  };
   await taken.goto(BASE + '/rd-races');
   await wait(taken);
   await taken.locator('#racedesk #acct a').tap();
   await wait(taken);
-  await taken.fill('#username', 'alex@example.com');
-  await taken.fill('#password', PASSWORD);
-  await taken.locator('.com-users-login__form button[type=submit]').tap();
-  await wait(taken, 2200);
-  assert(/do not match[\s\S]*not your email address/.test(await taken.innerText('[role=alert]')));
+  assert.equal(await taken.locator('.com-users-login__remind').count(), 0);
+  // the answer is the same for a wrong password as for an address without an account
+  const answers = [];
+  for (const typed of ['alex@example.com', 'nobody@example.com', 'alex', 'nobody']) {
+    await sendSignIn(typed, 'not the password 1A!');
+    answers.push(await taken.innerText('[role=alert]'));
+    assert.equal(await taken.inputValue('#username'), '');
+  }
+  assert(/^Email address and password do not match/.test(answers[0]), answers[0]);
+  assert.equal(new Set(answers).size, 1);
   await taken.screenshot({ path: '/tmp/j10.png' });
-  await taken.fill('#username', 'alex');
-  await taken.fill('#password', PASSWORD);
-  await taken.locator('.com-users-login__form button[type=submit]').tap();
-  await wait(taken, 2200);
-  assert(taken.url().includes('/rd-races#'), taken.url());
-  assert.equal((await api(taken, 'me')).j.role, 'competitor');
+  // an email address in capitals, then the username from before
+  for (const typed of [' Alex@Example.com ', 'alex']) {
+    await sendSignIn(typed, PASSWORD);
+    assert(taken.url().includes('/rd-races#'), taken.url());
+    assert.equal((await api(taken, 'me')).j.role, 'competitor');
+    await taken.context().clearCookies();
+    await taken.goto(BASE + '/rd-races');
+    await wait(taken);
+    await taken.locator('#racedesk #acct a').tap();
+    await wait(taken);
+  }
+  // the administrator area still takes usernames only
+  const administrator = await (await browser.newContext()).newPage();
+  for (const [typed, enters] of [
+    ['office@example.org', false],
+    ['office', true],
+  ]) {
+    await administrator.goto(BASE + '/administrator/');
+    await administrator.fill('#mod-login-username', typed);
+    await administrator.fill('#mod-login-password', PASSWORD);
+    await administrator.click('#btn-login-submit');
+    await wait(administrator, 2200);
+    assert.equal(await administrator.locator('#mod-login-username').count(), enters ? 0 : 1, typed);
+  }
+  await administrator.context().close();
   await taken.context().clearCookies();
+  ok('sign in with an email address or a username, the same answer for an unknown one, administrators as before');
   ok('a refused registration says why, and the page cache does not show it to the next visitor');
   const lee = await register(inv2.slice(BASE.length), 'lee');
   assert(/you may now log in/i.test(await lee.innerText('.rd-message.good')), 'the account is made, and says so');
@@ -348,16 +391,22 @@ const wait = (page, ms = 1300) => page.waitForTimeout(ms);
   assert(await lee.locator('#dlg[open]').count());
   assert.equal(
     sql(
-      "SELECT GROUP_CONCAT(group_id) FROM tst_user_usergroup_map m JOIN tst_users u ON u.id=m.user_id WHERE u.username='lee'",
+      "SELECT GROUP_CONCAT(group_id) FROM tst_user_usergroup_map m JOIN tst_users u ON u.id=m.user_id WHERE u.email='lee@example.com'",
     ),
     '2',
   );
   ok('invitation, new Joomla account, sign in, back to the invitation, no race office access');
+  // an address with a character that Joomla does not allow in usernames
+  const shane = await register('/rd-enter', 'shane', "shane.o'neill@example.com");
+  assert.equal(sql("SELECT username FROM tst_users WHERE name='shane New'"), 'shane.o-neill@example.com');
+  await login(shane, 'shane', 'finder', "shane.o'neill@example.com");
+  await shane.context().close();
+  ok('an email address with an apostrophe can register and sign in');
   users({ useractivation: 1 });
   online('true');
   fs.rmSync('/tmp/jmail.txt', { force: true });
   const kim = await register('/rd-enter', 'kim');
-  assert.equal(sql("SELECT block FROM tst_users WHERE username='kim'"), '1');
+  assert.equal(sql("SELECT block FROM tst_users WHERE email='kim@example.com'"), '1');
   const mail = fs
       .readFileSync('/tmp/jmail.txt', 'utf8')
       .replace(/=\r?\n/g, '')
@@ -367,6 +416,40 @@ const wait = (page, ms = 1300) => page.waitForTimeout(ms);
   await kim.goto(act);
   await wait(kim);
   await login(kim, 'kim', 'finder');
+  // a forgotten password, with the email address on every step
+  await kim.context().clearCookies();
+  await kim.goto(BASE + '/rd-enter');
+  await wait(kim);
+  await kim.locator('#racedesk #acct a').tap();
+  await wait(kim);
+  await kim.locator('.com-users-login__reset').tap();
+  await wait(kim);
+  fs.rmSync('/tmp/jmail.txt', { force: true });
+  await kim.fill('#jform_email', 'kim@example.com');
+  await kim.locator('.com-users-reset button[type=submit]').tap();
+  await wait(kim, 2200);
+  const resetMail = fs
+    .readFileSync('/tmp/jmail.txt', 'utf8')
+    .replace(/=\r?\n/g, '')
+    .replace(/=3D/g, '=');
+  await kim.goto(resetMail.match(/http\S+token=\w+/)[0]);
+  await wait(kim);
+  assert(/Email address/.test(await kim.innerText('.com-users-reset-confirm')));
+  await kim.fill('#jform_username', 'kim@example.com');
+  await kim.locator('.com-users-reset-confirm button[type=submit]').tap();
+  await wait(kim, 2200);
+  await kim.fill('#jform_password1', PASSWORD + '2');
+  await kim.fill('#jform_password2', PASSWORD + '2');
+  await kim.locator('.com-users-reset-complete button[type=submit]').tap();
+  await wait(kim, 2200);
+  await kim.screenshot({ path: '/tmp/j13.png' });
+  await kim.fill('#username', 'kim@example.com');
+  await kim.fill('#password', PASSWORD + '2');
+  await kim.locator('.com-users-login__form button[type=submit]').tap();
+  await wait(kim, 2200);
+  assert.equal((await api(kim, 'me')).j.role, 'competitor');
+  await goTo(kim, '#finder');
+  ok('a new password with the email address on every step');
   assert(/Looking for a boat\?/.test(await main(kim)));
   online('false');
   users({ allowUserRegistration: 0 });

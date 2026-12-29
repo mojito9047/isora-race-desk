@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension type="plugin" group="authentication" method="upgrade">
+	<name>plg_authentication_racedesk</name>
+	<author>ISORA</author>
+	<creationDate>2026-12</creationDate>
+	<copyright>(C) 2026 ISORA (Irish Sea Offshore Racing Association)</copyright>
+	<license>GPL-2.0-or-later</license>
+	<version>0.13.0</version>
+	<description>PLG_AUTHENTICATION_RACEDESK_XML_DESCRIPTION</description>
+	<namespace path="src">Isora\Plugin\Authentication\Racedesk</namespace>
+	<files>
+		<folder plugin="racedesk">services</folder>
+		<folder>src</folder>
+		<folder>language</folder>
+	</files>
+</extension>

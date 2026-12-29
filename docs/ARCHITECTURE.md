@@ -4,7 +4,7 @@
 
 The pages (`app/`) and the rules (`host/inc/`) are written once. Two thin wrappers put them on a server:
 
-- **Joomla** (`joomla/`): the component `com_racedesk` serves the pages inside the site's template and answers the pages' requests through `ApiController`. People sign in with their Joomla accounts. `JoomlaApp` extends the shared `App` class and replaces only what Joomla does differently: the database connection, who the user is, sending mail, and where the pages live. The user plugin tidies up when an account is deleted. The task plugin reads the rating lists on Joomla's scheduler.
+- **Joomla** (`joomla/`): the component `com_racedesk` serves the pages inside the site's template and answers the pages' requests through `ApiController`. People sign in with their Joomla accounts. `JoomlaApp` extends the shared `App` class and replaces only what Joomla does differently: the database connection, who the user is, sending mail, and where the pages live. The user plugin tidies up when an account is deleted. The authentication plugin signs people in on the website with their email address, beside Joomla's own plugin for usernames. The task plugin reads the rating lists on Joomla's scheduler.
 - **Without Joomla** (`host/api.php`, `host/index.php`, `host/host.js`): the same `App` class with its own accounts, sign-in by email link or password, and its own settings file.
 
 A change to `app/` or `host/inc/` therefore reaches both builds. Rebuild both after such a change.
@@ -41,6 +41,8 @@ Four registries hold the app together (race office pages are ordinary `VIEW` ent
 A later script may wrap a function an earlier one registered: `host/raceday.js` wraps `VIEW.schedule` and `VIEW.enter` to put the "your race" panel on top. The order of the script list in `host/build.sh` and `joomla/build.py` therefore matters.
 
 In Joomla the app draws inside a shadow root on `#racedesk`, so the site template's styles and the app's styles do not disturb each other. At 760 px wide or less `joomla/js/mount.js` moves `#racedesk` to the end of `<body>` and hides the rest of the page, so the race desk fills a phone's screen. Joomla's own sign-in and registration pages get the same frame from `media/users.js`, loaded by the user plugin when someone arrives from the race desk. The user plugin also passes Joomla's messages to `media/users.js`, which shows them above the form when the site's template does not, and it brings people back under the race desk's menu item. `HtmlView::keepOutOfCache()` keeps the race desk's page and the account forms out of Joomla's page cache.
+
+Joomla needs a username for every account, but people are not asked for one. On forms reached from the race desk the user plugin takes the username box away and `SignIn::newUsername()` makes one from the email address. Sign-in and the password reset take an email address or a username. The answer to a sign-in that fails is Joomla's own and never depends on whether the account exists. The administrator area is not affected.
 
 ## Data
 

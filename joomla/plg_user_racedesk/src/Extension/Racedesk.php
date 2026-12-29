@@ -9,10 +9,12 @@ namespace Isora\Plugin\User\Racedesk\Extension;
 \defined('_JEXEC') or die();
 
 use Isora\Component\Racedesk\Administrator\Desk\JoomlaApp;
+use Isora\Component\Racedesk\Administrator\Desk\SignIn;
 use Isora\Component\Racedesk\Site\Controller\AccountController;
 use Isora\Component\Racedesk\Site\View\Desk\HtmlView;
 use Joomla\CMS\Document\HtmlDocument;
 use Joomla\CMS\Factory;
+use Joomla\CMS\Form\Form;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\CMS\Uri\Uri;
 use Joomla\Event\Event;
@@ -20,14 +22,85 @@ use Joomla\Event\SubscriberInterface;
 
 /**
  * What the race desk does when Joomla works on accounts: it makes the sign-in and registration pages fit a phone, shows
- * Joomla's messages on them, keeps them out of the website's page cache, and removes a deleted person's details.
+ * Joomla's messages on them, keeps them out of the website's page cache, asks for an email address instead of a username,
+ * and removes a deleted person's details.
  */
 final class Racedesk extends CMSPlugin implements SubscriberInterface
 {
-    /** Joomla events this plugin answers: an account deleted, and a sign-in or registration form being built. */
+    /** Joomla events this plugin answers: an account deleted, and one of its account forms being built or filled in. */
     public static function getSubscribedEvents(): array
     {
-        return ['onUserAfterDelete' => 'forget', 'onContentPrepareForm' => 'frame'];
+        return [
+            'onUserAfterDelete' => 'forget',
+            'onContentPrepareForm' => 'frame',
+            'onContentPrepareData' => 'giveUsername',
+        ];
+    }
+
+    /** Joomla's messages speak of a username and password. People here have an email address and a password. */
+    private static function reword($app): void
+    {
+        $wording = [
+            'Username and password' => 'Email address and password',
+            'username and password' => 'email address and password',
+        ];
+
+        foreach ($app->getMessageQueue(true) as $message) {
+            $app->enqueueMessage(strtr((string) $message['message'], $wording), $message['type']);
+        }
+    }
+
+    /** Asks for an email address on Joomla's sign-in and registration forms. */
+    private static function askForEmail(Form $form): void
+    {
+        if ($form->getName() === 'com_users.login') {
+            // an account from before may still use its username, so the box takes both
+            $form->setFieldAttribute('username', 'label', 'Email address (or username)');
+            $form->setFieldAttribute('username', 'inputmode', 'email');
+            $form->setFieldAttribute('username', 'class', ''); // its check refuses o'brien@example.com
+        }
+
+        if ($form->getName() === 'com_users.registration') {
+            $form->removeField('username');
+            // The email address moves above the passwords, marked as what people sign in with, because browsers keep the
+            // box before the password together with it.
+            $form->setFieldAttribute('email1', 'autocomplete', 'username');
+
+            foreach (['password1', 'password2'] as $name) {
+                $field = new \SimpleXMLElement($form->getFieldXml($name)->asXML());
+                $form->removeField($name);
+                $form->setField($field, null, true, 'default');
+            }
+        }
+    }
+
+    /** The registration form that was sent, if it came without a username. Null for any other request. */
+    private static function sentWithoutUsername($app): ?array
+    {
+        $sent = $app->getInput()->post->get('jform', [], 'array');
+
+        return isset($sent['email1']) && \is_string($sent['email1']) && !isset($sent['username']) ? $sent : null;
+    }
+
+    /**
+     * Joomla is putting together the details for a new account. If the form had no box for a username, the account gets
+     * one made from the email address.
+     */
+    public function giveUsername(Event $event): void
+    {
+        $context = $event->getArgument('context', $event->getArgument(0)); // by number in Joomla before 5.0
+        $details = $event->getArgument('data', $event->getArgument(1));
+        $app = Factory::getApplication();
+
+        if ($context !== 'com_users.registration' || !\is_object($details) || !$app->isClient('site')) {
+            return;
+        }
+
+        $sent = self::sentWithoutUsername($app);
+
+        if ($sent && class_exists(SignIn::class)) {
+            $details->username = SignIn::newUsername($sent['email1']);
+        }
     }
 
     /**
@@ -94,6 +167,15 @@ final class Racedesk extends CMSPlugin implements SubscriberInterface
 
             // after a mistake the form holds what one person typed, so the next visitor must not get this page
             HtmlView::keepOutOfCache($app);
+
+            // People come to these two from an email, or by sending the form, and then not always from the race desk.
+            if ($name === 'com_users.reset_confirm') {
+                $form->setFieldAttribute('username', 'label', 'Email address (or username)');
+                $form->setFieldAttribute('username', 'filter', SignIn::class . '::usernameFor');
+            } elseif ($name === 'com_users.registration' && self::sentWithoutUsername($app)) {
+                $form->removeField('username');
+            }
+
             $active = $app->getMenu()->getActive();
             $doc = $app->getDocument();
 
@@ -112,6 +194,14 @@ final class Racedesk extends CMSPlugin implements SubscriberInterface
             if (!$active || $active->component !== 'com_racedesk') {
                 self::backToDesk($app);
             }
+
+            // the form comes back here after a mistake, and the next page should still know where the person came from
+            if ($back === '' && $name === 'com_users.registration') {
+                $app->setUserState('users.login.form.data', ['return' => $desk . '#enter']);
+            }
+
+            self::askForEmail($form);
+            self::reword($app);
 
             // what the script needs to know
             $doc->addScriptOptions('com_racedesk.users', [

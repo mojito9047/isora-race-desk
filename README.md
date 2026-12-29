@@ -54,7 +54,7 @@ Status: under test on a copy of the ISORA website. It has not been installed on 
 | `host/inc/` | The rules, in PHP: entries, acceptance, crew, payments, race day, ratings, crew finder, photos, race documents, safety list, fleet sheet |
 | `host/*.js` | Page parts that talk to the server: sync, crew, payments, race day, ratings, crew finder, photos, race documents, safety, guides |
 | `host/api.php`, `host/host.js`, `host/index.php` | Only for the build without Joomla: its own sign-in and accounts |
-| `joomla/` | The Joomla package: a component, a user plugin and a scheduled task plugin. They wrap the same `app/` and `host/inc/` files |
+| `joomla/` | The Joomla package: a component, a user plugin, a sign-in plugin and a scheduled task plugin. They wrap the same `app/` and `host/inc/` files |
 | `guides/` | The text of the owner (`skipper.md`), crew and organizers' guides, in Markdown |
 | `seed.json` | Starting data: clubs, the 2026 season with its published results, and a draft 2027 season |
 | `test/` | Automated checks that drive a real browser against a real database |
