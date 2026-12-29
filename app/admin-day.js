@@ -92,11 +92,11 @@
           state: sailed(row => PLUG.officeStart(row.entry, race)),
           record: true,
         },
-      { key: 'decl', label: 'Declaration', by: race.declBy, state: racing(row => row.need.decl) },
+      { key: 'decl', label: 'Start declaration', by: race.declBy, state: racing(row => row.need.decl) },
       // How the race ended for the boat. The column is always there, also before the start.
       PLUG.officeFinish && {
         key: 'finish',
-        label: 'Finish',
+        label: 'Finish declaration',
         by: '',
         state: sailed(row => PLUG.officeFinish(row.entry, race)),
         record: begun,

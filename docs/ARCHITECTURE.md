@@ -85,7 +85,7 @@ Crew, payments and the rating lists have tables of their own (`racedesk_crew`, `
 | `crew.php` | Crew accounts, invitations, crew lists |
 | `pay.php` | Entry fees and PayPal |
 | `manager.php` | The crew manager: naming one, and what they may do for an owner |
-| `raceday.php` | Going to start, retirements, finish times, declarations, the entries feed |
+| `raceday.php` | Going to start, retirements, finish times, start and finish declarations, the entries feed |
 | `ratings.php` | Reading the IRC and YTC lists and fixing each race's ratings after its deadline |
 | `finder.php` | The crew finder |
 | `photo.php` | Boat photos |
@@ -103,9 +103,9 @@ Every request about records goes through `App::serve`. Signing in, photos, docum
 - **IRC classes**: Class 0, 1 and 2 come from the rating the race uses and the two numbers in the season's `bands` (1.070 and 1.010 unless changed). `Rules.ircClass` in `app/lib.js` and `ircClass` in `host/inc/ratings.php` are the same rule and must change together.
 - **Fees**: due once an entry is sent, also when the boat does not start or the race is cancelled. Entries paid race by race never total more than the season's block fee (`Rules.feeDue`, `pay.php`).
 - **Not starting** replaces withdrawing for owners: the boat comes off the YB fleet sheet, stays on the safety list marked as not starting, and is exported as DNS. Only the race office can mark an entry withdrawn.
-- **Person In Charge**: one per boat per race, on the crew list. The server lets that person, as well as the owner, sign the declaration, answer the start question and declare the finish or a retirement for that race, and nothing else.
+- **Person In Charge**: one per boat per race, on the crew list. The server lets that person, as well as the owner, sign the start declaration, answer the start question and declare the finish or a retirement for that race, and nothing else.
 - **Double-handed**: a tick on the crew list for one race; the server then refuses a list of more than two. It does not change the IRC class.
-- **Declarations** stay open until the race office closes the race, unless a cut-off is set. Missing ones are flagged, not penalised automatically.
+- **Start declarations** stay open until the race office closes the race, unless a cut-off is set. Missing ones are flagged, not penalised automatically.
 - **Automatic acceptance** never applies to late entries, declined entries, or a boat or owner that is already on file but not linked to the account.
 - **Crew finder**: signed-in people only, 18 and over, contact details shown only after one side asks and the other agrees.
 - **Photos** are made small in the browser, stored as JPEG, and served at a long random address so that the tracking provider can fetch them. The fleet sheet uses the photo on the race office's boat record.

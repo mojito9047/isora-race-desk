@@ -24,7 +24,7 @@ use stdClass;
 trait RaceDay
 {
     /** What anybody is told who signs too late. */
-    private const SIGNING_CLOSED = 'Declarations for this race have closed. Contact the race office.';
+    private const SIGNING_CLOSED = 'Start declarations for this race have closed. Contact the race office.';
 
     /** A local date and time as typed on the pages (Irish time) in milliseconds. */
     private function irish(string $local): int
@@ -180,7 +180,7 @@ trait RaceDay
                         throw new Refused('invalid_argument');
                     }
                     $this->signForOwner($rev, $text, $input, $owner, $user['id'], $race);
-                    $msg = 'Declaration signed by ' . mb_substr($text('name'), 0, 190) . ', Person In Charge';
+                    $msg = 'Start declaration signed by ' . mb_substr($text('name'), 0, 190) . ', Person In Charge';
                     break;
                 // retired. Takes the place of a finish given by mistake
                 case 'retire':
@@ -270,7 +270,7 @@ trait RaceDay
             throw new Refused(
                 'closed',
                 400,
-                $closed ? self::SIGNING_CLOSED : 'The declaration for this race is already signed.',
+                $closed ? self::SIGNING_CLOSED : 'The start declaration for this race is already signed.',
             );
         }
         $portal->entries->{$text('eid')}->decl = (object) [
@@ -303,7 +303,7 @@ trait RaceDay
         string $note,
     ): stdClass {
         if (($input->correct ?? false) !== true || $text('name') === '') {
-            throw new Refused('invalid_argument', 400, 'Tick the declaration and type your full name.');
+            throw new Refused('invalid_argument', 400, 'Tick the start declaration and type your full name.');
         }
         // penalties taken while racing: a plain "none", or what they were
         $pen = mb_substr($text('penalties'), 0, 1000);

@@ -13,8 +13,8 @@ The Race Desk runs an ISORA season in one place: the schedule, entries, ratings,
 ## Who can do what
 
 - **Anyone** (no sign-in needed): See the published schedule, entry lists and results.
-- **Owner** (website account): Add boats, enter and pay for races, choose a certificate, confirm crew lists, sign declarations, declare a finish or retirement.
-- **Person In Charge** (website account): Sign the declaration, say whether the boat will start, and declare a finish or retirement, for a race where the owner names them.
+- **Owner** (website account): Add boats, enter and pay for races, choose a certificate, confirm crew lists, sign start declarations, declare a finish or retirement.
+- **Person In Charge** (website account): Sign the start declaration, say whether the boat will start, and declare a finish or retirement, for a race where the owner names them.
 - **A crew manager** (website account): Invite and remove crew, confirm crew lists, choose the certificate, say whether the boat will start and enter more races, for a boat whose owner names them. The owner still pays.
 - **Crew member** (website account): Find a boat, join its crew, keep their own contact details, say they are not sailing.
 - **Race office** (website account with permission): Everything in this guide, from the **Race office** tab.
@@ -27,14 +27,14 @@ On a phone, press **Race office menu** to move between the pages. Lists show as 
 
 ## The season in order
 
-1. Set up the season, its fees, default deadlines and declaration.
+1. Set up the season, its fees, default deadlines and start declaration.
 2. Add the races, check them, publish them and open the season for entry.
 3. Accept boats and entries as they arrive, and follow up unpaid fees.
 4. Chase what is outstanding before the rating deadline.
 5. Before the start, check who is starting and the crew lists. Print the emergency sheets if you need them.
 6. Export the entry list to Sailwave.
 7. On race day, follow finishes and retirements, then score the race in Sailwave.
-8. Chase missing declarations, then close them.
+8. Chase missing start declarations, then close them.
 9. Import the results from Sailwave, check them and publish them.
 
 ## Set up a season
@@ -42,9 +42,9 @@ On a phone, press **Race office menu** to move between the pages. Lists show as 
 1. Open **Race office**, then **Season and races**.
 2. Press **New season**, or **Edit season** for one that exists. The 2027 season is already there as a draft.
 3. Fill in the four entry fees and the Notice of Race link.
-4. Set the default deadlines. Entries and ratings start at 7 days before the start. Declarations stay open until you close them, unless you set a time. Crew lists are due at 12:00 on the Thursday before each race. Owners say whether they will start by the same time. To change this, set **Due** under Crew lists: at a set time before the start, on a weekday before the race, or Not collected here to stop collecting crew lists.
+4. Set the default deadlines. Entries and ratings start at 7 days before the start. Start declarations stay open until you close them, unless you set a time. Crew lists are due at 12:00 on the Thursday before each race. Owners say whether they will start by the same time. To change this, set **Due** under Crew lists: at a set time before the start, on a weekday before the race, or Not collected here to stop collecting crew lists.
 5. Check the two ratings under **IRC classes**. See “Set the IRC classes” below.
-6. Check the wording of the declaration. Changing it later marks a new version, and signed declarations keep the version they were signed against. The old wording is kept too, and only the race office can see it.
+6. Check the wording of the start declaration. Changing it later marks a new version, and signed start declarations keep the version they were signed against. The old wording is kept too, and only the race office can see it.
 7. Under Accept entries automatically, choose whether you accept each entry yourself, or the app accepts them once the fees are paid or as soon as they are sent. It starts as No.
 8. Choose the status and press **Save**.
 
@@ -83,10 +83,10 @@ Always give a first warning time. Without one, the app treats the race as starte
 
 1. Check the box under the date. It lists each deadline’s new and old time.
 2. To use a different time, type it in the fields below.
-3. If entries, ratings or declarations have already closed and the move would open them again, choose for each one: keep it closed, or open it again until the new time. You cannot save the race until you have answered.
+3. If entries, ratings or start declarations have already closed and the move would open them again, choose for each one: keep it closed, or open it again until the new time. You cannot save the race until you have answered.
 4. Set the status to Postponed or Cancelled where that applies, then save. The entry fee for a cancelled race is still due.
 
-If you open ratings again, owners can change their certificate. Ratings from the published lists are looked up again after the new deadline, but ratings you set yourself stay. If **Declarations closed** is ticked, it stays ticked. Untick it to open them again.
+If you open ratings again, owners can change their certificate. Ratings from the published lists are looked up again after the new deadline, but ratings you set yourself stay. If **Start declarations closed** is ticked, it stays ticked. Untick it to open them again.
 
 **To change a default deadline:** edit the season. Upcoming races still on the old default move with it. Races with their own deadline, or with ratings already set, stay as they are.
 
@@ -122,7 +122,7 @@ New boats, changed boat details, new entries and changes of entry type wait for 
 
 Without PayPal, choosing “once the fees are paid” means you accept a boat’s first entry yourself, then record its payment under **Fees**.
 
-Certificate choices and declarations on accepted entries need no approval.
+Certificate choices and start declarations on accepted entries need no approval.
 
 “After entries closed” beside an entry means it came in late.
 
@@ -130,7 +130,7 @@ Certificate choices and declarations on accepted entries need no approval.
 
 1. Under **Entries**, press **Add entries**.
 2. Choose the race, tick the boats and press **Add entries**. The boat must already be under **Boats**.
-3. Open the new entry to record the certificate in use, or a declaration signed on paper, by email or on an entry form.
+3. Open the new entry to record the certificate in use, or a start declaration signed on paper, by email or on an entry form.
 
 **To take out an entry made by mistake,** set its status to Withdrawn or Declined. Delete is only for entries you added yourself. A competitor’s deleted entry comes back under **Submissions**. If a boat will not race, leave its entry in and record that it is not starting on **Race day**.
 
@@ -141,11 +141,11 @@ Certificate choices and declarations on accepted entries need no approval.
 **Race day** shows every boat in one race, from the first entry to the last finish, including entries still waiting under **Submissions**.
 
 1. Open **Race day** and choose the race. It starts on the next one. You can also get there by pressing the race’s name on **Overview**, or by pressing the number of entries under **Season and races**.
-2. Look at the totals above the table, such as “2 of 4 Declaration”. The first number is the boats that have done it. Each shows when it is due.
+2. Look at the totals above the table, such as “2 of 4 Start declaration”. The first number is the boats that have done it. Each shows when it is due.
 3. To chase one thing, choose it under **Show**. You then see only the boats that still have to do it.
 4. Contact those owners. Their mobiles are in the table.
 
-Each boat shows how many things it has left to do, or “Ready”. The columns are in the order things are done: race entry, fee, certificate, rating, crew list, going to start, declaration and finish. The finish says “After the start” until then, and does not count as something to do. After the start, the going to start column goes away: see “Follow race day” below.
+Each boat shows how many things it has left to do, or “Ready”. The columns are in the order things are done: race entry, fee, certificate, rating, crew list, going to start, start declaration and finish declaration. The finish declaration says “Not due” until the start, and does not count as something to do. From the start it says “Due” until the boat declares its finish or retirement. After the start, the going to start column goes away: see “Follow race day” below.
 
 If a boat is not starting, or the race is cancelled, everything but the fee says “Not needed”.
 
@@ -176,7 +176,7 @@ After you correct a boat, the app looks it up again by itself, even after the de
 
 **For the administrator:** installing the app adds a task in Joomla called “ISORA Race Desk: look up ratings”, under System, Scheduled Tasks. It runs every 15 minutes. The website’s server must be able to reach www.topyacht.com.au and docs.google.com.
 
-**The 2026 entries** were worked out from the race results. Their ratings say “from results”, and their certificates and declarations say “Not recorded”. There is nothing to chase for them.
+**The 2026 entries** were worked out from the race results. Their ratings say “from results”, and their certificates and start declarations say “Not recorded”. There is nothing to chase for them.
 
 ## Keep a race office page open
 
@@ -273,7 +273,7 @@ Owners say beforehand whether they will start. After the start, they declare a f
 
 1. Open **Race day** and choose the race. The line at the top counts who is starting and not starting, and after the start who has finished and retired.
 2. After the due time, set **Show** to **Going to start to do** and contact those owners.
-3. After the start, watch **not accounted for**. It counts boats that have not declared a finish or retirement. Set **Show** to **Finish to do** to see them. Each owner’s mobile is in the table, and the name of the Person In Charge when it is someone else.
+3. After the start, watch **not accounted for**. It counts boats that have not declared a finish or retirement. Set **Show** to **Finish declaration to do** to see them. Each owner’s mobile is in the table, and the name of the Person In Charge when it is someone else.
 4. If the owner or the Person In Charge tells you directly, press **Edit** in the boat’s row, then **Going to start**, **Finish** or **Retirement**. **Clear finish** removes a finish or retirement recorded by mistake.
 5. Look for boats marked “penalty taken” or “authority instructions”. Press **Edit** to read the finish declaration, with the penalties, the instructions and any engine use, before you score the race.
 6. Press **Export finish times** for a CSV file with each boat’s sail number, finish time and any RET or DNS code. DNS means the boat did not start. Enter it in Sailwave yourself. It also gives any penalties taken and any authority instructions, and says each boat’s IRC class and which boats are double-handed.
@@ -282,13 +282,13 @@ These are the boats’ own reports. They do not replace the radio or phone calls
 
 ## Collect declarations
 
-This is the declaration covering insurance, rules and risk. The owner or the Person In Charge signs it. Where its text says skipper, it means the Person In Charge. It is separate from the finish declaration on **Race day**.
+The start declaration covers insurance, rules and risk. The owner or the Person In Charge signs it. Where its text says skipper, it means the Person In Charge. It is separate from the finish declaration on **Race day**.
 
-1. After the start, open **Entries** and set **Outstanding** to Declaration.
+1. After the start, open **Entries** and set **Outstanding** to Start declaration.
 2. Contact those owners. They can still sign on My entries.
-3. To stop further signing, open the race and tick **Declarations closed**. After that, or after a cut-off you set, neither the owner nor the Person In Charge can sign. The start alone does not close signing.
+3. To stop further signing, open the race and tick **Start declarations closed**. After that, or after a cut-off you set, neither the owner nor the Person In Charge can sign. The start alone does not close signing.
 
-**Overview** counts the declarations still missing for races that have started.
+**Overview** counts the start declarations still missing for races that have started.
 
 ## Send entries to Sailwave
 
@@ -341,7 +341,7 @@ Owners and crew create their own website accounts from the **Register** page, wh
 - **Give someone race office access:** in Joomla, open Users, Manage, open the person and tick the “Race office” group. They can then see every competitor’s contact details and fees. If there is no such group yet, make it under Users, Groups, with Registered as its parent. Then open Components, ISORA Race Desk, Options, Permissions, and allow “Work in the race office” for it. Super Users always have access.
 - **See who has race office access, or take it away:** in Users, Manage, filter the list by the “Race office” group, then by “Super Users”. To take access away, open the person and untick the group.
 - **Change how long people stay signed in:** open System, Plugins, Authentication - Cookie, and set the number of days. The guides for owners and crew say 180 days, so set the live website to the same.
-- **Delete a person:** delete their account in Joomla. This happens at once and cannot be undone. Do not do it while they are racing or about to race, because you would lose their shore contact and crew list. Deleting removes their contact details, shore contact, date of birth and beacon numbers, including those under **Owners**, where only the name stays. It also removes their crew places, their boats’ crew lists, race day records, crew finder listings, and any declaration signed for an entry that was declined or still waiting under **Submissions**. Accepted entries stay, with the boat, its MMSI and EPIRB numbers and the owner’s name. Each keeps the owner’s choice of primary or secondary certificate, so the race still uses it. Each also keeps its signed declaration: who signed, when, and which version of the wording. Open the entry under **Entries** to see it, and press the wording version to read the text that was signed. Payments stay too, and so does their name on other boats’ past crew lists.
+- **Delete a person:** delete their account in Joomla. This happens at once and cannot be undone. Do not do it while they are racing or about to race, because you would lose their shore contact and crew list. Deleting removes their contact details, shore contact, date of birth and beacon numbers, including those under **Owners**, where only the name stays. It also removes their crew places, their boats’ crew lists, race day records, crew finder listings, and any start declaration signed for an entry that was declined or still waiting under **Submissions**. Accepted entries stay, with the boat, its MMSI and EPIRB numbers and the owner’s name. Each keeps the owner’s choice of primary or secondary certificate, so the race still uses it. Each also keeps its signed start declaration: who signed, when, and which version of the wording. Open the entry under **Entries** to see it, and press the wording version to read the text that was signed. Payments stay too, and so does their name on other boats’ past crew lists.
 
 Competitors should use one account per boat. If a second account adds the same boat, you get a duplicate.
 
@@ -363,7 +363,7 @@ Making a new key stops the old one. **Switch off** ends access.
 
 ## What the public can see
 
-Each race’s page shows its details and race documents. Entry lists show boat, sail number, design, class, club, owner, rating, certificate in use, entry status, whether the boat is sailing double-handed and whether the declaration is signed. Crew names, phone numbers, emails, addresses, dates of birth, shore contacts and safety device numbers are never public. Owners, and any crew manager they name, see their crew’s names, whether each person’s details are complete, and any PLB or AIS MOB number they have given.
+Each race’s page shows its details and race documents. Entry lists show boat, sail number, design, class, club, owner, rating, certificate in use, entry status, whether the boat is sailing double-handed and whether the start declaration is signed. Crew names, phone numbers, emails, addresses, dates of birth, shore contacts and safety device numbers are never public. Owners, and any crew manager they name, see their crew’s names, whether each person’s details are complete, and any PLB or AIS MOB number they have given.
 
 © 2026 ISORA
 RACEDESKGUIDE;

@@ -181,29 +181,38 @@ Lists.start({ irc: Lists.SEABHAC });
   assert.deepEqual(Object.keys(boats), ['Borealis', 'Celtic Mist', 'Dawn', 'Séabhac']);
   const seabhac = boats['Séabhac'];
   // the things to do are in the order they are done in, in the columns and in the totals
-  const ORDER = ['Race entry', 'Fee', 'Certificate', 'Rating', 'Crew list', 'Going to start', 'Declaration', 'Finish'];
+  const ORDER = [
+    'Race entry',
+    'Fee',
+    'Certificate',
+    'Rating',
+    'Crew list',
+    'Going to start',
+    'Start declaration',
+    'Finish declaration',
+  ];
   assert.deepEqual(Object.keys(seabhac).slice(3), ORDER);
   assert.equal(seabhac.Boat, 'Séabhac\nIRL 9999', 'the sail number is below the name');
   assert.equal(seabhac.Status, '1 to do');
-  assert(/due/.test(seabhac.Fee) && seabhac.Declaration === 'Signed' && seabhac['Crew list'] === 'Confirmed');
+  assert(/due/.test(seabhac.Fee) && seabhac['Start declaration'] === 'Signed' && seabhac['Crew list'] === 'Confirmed');
   assert(/^Starting\s+Edit$/.test(seabhac['Going to start']) && /^\d\.\d{3}/.test(seabhac.Rating));
   assert(/Ann Owner\s+\+353 555 0199/.test(seabhac.Owner));
   assert(/^Not said/.test(boats.Borealis['Going to start']));
   assert(!/Edit/.test(boats['Celtic Mist']['Going to start']), 'nothing to edit before the entry is accepted');
   assert(/1 starting, 1 not starting\./.test(await office.innerText('main')));
-  assert.equal(boats.Borealis.Declaration, 'Due');
+  assert.equal(boats.Borealis['Start declaration'], 'Due');
   // the finish has its column before the start too, but is nothing to do yet
-  assert.equal(seabhac.Finish, 'After the start');
-  assert.equal(boats['Celtic Mist'].Finish, 'After the start');
-  assert.equal(boats.Dawn.Finish, 'Not needed');
-  assert(!/Finish/.test(await office.innerText('.figs')), 'no total for the finish before the start');
+  assert.equal(seabhac['Finish declaration'], 'Not due');
+  assert.equal(boats['Celtic Mist']['Finish declaration'], 'Not due');
+  assert.equal(boats.Dawn['Finish declaration'], 'Not needed');
+  assert(!/Finish declaration/.test(await office.innerText('.figs')), 'no total for the finish before the start');
   assert.equal(await office.locator('#rneed option[value=finish]').count(), 0);
   ok('every boat in the race, with what is done and what is still to do');
   assert.equal(boats['Celtic Mist']['Race entry'], 'To accept');
   assert.equal(boats['Celtic Mist'].Rating, 'Once accepted');
   assert(/due/.test(boats['Celtic Mist'].Fee));
   assert.equal(boats.Dawn.Status, '1 to do', 'only the fee');
-  assert.equal(boats.Dawn['Crew list'] + boats.Dawn.Declaration, 'Not neededNot needed');
+  assert.equal(boats.Dawn['Crew list'] + boats.Dawn['Start declaration'], 'Not neededNot needed');
   assert(/Echo \(declined\)/.test(await office.innerText('main')));
   ok('entries to accept are there too; a boat not starting only owes the fee; declined ones are named below');
   const figures = await office.innerText('.figs');
@@ -213,7 +222,7 @@ Lists.start({ irc: Lists.SEABHAC });
     [...places].sort((x, y) => x - y),
   );
   assert(places[0] >= 0);
-  assert(/3 of 4\s*Race entry/.test(figures) && /2 of 4\s*Declaration/.test(figures), figures);
+  assert(/3 of 4\s*Race entry/.test(figures) && /2 of 4\s*Start declaration/.test(figures), figures);
   await office.screenshot({ path: '/tmp/r1.png', fullPage: true });
   // the totals stay in one row on a computer, also in a narrow window, and none runs into the next
   for (const width of [700, 1000, 1250]) {
@@ -285,11 +294,14 @@ Lists.start({ irc: Lists.SEABHAC });
   await race('r1', -1, { declBy: '' });
   await poke(office);
   boats = await read(office);
-  assert(/^Not declared\s+Said it would start\s+Edit$/.test(boats['Séabhac'].Finish), boats['Séabhac'].Finish);
-  assert(/^Did not start/.test(boats.Dawn.Finish));
+  assert(
+    /^Due\s+Said it would start\s+Edit$/.test(boats['Séabhac']['Finish declaration']),
+    boats['Séabhac']['Finish declaration'],
+  );
+  assert(/^Did not start/.test(boats.Dawn['Finish declaration']));
   assert(!('Going to start' in boats.Dawn));
   assert.equal(await office.inputValue('#rneed'), '');
-  assert(/Finish/.test(await office.innerText('.figs')));
+  assert(/Finish declaration/.test(await office.innerText('.figs')));
   assert(
     /1 starting, 1 not starting, 0 finished, 0 retired\.\s+2 not accounted for/.test(await office.innerText('main')),
   );
@@ -301,7 +313,10 @@ Lists.start({ irc: Lists.SEABHAC });
   await office.click('#dlg-save');
   await wait(office, 1500);
   boats = await read(office);
-  assert(/^Retired .*\s+Torn sail, going to Pwllheli/.test(boats.Borealis.Finish), boats.Borealis.Finish);
+  assert(
+    /^Retired .*\s+Torn sail, going to Pwllheli/.test(boats.Borealis['Finish declaration']),
+    boats.Borealis['Finish declaration'],
+  );
   assert(/1 retired\.\s+1 not accounted for/.test(await office.innerText('main')));
   assert.equal(await office.locator('[data-act=daycsv]').count(), 1);
   await office.keyboard.press('Escape');
@@ -310,8 +325,8 @@ Lists.start({ irc: Lists.SEABHAC });
   await race('r1', 12, { status: 'cancelled' });
   await poke(office);
   boats = await read(office);
-  assert.equal(boats.Borealis.Declaration, 'Not needed');
-  assert(/^Not needed/.test(boats.Borealis['Going to start']) && boats.Borealis.Finish === 'Not needed');
+  assert.equal(boats.Borealis['Start declaration'], 'Not needed');
+  assert(/^Not needed/.test(boats.Borealis['Going to start']) && boats.Borealis['Finish declaration'] === 'Not needed');
   assert(/This race is cancelled/.test(await office.innerText('main')));
   await race('r1', 12);
   ok('after the start, and when the race is cancelled');

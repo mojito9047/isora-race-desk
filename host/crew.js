@@ -481,7 +481,7 @@
         {
           options: all.map(person => [person.id, person.name + (person.id === 'me' && person.me ? ' (you)' : '')]),
           wide: 1,
-          hint: 'The one person responsible for the boat and crew in this race. Usually the owner. They must be on the list above, and can sign the declaration, say whether the boat will start, and declare the finish from their own account.',
+          hint: 'The one person responsible for the boat and crew in this race. Usually the owner. They must be on the list above, and can sign the start declaration, say whether the boat will start, and declare the finish from their own account.',
         },
       )}
       ${

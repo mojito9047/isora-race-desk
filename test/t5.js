@@ -412,7 +412,7 @@ Lists.start({ irc: Lists.SEABHAC });
     assert(
       /You are Person In Charge/i.test(panel) &&
         /Séabhac IRL 9999/.test(panel) &&
-        /Declaration signed/.test(panel) &&
+        /Start declaration signed/.test(panel) &&
         /Change start/.test(panel),
       panel,
     );
@@ -466,7 +466,7 @@ Lists.start({ irc: Lists.SEABHAC });
     assert.equal((await crew(adm, { ...as, do: 'list', people: ['me', samc], pic: samc })).s, 200);
     await crewPage.reload();
     await wait(crewPage, 2500);
-    assert(/Declaration not signed/.test(await crewPage.innerText('main')), await crewPage.innerText('main'));
+    assert(/Start declaration not signed/.test(await crewPage.innerText('main')), await crewPage.innerText('main'));
     await crewPage.locator('[data-dialog=picsign][data-eid=r0__b1]').first().click();
     await crewPage.screenshot({ path: '/tmp/pic3.png' });
     await crewPage.click('#dlg-foot button:not(.primary)');

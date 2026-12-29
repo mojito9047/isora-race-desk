@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.16.2. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.16.3. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -29,7 +29,7 @@ The examples use an invented boat, *Kittiwake* (IRL 1234), owned by Alex Example
 | --- | --- | --- |
 | Entry | 168 hours (7 days) before the start | Entries sent later always wait for the race office |
 | Rating and certificate | 168 hours before the start | The rating for the race is fixed from the published list at this moment |
-| Declaration | No cut-off | The declaration can be signed until the race office closes the race, unless a cut-off is set |
+| Start declaration | No cut-off | The start declaration can be signed until the race office closes the race, unless a cut-off is set |
 | Crew list | 12:00 on the Thursday before the race | After this a list is shown as late. It can still be changed until the start |
 
 - Changing a season's default moves every coming race that still used the old default. A race with its own deadline, or whose ratings are already fixed, stays as it is.
@@ -37,7 +37,7 @@ The examples use an invented boat, *Kittiwake* (IRL 1234), owned by Alex Example
 - Crew lists can be due a set time before the start, like the other deadlines, or at a time on a weekday before the race, as in the table. A race without a crew list deadline of its own follows the season's rule, also when it is moved or the rule is changed. There is no time after the start to choose, because owners cannot change a crew list from the start on.
 - A deadline that has passed already opens again only if the race office says so. When moving it would do that, the race cannot be saved until the race office has chosen, for each such deadline, to keep it closed or to open it again. If the new time has passed as well, the deadline stays as it was. Crew lists are the exception: their deadline closes nothing, so it simply moves.
 - Opening the rating deadline again lets owners change their certificate, and ratings from the lists are looked up again after the new deadline. A rating set by the race office stays.
-- Declarations the race office has closed with the tick stay closed until the tick is taken away.
+- Start declarations the race office has closed with the tick stay closed until the tick is taken away.
 - A race with no start time counts as starting at 00:00 where being too late would do harm (declaring a finish), at 23:59 where being too early would (changing the crew list), and at 09:00 for working out its deadlines.
 - Code: `deadlines` and `deadlineMoves` in `app/admin-season.js`; `crewLead` beside them; `Rules.crewBy`, `Rules.declOpen` in `app/lib.js`.
 
@@ -122,7 +122,7 @@ The class and the double-handed tick appear on the public entry list, in the rac
 - An owner can name one crew manager for each boat: somebody who has joined its crew, with their own account. Naming another replaces the first. It lasts until the owner or the crew manager ends it, or that person leaves the crew or deletes their account.
 - From their own account the crew manager can invite and remove crew, confirm crew lists and name the Person In Charge, choose the certificate until the rating deadline, say whether the boat will start, and **enter the boat in more races**.
 - The fee for such an entry is the owner's and is due at once, as always. The crew manager is shown what it adds and has to tick that the owner knows. The entry says who made it, to the owner and to the race office.
-- The owner keeps the boat's details, the way of paying, payments, and naming the crew manager. Signing the declaration and declaring a finish are for the owner or the Person In Charge.
+- The owner keeps the boat's details, the way of paying, payments, and naming the crew manager. Signing the start declaration and declaring a finish are for the owner or the Person In Charge.
 - The crew manager sees what the owner sees of the crew, and not the owner's contact details or payments.
 - The server checks all this on every request. Code: `host/inc/manager.php`, `host/manager.js`.
 
@@ -130,11 +130,11 @@ The class and the double-handed tick appear on the public entry list, in the rac
 
 *Peter's decision, December 2026.*
 
-The Person In Charge named for a race can do four things for that boat in that race from their own account: say whether the boat will start, until the start; sign the declaration, until declarations close, so after the start too; and then declare the finish or report a retirement. Once that is done, only the owner or the race office can correct it. They cannot change the entry, the payment, the certificate, the crew list or the boat. The server checks this on every request. Code: `inCharge` and `dayDo` in `host/inc/raceday.php`.
+The Person In Charge named for a race can do four things for that boat in that race from their own account: say whether the boat will start, until the start; sign the start declaration, until start declarations close, so after the start too; and then declare the finish or report a retirement. Once that is done, only the owner or the race office can correct it. They cannot change the entry, the payment, the certificate, the crew list or the boat. The server checks this on every request. Code: `inCharge` and `dayDo` in `host/inc/raceday.php`.
 
 ## Declarations
 
-- **Entry declaration.** The owner or the Person In Charge reads the season's declaration text, ticks two statements and types their full name. The text's version is kept with the signature, and the race desk keeps the text of every version, so changing the wording later does not change what was signed. It can be signed until the race office closes the race, or until a cut-off if one is set. *Peter chose to keep it open after the start for now. The wording and the time limit will follow the 2027 Notice of Race once it is published. Open.*
+- **Start declaration.** The owner or the Person In Charge reads the season's declaration text, ticks two statements and types their full name. The text's version is kept with the signature, and the race desk keeps the text of every version, so changing the wording later does not change what was signed. It can be signed until the race office closes the race, or until a cut-off if one is set. *Peter chose to keep it open after the start for now. The wording and the time limit will follow the 2027 Notice of Race once it is published. Open.*
 - **Finish declaration.** With the finish time the boat says whether it took any penalties and what they were, and whether it was given instructions by the Coastguard, a harbour authority or similar, including any use of the engine. *ISORA.*
 - A missing declaration is only flagged to the race office. The race desk never removes a result by itself. *What a missing declaration costs is for ISORA to decide. Open.*
 - Code: `host/inc/raceday.php`, `host/raceday.js`.
@@ -146,7 +146,7 @@ The Person In Charge named for a race can do four things for that boat in that r
 - After the start the boat declares a finish time with its finish declaration, or reports a retirement. A time before the start or in the future is refused.
 - The race office can record any of these for a boat, and can clear a finish entered by mistake.
 - The race office's **Overview** sums up the next race with the same totals as Race day, and any other race that starts within three days of it. A race stays there until two days after its start. Cancelled races are left out. *Peter asked for the summary at the top and for both races of a weekend, December 2026.* Code: `Admin.racesNow` and `Admin.raceSummary` in `app/admin-day.js`.
-- The race office's page **Race day** shows every boat in one race, before, during and after it, also the entries still waiting to be accepted, with the same things to do as its owner sees. For a boat that is not starting, and in a cancelled race, only the fee counts as still to do. The columns are in the order things are done, which is the order of their deadlines. The finish column is always there; before the start it counts as nothing to do. A missing finish declaration is only marked. *Peter asked for the list of things to do, for one page instead of two, for the finish column to be always shown, and for the order, December 2026.* Code: `app/admin-day.js`, with `host/raceday.js` for starts and finishes.
+- The race office's page **Race day** shows every boat in one race, before, during and after it, also the entries still waiting to be accepted, with the same things to do as its owner sees. For a boat that is not starting, and in a cancelled race, only the fee counts as still to do. The columns are in the order things are done, which is the order of their deadlines. The finish declaration column is always there; before the start it counts as nothing to do. A missing finish declaration is only marked. *Peter asked for the list of things to do, for one page instead of two, for that column to be always shown, for the order, and for the names "start declaration" and "finish declaration" everywhere, December 2026.* Code: `app/admin-day.js`, with `host/raceday.js` for starts and finishes.
 - A signed-in owner sees the race under way, or the next race, in a panel at the top with everything still to do for it.
 
 ## What is published and what stays private
@@ -154,11 +154,11 @@ The Person In Charge named for a race can do four things for that boat in that r
 - Public: schedule, entry lists (boat, sail number, design, class, club, owner's name, rating) and results.
 - Race office only: every competitor's contact details, shore contacts, dates of birth and fees, the safety list for a race, and the organizers' guide.
 - Shared more narrowly: an owner, and the crew manager if they named one, sees of the crew who joined the boat their names, whether their details are complete, and their PLB and AIS MOB device numbers, not their contact details. Two people in the crew finder see each other's mobile and email only after one asks and the other says yes.
-- When an account is deleted, the person's own record goes: contact details, shore contact, date of birth and beacon numbers, also in the race office's copy. So do their crew places, their boats' crew lists, race day records and crew finder listings. What stays: accepted entries with the boat (including its MMSI and EPIRB numbers), the owner's name, their certificate choices and the signed declaration (who signed, when, and which wording; *Peter's decision, December 2026*), payments, names on other boats' past crew lists, and the name of a crew manager on the entries they made. It takes effect at once, also during a race. Code: `forgetPerson` in `host/inc/app.php`.
+- When an account is deleted, the person's own record goes: contact details, shore contact, date of birth and beacon numbers, also in the race office's copy. So do their crew places, their boats' crew lists, race day records and crew finder listings. What stays: accepted entries with the boat (including its MMSI and EPIRB numbers), the owner's name, their certificate choices and the signed start declaration (who signed, when, and which wording; *Peter's decision, December 2026*), payments, names on other boats' past crew lists, and the name of a crew manager on the entries they made. It takes effect at once, also during a race. Code: `forgetPerson` in `host/inc/app.php`.
 - The entries feed for another race office's software needs a key and carries no contact or crew details. See `host/ENTRIES-FEED.md`.
 
 ## Not yet decided
 
-- The final 2027 Notice of Race: the entry declaration's wording, when it must be signed, and the penalty for a missing finish declaration.
+- The final 2027 Notice of Race: the start declaration's wording, when it must be signed, and the penalty for a missing finish declaration.
 - Whether the race desk becomes ISORA's way of collecting crew details.
 - The crew finder's rules, PayPal's live keys, and which system takes 2027 entries.

@@ -505,7 +505,7 @@ Lists.start({ irc: Lists.SEABHAC });
   await owner.fill('#d-engineOn', '53 20.1N 004 40.2W, 14:05');
   await owner.fill('#d-engineOff', '53 21.0N 004 42.0W, 14:20');
   await owner.fill('#d-conditions', 'SW 18 knots, flood tide, good');
-  await says(/Tick the declaration/);
+  await says(/Tick the finish declaration/);
   await owner.check('#d-correct-on');
   await owner.screenshot({ path: '/tmp/p8.png', fullPage: true });
   await owner.click('#dlg-save');

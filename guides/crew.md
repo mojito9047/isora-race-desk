@@ -83,15 +83,15 @@ To stop sharing, press **Stop sharing my details**, then press it again.
 
 ## If you are the Person In Charge
 
-The owner can name you as Person In Charge on the crew list for a race. You are then the one person responsible for the boat and crew in that race. Where the declaration says skipper, it means you.
+The owner can name you as Person In Charge on the crew list for a race. You are then the one person responsible for the boat and crew in that race. Where the start declaration says skipper, it means you.
 
 A gold panel at the top of **Schedule** and **My entries** says “You are Person In Charge”. Use it to:
 
-- **Sign the declaration:** press **Sign declaration**, read it in full, tick both statements and type your full name. You can still do this after the start, until the race office closes declarations.
+- **Sign the start declaration:** press **Sign start declaration**, read it in full, tick both statements and type your full name. You can still do this after the start, until the race office closes start declarations.
 - **Say whether the boat will start:** press **Going to start?** You can change the answer until the start.
 - **Report how the race ended:** after the start, press **Declare finish** or **We have retired**. The owner guide explains what the finish declaration asks.
 
-The panel stays until the declaration is signed and the finish or retirement is declared. If declarations close first, it goes once the finish or retirement is in.
+The panel stays until the start declaration is signed and the finish or retirement is declared. If start declarations close first, it goes once the finish or retirement is in.
 
 The owner can do these things too, so agree who does what. Only the owner can pay. Entering races, choosing the certificate and changing the crew list are for the owner or the crew manager.
 
@@ -105,7 +105,7 @@ The owner can make one person in the boat’s crew its crew manager. This is a p
 - **Say whether the boat will start.**
 - **Enter more races:** press **Enter races**. The owner has to pay the fee, so ask them first. You see what they will owe, and have to tick that they know the fee is due before you can send the entry.
 
-The owner still pays, chooses the entry type and looks after the boat’s details. You can sign the declaration and declare a finish only in a race where you are the Person In Charge.
+The owner still pays, chooses the entry type and looks after the boat’s details. You can sign the start declaration and declare a finish only in a race where you are the Person In Charge.
 
 You see each person’s name, whether their details are complete, and any PLB or AIS MOB number they have given. You do not see anyone’s contact or shore contact details, or the owner’s payments.
 
@@ -114,7 +114,7 @@ To give it up, press **Stop managing**. It also ends if you leave the crew or th
 ## Before and after the race
 
 - **Race information:** open **Schedule** and choose the race for the date, first warning time, course and any notes. The sailing instructions and the risk assessment are there too, under **Race documents**, once the race office adds them.
-- **The declaration:** ask the Person In Charge to go through it with you. In it they promise to tell you about its terms, your own personal insurance, following the rules, and wearing personal buoyancy suited to the conditions.
+- **The start declaration:** ask the Person In Charge to go through it with you. In it they promise to tell you about its terms, your own personal insurance, following the rules, and wearing personal buoyancy suited to the conditions.
 - **Results:** open **Results** and choose the race or the series standings. Results marked Provisional can still change.
 
 ## If something goes wrong

@@ -190,7 +190,7 @@ const srv = spawn('php', ['-S', 'localhost:8097', '-t', '/tmp/jsite', '/tmp/jrou
       [office, 'admin-skippers', '#main td button', 'd-skipper'],
       [crewPage, 'enter', 'text=Choose races', 'd-choose'],
       [crewPage, 'enter', 'text=Edit boat', 'd-myboat'],
-      [crewPage, 'enter', 'text=Sign declaration', 'd-sign'],
+      [crewPage, 'enter', 'text=Sign start declaration', 'd-sign'],
     ]) {
       await page.setViewportSize({ width: 1300, height: 900 });
       await page.evaluate(hash => {

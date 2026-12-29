@@ -1,6 +1,6 @@
 # ISORA Race Desk
 
-Race entry and race management for ISORA, the Irish Sea Offshore Racing Association. It is a Joomla extension that adds a schedule, entry lists, results, online entry, crew lists, race day check-ins, declarations and a race office to an existing Joomla website. A second build runs the same pages on plain PHP hosting without Joomla.
+Race entry and race management for ISORA, the Irish Sea Offshore Racing Association. It is a Joomla extension that adds a schedule, entry lists, results, online entry, crew lists, race day check-ins, start and finish declarations and a race office to an existing Joomla website. A second build runs the same pages on plain PHP hosting without Joomla.
 
 Status: under test on a copy of the ISORA website. It has not been installed on isora.org.
 
@@ -21,7 +21,7 @@ Status: under test on a copy of the ISORA website. It has not been installed on 
 - One account holds the owner's details, the boat, its rating certificates, tracker and photo, and is reused for every race.
 - Enter single races or a whole season. The fee is due once the entry is sent and can be paid by PayPal. Paying race by race never costs more than the season's block entry.
 - A panel at the top shows the race under way or the next race, with everything still to do for it.
-- Say which rating certificate is in use, confirm the crew list, sign the declaration, say whether the boat is going to start, and report a retirement or a finish with its finish declaration.
+- Say which rating certificate is in use, confirm the crew list, sign the start declaration, say whether the boat is going to start, and report a retirement or a finish with its finish declaration.
 - The crew list names one Person In Charge for the race, the owner unless they choose someone else aboard. That person can sign and declare for the boat in that race from their own account.
 - An owner can name one of the crew as crew manager, who then looks after the crew and crew lists, the certificate and starting, and can enter the boat in races. The fee stays the owner's.
 - The crew list can say the boat is sailing double-handed, which limits it to two people.
@@ -38,7 +38,7 @@ Status: under test on a copy of the ISORA website. It has not been installed on 
 - IRC Class 0, 1 and 2 worked out from each boat's rating for the race, using rating bands set for the season.
 - Submissions arrive for checking, or are accepted automatically when a season allows it.
 - Ratings are looked up on the published IRC and YTC lists just after each race's rating deadline. The race office can override a rating, with a reason.
-- Race day view: who is going to start, crew lists, retirements, finish times and missing declarations.
+- Race day view: who is going to start, crew lists, retirements, finish times and missing start or finish declarations.
 - Results imported from Sailwave, published per race, with season standings.
 - Sailing instructions and the race officer's risk assessment for each race, as an uploaded PDF or a link, shown on the race's page.
 - A fleet sheet for YB Tracking as an Excel download for each race.

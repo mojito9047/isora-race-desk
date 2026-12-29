@@ -87,7 +87,7 @@
     login: () =>
       box(
         'Sign in',
-        'Sign in to enter races, choose your certificate and sign declarations, or to keep your own details as crew. Schedules, entry lists and results are open to everyone.',
+        'Sign in to enter races, choose your certificate and sign start declarations, or to keep your own details as crew. Schedules, entry lists and results are open to everyone.',
         [email, pass('current-password')],
         'Sign in',
         html`<p>${swap('register', 'Create an account')}</p><p>${swap('forgot', 'Forgotten password')}</p>`,

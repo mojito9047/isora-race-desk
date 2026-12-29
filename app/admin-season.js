@@ -28,7 +28,7 @@ const raceCols = [
   ['w', 'Weight', race => race.weight ?? '', race => race.weight || 0, 1],
   ['e', 'Entries close', race => Rules.fDT(race.entryBy), race => race.entryBy],
   ['ra', 'Rating deadline', race => Rules.fDT(race.ratingBy), race => race.ratingBy],
-  ['d', 'Declaration', race => Rules.declText(race), race => race.declBy, 1],
+  ['d', 'Start declaration', race => Rules.declText(race), race => race.declBy, 1],
   [
     'n',
     'Entries',
@@ -67,7 +67,7 @@ const seasonFacts = season => html`
         . Default deadlines before the start: entry ${span(season.hours.entry)}, rating and certificate ${span(
           season.hours.rating,
         )}
-        , declarations ${
+        , start declarations ${
           season.hours.decl == null
             ? 'stay open after the start until you close them'
             : season.hours.decl < 0
@@ -162,7 +162,7 @@ const leadHours = (values, key) => +values[key] * +values[key + 'Unit'];
 // When declarations close: when the race office says so (hours is null), or so long before the start (hours above
 // 0) or after it (below 0).
 const declLead = hours => html`
-  <h3>Declarations</h3>
+  <h3>Start declarations</h3>
   <div class="grid due">
     ${field('declMode', 'Close', hours == null ? 'open' : hours < 0 ? 'after' : 'before', {
       options: [
@@ -171,7 +171,7 @@ const declLead = hours => html`
         ['after', 'At a set time after the start'],
       ],
     })}
-    ${lead('decl', 'Set time', hours == null ? null : Math.abs(hours), { unitName: 'declarations' })}
+    ${lead('decl', 'Set time', hours == null ? null : Math.abs(hours), { unitName: 'start declarations' })}
   </div>
 `;
 // When crew lists are due: so long before the start, or at a time on a weekday before it. There is no time after the
@@ -300,16 +300,16 @@ DLG.season = args => {
       ${PLUG.seasonForm?.(season)}
       <div class="grid">
         ${field('norUrl', 'Notice of Race link', season.norUrl, { type: 'url', wide: 1 })}
-        ${field('declaration', 'Declaration', season.declaration, {
+        ${field('declaration', 'Start declaration', season.declaration, {
           area: 8,
           wide: 1,
-          hint: 'Changing the wording marks a new version. Declarations already signed keep the version they were signed against, and the old wording is kept.',
+          hint: 'Changing the wording marks a new version. Start declarations already signed keep the version they were signed against, and the old wording is kept.',
         })}
       </div>
     `,
     // Checks the form and saves the season, then moves the deadlines of races that follow it.
     save: async values => {
-      if (values.declMode !== 'open' && values.decl === '') return 'Give the time for closing declarations.';
+      if (values.declMode !== 'open' && values.decl === '') return 'Give the time for closing start declarations.';
       if (values.crewMode === 'before' && values.crew === '') return 'Give the time crew lists are due.';
       const bands = [Rules.num(values.band0), Rules.num(values.band1)];
       if (!(bands[0] > bands[1] && bands[1] > 0)) return 'Class 0 has to start at a higher rating than Class 1.';
@@ -387,10 +387,10 @@ const DEADLINES = {
     again: 'Open them again until',
   },
   declBy: {
-    name: 'Declarations close',
-    closed: 'Declarations closed on',
-    keep: 'Keep declarations closed',
-    again: 'Open declarations again until',
+    name: 'Start declarations close',
+    closed: 'Start declarations closed on',
+    keep: 'Keep start declarations closed',
+    again: 'Open start declarations again until',
   },
   crewBy: { name: 'Crew lists due' },
 };
@@ -468,7 +468,7 @@ const movesBox = (lines, declClosed) =>
   html`
     <div class="note">
       <b>The deadlines move with the race.</b> You can change them below before you save.
-      <ul>${lines}${declClosed && html`<li>Declarations stay closed until you take away the tick below.</li>`}</ul>
+      <ul>${lines}${declClosed && html`<li>Start declarations stay closed until you take away the tick below.</li>`}</ul>
     </div>
   `;
 // Keeps the deadlines in the race's dialog in step with its date and time while they are being changed, and says in the
@@ -543,7 +543,7 @@ DLG.race = args => {
       <h3>Deadlines, Irish and UK time</h3>
       <p>
         Leave empty to use the season defaults.
-        ${season.hours.decl == null ? ' Declarations then stay open until you close them.' : ''}
+        ${season.hours.decl == null ? ' Start declarations then stay open until you close them.' : ''}
       </p>
       ${
         locked &&
@@ -564,7 +564,7 @@ DLG.race = args => {
         ${PLUG.raceForm?.(race, season)}
       </div>
       ${field('notes', 'Notes for competitors', race.notes, { area: 3, wide: 1 })}
-      ${check('declClosed', 'Declarations closed: competitors can no longer sign for this race', race.declClosed)}
+      ${check('declClosed', 'Start declarations closed: competitors can no longer sign for this race', race.declClosed)}
       ${check('published', 'Show this race to competitors', race.published)}
     `,
     after: () => args.id && followRace(race, season, locked),

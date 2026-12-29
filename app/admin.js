@@ -634,7 +634,7 @@ const entryCols = [
   ['skipper', 'Owner', entry => skipperOf(entry).name],
   ['cert', 'Certificate', entry => chip(...Admin.need(entry).cert)],
   ['rating', 'Rating', entry => chip(...Admin.need(entry).rating), entry => Admin.need(entry).rate.tcc ?? 0],
-  ['decl', 'Declaration', entry => chip(...Admin.need(entry).decl)],
+  ['decl', 'Start declaration', entry => chip(...Admin.need(entry).decl)],
   ['fee', 'Fee', entry => chip(...Admin.need(entry).fee)],
   [
     'st',
@@ -687,7 +687,7 @@ VIEW.admin = () => {
       [
         ['Entries close', race.entryBy],
         [Rules.byList ? 'Ratings looked up' : 'Ratings captured', race.ratingBy],
-        ['Declarations close', race.declBy],
+        ['Start declarations close', race.declBy],
         ...(PLUG.steps?.(race) || []),
       ].map(([label, deadline]) => ({ label, race, time: Rules.toMs(deadline) })),
     )
@@ -734,7 +734,7 @@ VIEW.admin = () => {
         'admin-season',
       ],
     unsigned && [
-      `${unsigned} ${unsigned === 1 ? 'declaration is' : 'declarations are'} still open for races already started`,
+      `${unsigned} ${unsigned === 1 ? 'start declaration is' : 'start declarations are'} still open for races already started`,
       'admin-entries',
     ],
     draft.length && [

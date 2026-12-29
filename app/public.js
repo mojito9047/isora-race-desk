@@ -143,7 +143,7 @@ const steps = race => {
       ['Entries close', race.entryBy],
       ['Rating and certificate deadline', race.ratingBy],
       ['Start', race.date + 'T' + (race.time || '00:00')],
-      ['Declarations close', race.declBy],
+      ['Start declarations close', race.declBy],
       ...(PLUG.steps?.(race) || []),
     ].sort((a, b) => (Rules.toMs(a[1]) || Infinity) - (Rules.toMs(b[1]) || Infinity));
   const cur = steps.findIndex(step => Rules.toMs(step[1]) > time);
@@ -157,7 +157,7 @@ const steps = race => {
               ${
                 label === 'Start' && !race.time
                   ? Rules.fDay(race.date)
-                  : label === 'Declarations close' && (race.declClosed || !when)
+                  : label === 'Start declarations close' && (race.declClosed || !when)
                     ? race.declClosed
                       ? 'Closed'
                       : 'Open after the start'
@@ -332,7 +332,7 @@ const pubCols = [
           : 'Not on file',
     entry => entry.rating ?? 0,
   ],
-  ['decl', 'Declaration', entry => (entry.decl ? chip('ok', 'Signed') : entry.old ? '' : chip('', 'Due'))],
+  ['decl', 'Start declaration', entry => (entry.decl ? chip('ok', 'Signed') : entry.old ? '' : chip('', 'Due'))],
   [
     'st',
     'Entry',
@@ -758,7 +758,7 @@ const mustDo = (entry, race, boat) => {
     // the crew list and race day
     ...(PLUG.need?.(entry, race) || []),
     [
-      'Declaration',
+      'Start declaration',
       entry.decl
         ? ['ok', 'Signed ' + Rules.fDT(entry.decl.at)]
         : Rules.declOpen(race, time)
@@ -843,7 +843,7 @@ const entryCard = entry => {
           (past
             ? entry.decl
               ? chip('', 'Sailed')
-              : chip('warn', 'Sailed, declaration missing')
+              : chip('warn', 'Sailed, start declaration missing')
             : todo.said === 'rejected'
               ? chip('bad', 'Declined')
               : todo.open
@@ -864,7 +864,7 @@ const entryCard = entry => {
             ${
               !entry.decl &&
               Rules.declOpen(entry.race, now()) &&
-              btn('open', 'Sign declaration', { dialog: 'sign', eid: entry.id }, 'primary')
+              btn('open', 'Sign start declaration', { dialog: 'sign', eid: entry.id }, 'primary')
             }
           </footer>
         `
@@ -891,7 +891,7 @@ VIEW.enter = () => {
       <section class="wrap sec">
         <h2>Online entry is not switched on for your account</h2>
         <p>
-          You can still see the schedule, entry lists and results. To enter a race, contact the ISORA race office, who can record your entry, certificate choice and declaration.
+          You can still see the schedule, entry lists and results. To enter a race, contact the ISORA race office, who can record your entry, certificate choice and start declaration.
         </p>
       </section>
     `;
@@ -1196,7 +1196,7 @@ DLG.sign = args => {
     )
     .map(x => x[0]);
   return {
-    title: 'Declaration',
+    title: 'Start declaration',
     cta: 'Sign',
     body: html`
       <p><b>${boat.name}</b>, ${raceName(race)}, ${Rules.fFull(race.date)}</p>
@@ -1222,15 +1222,15 @@ DLG.sign = args => {
           now(),
         )
       )
-        return 'Declarations for this race have closed. Contact the race office.';
+        return 'Start declarations for this race have closed. Contact the race office.';
       if (!values.agree || !values.privacy) return 'Tick both statements to sign.';
-      if (!season.declaration) return 'The race office has not published the declaration yet.';
+      if (!season.declaration) return 'The race office has not published the start declaration yet.';
       const declaration = { name: values.signed, at: now(), ver: season.declVer || 1 },
         entries = { ...State.mine.entries };
       for (const entryId of [args.eid, ...(values.all ? same : [])])
         entries[entryId] = { ...entries[entryId], decl: declaration };
       return Store.setMine({ entries }).then(() => {
-        toast('Declaration signed');
+        toast('Start declaration signed');
       });
     },
   };

@@ -234,11 +234,11 @@
     const { race, day } = duty;
     if (!begun(race))
       return html`
-        ${duty.signed ? chip('ok', 'Declaration signed') : chip('warn', 'Declaration not signed')}
+        ${duty.signed ? chip('ok', 'Start declaration signed') : chip('warn', 'Start declaration not signed')}
         ${chip(...intent(day, race))}
       `;
     return html`
-      ${canSign(duty) && chip('warn', 'Declaration not signed')}
+      ${canSign(duty) && chip('warn', 'Start declaration not signed')}
       ${day?.finish || day?.retired ? chip(...after(day, race)) : chip('warn', 'Finish not declared')}
     `;
   };
@@ -246,7 +246,7 @@
   const chargeButtons = duty => {
     const { race, day } = duty,
       to = { eid: duty.eid, owner: duty.owner },
-      sign = canSign(duty) && btn('open', 'Sign declaration', { dialog: 'picsign', ...to }, 'primary');
+      sign = canSign(duty) && btn('open', 'Sign start declaration', { dialog: 'picsign', ...to }, 'primary');
     if (!begun(race)) {
       const label = day?.start ? 'Change start' : 'Going to start?';
       return html`${sign} ${btn('open', label, { dialog: 'daystart', ...to }, sign || day?.start ? '' : 'primary')}`;
@@ -299,7 +299,7 @@
       race = raceOf(duty),
       season = pubSeasons().find(x => x.id === race.seasonId);
     return {
-      title: 'Declaration',
+      title: 'Start declaration',
       cta: 'Sign',
       body: html`
         <p>
@@ -318,7 +318,7 @@
         !values.agree || !values.privacy
           ? 'Tick both statements to sign.'
           : !season?.declaration
-            ? 'The race office has not published the declaration yet.'
+            ? 'The race office has not published the start declaration yet.'
             : send(
                 {
                   eid: args.eid,
@@ -329,7 +329,7 @@
                   name: values.signed,
                   ver: season.declVer || 1,
                 },
-                'Declaration signed',
+                'Start declaration signed',
               ),
     };
   };
@@ -461,7 +461,7 @@
   const finishForm = finish => {
     const authority = finish?.authority;
     return html`
-      <p>Every boat sends this after each race, as well as the declaration signed before it.</p>
+      <p>Every boat sends this after each race, as well as the start declaration signed before it.</p>
       ${yesNo(
         'pen',
         'Penalties taken while racing',
@@ -550,7 +550,7 @@
     const { race, boatText, day, to } = asked(args);
     return {
       title: 'Declare finish',
-      cta: 'Send declaration',
+      cta: 'Send finish declaration',
       body: html`
         ${line(boatText, race)}
         <div class="grid">
@@ -579,7 +579,7 @@
               : values.told === 'yes' && !(values.who.trim() && values.what.trim())
                 ? 'Say who gave the instructions and what they were.'
                 : !values.correct
-                  ? 'Tick the declaration to send it.'
+                  ? 'Tick the finish declaration to send it.'
                   : send(
                       {
                         ...to,
@@ -635,15 +635,17 @@
     (entry.src === 'results' ? { old: true } : undefined);
   // A boat that is not starting needs no crew list.
   PLUG.officeNeed = (entry, race) => (dayOf(entry)?.start?.v === 'no' ? null : officeNeed(entry, race));
-  // Whether a boat is going to start, and how the race ended for it. Before the start nobody has to declare a finish.
+  // Whether a boat is going to start; and its finish declaration: how the race ended for it or, without one, whether
+  // it is due. That is from the start on.
   PLUG.officeStart = (entry, race) => intent(dayOf(entry), race);
   PLUG.officeFinish = (entry, race) => {
     const day = dayOf(entry);
-    if (begun(race) || day?.old || day?.finish || day?.retired) return after(day, race);
-    return ['', day?.start?.v === 'no' ? 'Not needed' : 'After the start'];
+    if (day?.old || day?.finish || day?.retired) return after(day, race);
+    if (day?.start?.v === 'no') return ['', begun(race) ? 'Did not start' : 'Not needed'];
+    return begun(race) ? ['warn', 'Due'] : ['', 'Not due'];
   };
-  // The race day state of an entry in one: before the start the first of these, afterwards the second.
-  PLUG.officeDay = (entry, race) => (begun(race) ? PLUG.officeFinish(entry, race) : PLUG.officeStart(entry, race));
+  // The race day state of an entry in one: before the start whether it is going to start, afterwards how it ended.
+  PLUG.officeDay = (entry, race) => (begun(race) ? after : intent)(dayOf(entry), race);
   // By when owners say whether they will start, and whether a boat is not going to start, for the page "Race day".
   PLUG.officeDayBy = race => due(race);
   PLUG.officeOut = entry => dayOf(entry)?.start?.v === 'no';

@@ -90,7 +90,7 @@
       ...(entry.day.start?.v === 'no' ? [] : PLUG.crewNeed(entry.crewList, race)),
       ...(pic ? [['Person In Charge', ['', pic]]] : []),
       [
-        'Declaration',
+        'Start declaration',
         entry.signed ? ['ok', 'Signed'] : ['warn', 'Not signed. The owner or Person In Charge signs it'],
         race.declBy,
       ],

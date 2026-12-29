@@ -80,7 +80,7 @@ VIEW['admin-inbox'] = () => {
     'Submissions',
     html`
       <p>
-        New boats, changed ratings, entries and changes of entry type sent by competitors. Certificate choices, declarations and withdrawals apply to accepted entries by themselves.
+        New boats, changed ratings, entries and changes of entry type sent by competitors. Certificate choices, start declarations and withdrawals apply to accepted entries by themselves.
       </p>
       ${PLUG.inboxNote?.()}
       ${

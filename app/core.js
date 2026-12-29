@@ -298,7 +298,7 @@ const why = error =>
     busy: 'The website is refusing requests at the moment. Wait a minute, then try again.',
     quota_exceeded: 'The data store is full. Remove old seasons, then try again.',
     invalid_argument: 'Your access level does not allow this change.',
-    closed: 'Declarations for this race have closed. Contact the race office.',
+    closed: 'Start declarations for this race have closed. Contact the race office.',
     revoked: 'The connection to the data was lost. Reopen the page.',
   })[error?.code] || 'It could not be saved. Check your connection and try again.';
 

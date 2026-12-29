@@ -52,7 +52,7 @@ VIEW['admin-entries'] = () => {
           ['any', 'Anything outstanding'],
           ['rating', 'Rating'],
           ['cert', 'Certificate'],
-          ['decl', 'Declaration'],
+          ['decl', 'Start declaration'],
           ...(PLUG.steps ? [['crew', 'Crew list']] : []),
           ['fee', 'Fee'],
           ['none', 'Ready to race'],
@@ -223,7 +223,7 @@ const signedWording = (sid, ver) => {
 };
 // "Declaration" in the entry's dialog: who signed it, or fields to record one that came on paper or by email.
 const declPart = entry => html`
-  <h3>Declaration</h3>
+  <h3>Start declaration</h3>
   ${
     entry.decl
       ? html`
@@ -265,7 +265,7 @@ DLG.entry = args => {
         ${[
           ['Rating', need.rating],
           ['Certificate', need.cert],
-          ['Declaration', need.decl],
+          ['Start declaration', need.decl],
           ...(need.crew ? [['Crew list', need.crew]] : []),
           ...(PLUG.officeDay ? [['Race day', PLUG.officeDay(entry, race)]] : []),
           ['Fee', need.fee],
@@ -336,7 +336,7 @@ DLG.entry = args => {
           by: 'office',
           ver: get('seasons', entry.seasonId).declVer || 1,
         };
-        say(`Declaration by ${values.dname} recorded (${values.how})`);
+        say(`Start declaration by ${values.dname} recorded (${values.how})`);
       }
       await Store.patch('entries', args.id, { ...changes, log: log.log || [] });
       toast('Entry saved');

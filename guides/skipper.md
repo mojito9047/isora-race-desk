@@ -1,6 +1,6 @@
 # ISORA Race Desk: guide for owners
 
-On the ISORA website you enter and pay for races, choose your rating certificate, sign the declaration, confirm your crew and declare your finish. This guide is for the boat’s owner, or whoever manages its entries. Crew have their own guide.
+On the ISORA website you enter and pay for races, choose your rating certificate, sign the start declaration, confirm your crew and declare your finish. This guide is for the boat’s owner, or whoever manages its entries. Crew have their own guide.
 
 You are the **Person In Charge** of your boat in each race, unless you name someone else on the crew list. See “Confirm your crew list” below.
 
@@ -28,7 +28,7 @@ To stay signed in, leave **Remember me** ticked when you sign in. It lasts for 1
 - **Entry fee:** When you enter.
 - **Rating certificate issued, and choice of certificate:** Normally 7 days before the start.
 - **Crew list, and whether you will start:** Normally 12:00 on the Thursday before the race. You can still change both until the start.
-- **Declaration:** Normally stays open after the start, until the race office closes it.
+- **Start declaration:** Normally stays open after the start, until the race office closes it.
 - **Finish declaration, or retirement:** After the start, as soon as you can.
 
 A race can have its own deadlines, so check its page under **Schedule**. Times are Irish and UK time. The site does not send reminders.
@@ -99,14 +99,14 @@ You only need this if your boat has a secondary certificate.
 
 The same button is in the gold panel for your next race. You can change your choice until the rating deadline. If you say nothing, the primary certificate is used.
 
-### 7. Sign the declaration
+### 7. Sign the start declaration
 
-1. On **My entries**, find the race and press **Sign declaration**.
+1. On **My entries**, find the race and press **Sign start declaration**.
 2. Read it in full. It covers insurance, safety rules, risk and what you must tell your crew.
 3. Tick both statements. You can also tick the box to sign for all your other unsigned races this season.
 4. Type your full name and press **Sign**.
 
-Where the declaration says skipper, it means the Person In Charge, who should sign it personally. If that is not you, name them on the crew list first. They can then sign it from their own account. Signing cannot be undone on the site.
+Where the start declaration says skipper, it means the Person In Charge, who should sign it personally. If that is not you, name them on the crew list first. They can then sign it from their own account. Signing cannot be undone on the site.
 
 ### 8. Invite your crew
 
@@ -133,7 +133,7 @@ Do this for each race, once your crew have joined.
 
 A double-handed list can have two people at most, and that includes you if you are sailing. You choose this for each race. It is shown on the public entry list, and it does not change your class or rating.
 
-The Person In Charge can sign the declaration, say whether the boat will start, and declare the finish from their own account. They can still sign after the start, until the race office closes declarations. Being Person In Charge does not let them enter races, pay, choose the certificate or change the crew list. You can still do everything yourself, so agree who does what. If they drop out, choose someone else and confirm the list again.
+The Person In Charge can sign the start declaration, say whether the boat will start, and declare the finish from their own account. They can still sign after the start, until the race office closes start declarations. Being Person In Charge does not let them enter races, pay, choose the certificate or change the crew list. You can still do everything yourself, so agree who does what. If they drop out, choose someone else and confirm the list again.
 
 If your crew changes, open the list, correct it and confirm it again. After the start, only the race office can change it, so contact them straight away if it is wrong.
 
@@ -158,7 +158,7 @@ Each race on **My entries** says **Ready to race** when nothing is outstanding a
 - **Rating: No match on the IRC list, or the YTC list:** Press **Edit boat** and make the name and sail number the same as on your certificate. If they already are, contact the race office.
 - **Rating: Not found, contact the race office:** The deadline has passed and no rating was found for the certificate you chose. The race office can set it.
 - **Certificate in use: Say which one:** Press **Certificate in use**.
-- **Declaration: Not signed:** Press **Sign declaration**.
+- **Start declaration: Not signed:** Press **Sign start declaration**.
 - **Crew list: Not confirmed, or Overdue:** Press **Crew list** and confirm it. You can still do this after the due time, up to the start.
 - **Crew list: Some details missing:** Press **Crew** beside your boat to see who, and ask them to complete their details.
 - **Crew list: Changed, confirm again:** Someone has dropped out. Press **Crew list**, check it and confirm it again.
@@ -180,7 +180,7 @@ Once the race has started, tell the race office here how it ended. This does not
 3. Say whether you took any penalties while racing. If you did, describe each one: what it was for, what you did, where and when.
 4. Say whether the Coastguard, a harbour authority or similar gave you instructions. If they did, say who gave them and what you were told to do. If you used the engine, give the position and time when it started and stopped.
 5. Tick to say that you completed the race in line with the rules that apply and the sailing instructions.
-6. Check the full name of the Person In Charge and press **Send declaration**.
+6. Check the full name of the Person In Charge and press **Send finish declaration**.
 
 Write down any penalty, instruction or engine use when it happens, so that you have the details to hand.
 
@@ -189,7 +189,7 @@ Write down any penalty, instruction or engine use when it happens, so that you h
 1. Press **We have retired**, in the same places.
 2. Give the time, the reason and where you are heading, then press **Send**.
 
-To correct either one, press **Change finish** or **Change retirement**. The finish declaration is separate from the declaration you sign before the race, and you need both.
+To correct either one, press **Change finish** or **Change retirement**. The finish declaration is separate from the start declaration you sign before the race, and you need both.
 
 **After the race,** open **Results** and choose the race or the series standings. Results marked Provisional can still change. In the series tables, scores in brackets are discarded.
 
@@ -219,7 +219,7 @@ They can then:
 
 **You owe the fee for any race they enter,** so agree first which races they may enter. Before they send an entry, they see what you will owe and have to tick that you know the fee is due. The entry then says “Entered by”, with their name.
 
-You still pay, choose the entry type and look after the boat’s details. Only you or the Person In Charge can sign the declaration and declare a finish. Your crew manager does not see your contact details or payments.
+You still pay, choose the entry type and look after the boat’s details. Only you or the Person In Charge can sign the start declaration and declare a finish. Your crew manager does not see your contact details or payments.
 
 To choose someone else, press **Make crew manager** beside their name. They replace the first. To have nobody, press **End crew manager**. It also ends if they stop, or leave your crew.
 
@@ -254,6 +254,6 @@ To end it, press **Stop sharing my details**, then press it again. To remove a l
 - **The payment did not go through:** The site says whether anything was charged. If it says nothing was, try again or contact ISORA.
 - **It says “The website is busy”:** Wait with the page open. It tries again by itself after about ten seconds.
 - **Someone else already added your boat:** Do not add it again. Ask them to invite you as crew, or agree who manages the entry.
-- **You cannot use the site:** The race office can record your entry, certificate choice, declaration and finish for you. Give them your crew’s details too.
+- **You cannot use the site:** The race office can record your entry, certificate choice, start declaration and finish for you. Give them your crew’s details too.
 
 © 2026 ISORA

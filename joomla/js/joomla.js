@@ -52,7 +52,7 @@
           <h1>Sign in</h1>
           ${notice && html`<p class="note" role="alert">${notice}</p>`}
           <p>
-            Sign in to enter races, choose your certificate and sign declarations, or to keep your own details as crew. You use the same account as for the rest of this website.
+            Sign in to enter races, choose your certificate and sign start declarations, or to keep your own details as crew. You use the same account as for the rest of this website.
           </p>
           <div class="act">
             <a class="cta" href="${RACEDESK.login}">Sign in</a>
