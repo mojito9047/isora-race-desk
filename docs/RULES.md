@@ -32,7 +32,7 @@ The examples use an invented boat, *Kittiwake* (IRL 1234), owned by Alex Example
 | Crew list | 12:00 on the Thursday before the race | After this a list is shown as late. It can still be changed until the start |
 
 - Changing a season's default moves every coming race that still used the old default. A race with its own deadline, or whose ratings are already fixed, stays as it is.
-- Code: `deadlines` in `app/admin.js`; `L.crewBy`, `L.declOpen` in `app/lib.js`.
+- Code: `deadlines` in `app/admin.js`; `Rules.crewBy`, `Rules.declOpen` in `app/lib.js`.
 
 ## Entering
 
@@ -46,7 +46,7 @@ The examples use an invented boat, *Kittiwake* (IRL 1234), owned by Alex Example
 - an entry the race office has declined;
 - an entry whose boat or owner looks like one already on file but not linked to this account (same name, ignoring case, accents and punctuation). Anyone can register, so a person must confirm such a match.
 
-Two things always wait for the race office, even when a season accepts by itself: an entry the owner deletes, and a change to a boat's details.
+Two things always wait for the race office, even when a season accepts by itself: an entry the race office deletes, which comes back under Submissions, and a change to a boat's details.
 
 An entry has one of four states: awaiting review, accepted, declined, withdrawn. *Race Desk.* Code: `host/inc/accept.php`.
 
@@ -65,7 +65,7 @@ A race page tells a signed-in owner "Already entered" and the schedule ticks the
 - A YTC boat has no IRC class. A boat with no rating yet shows "class not known yet".
 - Example: *Kittiwake* rates 1.012, so she is in IRC Class 1. If the season's second number were raised to 1.020 she would be in Class 2 in every race of that season.
 - The race office changes the numbers by editing the season. There are no separate numbers for a single race. *Peter's decision, December 2026: wait until a race needs them.*
-- Code: `L.ircClass` in `app/lib.js` and `ircClass` in `host/inc/ratings.php` hold the same rule and must change together.
+- Code: `Rules.ircClass` in `app/lib.js` and `ircClass` in `host/inc/ratings.php` hold the same rule and must change together.
 
 **Double-handed.** A tick on the crew list, for one boat in one race. With it ticked the list holds two people at most, counting the owner if they sail. The server refuses a longer list; it never drops anyone. It does not change the IRC class or the rating. The race office can set or clear it. Code: `putList` in `host/inc/crew.php`.
 
@@ -81,7 +81,7 @@ The class and the double-handed tick appear on the public entry list, in the rac
 - The race office can override a rating or a certificate choice for one entry, and must give a reason. The override is kept with the entry's history.
 - What an owner types as their rating is for information only.
 - If the race office corrects a boat's name or sail number after the deadline, that boat is looked up again.
-- Code: `host/inc/ratings.php`; `L.ratingState` and `L.certState` in `app/lib.js`.
+- Code: `host/inc/ratings.php`; `Rules.ratingState` and `Rules.certState` in `app/lib.js`.
 
 ## Fees
 
@@ -93,7 +93,7 @@ The class and the double-handed tick appear on the public entry list, in the rac
 - Example with fees of 75 (coastal), 150 (offshore) and 650 (block): four offshore races cost 600; a fifth brings the total to 650, not 750, and every further race that season adds nothing.
 - Only entries that are awaiting review or accepted count. An entry the race office declined or withdrew is not charged. *Peter's decision, December 2026.*
 - Payment is by PayPal when its keys are set, or as the season's "how to pay" note says. The race office records other payments by hand. An unpaid entry still reaches the race office, unless the season accepts only paid entries automatically.
-- Code: `L.feeDue` in `app/lib.js` (what the page shows) and `feesOf` in `host/inc/pay.php` (what is charged). They must agree.
+- Code: `Rules.feeDue` in `app/lib.js` (what the page shows) and `feesOf` in `host/inc/pay.php` (what is charged). They must agree.
 
 ## Crew lists
 

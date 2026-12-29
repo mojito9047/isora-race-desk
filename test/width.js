@@ -6,9 +6,9 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright-core'),
   fs = require('fs'),
   assert = require('assert'),
   Lists = require('./lists.js');
-const [, , OUT = '/tmp/width', WS = '320,360,820,1300', only = ''] = process.argv,
-  B = 'http://localhost:8097',
-  PW = 'a good password 1A!',
+const [, , OUT = '/tmp/width', WIDTHS = '320,360,820,1300', only = ''] = process.argv,
+  BASE = 'http://localhost:8097',
+  PASSWORD = 'a good password 1A!',
   wide = [];
 fs.mkdirSync(OUT, { recursive: true });
 Lists.start({ irc: Lists.SEABHAC });
@@ -22,57 +22,57 @@ const srv = spawn('php', ['-S', 'localhost:8097', '-t', '/tmp/jsite', '/tmp/jrou
   stdio: 'ignore',
 });
 (async () => {
-  await new Promise(r => setTimeout(r, 700));
-  const br = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  await new Promise(resolve => setTimeout(resolve, 700));
+  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   let errs = [];
-  const login = async u => {
-    const c = await br.newContext({ viewport: { width: 1300, height: 900 } }),
-      p = await c.newPage();
-    p.on('pageerror', e => errs.push(e.stack));
-    await p.goto(B + '/rd-enter');
-    await p.waitForTimeout(900);
-    await p.click('#acct a');
-    await p.fill('#username', u);
-    await p.fill('#password', PW);
-    await p.click('.com-users-login__form button[type=submit]');
-    await p.waitForTimeout(1500);
-    return p;
+  const login = async username => {
+    const context = await browser.newContext({ viewport: { width: 1300, height: 900 } }),
+      page = await context.newPage();
+    page.on('pageerror', error => errs.push(error.stack));
+    await page.goto(BASE + '/rd-enter');
+    await page.waitForTimeout(900);
+    await page.click('#acct a');
+    await page.fill('#username', username);
+    await page.fill('#password', PASSWORD);
+    await page.click('.com-users-login__form button[type=submit]');
+    await page.waitForTimeout(1500);
+    return page;
   };
-  const o = await login('office');
+  const office = await login('office');
   // a whole season to look at
-  await o.evaluate(async () => {
-    const u = a => '/index.php?option=com_racedesk&format=json&task=api.call&a=' + a,
-      d = (await (await fetch(u('sync&since=0'))).json()).docs,
-      rs = d.filter(x => x[0] === 'races' && x[2]?.seasonId === '2026');
-    if (d.some(x => x[1] === 'z1')) return;
-    const many = rs.map(([, , r], i) => ({
+  await office.evaluate(async () => {
+    const url = action => '/index.php?option=com_racedesk&format=json&task=api.call&a=' + action,
+      docs = (await (await fetch(url('sync&since=0'))).json()).docs,
+      races = docs.filter(x => x[0] === 'races' && x[2]?.seasonId === '2026');
+    if (docs.some(x => x[1] === 'z1')) return;
+    const many = races.map(([, , race], i) => ({
       path: 'races/z' + (i + 1),
       data: {
-        ...r,
+        ...race,
         id: undefined,
         seasonId: '2027',
-        date: (d => d.toISOString().slice(0, 10))(new Date(Date.parse(r.date) + 364 * 864e5)),
+        date: (date => date.toISOString().slice(0, 10))(new Date(Date.parse(race.date) + 364 * 864e5)),
         status: 'scheduled',
         published: true,
-        entryBy: r.date.replace('2026', '2027') + 'T08:00',
-        ratingBy: r.date.replace('2026', '2027') + 'T08:00',
+        entryBy: race.date.replace('2026', '2027') + 'T08:00',
+        ratingBy: race.date.replace('2026', '2027') + 'T08:00',
         declBy: '',
       },
     }));
-    await fetch(u('write'), {
+    await fetch(url('write'), {
       method: 'POST',
       headers: { 'X-Race-Desk': '1', 'content-type': 'application/json' },
       body: JSON.stringify({ many }),
     });
   });
-  await o.goto(B + '/rd-office');
-  await o.waitForTimeout(2500);
-  const a = await login('sam');
-  await a.evaluate(async () => {
-    const u = x => '/index.php?option=com_racedesk&format=json&task=api.call&a=' + x,
-      me = (await (await fetch(u('me'))).json()).id,
-      e = r => ({ raceId: r, bid: 'b1', skipper: 'Sam Test', certs: [], withdrawn: false });
-    await fetch(u('write'), {
+  await office.goto(BASE + '/rd-office');
+  await office.waitForTimeout(2500);
+  const crewPage = await login('sam');
+  await crewPage.evaluate(async () => {
+    const url = x => '/index.php?option=com_racedesk&format=json&task=api.call&a=' + x,
+      me = (await (await fetch(url('me'))).json()).id,
+      entry = race => ({ raceId: race, bid: 'b1', skipper: 'Sam Test', certs: [], withdrawn: false });
+    await fetch(url('write'), {
       method: 'POST',
       headers: { 'X-Race-Desk': '1', 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -88,23 +88,23 @@ const srv = spawn('php', ['-S', 'localhost:8097', '-t', '/tmp/jsite', '/tmp/jrou
             dob: '',
           },
           boats: { b1: { name: 'Séabhac', sail: 'IRL 9999', design: 'J/109', cls: 'IRC', tcc: 1.012, tcc2: 0.998 } },
-          entries: { big1__b1: e('big1'), z3__b1: e('z3') },
+          entries: { big1__b1: entry('big1'), z3__b1: entry('z3') },
         },
       }),
     });
     location.reload();
   });
-  await a.waitForTimeout(2000);
+  await crewPage.waitForTimeout(2000);
   const pages = [
-    [a, 'schedule'],
-    [a, 'entries'],
-    [a, 'results'],
-    [a, 'enter'],
-    [a, 'register'],
-    [a, 'finder'],
-    [a, 'guide-skipper'],
-    [a, 'guide-crew'],
-    [a, 'race-big1'],
+    [crewPage, 'schedule'],
+    [crewPage, 'entries'],
+    [crewPage, 'results'],
+    [crewPage, 'enter'],
+    [crewPage, 'register'],
+    [crewPage, 'finder'],
+    [crewPage, 'guide-skipper'],
+    [crewPage, 'guide-crew'],
+    [crewPage, 'race-big1'],
     ...[
       '',
       '-inbox',
@@ -118,97 +118,99 @@ const srv = spawn('php', ['-S', 'localhost:8097', '-t', '/tmp/jsite', '/tmp/jrou
       '-clubs',
       '-results',
       '-share',
-    ].map(x => [o, 'admin' + x]),
+    ].map(x => [office, 'admin' + x]),
   ];
-  const look = async (p, name, dlg) => {
-    for (const w of WS.split(',').map(Number)) {
-      await p.setViewportSize({ width: w, height: 900 });
-      await p.waitForTimeout(220);
-      const r = await p.evaluate(dlg => {
-        const R = document.querySelector('#racedesk').shadowRoot,
+  const look = async (page, name, dlg) => {
+    for (const width of WIDTHS.split(',').map(Number)) {
+      await page.setViewportSize({ width: width, height: 900 });
+      await page.waitForTimeout(220);
+      const result = await page.evaluate(dlg => {
+        const root = document.querySelector('#racedesk').shadowRoot,
           bad = [];
-        for (const e of R.querySelectorAll(dlg ? '#dlg, #dlg *' : '*')) {
+        for (const element of root.querySelectorAll(dlg ? '#dlg, #dlg *' : '*')) {
           if (
-            (!dlg && e.closest('dialog')) ||
-            !e.clientWidth ||
-            e.id === 'swfile' ||
-            ['SELECT', 'INPUT'].includes(e.tagName)
+            (!dlg && element.closest('dialog')) ||
+            !element.clientWidth ||
+            element.id === 'swfile' ||
+            ['SELECT', 'INPUT'].includes(element.tagName)
           )
             continue;
-          if (e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflowX !== 'visible')
-            bad.push(`${e.tagName}#${e.id}.${e.className} ${e.scrollWidth}>${e.clientWidth}`);
+          if (element.scrollWidth > element.clientWidth + 2 && getComputedStyle(element).overflowX !== 'visible')
+            bad.push(
+              `${element.tagName}#${element.id}.${element.className} ${element.scrollWidth}>${element.clientWidth}`,
+            );
         }
         if (document.documentElement.scrollWidth > innerWidth) bad.push('PAGE ' + document.documentElement.scrollWidth);
         return bad.join('; ');
       }, dlg);
-      if (r) {
-        wide.push(`${name} ${w}: ${r}`);
+      if (result) {
+        wide.push(`${name} ${width}: ${result}`);
       }
-      await (dlg ? p : p.locator('#racedesk')).screenshot({ path: `${OUT}/${name}-${w}.png` });
+      await (dlg ? page : page.locator('#racedesk')).screenshot({ path: `${OUT}/${name}-${width}.png` });
     }
   };
   await Promise.all(
-    [a, o].map(async who => {
-      for (const [p, h] of pages)
-        if (p === who && (!only || only.split(',').includes(h))) {
-          await p.evaluate(h => {
-            location.hash = h;
-          }, h);
-          await look(p, h);
+    [crewPage, office].map(async who => {
+      for (const [page, hash] of pages)
+        if (page === who && (!only || only.split(',').includes(hash))) {
+          await page.evaluate(hash => {
+            location.hash = hash;
+          }, hash);
+          await look(page, hash);
         }
     }),
   );
   // the race office menu on a phone, and the longer dialogs
   if (!only || only === 'dialogs') {
-    await o.setViewportSize({ width: 360, height: 900 });
-    await o.evaluate(() => {
+    await office.setViewportSize({ width: 360, height: 900 });
+    await office.evaluate(() => {
       location.hash = 'admin-fees';
     });
-    await o.waitForTimeout(400);
-    await o.click('#deskmenu');
-    const items = await o
+    await office.waitForTimeout(400);
+    await office.click('#deskmenu');
+    const items = await office
       .locator('#desk a')
-      .evaluateAll(l => l.filter(a => a.offsetWidth).map(a => a.innerText.trim()));
+      .evaluateAll(list => list.filter(item => item.offsetWidth).map(item => item.innerText.trim()));
     assert(items.length >= 12, items.join());
-    await o.screenshot({ path: OUT + '/menu-360.png' });
-    await o.click('#desk >> text=Clubs');
-    await o.waitForTimeout(300);
-    assert(/Clubs/.test(await o.innerText('#main h1')));
-    assert(!(await o.locator('#desk a').first().isVisible()));
-    for (const [p, h, sel, name] of [
-      [o, 'admin-entries', '#main td button', 'd-entry'],
-      [o, 'admin-season', '#main td button', 'd-race'],
-      [o, 'admin-season', 'text=Edit season', 'd-season'],
-      [o, 'admin-boats', '#main td button', 'd-boat'],
-      [o, 'admin-skippers', '#main td button', 'd-skipper'],
-      [a, 'enter', 'text=Choose races', 'd-choose'],
-      [a, 'enter', 'text=Edit boat', 'd-myboat'],
-      [a, 'enter', 'text=Sign declaration', 'd-sign'],
+    await office.screenshot({ path: OUT + '/menu-360.png' });
+    await office.click('#desk >> text=Clubs');
+    await office.waitForTimeout(300);
+    assert(/Clubs/.test(await office.innerText('#main h1')));
+    assert(!(await office.locator('#desk a').first().isVisible()));
+    for (const [page, hash, sel, name] of [
+      [office, 'admin-entries', '#main td button', 'd-entry'],
+      [office, 'admin-season', '#main td button', 'd-race'],
+      [office, 'admin-season', 'text=Edit season', 'd-season'],
+      [office, 'admin-boats', '#main td button', 'd-boat'],
+      [office, 'admin-skippers', '#main td button', 'd-skipper'],
+      [crewPage, 'enter', 'text=Choose races', 'd-choose'],
+      [crewPage, 'enter', 'text=Edit boat', 'd-myboat'],
+      [crewPage, 'enter', 'text=Sign declaration', 'd-sign'],
     ]) {
-      await p.setViewportSize({ width: 1300, height: 900 });
-      await p.evaluate(h => {
-        location.hash = h;
-      }, h);
-      await p.waitForTimeout(400);
-      if (h === 'admin-entries') await p.selectOption('#erace', '');
-      await p.waitForTimeout(200);
-      const opener = p.locator(`#racedesk >> ${sel}`).first();
+      await page.setViewportSize({ width: 1300, height: 900 });
+      await page.evaluate(hash => {
+        location.hash = hash;
+      }, hash);
+      await page.waitForTimeout(400);
+      if (hash === 'admin-entries') await page.selectOption('#erace', '');
+      await page.waitForTimeout(200);
+      const opener = page.locator(`#racedesk >> ${sel}`).first();
       if (!(await opener.isVisible())) {
-        console.log(`${name} not checked: there is nothing on ${h} to open it from`);
+        console.log(`${name} not checked: there is nothing on ${hash} to open it from`);
         continue;
       }
       await opener.click();
-      await p.waitForTimeout(250);
-      await look(p, name, true);
-      await p.click('#dlg [data-act=close]');
+      await page.waitForTimeout(250);
+      await look(page, name, true);
+      await page.click('#dlg [data-act=close]');
     }
   }
   console.log(wide.length ? wide.join('\n') : 'nothing scrolls sideways', '\npage errors', errs);
-  await br.close();
+  await browser.close();
   process.exitCode = wide.length || errs.length ? 1 : 0;
 })()
-  .catch(e => {
-    console.log(e);
+  .catch(error => {
+    console.log(error);
     process.exitCode = 1;
   })
   .finally(() => {

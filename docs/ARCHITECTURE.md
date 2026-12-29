@@ -87,8 +87,8 @@ Every request goes through `App::serve`. A GET reads; a POST changes something a
 
 - **Deadlines** are per season, as days or hours before each race, and can be overridden per race. The entry and rating deadlines default to 7 days.
 - **Ratings**: the race uses the rating on the published list in the first copy read at or after the rating deadline, for the certificate the owner declared. Boat name and sail number must both agree with the list. Anything else is flagged to the race office and never guessed. An override needs a reason.
-- **IRC classes**: Class 0, 1 and 2 come from the rating the race uses and the two numbers in the season's `bands` (1.070 and 1.010 unless changed). `L.ircClass` in `app/lib.js` and `ircClass` in `host/inc/ratings.php` are the same rule and must change together.
-- **Fees**: due once an entry is sent, also when the boat does not start or the race is cancelled. Entries paid race by race never total more than the season's block fee (`L.feeDue`, `pay.php`).
+- **IRC classes**: Class 0, 1 and 2 come from the rating the race uses and the two numbers in the season's `bands` (1.070 and 1.010 unless changed). `Rules.ircClass` in `app/lib.js` and `ircClass` in `host/inc/ratings.php` are the same rule and must change together.
+- **Fees**: due once an entry is sent, also when the boat does not start or the race is cancelled. Entries paid race by race never total more than the season's block fee (`Rules.feeDue`, `pay.php`).
 - **Not starting** replaces withdrawing for owners: the boat comes off the YB fleet sheet, stays on the safety list marked as not starting, and is exported as DNS. Only the race office can mark an entry withdrawn.
 - **Person In Charge**: one per boat per race, on the crew list. The server lets that person, as well as the owner, sign the declaration, answer the start question and declare the finish or a retirement for that race, and nothing else.
 - **Double-handed**: a tick on the crew list for one race; the server then refuses a list of more than two. It does not change the IRC class.

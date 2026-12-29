@@ -4,66 +4,77 @@ const { chromium } = require('/opt/node-tools/node_modules/playwright-core'),
   { spawn, execSync } = require('child_process'),
   fs = require('fs'),
   assert = require('assert');
-const D = __dirname + '/../dist/racedesk',
-  B = 'http://localhost:8099',
+const DIST = __dirname + '/../dist/racedesk',
+  BASE = 'http://localhost:8099',
   MAIL = '/tmp/mails.txt',
-  ok = m => console.log('ok', m),
-  L = require('../app/lib.js');
-assert.equal(L.crewBy({}, { date: '2027-05-08' }), '2027-05-06T12:00');
-assert.equal(L.crewBy({ crew: { day: 6, time: '18:00' } }, { date: '2027-05-08' }), '2027-05-01T18:00');
-assert.equal(L.crewBy({ crew: { off: true } }, { date: '2027-05-08', crewBy: '2027-05-01T10:00' }), '');
+  ok = message => console.log('ok', message),
+  Rules = require('../app/lib.js');
+assert.equal(Rules.crewBy({}, { date: '2027-05-08' }), '2027-05-06T12:00');
+assert.equal(Rules.crewBy({ crew: { day: 6, time: '18:00' } }, { date: '2027-05-08' }), '2027-05-01T18:00');
+assert.equal(Rules.crewBy({ crew: { off: true } }, { date: '2027-05-08', crewBy: '2027-05-01T10:00' }), '');
 ok('deadline rule');
 fs.writeFileSync(
-  D + '/inc/config.php',
-  `<?php return ['dsn'=>'mysql:host=127.0.0.1;port=3307;dbname=rd;charset=utf8mb4','user'=>'rd','password'=>'rdpw','prefix'=>'racedesk_','url'=>'${B}','mail_from'=>'racing@example.org','setup_key'=>'a long set-up phrase'];`,
+  DIST + '/inc/config.php',
+  `<?php return ['dsn'=>'mysql:host=127.0.0.1;port=3307;dbname=rd;charset=utf8mb4','user'=>'rd','password'=>'rdpw','prefix'=>'racedesk_','url'=>'${BASE}','mail_from'=>'racing@example.org','setup_key'=>'a long set-up phrase'];`,
 );
 fs.writeFileSync('/tmp/tools/fakemail', '#!/bin/sh\ncat >> ' + MAIL + '\n', { mode: 0o755 });
 fs.rmSync(MAIL, { force: true });
-const sql = q => execSync('mariadb -N -S /tmp/my/s.sock -uroot rd', { input: q }).toString();
+const sql = query => execSync('mariadb -N -S /tmp/my/s.sock -uroot rd', { input: query }).toString();
 execSync('mariadb -S /tmp/my/s.sock -uroot -e "DROP DATABASE rd; CREATE DATABASE rd"');
-const srv = spawn('php', ['-d', 'sendmail_path=/tmp/tools/fakemail', '-S', 'localhost:8099', '-t', D], {
+const srv = spawn('php', ['-d', 'sendmail_path=/tmp/tools/fakemail', '-S', 'localhost:8099', '-t', DIST], {
   env: { ...process.env, PHP_CLI_SERVER_WORKERS: 6 },
   detached: true,
   stdio: ['ignore', 'ignore', fs.openSync('/tmp/php.log', 'w')],
 });
-const mailLink = k => [...fs.readFileSync(MAIL, 'utf8').matchAll(new RegExp(`${B}/\\?${k}=\\w+`, 'g'))].pop()[0],
-  wait = (p, ms = 900) => p.waitForTimeout(ms);
+const mailLink = kind =>
+    [...fs.readFileSync(MAIL, 'utf8').matchAll(new RegExp(`${BASE}/\\?${kind}=\\w+`, 'g'))].pop()[0],
+  wait = (page, ms = 900) => page.waitForTimeout(ms);
 const client = () => {
-  let ck = '';
-  return async (a, body) => {
-    const r = await fetch(B + '/api.php?a=' + a, {
+  let cookie = '';
+  return async (action, body) => {
+    const response = await fetch(BASE + '/api.php?a=' + action, {
       method: body ? 'POST' : 'GET',
-      headers: { ...(ck && { cookie: ck }), ...(body && { 'X-Race-Desk': '1', 'content-type': 'application/json' }) },
+      headers: {
+        ...(cookie && { cookie: cookie }),
+        ...(body && { 'X-Race-Desk': '1', 'content-type': 'application/json' }),
+      },
       body: body && JSON.stringify(body),
     });
-    const s = r.headers.get('set-cookie');
-    if (s) ck = s.split(';')[0];
-    return { s: r.status, j: await r.json().catch(() => null) };
+    const setCookie = response.headers.get('set-cookie');
+    if (setCookie) cookie = setCookie.split(';')[0];
+    return { s: response.status, j: await response.json().catch(() => null) };
   };
 };
-const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10),
-  PW = 'a good password';
+const day = days => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10),
+  PASSWORD = 'a good password';
 (async () => {
-  await new Promise(r => setTimeout(r, 700));
+  await new Promise(resolve => setTimeout(resolve, 700));
   const adm = client(),
-    sk = client(),
+    ownerApi = client(),
     sam = client(),
     kim = client(),
     anon = client();
   assert.equal(
-    (await adm('setup', { key: 'a long set-up phrase', name: 'Office One', email: 'office@example.org', pass: PW })).s,
+    (
+      await adm('setup', {
+        key: 'a long set-up phrase',
+        name: 'Office One',
+        email: 'office@example.org',
+        pass: PASSWORD,
+      })
+    ).s,
     200,
   );
-  const join = async (c, name, email) => {
-    await c('register', { name, email, pass: PW });
-    assert.equal((await c('verify', { token: mailLink('verify').split('=')[1] })).s, 200);
-    return (await c('me')).j.id;
+  const join = async (client, name, email) => {
+    await client('register', { name, email, pass: PASSWORD });
+    assert.equal((await client('verify', { token: mailLink('verify').split('=')[1] })).s, 200);
+    return (await client('me')).j.id;
   };
-  const skid = await join(sk, 'Alex Test', 'alex@example.com'),
+  const skid = await join(ownerApi, 'Alex Test', 'alex@example.com'),
     samid = await join(sam, 'Sam Crew', 'sam@example.com'),
     kimid = await join(kim, 'Kim Young', 'kim@example.com');
   const site = (await adm('sync&since=0')).j.docs,
-    S27 = site.find(d => d[0] === 'seasons' && d[1] === '2027')[2];
+    S27 = site.find(doc => doc[0] === 'seasons' && doc[1] === '2027')[2];
   await adm('write', { path: 'seasons/2027', data: { ...S27, status: 'open' } });
   const race = (id, code, date) =>
     adm('write', {
@@ -105,79 +116,82 @@ const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10),
     age: 'over',
     dob: '',
   };
-  await sk('write', {
+  await ownerApi('write', {
     path: 'portal/' + skid,
     data: { profile: prof, boats: { b1: boat }, entries: { r1__b1: ent('r1'), r2__b1: ent('r2'), r0__b1: ent('r0') } },
   });
 
-  const br = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }),
+  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }),
     errs = [];
-  const tab = async (w, email, url = B + '/#enter') => {
-    const p = await (await br.newContext({ viewport: { width: w, height: 850 } })).newPage();
-    p.on('pageerror', e => errs.push(e.stack));
-    p.on('console', m => m.type() === 'error' && !/status of 4/.test(m.text()) && errs.push(m.text()));
-    await p.goto(url);
-    await wait(p);
+  const tab = async (width, email, url = BASE + '/#enter') => {
+    const page = await (await browser.newContext({ viewport: { width: width, height: 850 } })).newPage();
+    page.on('pageerror', error => errs.push(error.stack));
+    page.on(
+      'console',
+      message => message.type() === 'error' && !/status of 4/.test(message.text()) && errs.push(message.text()),
+    );
+    await page.goto(url);
+    await wait(page);
     if (email) {
-      if (!(await p.locator('.sign[data-mode=login]').count())) await p.click('text=I already have an account');
-      await p.fill('#d-email', email);
-      await p.fill('#d-pass', PW);
-      await p.click('.sign .primary');
-      await wait(p, 1500);
+      if (!(await page.locator('.sign[data-mode=login]').count())) await page.click('text=I already have an account');
+      await page.fill('#d-email', email);
+      await page.fill('#d-pass', PASSWORD);
+      await page.click('.sign .primary');
+      await wait(page, 1500);
     }
-    return p;
+    return page;
   };
-  const poke = async p => {
-    await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await wait(p);
+  const poke = async page => {
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await wait(page);
   };
-  const a = await tab(1250, 'office@example.org');
-  await a.evaluate(() => (location.hash = '#admin-inbox'));
-  await wait(a);
-  await a.click('text=Accept all');
-  await wait(a, 2500);
-  const s = await tab(390, 'alex@example.com');
-  assert(/Crew list\s*Not confirmed/.test(await s.innerText('.entry >> nth=0')));
+  const office = await tab(1250, 'office@example.org');
+  await office.evaluate(() => (location.hash = '#admin-inbox'));
+  await wait(office);
+  await office.click('text=Accept all');
+  await wait(office, 2500);
+  const owner = await tab(390, 'alex@example.com');
+  assert(/Crew list\s*Not confirmed/.test(await owner.innerText('.entry >> nth=0')));
   ok('skipper sees the crew list as outstanding');
   // invite by email, for someone with an account, and by link for someone without
-  await s.click('.cards [data-dialog=crew]');
-  await s.fill('#d-cname', 'Sam');
-  await s.fill('#d-cemail', 'SAM@example.com');
-  await s.click('[data-act=crewinvite]');
-  await wait(s);
-  assert(/emailed to Sam/.test(await s.innerText('#dlg-body')));
-  await s.fill('#d-cname', 'Lee');
-  await s.click('[data-act=crewinvite]');
-  await wait(s);
-  const leeLink = await s.inputValue('#d-invlink');
-  assert(/Send this link to Lee/.test(await s.innerText('#dlg-body')));
-  await s.screenshot({ path: '/tmp/k1.png' });
-  await s.click('text=Close');
-  const m = await tab(390, 'sam@example.com');
-  assert(/Alex Test has invited you/.test(await m.innerText('main')));
-  await m.screenshot({ path: '/tmp/k2.png', fullPage: true });
-  await m.click('[data-act=crewjoin]');
-  await wait(m);
-  assert(await m.locator('#dlg[open]').count());
-  await m.fill('#d-mobile', '+353 555 0201');
-  await m.fill('#d-name', 'Sam Crew');
-  await m.fill('#d-email', 'sam@example.com');
-  await m.selectOption('#d-age', 'under');
-  await m.fill('#d-shoreName', 'Jo');
-  await m.fill('#d-shorePhone', '+353 555 0202');
-  await m.click('#dlg-save');
-  assert(/date of birth/.test(await m.innerText('#dlg-err')));
-  await m.fill('#d-dob', '2006-03-04');
-  await m.click('#dlg-save');
-  await wait(m);
-  assert(/not on a crew list/.test(await m.innerText('main')));
+  await owner.click('.cards [data-dialog=crew]');
+  await owner.fill('#d-cname', 'Sam');
+  await owner.fill('#d-cemail', 'SAM@example.com');
+  await owner.click('[data-act=crewinvite]');
+  await wait(owner);
+  assert(/emailed to Sam/.test(await owner.innerText('#dlg-body')));
+  await owner.fill('#d-cname', 'Lee');
+  await owner.click('[data-act=crewinvite]');
+  await wait(owner);
+  const leeLink = await owner.inputValue('#d-invlink');
+  assert(/Send this link to Lee/.test(await owner.innerText('#dlg-body')));
+  await owner.screenshot({ path: '/tmp/k1.png' });
+  await owner.click('text=Close');
+  const crewPage = await tab(390, 'sam@example.com');
+  assert(/Alex Test has invited you/.test(await crewPage.innerText('main')));
+  await crewPage.screenshot({ path: '/tmp/k2.png', fullPage: true });
+  await crewPage.click('[data-act=crewjoin]');
+  await wait(crewPage);
+  assert(await crewPage.locator('#dlg[open]').count());
+  await crewPage.fill('#d-mobile', '+353 555 0201');
+  await crewPage.fill('#d-name', 'Sam Crew');
+  await crewPage.fill('#d-email', 'sam@example.com');
+  await crewPage.selectOption('#d-age', 'under');
+  await crewPage.fill('#d-shoreName', 'Jo');
+  await crewPage.fill('#d-shorePhone', '+353 555 0202');
+  await crewPage.click('#dlg-save');
+  assert(/date of birth/.test(await crewPage.innerText('#dlg-err')));
+  await crewPage.fill('#d-dob', '2006-03-04');
+  await crewPage.click('#dlg-save');
+  await wait(crewPage);
+  assert(/not on a crew list/.test(await crewPage.innerText('main')));
   ok('invited by email, joined, details filled in by the crew member');
   const lee = await tab(390, null, leeLink);
   assert(/Alex Test has invited you to join the crew of Séabhac/.test(await lee.innerText('main')));
   await lee.screenshot({ path: '/tmp/k3.png' });
   await lee.fill('#d-name', 'Lee New');
   await lee.fill('#d-email', 'lee@example.com');
-  await lee.fill('#d-pass', PW);
+  await lee.fill('#d-pass', PASSWORD);
   await lee.click('.sign .primary');
   await wait(lee);
   await lee.goto(mailLink('verify'));
@@ -187,99 +201,102 @@ const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10),
   await lee.keyboard.press('Escape');
   ok('invited by link, account created, joined');
   // pick for the race
-  await poke(s);
-  const card = s.locator('.entry', { hasText: '01O1' });
+  await poke(owner);
+  const card = owner.locator('.entry', { hasText: '01O1' });
   await card.locator('[data-dialog=crewlist]').click();
-  assert(/Lee New[\s\S]*Details missing/.test(await s.innerText('#dlg-body')));
-  await s.locator('label.check', { hasText: 'Sam Crew' }).click();
-  await s.locator('label.check', { hasText: 'Lee New' }).click();
-  await s.click('#dlg-save');
-  assert(/Tick to say/.test(await s.innerText('#dlg-err')));
-  await s.check('#d-agree-on');
-  await s.screenshot({ path: '/tmp/k4.png' });
-  await s.click('#dlg-save');
-  await wait(s);
+  assert(/Lee New[\s\S]*Details missing/.test(await owner.innerText('#dlg-body')));
+  await owner.locator('label.check', { hasText: 'Sam Crew' }).click();
+  await owner.locator('label.check', { hasText: 'Lee New' }).click();
+  await owner.click('#dlg-save');
+  assert(/Tick to say/.test(await owner.innerText('#dlg-err')));
+  await owner.check('#d-agree-on');
+  await owner.screenshot({ path: '/tmp/k4.png' });
+  await owner.click('#dlg-save');
+  await wait(owner);
   assert(/Some details missing/.test(await card.innerText()));
   ok('list confirmed, missing details flagged');
-  const own = JSON.stringify([(await sk('crew')).j, (await sk('sync&since=0')).j]);
+  const own = JSON.stringify([(await ownerApi('crew')).j, (await ownerApi('sync&since=0')).j]);
   assert(!/0201|0202|2006-03|sam@example/.test(own));
   assert(!/0201|2006-03|Sam Crew/.test(JSON.stringify([(await anon('sync&since=0')).j, (await anon('feed')).j])));
   ok('skipper and public never get crew contact details');
-  await poke(m);
-  assert(/You are on the crew list/.test(await m.innerText('main')));
-  await m.screenshot({ path: '/tmp/k5.png', fullPage: true });
-  await m.click('text=I am not sailing');
-  await m.click('text=Press again');
-  await wait(m);
-  await poke(s);
+  await poke(crewPage);
+  assert(/You are on the crew list/.test(await crewPage.innerText('main')));
+  await crewPage.screenshot({ path: '/tmp/k5.png', fullPage: true });
+  await crewPage.click('text=I am not sailing');
+  await crewPage.click('text=Press again');
+  await wait(crewPage);
+  await poke(owner);
   assert(/confirm again/.test(await card.innerText()));
   ok('crew can come off a list, and the skipper has to confirm again');
   await card.locator('[data-dialog=crewlist]').click();
-  await s.locator('label.check', { hasText: 'Sam Crew' }).click();
-  await s.locator('label.check', { hasText: 'Lee New' }).click();
-  await s.check('#d-agree-on');
-  await s.click('#dlg-save');
-  await wait(s);
+  await owner.locator('label.check', { hasText: 'Sam Crew' }).click();
+  await owner.locator('label.check', { hasText: 'Lee New' }).click();
+  await owner.check('#d-agree-on');
+  await owner.click('#dlg-save');
+  await wait(owner);
   assert(/Crew list\s*Confirmed/.test(await card.innerText()));
   const { devices } = require('/opt/node-tools/node_modules/playwright-core');
-  const R = [];
+  const results = [];
   const ctx = async email => {
-    const c = await br.newContext({
+    const context = await browser.newContext({
       ...devices['Galaxy S9+'],
       viewport: { width: 360, height: 740 },
       deviceScaleFactor: 1,
     });
-    const p = await c.newPage();
-    p.on('pageerror', e => errs.push(e.stack));
-    await p.goto(B + '/#enter');
-    await wait(p);
+    const page = await context.newPage();
+    page.on('pageerror', error => errs.push(error.stack));
+    await page.goto(BASE + '/#enter');
+    await wait(page);
     if (email) {
-      await p.fill('#d-email', email);
-      await p.fill('#d-pass', PW);
-      await p.tap('.sign .primary');
-      await wait(p, 1500);
+      await page.fill('#d-email', email);
+      await page.fill('#d-pass', PASSWORD);
+      await page.tap('.sign .primary');
+      await wait(page, 1500);
     }
-    return p;
+    return page;
   };
-  const audit = async (p, n, full = true) => {
-    await wait(p, 300);
-    await p.screenshot({ path: `/tmp/ph-${n}.png`, fullPage: full });
-    R.push([
-      n,
-      await p.evaluate(() => {
+  const audit = async (page, element, full = true) => {
+    await wait(page, 300);
+    await page.screenshot({ path: `/tmp/ph-${element}.png`, fullPage: full });
+    results.push([
+      element,
+      await page.evaluate(() => {
         const root = document.querySelector('#dlg[open]') || document.body,
-          w = innerWidth;
-        const vis = e => {
-          const r = e.getBoundingClientRect();
-          return r.width && r.height ? r : null;
+          windowWidth = innerWidth;
+        const vis = element => {
+          const rect = element.getBoundingClientRect();
+          return rect.width && rect.height ? rect : null;
         };
         const small = [...root.querySelectorAll('button,a,input,select,label.check')]
-          .filter(e => {
-            const r = vis(e);
+          .filter(element => {
+            const rect = vis(element);
             return (
-              r &&
-              r.height < 40 &&
-              !(e.closest('label.check') && e !== e.closest('label.check')) &&
-              !(e.tagName === 'A' && e.closest('p,h3,li,td'))
+              rect &&
+              rect.height < 40 &&
+              !(element.closest('label.check') && element !== element.closest('label.check')) &&
+              !(element.tagName === 'A' && element.closest('p,h3,li,td'))
             );
           })
-          .map(e => e.textContent.trim().slice(0, 22) + ' ' + Math.round(e.getBoundingClientRect().height));
+          .map(
+            element =>
+              element.textContent.trim().slice(0, 22) + ' ' + Math.round(element.getBoundingClientRect().height),
+          );
         const body = document.querySelector('#dlg[open] #dlg-body');
         return {
-          over: document.documentElement.scrollWidth - w,
+          over: document.documentElement.scrollWidth - windowWidth,
           dlg: body ? body.scrollWidth - body.clientWidth : 0,
           wide:
             body && body.scrollWidth > body.clientWidth
               ? [...body.querySelectorAll('*')]
-                  .filter(e => e.getBoundingClientRect().right > innerWidth)
-                  .map(e => e.outerHTML.slice(0, 90))
+                  .filter(element => element.getBoundingClientRect().right > innerWidth)
+                  .map(element => element.outerHTML.slice(0, 90))
               : [],
           off: [...document.querySelectorAll('.chip,button')]
-            .filter(e => {
-              const r = e.getBoundingClientRect();
-              return r.width && r.right > innerWidth && !e.closest('.scroll');
+            .filter(element => {
+              const rect = element.getBoundingClientRect();
+              return rect.width && rect.right > innerWidth && !element.closest('.scroll');
             })
-            .map(e => e.textContent),
+            .map(element => element.textContent),
           small: [...new Set(small)].slice(0, 12),
         };
       }),
@@ -289,22 +306,22 @@ const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10),
   await adm('write', {
     path: 'races/r3',
     data: {
-      ...(await adm('sync&since=0')).j.docs.find(d => d[1] === 'r3')[2],
+      ...(await adm('sync&since=0')).j.docs.find(doc => doc[1] === 'r3')[2],
       entryBy: day(20) + 'T08:00',
       ratingBy: day(20) + 'T08:00',
     },
   });
-  await poke(a);
-  await wait(a, 2000);
-  const o = await ctx();
-  await audit(o, 'signin');
-  for (const h of ['schedule', 'race-r1', 'entries', 'results']) {
-    await o.evaluate(h => (location.hash = '#' + h), h);
-    await audit(o, h);
+  await poke(office);
+  await wait(office, 2000);
+  const visitor = await ctx();
+  await audit(visitor, 'signin');
+  for (const hash of ['schedule', 'race-r1', 'entries', 'results']) {
+    await visitor.evaluate(hash => (location.hash = '#' + hash), hash);
+    await audit(visitor, hash);
   }
-  const k = await ctx('alex@example.com');
-  await audit(k, 'enter');
-  for (const [n, q] of [
+  const ownerPhone = await ctx('alex@example.com');
+  await audit(ownerPhone, 'enter');
+  for (const [name, page] of [
     ['profile', '[data-dialog=profile]'],
     ['boat', '[data-dialog=myboat][data-bid]'],
     ['crew', '.cards [data-dialog=crew]'],
@@ -312,19 +329,19 @@ const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10),
     ['crewlist', '[data-dialog=crewlist]'],
     ['sign', '[data-dialog=sign]'],
   ]) {
-    await k.locator(q).first().tap();
-    await audit(k, 'd-' + n, false);
-    await k.keyboard.press('Escape');
-    await wait(k, 200);
+    await ownerPhone.locator(page).first().tap();
+    await audit(ownerPhone, 'd-' + name, false);
+    await ownerPhone.keyboard.press('Escape');
+    await wait(ownerPhone, 200);
   }
-  const q = await ctx('sam@example.com');
-  await audit(q, 'crewhome');
-  R.forEach(r => console.log(r[0], JSON.stringify(r[1])));
+  const crewPhone = await ctx('sam@example.com');
+  await audit(crewPhone, 'crewhome');
+  results.forEach(([name, found]) => console.log(name, JSON.stringify(found)));
   console.log(errs);
-  await br.close();
+  await browser.close();
 })()
-  .catch(e => {
-    console.error(e);
+  .catch(error => {
+    console.error(error);
     process.exitCode = 1;
   })
   .finally(() => {

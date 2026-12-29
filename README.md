@@ -57,7 +57,7 @@ Status: under test on a copy of the ISORA website. It has not been installed on 
 | `guides/` | The text of the owner (`skipper.md`), crew and organizers' guides, in Markdown |
 | `seed.json` | Starting data: clubs, the 2026 season with its published results, and a draft 2027 season |
 | `test/` | Automated checks that drive a real browser against a real database |
-| `tools/` | `guides.py` turns the guides into what the pages load; `layout-templates.js` lays long HTML templates out over several lines |
+| `tools/` | `guides.py` turns the guides into what the pages load; `format.sh` lays out the JavaScript and the HTML templates in it |
 | `docs/` | `RULES.md` (what the system does and why), `ARCHITECTURE.md`, `DEVELOPING.md` and a PDF summary |
 
 The rules it applies to entries, classes, ratings, fees, crew lists and declarations are set out in plain words in [docs/RULES.md](docs/RULES.md). How the code is put together is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

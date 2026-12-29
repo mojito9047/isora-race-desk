@@ -2,53 +2,60 @@
 // Fills in the 2026 entries in seed.json from the season's own results: every boat with a line in a race's results was
 // entered in it. The rating is the one it was scored on. Run again after changing the results:  node test/seed-entries.js
 const fs = require('fs'),
-  F = __dirname + '/../seed.json',
-  L = require('../app/lib.js'),
-  d = JSON.parse(fs.readFileSync(F, 'utf8'));
-const key = s => s.toUpperCase().replace(/[^A-Z0-9]/g, ''),
+  SEED = __dirname + '/../seed.json',
+  Rules = require('../app/lib.js'),
+  seed = JSON.parse(fs.readFileSync(SEED, 'utf8'));
+const key = text => text.toUpperCase().replace(/[^A-Z0-9]/g, ''),
   byName = col =>
     new Map(
-      Object.entries(d)
-        .filter(([k]) => k.startsWith(col + '/'))
-        .map(([k, v]) => [key(v.name), k.slice(col.length + 1)]),
+      Object.entries(seed)
+        .filter(([path]) => path.startsWith(col + '/'))
+        .map(([path, data]) => [key(data.name), path.slice(col.length + 1)]),
     );
-for (const k in d) if (k.startsWith('entries/')) delete d[k];
+for (const path in seed) if (path.startsWith('entries/')) delete seed[path];
 const boats = byName('boats'),
   skippers = byName('skippers'),
-  slug = s => L.slug(s).replace(/-/g, '').slice(0, 8);
-for (const [k, r] of Object.entries(d)) {
-  if (!k.startsWith('results/')) continue;
-  for (const t of r.tables) {
-    const at = re => t.cols.findIndex(c => re.test(c)),
-      [b, sail, type, club, sk, rate] = [/^boat$/i, /^sail/i, /^type$/i, /^club$/i, /^skipper/i, /^rating/i].map(at);
-    const cls = /^YTC/i.test(t.title) ? 'YTC' : /^2 Handed/i.test(t.title) ? 'IRC 2-Handed' : 'IRC';
-    for (const { c } of t.rows) {
-      let sid = skippers.get(key(c[sk]));
+  slug = text => Rules.slug(text).replace(/-/g, '').slice(0, 8);
+for (const [path, race] of Object.entries(seed)) {
+  if (!path.startsWith('results/')) continue;
+  for (const table of race.tables) {
+    const at = pattern => table.cols.findIndex(heading => pattern.test(heading)),
+      [boat, sail, type, club, skipper, rate] = [
+        /^boat$/i,
+        /^sail/i,
+        /^type$/i,
+        /^club$/i,
+        /^skipper/i,
+        /^rating/i,
+      ].map(at);
+    const cls = /^YTC/i.test(table.title) ? 'YTC' : /^2 Handed/i.test(table.title) ? 'IRC 2-Handed' : 'IRC';
+    for (const { c: collection } of table.rows) {
+      let sid = skippers.get(key(collection[skipper]));
       if (!sid) {
-        sid = slug(c[sk]);
-        d['skippers/' + sid] = { name: c[sk] };
-        skippers.set(key(c[sk]), sid);
+        sid = slug(collection[skipper]);
+        seed['skippers/' + sid] = { name: collection[skipper] };
+        skippers.set(key(collection[skipper]), sid);
       }
-      let bid = boats.get(key(c[b])),
-        tcc = Number(c[rate]) || null;
+      let bid = boats.get(key(collection[boat])),
+        tcc = Number(collection[rate]) || null;
       if (!bid) {
-        bid = slug(c[b]);
-        d['boats/' + bid] = {
-          name: c[b],
-          sail: c[sail],
-          design: c[type],
-          club: c[club],
+        bid = slug(collection[boat]);
+        seed['boats/' + bid] = {
+          name: collection[boat],
+          sail: collection[sail],
+          design: collection[type],
+          club: collection[club],
           cls,
           skipperId: sid,
-          ratings: tcc ? [{ p: tcc, s: null, at: r.at, src: 'import' }] : [],
+          ratings: tcc ? [{ p: tcc, s: null, at: race.at, src: 'import' }] : [],
         };
-        boats.set(key(c[b]), bid);
+        boats.set(key(collection[boat]), bid);
       }
-      const id = `entries/${r.raceId}__${bid}`;
-      if (d[id]) continue; // the overall table comes first; the two-handed one repeats its boats
-      d[id] = {
-        raceId: r.raceId,
-        seasonId: r.seasonId,
+      const id = `entries/${race.raceId}__${bid}`;
+      if (seed[id]) continue; // the overall table comes first; the two-handed one repeats its boats
+      seed[id] = {
+        raceId: race.raceId,
+        seasonId: race.seasonId,
         boatId: bid,
         cls,
         skipperId: sid,
@@ -56,12 +63,12 @@ for (const [k, r] of Object.entries(d)) {
         certs: [],
         decl: null,
         src: 'results',
-        ...(tcc ? { lock: { tcc, at: r.at, by: 'results' } } : {}),
-        log: [{ at: r.at, msg: 'Entry filled in from the race results' }],
+        ...(tcc ? { lock: { tcc, at: race.at, by: 'results' } } : {}),
+        log: [{ at: race.at, msg: 'Entry filled in from the race results' }],
       };
     }
   }
 }
-fs.writeFileSync(F, JSON.stringify(d));
-const n = Object.keys(d).filter(k => k.startsWith('entries/'));
-console.log(n.length, 'entries in', new Set(n.map(k => d[k].raceId)).size, 'races');
+fs.writeFileSync(SEED, JSON.stringify(seed));
+const entryPaths = Object.keys(seed).filter(key => key.startsWith('entries/'));
+console.log(entryPaths.length, 'entries in', new Set(entryPaths.map(key => seed[key].raceId)).size, 'races');

@@ -1,8 +1,8 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
 // Public facts only: clubs and the 2026 programme from ISORA's entry form, 2027 fees and declaration from the draft 2027 form.
 const fs = require('fs'),
-  L = require('../app/lib.js');
-const cut = s => s.trim();
+  Rules = require('../app/lib.js');
+const cut = text => text.trim();
 const clubs = [
   ['Arklow Sailing Club', '', 'Ireland'],
   ['Conwy Yacht Club', '', 'Wales'],
@@ -27,7 +27,7 @@ const clubs = [
   ['Tranmere Sailing Club', '', 'England'],
   ['Wicklow Sailing Club', '', 'Ireland'],
 ];
-const R = [
+const raceRows = [
   ['01CW1', 'Welsh Coastal 1', '2026-04-04'],
   ['02CI1', 'Irish Coastal 1', '2026-04-11'],
   ['03CW2', 'Welsh Coastal 2', '2026-04-18'],
@@ -48,10 +48,10 @@ const R = [
   ['18O8', 'Dun Laoghaire to Pwllheli', '2026-08-29', '', 'Dun Laoghaire', 'Pwllheli', 75],
   ['19O9', 'James Eadie Race', '2026-09-12', '07:30', 'Pwllheli', 'Dun Laoghaire', 75],
 ];
-const t = fs
+const html = fs
   .readFileSync(process.argv[2] || '/tmp/real/form.html', 'utf8')
   .replace(/<(script|style)[\s\S]*?<\/\1>/g, '');
-const x = t
+const x = html
   .replace(/<a [^>]*>|<\/a>|<\/?(strong|b|em|span|i|u)\b[^>]*>/g, '')
   .replace(/<[^>]+>/g, '\n')
   .replace(/&nbsp;|&#160;/g, ' ')
@@ -59,10 +59,10 @@ const x = t
   .replace(/&#39;|&rsquo;/g, "'")
   .replace(/[ \t]+/g, ' ')
   .replace(/\s*\n\s*/g, '\n');
-const a = x.indexOf('I wish to enter the ISORA Race'),
-  b = x.indexOf('in connection with the event.', a);
-if (a < 0 || b < 0) throw 'declaration not found';
-const declaration = cut(x.slice(a, b + 29)).replace('ISORA Race(s) 2026', 'ISORA Race(s) 2027');
+const from = x.indexOf('I wish to enter the ISORA Race'),
+  until = x.indexOf('in connection with the event.', from);
+if (from < 0 || until < 0) throw 'declaration not found';
+const declaration = cut(x.slice(from, until + 29)).replace('ISORA Race(s) 2026', 'ISORA Race(s) 2027');
 const hours = { entry: 168, rating: 168, decl: null },
   s26 = {
     name: 'ISORA 2026',
@@ -87,10 +87,10 @@ const s27 = {
   norUrl: 'https://isora.org/index.php/notice-board/notice-of-race-2027',
 };
 const docs = { 'seasons/2026': s26, 'seasons/2027': s27 };
-for (const [name, short, place] of clubs) docs['clubs/' + L.slug(name)] = { name, short, place, url: '' };
-for (const [code, name, date, time = '', from = '', to = '', miles = null] of R) {
-  const st = date + 'T' + (time || '09:00');
-  docs['races/2026-' + L.slug(L.raceKey(code))] = {
+for (const [name, short, place] of clubs) docs['clubs/' + Rules.slug(name)] = { name, short, place, url: '' };
+for (const [code, name, date, time = '', from = '', to = '', miles = null] of raceRows) {
+  const start = date + 'T' + (time || '09:00');
+  docs['races/2026-' + Rules.slug(Rules.raceKey(code))] = {
     seasonId: '2026',
     code,
     name,
@@ -106,8 +106,8 @@ for (const [code, name, date, time = '', from = '', to = '', miles = null] of R)
     published: true,
     siUrl: '',
     notes: '',
-    entryBy: L.shiftHours(st, -168),
-    ratingBy: L.shiftHours(st, -168),
+    entryBy: Rules.shiftHours(start, -168),
+    ratingBy: Rules.shiftHours(start, -168),
     declBy: '',
   };
 }

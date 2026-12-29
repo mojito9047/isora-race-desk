@@ -681,7 +681,8 @@ const typeRow = (item, index) => {
       <div>
         <b>Entry type: ${item.boat.name} ${item.boat.sail}</b>
         <p>
-          ${season.name}: ${CAT[item.was]} to ${CAT[item.cat]} ${fee ? ', ' + Rules.money(fee, season.currency) : ''}
+          ${season.name}: ${CAT[item.was]} to ${CAT[item.cat]}
+          ${fee ? ', ' + Rules.money(fee, season.currency) : ''}
         </p>
         <small>From ${item.who || 'a competitor'}</small>
       </div>
@@ -1215,7 +1216,13 @@ DLG.copyraces = args => {
           status: 'scheduled',
           published: false,
           declClosed: false,
+          // last season's documents stay with last season's races: each stored file belongs to one race
           siUrl: '',
+          siFile: '',
+          siName: '',
+          raUrl: '',
+          raFile: '',
+          raName: '',
           notes: '',
           crewBy: '',
         };
