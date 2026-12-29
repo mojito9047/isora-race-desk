@@ -39,11 +39,32 @@ You do not need to build anything. The race desk comes as one file, `pkg_racedes
    One menu item is enough if you prefer a single link: every page has the race desk's own menu across the top, which shows each person the pages they can use. On a phone the race desk fills the whole screen, with a link back to the website.
 
    The Register and sign-in pages are Joomla's own. People sign in on the website with their email address, or with a username if they have one, through the plugin **Authentication - ISORA Race Desk**. The administrator area still wants the username. People stay signed in on a phone when "Remember me" is ticked, for as long as Joomla's plugin **Authentication - Cookie** allows (60 days unless you change it).
-2. **Say who is in the race office.** Super Users always are. For anyone else, open **Components**, **ISORA Race Desk**, **Options**, **Permissions**, choose their user group and set "Work in the race office" to Allowed. They can see every competitor's contact details and fees, so keep the group small.
+2. **Say who is in the race office.** Super Users always are. For anyone else, see "Giving someone race office access" below.
 3. **Let people create accounts.** Owners and crew sign in with ordinary website accounts. See "Letting people create their own accounts" below. Until that is on, an administrator has to add each person under Users.
 4. **Open the race office once.** Sign in on the public website as a Super User and open the Race office page. The clubs, the 2026 season and a hidden draft of the 2027 season load by themselves the first time.
 
 **Components**, **ISORA Race Desk** in the administrator area shows which of these steps are still to do.
+
+### Giving someone race office access
+
+People in the race office see every competitor's contact details and fees, so keep the group small. This does not make them Super Users, and does not let them into Joomla's administrator area.
+
+Set the group up once:
+
+1. Open **Users**, **Groups** and press **New**. Call the group "Race office", choose **Registered** as its parent, and save.
+2. Open **Components**, **ISORA Race Desk**, **Options**, **Permissions**. Choose the "Race office" group, set "Work in the race office" to **Allowed**, and save.
+
+Then, for each person:
+
+1. They need a website account. They can register themselves, or you can add them under **Users**, **Manage**.
+2. Open them in **Users**, **Manage**, tick "Race office" under **Assigned User Groups**, and save.
+3. When they next open the race desk signed in, its own menu shows **Race office**.
+
+If your website menu has its own Race office item, its access level decides who sees it there. The level Special leaves this group out. Under **Users**, **Access Levels**, make a level that holds "Race office" and "Super Users", and choose it for the menu item.
+
+**To see who has access,** open **Users**, **Manage**, press **Filter Options** and choose the group "Race office". Do the same for "Super Users", and for any other group you have allowed.
+
+**To take access away,** open the person and untick "Race office". Their account, boats and entries stay as they are. A Super User keeps access until they are taken out of "Super Users" too.
 
 ## 4. Check that it worked
 
