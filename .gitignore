@@ -5,3 +5,18 @@ dist/
 *.zip
 # Set-up phrase for the test server
 test-server-setup.txt
+
+# never for the public repository: keys, database dumps, site backups, local scripts and screenshots
+*.pem
+*.key
+*.p12
+*.pfx
+.env
+.env.*
+*.sql.gz
+*.dump
+*.jpa
+*.tgz
+*.tar.gz
+get-live-backup.ps1
+Screenshot*.png
