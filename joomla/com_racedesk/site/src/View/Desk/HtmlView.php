@@ -15,6 +15,7 @@ use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Session\Session;
 use Joomla\CMS\Uri\Uri;
+use Joomla\Event\Event;
 
 /**
  * The page the app draws itself in: an empty element (tmpl/desk/default.php), the app's script, and the options the
@@ -47,6 +48,7 @@ class HtmlView extends BaseHtmlView
 
         // RACEDESK in joomla/js/mount.js. `page` is the one the menu item opens.
         $app->allowCache(false);
+        self::keepOutOfCache($app);
         $this->getDocument()->addScriptOptions('com_racedesk', [
             'page' => \in_array($page, ['schedule', 'entries', 'results', 'enter', 'register', 'finder', 'admin'], true)
                 ? $page
@@ -74,6 +76,24 @@ class HtmlView extends BaseHtmlView
             ->registerAndUseScript('com_racedesk.app', $stamp('app.js'), [], ['defer' => true], ['core']);
 
         parent::display($tpl);
+    }
+
+    /**
+     * Keeps this page out of Joomla's page cache (System - Page Cache), which would give the next visitors a copy of it.
+     * The race desk's own page changes with the settings and with each update. The user plugin uses this for Joomla's
+     * account forms.
+     */
+    public static function keepOutOfCache($app): void
+    {
+        $app->getDispatcher()->addListener('onPageCacheIsExcluded', static function (Event $event): void {
+            if (method_exists($event, 'addResult')) {
+                $event->addResult(true);
+
+                return;
+            }
+
+            $event->setArgument('result', [...(array) $event->getArgument('result', []), true]); // Joomla before 5.1
+        });
     }
 
     /**

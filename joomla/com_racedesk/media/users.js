@@ -4,8 +4,8 @@
 // reached from the race desk, do the same, so that people do not get the whole website, in small letters, in between.
 //
 // The user plugin (joomla/plg_user_racedesk) loads this on those pages and sends the options: desk and site
-// (addresses for the bar at the top), item (the race desk's menu item) and base (where Joomla is). The page has the
-// class rd-full until this has run, so it does not jump.
+// (addresses for the bar at the top), item (the race desk's menu item), base (where Joomla is) and messages (what Joomla
+// has to say, each { text, kind }). The page has the class rd-full until this has run, so it does not jump.
 (() => {
   const options = Joomla.getOptions('com_racedesk.users') || {},
     html = document.documentElement,
@@ -51,8 +51,32 @@
     const keep = box.querySelector('input[type=checkbox][name=remember]');
     if (keep) keep.checked = true;
   }
+  // Joomla's messages, such as "You may now log in" or "The username is already in use". A website's template is supposed
+  // to show them, but not every one does, and then a form with a mistake just comes back without a word. So they are
+  // shown here above the form, unless the template has done it.
+  const container = document.getElementById('system-message-container'),
+    shown = container && container.textContent.trim() !== '';
+  if (!shown && options.messages?.length) {
+    const list = document.createElement('div');
+    list.setAttribute('role', 'alert');
+    for (const message of options.messages) {
+      const line = document.createElement('p');
+      line.className = 'rd-message ' + message.kind;
+      line.textContent = message.text;
+      list.append(line);
+    }
+    // People often type their email address here, and Joomla does not say that this is the mistake.
+    if (box.matches('.com-users-login') && !options.messages.some(message => message.kind === 'good')) {
+      const hint = document.createElement('p');
+      hint.className = 'rd-message note';
+      hint.textContent =
+        'Sign in with the username you chose, not your email address. New here? Create an account first.';
+      list.append(hint);
+    }
+    box.prepend(list);
+  }
   // What moves into the full screen: Joomla's messages and the form.
-  const parts = [document.getElementById('system-message-container'), box].filter(Boolean);
+  const parts = [container, box].filter(Boolean);
   // Moves the parts to where they belong for this width of screen, now and whenever it changes.
   const fit = () => {
     const full = phone.matches;

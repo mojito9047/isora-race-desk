@@ -296,7 +296,45 @@ const wait = (page, ms = 1300) => page.waitForTimeout(ms);
     assert.equal((await api(name, 'guide')).s, 404);
   };
   users({ allowUserRegistration: 1, useractivation: 0, sendpassword: 0 });
+  // Many websites cache their pages for visitors, and some templates do not show Joomla's messages. From here on this
+  // one does both.
+  sql("UPDATE tst_extensions SET enabled=1 WHERE folder='system' AND element='cache'");
+  const templateFile = SITE + '/templates/cassiopeia/index.php';
+  fs.writeFileSync(
+    templateFile,
+    fs.readFileSync(templateFile, 'utf8').replace(/<jdoc:include type="message"[^>]*>/, ''),
+  );
+  // alex has an account already, so the form comes back
+  const taken = await register('/rd-enter', 'alex');
+  assert(/username.*(not available|in use)/i.test(await taken.innerText('.rd-message')));
+  assert.equal(await taken.inputValue('#jform_name'), 'alex New');
+  await taken.screenshot({ path: '/tmp/j11.png' });
+  // looking at the form again shows it filled in, and that is what the cache would keep
+  await taken.goto(taken.url());
+  assert.equal(await taken.inputValue('#jform_name'), 'alex New');
+  await fetch(BASE + '/');
+  assert(fs.readdirSync(SITE + '/administrator/cache/page').length > 0, 'the page cache is on');
+  // the next visitor to the same address must not see what alex typed
+  for (let i = 0; i < 2; i++) {
+    const next = await (await fetch(taken.url())).text();
+    assert(/jform\[username\]/.test(next) && !/alex New|alex@example/.test(next));
+  }
+  // a wrong sign-in says so too, and that the username is wanted
+  await taken.goto(await taken.evaluate(() => location.origin + '/rd-enter'));
+  await wait(taken);
+  await taken.locator('#racedesk #acct a').tap();
+  await wait(taken);
+  await taken.fill('#username', 'alex@example.com');
+  await taken.fill('#password', PASSWORD);
+  await taken.locator('.com-users-login__form button[type=submit]').tap();
+  await wait(taken, 2200);
+  assert(/do not match[\s\S]*not your email address/.test(await taken.innerText('[role=alert]')));
+  await taken.screenshot({ path: '/tmp/j10.png' });
+  await taken.context().clearCookies();
+  ok('a refused registration says why, and the page cache does not show it to the next visitor');
   const lee = await register(inv2.slice(BASE.length), 'lee');
+  assert(/you may now log in/i.test(await lee.innerText('.rd-message.good')), 'the account is made, and says so');
+  assert(/Itemid=|rd-enter/.test(lee.url()), 'under the race desk’s menu item: ' + lee.url());
   await lee.screenshot({ path: '/tmp/j12.png', fullPage: true });
   await login(lee, 'lee');
   await lee.tap('[data-act=crewjoin]');

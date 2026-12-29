@@ -3,6 +3,25 @@
 /* Styles for the Joomla page around the race desk. They cannot be in the shadow root with the rest, because they
    speak of the website's own page. joomla/build.py puts the fonts before them. */
 
+/* Joomla's messages above its account forms, put there by media/users.js. */
+.rd-message {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-left: 5px solid #b3261e;
+  background: #fbe9e7;
+  color: #1c2b30;
+  font-weight: 600;
+}
+.rd-message.note {
+  border-color: #b7791f;
+  background: #fdf3dc;
+  font-weight: 400;
+}
+.rd-message.good {
+  border-color: #1f7a4d;
+  background: #e6f4ec;
+}
+
 /* On a phone everything of the website except the race desk is hidden. */
 @media screen and (max-width: 760px) {
   html.rd-full body > :not(#racedesk):not(#racedesk-users) {

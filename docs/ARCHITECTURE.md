@@ -40,7 +40,7 @@ Four registries hold the app together (race office pages are ordinary `VIEW` ent
 
 A later script may wrap a function an earlier one registered: `host/raceday.js` wraps `VIEW.schedule` and `VIEW.enter` to put the "your race" panel on top. The order of the script list in `host/build.sh` and `joomla/build.py` therefore matters.
 
-In Joomla the app draws inside a shadow root on `#racedesk`, so the site template's styles and the app's styles do not disturb each other. At 760 px wide or less `joomla/js/mount.js` moves `#racedesk` to the end of `<body>` and hides the rest of the page, so the race desk fills a phone's screen. Joomla's own sign-in and registration pages get the same frame from `media/users.js`, loaded by the user plugin when someone arrives from the race desk.
+In Joomla the app draws inside a shadow root on `#racedesk`, so the site template's styles and the app's styles do not disturb each other. At 760 px wide or less `joomla/js/mount.js` moves `#racedesk` to the end of `<body>` and hides the rest of the page, so the race desk fills a phone's screen. Joomla's own sign-in and registration pages get the same frame from `media/users.js`, loaded by the user plugin when someone arrives from the race desk. The user plugin also passes Joomla's messages to `media/users.js`, which shows them above the form when the site's template does not, and it brings people back under the race desk's menu item. `HtmlView::keepOutOfCache()` keeps the race desk's page and the account forms out of Joomla's page cache.
 
 ## Data
 

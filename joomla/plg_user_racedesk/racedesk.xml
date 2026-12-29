@@ -5,7 +5,7 @@
 	<creationDate>2026-12</creationDate>
 	<copyright>(C) 2026 ISORA (Irish Sea Offshore Racing Association)</copyright>
 	<license>GPL-2.0-or-later</license>
-	<version>0.11.10</version>
+	<version>0.11.11</version>
 	<description>PLG_USER_RACEDESK_XML_DESCRIPTION</description>
 	<namespace path="src">Isora\Plugin\User\Racedesk</namespace>
 	<files>
