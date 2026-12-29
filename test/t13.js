@@ -316,6 +316,50 @@ Lists.start({ irc: Lists.SEABHAC });
   await race('r1', 12);
   ok('after the start, and when the race is cancelled');
 
+  // The overview sums up the next race with the same numbers as Race day, and any other within three days of it.
+  const figuresNow = () => office.$$eval('.figs', all => all.map(x => x.innerText.replace(/\s+/g, ' ')));
+  await poke(office);
+  await goTo(office, 'admin-day-r1');
+  const [ofRace] = await figuresNow();
+  const overview = async () => {
+    await poke(office);
+    await goTo(office, 'admin');
+    return office.$$eval('.brief h2', all => all.map(x => x.innerText.slice(0, 2)));
+  };
+  assert.deepEqual(await overview(), ['R1']);
+  assert.deepEqual(await figuresNow(), [ofRace]);
+  assert(
+    /4 boats, 1 with nothing left to do\. See the 3/.test(await office.innerText('.brief')),
+    await office.innerText('.brief'),
+  );
+  await race('r2', 15);
+  assert.deepEqual(await overview(), ['R1', 'R2']);
+  assert(/No boats have entered/.test(await office.locator('.brief').nth(1).innerText()));
+  // a race that was sailed yesterday stays beside the one of today, but not one of three days ago
+  await race('r1', -1);
+  await race('r2', 1);
+  assert.deepEqual(await overview(), ['R1', 'R2']);
+  assert(/not accounted for/.test(await office.innerText('.brief')));
+  await race('r1', -3);
+  assert.deepEqual(await overview(), ['R2']);
+  await race('r1', 12);
+  await race('r2', 14);
+  await overview();
+  ok('the overview shows the next race, or two that are close together');
+  // the deadlines are one line each: four, or all
+  assert.equal(await office.locator('.due li').count(), 4);
+  await office.screenshot({ path: '/tmp/r4.png', fullPage: true });
+  await office.click('text=/Show all \\d+ deadlines/');
+  assert((await office.locator('.due li').count()) > 4);
+  await office.click('text=Show only the next four');
+  assert.equal(await office.locator('.due li').count(), 4);
+  await office.click('text=/See the \\d+ with something to do/');
+  await wait(office);
+  assert(office.url().endsWith('#admin-day-r1'));
+  assert.deepEqual(Object.keys(await read(office)), ['Borealis', 'Celtic Mist', 'Dawn']);
+  await office.selectOption('#rneed', '');
+  ok('from the overview to the boats with something to do, and to all the deadlines');
+
   const phone = await tab(390);
   await goTo(phone, 'admin-day-r1');
   await phone.screenshot({ path: '/tmp/r2.png', fullPage: true });
@@ -331,6 +375,9 @@ Lists.start({ irc: Lists.SEABHAC });
     status.y + status.height <= entry.y + 1 || entry.y + entry.height <= status.y + 1,
     'Status and Race entry overlap',
   );
+  await goTo(phone, 'admin');
+  await phone.screenshot({ path: '/tmp/r5.png', fullPage: true });
+  assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
   ok('fits a phone');
   console.log(
     'page errors',

@@ -711,7 +711,7 @@ td button + button {
   font-size: 14px;
 }
 
-/* The overview: two lists side by side, with figures above them. .n is the number of things waiting. */
+/* The overview: the next races in short, and two lists side by side below them. .n is the number of things waiting. */
 .two {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
@@ -735,10 +735,19 @@ td button + button {
 }
 .due li {
   display: grid;
-  grid-template-columns: 90px 1fr;
+  grid-template-columns: 90px 1fr auto;
+  gap: 0 10px;
+  align-items: baseline;
 }
-.due small {
-  display: block;
+.brief {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.brief h2 {
+  margin: 16px 0 4px;
+}
+.brief p {
+  margin: 0;
 }
 .figs {
   display: flex;

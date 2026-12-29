@@ -128,9 +128,11 @@ Certificate choices and declarations on accepted entries need no approval.
 
 ## See what each boat still has to do
 
+**Overview** opens with the next race in short: how many boats are in it, how many have nothing left to do, and the same totals as **Race day**. If another race starts within three days of it, such as a Welsh and an Irish coastal race on the same weekend, both are there. A race stays until two days after its start. Press **See the … with something to do** to go to those boats. Below are the things waiting for you and the next deadlines.
+
 **Race day** shows every boat in one race, from the first entry to the last finish, including entries still waiting under **Submissions**.
 
-1. Open **Race day** and choose the race. It starts on the next one. You can also get there from **Overview**, or by pressing the number of entries under **Season and races**.
+1. Open **Race day** and choose the race. It starts on the next one. You can also get there by pressing the race’s name on **Overview**, or by pressing the number of entries under **Season and races**.
 2. Look at the totals above the table, such as “2 of 4 Declaration”. The first number is the boats that have done it. Each shows when it is due.
 3. To chase one thing, choose it under **Show**. You then see only the boats that still have to do it.
 4. Contact those owners. Their mobiles are in the table.

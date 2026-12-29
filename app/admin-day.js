@@ -162,13 +162,59 @@
       )}
     </div>
   `;
+  // Whether a race is still ahead or being sailed. It counts as that until two days after its start.
+  const isCurrent = race => race.status !== 'cancelled' && Rules.start(race) + 1728e5 > now();
   // The race the page is about: the one in its address, or the one looked at last (State.filters.drace), or else the
-  // next one, or the last when all have been sailed. It stays on a race until two days after its start.
+  // next one, or the last when all have been sailed.
   const raceShown = races =>
     races.find(race => race.id === State.arg) ||
     races.find(race => race.id === State.filters.drace) ||
-    races.find(race => race.status !== 'cancelled' && Rules.start(race) + 1728e5 > now()) ||
+    races.find(isCurrent) ||
     races.at(-1);
+  // The boats in a race, as boatRow gives them, by name. entered are the race office's entries for it.
+  const boatsIn = (race, entered) =>
+    [...entered.filter(Rules.active), ...sentTo(race)]
+      .map(entry => boatRow(entry, race))
+      .sort((x, y) => x.name.localeCompare(y.name));
+  // The things that can be done by now, which are the ones with a total.
+  const inTotals = things => things.filter(thing => !thing.later);
+
+  // ---------- For the overview (VIEW.admin in app/admin.js) ----------
+  // The races it sums up: the next one, and any other that starts within three days of it, such as a Welsh and an
+  // Irish coastal race on the same weekend. races are in the order of their dates.
+  Admin.racesNow = races => {
+    const current = races.filter(isCurrent);
+    return current.filter(race => Rules.start(race) <= Rules.start(current[0]) + 3 * 864e5);
+  };
+  // One race in short, with the same numbers as its own page.
+  Admin.raceSummary = race => {
+    const things = thingsFor(race),
+      entered = Admin.entries(entry => entry.raceId === race.id),
+      boats = boatsIn(race, entered),
+      busy = boats.filter(row => openCount(row, things)).length;
+    return html`
+      <section class="brief">
+        <h2>${link('admin-day-' + race.id, `${raceName(race)}, ${Rules.fDay(race.date)} ${race.time || ''}`)}</h2>
+        ${
+          boats.length
+            ? html`
+              <p>
+                ${boats.length} ${boats.length === 1 ? 'boat' : 'boats'}, ${boats.length - busy} with nothing left to do.
+                ${busy > 0 && html` ${btn('daybusy', `See the ${busy} with something to do`, { race: race.id }, 'text')}`}
+              </p>
+              ${PLUG.officeDayCounts?.(race, entered.filter(Rules.active))}
+              ${totals(boats, inTotals(things))}
+            `
+            : html`<p class="none">No boats have entered this race yet.</p>`
+        }
+      </section>
+    `;
+  };
+  // Opens a race's page with only the boats that still have something to do.
+  ACT.daybusy = data => {
+    State.filters.rneed = 'any';
+    location.hash = 'admin-day-' + data.race;
+  };
 
   // The names of the entries that were withdrawn or declined, below the table.
   const goneList = gone =>
@@ -192,11 +238,9 @@
     if (!race) return desk('Race day', html`<p class="none">${season.name} has no races yet.</p>`);
     State.filters.drace = race.id;
     const things = thingsFor(race),
-      thingsNow = things.filter(x => !x.later),
+      thingsNow = inTotals(things),
       entered = Admin.entries(entry => entry.raceId === race.id),
-      boats = [...entered.filter(Rules.active), ...sentTo(race)]
-        .map(entry => boatRow(entry, race))
-        .sort((x, y) => x.name.localeCompare(y.name)),
+      boats = boatsIn(race, entered),
       gone = entered.filter(entry => !Rules.active(entry));
     // A choice that this race does not have, left from looking at another one, counts as 'All boats'.
     const thing = thingsNow.find(x => x.key === State.filters.rneed),
@@ -210,6 +254,13 @@
         <h2>${raceName(race)}, ${Rules.fDay(race.date)} ${race.time}</h2>
         ${race.status === 'cancelled' && html`<p class="note">This race is cancelled. Fees are still due.</p>`}
         ${PLUG.officeDayCounts?.(race, entered.filter(Rules.active))}
+        ${
+          PLUG.officeFinish &&
+          Rules.start(race) <= now() &&
+          html`
+            <p class="sub">A missing finish declaration is only marked here: you decide what it means for the result.</p>
+          `
+        }
         <div class="bar">
           <label class="f">
             <span>Race</span>

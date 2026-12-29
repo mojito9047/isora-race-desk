@@ -734,7 +734,6 @@
           missing > 0 && chip('warn', `${missing} not accounted for`)
         }
       </p>
-      <p class="sub">A missing finish declaration is only marked here: you decide what it means for the result.</p>
     `;
   };
   // The export button, once there is a finish or retirement to export.
