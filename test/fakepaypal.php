@@ -1,8 +1,10 @@
 <?php
 /**
- * A stand-in for PayPal, for t6.js and t7.js: enough of its Orders API to pay, refuse and lose a payment.
+ * A stand-in for PayPal, for t6.js, t7.js and t14.js: enough of its Orders API to pay, refuse and lose a payment, and
+ * of its Webhooks API to be asked for notices. It sends none: t14.js does that itself.
  *
- * Everything it knows is in /tmp/fakepp.json: `o`, the orders by id; `caps`, how many payments were taken; and `mode`,
+ * Everything it knows is in /tmp/fakepp.json: `o`, the orders by id; `caps`, how many payments were taken; `hooks`, where
+ * notices should go; and `mode`,
  * how it should behave: '' (normal), 'pending' (the payment is not cleared yet), 'decline' (the card is refused),
  * 'lost' (the payment is taken but the answer never arrives, and then PayPal is down) or 'down'. A test changes these
  * with /set and reads them with /dump, which the real PayPal does not have.
@@ -54,6 +56,16 @@ if ($path === '/v1/oauth2/token') {
 }
 if (($_SERVER['HTTP_AUTHORIZATION'] ?? '') !== 'Bearer T') {
     $answer([], 401);
+}
+// Notices (webhooks): which there are, and a new one.
+if ($path === '/v1/notifications/webhooks') {
+    $state['hooks'] ??= [];
+    if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+        $answer(['webhooks' => $state['hooks']]);
+    }
+    $hook = ['id' => 'HOOK' . (count($state['hooks']) + 1)] + $input;
+    $state['hooks'][] = $hook;
+    $answer($hook, 201);
 }
 // A new order. The answer holds the address where the person goes to pay.
 if ($path === '/v2/checkout/orders') {

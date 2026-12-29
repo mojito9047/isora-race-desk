@@ -489,6 +489,20 @@ const wait = (page, ms = 1300) => page.waitForTimeout(ms);
     paypal_api: 'http://localhost:8098',
   });
   ok('race office sees the entry, the payment and the start');
+  {
+    // PayPal's notices: they come without the page's own header, and are asked for at Joomla's address
+    const address = BASE + '/index.php?option=com_racedesk&format=json&task=api.call&a=paypal',
+      about = { resource: { id: 'ORDER1' } },
+      heard = await fetch(address, { method: 'POST', body: JSON.stringify(about) });
+    assert.deepEqual([heard.status, await heard.json()], [200, { ok: true }]);
+    assert.equal((await api(office, 'paytell', { secure: true })).s, 200);
+    const { hooks } = await (await fetch('http://localhost:8098/dump')).json();
+    assert.deepEqual(
+      hooks.map(hook => hook.url),
+      [address.replace('http:', 'https:')],
+    );
+    ok('PayPal can tell the race desk about payments through Joomla');
+  }
 
   {
     // a boat's photo through Joomla: only signed-in people add one, anyone with the address can fetch it

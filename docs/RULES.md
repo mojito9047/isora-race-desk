@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.14.1. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.15.0. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -102,6 +102,7 @@ The class and the double-handed tick appear on the public entry list, in the rac
 - Example with fees of 75 (coastal), 150 (offshore) and 650 (block): four offshore races cost 600; a fifth brings the total to 650, not 750, and every further race that season adds nothing.
 - Only entries that wait under Submissions or are accepted count, on the owner's page and on the race office's Fees page alike. An entry the race office declined or withdrew is not charged. *Peter's decision, December 2026.*
 - Payment is by PayPal when its keys are set, or as the season's "how to pay" note says. The race office records other payments by hand. An unpaid entry still reaches the race office, unless the season accepts only paid entries automatically.
+- Owners pay on PayPal's own page and come back. PayPal also tells the website about payments itself (its webhooks), so one is collected even if the owner never comes back, and held payments and refunds update without anybody asking. The race office switches this on once on the Fees page, for the test keys and again for the live ones. *Peter's decision, December 2026.*
 - Code: `Rules.feeDue` in `app/lib.js` (what the page shows) and `feesOf` in `host/inc/pay.php` (what is charged). They must agree.
 
 ## Crew lists

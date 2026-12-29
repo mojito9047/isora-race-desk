@@ -248,6 +248,12 @@ class JoomlaApp extends App
             : '';
     }
 
+    /** Where PayPal sends its notices on this site. */
+    protected function noticeUrl(): string
+    {
+        return \Joomla\CMS\Uri\Uri::root() . 'index.php?option=com_racedesk&format=json&task=api.call&a=paypal';
+    }
+
     /* ---------- where the app is on this site ---------- */
     /** The address of My entries, with something for it to act on, such as an invitation. */
     protected function page(string $query): string
@@ -276,7 +282,11 @@ class JoomlaApp extends App
         foreach (Factory::getApplication()->getMenu('site')->getItems('component', 'com_racedesk') ?: [] as $item) {
             $desk = Route::link('site', 'index.php?Itemid=' . $item->id, false, Route::TLS_IGNORE, true);
 
-            if ($address === $desk || str_starts_with($address, $desk . '#') || str_starts_with($address, $desk . '?')) {
+            if (
+                $address === $desk ||
+                str_starts_with($address, $desk . '#') ||
+                str_starts_with($address, $desk . '?')
+            ) {
                 return true;
             }
         }

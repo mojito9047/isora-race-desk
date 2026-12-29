@@ -144,6 +144,7 @@ What one boat owes and has paid in one season. The amount due is not saved. `Rul
 - `clubs/<name>`: `{ name, short, place, url }`.
 - `settings/site`: `{ url }`, the race desk's address for links.
 - `settings/ratings`: how the last reading of each list went. For `irc` and `ytc`: `at`, `n` (how many boats), `published`, `used` (the copy boats were last compared with), `error`, `fails`, `tried`.
+- `settings/paynotice`: `{ app, id, url, at }`, once PayPal sends notices to this website. `app` is a fingerprint of the PayPal app they were switched on for, `id` PayPal's own id for them, `url` where they go.
 - `settings/feedkey`: `{ hash, made }`, the entries feed's key. Only its fingerprint is kept.
 
 ## What an owner sends: `portal/<account>`

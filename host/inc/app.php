@@ -669,6 +669,7 @@ class App
             $action === 'crew' => $this->crewDo($user, $input) + ['ok' => true],
             $action === 'pay' => $this->payStart($user, $text('sid'), $text('bid')),
             $action === 'paid' => $this->payFinish($user, $text('order')),
+            $action === 'paytell' && $office => $this->payTell(($input->secure ?? false) === true) + ['ok' => true],
             $action === 'day' => $this->dayDo($user, $input) + ['ok' => true],
             $action === 'finder' => $this->finderDo($user, $input) + ['ok' => true],
             $action === 'photo' => $this->photoPut($user, $input) + ['ok' => true],

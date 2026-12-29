@@ -35,6 +35,13 @@ class ApiController extends BaseController
         $this->answer(function (JoomlaApp $desk) {
             $user = JoomlaApp::person($this->app->getIdentity());
             $action = $this->input->get->getCmd('a', '');
+
+            if ($action === 'paypal' && strtoupper($this->input->getMethod()) === 'POST') {
+                // PayPal says that something happened to a payment. It does not come from the race desk's own page,
+                // so it must not go through App::body().
+                return $desk->payNotice((string) file_get_contents('php://input', false, null, 0, 70000));
+            }
+
             $input = strtoupper($this->input->getMethod()) === 'POST' ? App::body() : null;
 
             if ($action === 'photo' && !$input) {

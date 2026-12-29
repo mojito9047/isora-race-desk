@@ -53,6 +53,7 @@ You need Node.js with Playwright, PHP 8.2 or newer with pdo_mysql, zip and dom, 
 | `t11.js` | Register, crew finder, guides, fleet sheet and IRC classes, photos, race documents, safety list |
 | `t12.js` | The crew manager: what they can do for an owner, and what they cannot |
 | `t13.js` | Race status: every boat in a race and what it still has to do |
+| `t14.js` | PayPal's notices (against `fakepaypal.php`): payments settled without the payer coming back, two answers at once, false notices |
 | `site.js` | Signed-in checks on an installed test website: race office, owner and crew on an invented race, then clean-up. Never for a live site |
 | `phone.js`, `width.js` | Every screen at phone and tablet widths |
 

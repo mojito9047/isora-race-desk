@@ -43,7 +43,9 @@ Off until you add keys. Try it in PayPal's test mode first, where no real money 
 4. Send an entry and press Pay. Pay with a test buyer from the PayPal developer site, under Testing Tools, Sandbox Accounts. The payment shows on the Fees page, marked as a test.
 5. To take real money, copy the keys from the **Live** side and change `mode` to `live`. Test payments then stop counting.
 
-Refunds are made in PayPal. Afterwards press "Check with PayPal" beside the payment on the Fees page. The server must be allowed to open https connections to PayPal.
+Then open Fees in the race office, at the website's public `https://` address, and press **Switch on notices from PayPal**. PayPal then tells the website about each payment, so one is collected even if the owner closes the page too soon, and held payments and refunds show by themselves. Press it again after changing to the **Live** keys. The website has to be open to the internet for this.
+
+Refunds are made in PayPal. Without notices, afterwards press "Check with PayPal" beside the payment on the Fees page. The server must be allowed to open https connections to PayPal.
 
 ## Entries for another race office
 

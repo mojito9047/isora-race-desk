@@ -11,7 +11,10 @@
 // 3. Host.start below asks the server to settle that order, and says how it went. Orders whose end the server is
 //    not sure of (pay.unsure) are asked about again as well.
 //
-// What the server sends is kept in `pay`: mode ('' when PayPal is not set up, 'sandbox' for tests, 'live'), fees
+// PayPal also tells the server about payments directly, once the race office has switched that on (ACT.paytell), so
+// a payment is collected even if the owner closes the page at step 2, and one that was held shows as paid by itself.
+//
+// What the server sends is kept in `pay`: told (for the race office: whether PayPal does that), mode ('' when PayPal is not set up, 'sandbox' for tests, 'live'), fees
 // (by "<season id>_<owner's boat id>": boat, season, cat, due, paid, waiting, capped, currency), how (how to pay,
 // by season) and unsure.
 {
@@ -370,14 +373,36 @@
       `
     );
   };
-  // To do: nobody told the owners how to pay.
+  // To do: nobody told the owners how to pay, or PayPal does not tell the race desk about payments.
   PLUG.todo = season =>
     [
       ...todo(season),
       !pay.mode &&
         !season.payNote &&
         season.status === 'open' && ['PayPal is not set up, and owners are not told how to pay', 'admin-fees'],
+      pay.mode && !pay.told && ['PayPal does not tell the race desk about payments yet', 'admin-fees'],
     ].filter(Boolean);
+  // Whether PayPal tells the race desk about payments, and the button that switches it on.
+  const notices = () =>
+    pay.told
+      ? html`<p>PayPal tells the race desk about every payment, so this list keeps itself up to date.</p>`
+      : html`
+        <div class="note">
+          <b>PayPal does not tell the race desk about payments yet.</b> Until it does, a payment is not collected if the owner closes the page before coming back from PayPal.
+          <div class="act">${btn('paytell', 'Switch on notices from PayPal')}</div>
+        </div>
+      `;
+  // Asks the server to have PayPal send notices to this website. PayPal needs an https address.
+  ACT.paytell = async (data, element) => {
+    element.disabled = true;
+    try {
+      await Host.api('paytell', { secure: location.protocol === 'https:' });
+      toast('PayPal now tells the race desk about payments');
+    } catch (error) {
+      toast(error.text || why(error), true);
+      element.disabled = false;
+    }
+  };
   // Every PayPal payment of the season, below the fees.
   PLUG.feesExtra = season => {
     const payments = [...State.all.payments.values()]
@@ -388,10 +413,15 @@
       html`
         <h2>PayPal payments</h2>
         ${test() && html`<p class="note">PayPal is in test mode. No real money is taken.</p>`}
+        ${pay.mode && notices()}
         ${
           payments.length
             ? html`
-              <p>Refunds are made in PayPal. Then press "Check with PayPal" to record them here.</p>
+              <p>
+                Refunds are made in PayPal. ${
+                  pay.told ? 'They show here by themselves.' : 'Then press "Check with PayPal" to record them here.'
+                }
+              </p>
               ${rows('payall', payments)}
             `
             : pay.mode && html`<p class="none">No payments yet.</p>`

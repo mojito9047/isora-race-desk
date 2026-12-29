@@ -33,6 +33,7 @@ try {
         out(['error' => 'config', 'text' => 'Copy inc/config.sample.php to inc/config.php and fill it in.'], 503);
     }
     $app = new App(require __DIR__ . '/inc/config.php');
+    $app->config['url'] = rtrim((string) $app->config['url'], '/');
     $action = $_GET['a'] ?? '';
     $post = $_SERVER['REQUEST_METHOD'] === 'POST';
 
@@ -44,6 +45,11 @@ try {
     if ($action === 'paper' && !$post) {
         // a race's sailing instructions or risk assessment, published with the race
         $app->paperSend((string) ($_GET['id'] ?? ''));
+    }
+
+    if ($action === 'paypal' && $post) {
+        // PayPal says that something happened to a payment
+        out($app->payNotice((string) file_get_contents('php://input', false, null, 0, 70000)));
     }
 
     // the public records, for other websites and scripts
@@ -79,8 +85,7 @@ try {
     }
 
     // Who is this? The session holds the account's id and its epoch.
-    $base = rtrim((string) $app->config['url'], '/');
-    $app->config['url'] = $base;
+    $base = $app->config['url'];
     $https = str_starts_with($base, 'https://');
     session_name('racedesk');
     session_set_cookie_params([

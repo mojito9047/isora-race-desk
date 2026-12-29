@@ -15,6 +15,9 @@ use stdClass;
  * from the browser, and a payment counts only once PayPal itself has confirmed it. People type their card details
  * on PayPal's page, not here.
  *
+ * Two things settle a payment: the payer coming back from PayPal, and PayPal telling this website about it (see
+ * payNotice). Either may come first, both may come at once, and a payer who closes the page never comes back.
+ *
  * The rules for fees (docs/RULES.md, "Fees"): a season has a fee for each kind of entry. A block or sponsor entry
  * costs one amount. Paying per race adds up the fees of the races entered, and never costs more than the block
  * entry. A fee is due once an entry is made, also when the boat does not start or ISORA cancels the race. An entry
@@ -31,6 +34,17 @@ use stdClass;
  */
 trait Pay
 {
+    /** What PayPal is asked to tell this website about: an order the payer approved, and what becomes of its money. */
+    private const PAY_EVENTS = [
+        'CHECKOUT.ORDER.APPROVED',
+        'PAYMENT.CAPTURE.COMPLETED',
+        'PAYMENT.CAPTURE.PENDING',
+        'PAYMENT.CAPTURE.DECLINED',
+        'PAYMENT.CAPTURE.DENIED',
+        'PAYMENT.CAPTURE.REFUNDED',
+        'PAYMENT.CAPTURE.REVERSED',
+    ];
+
     /** '' when PayPal is not set up, 'sandbox' for PayPal's test site, or 'live'. */
     private function payMode(): string
     {
@@ -176,6 +190,8 @@ trait Pay
         );
         return [
             'mode' => $this->payMode(),
+            // for the race office: whether PayPal tells this website about payments
+            'told' => $user['role'] === 'admin' && $this->payTold(),
             'fees' => (object) $this->feesOf($user['id']),
             'how' => (object) $how,
             // sent to PayPal for collection, but its answer never came back: ask again
@@ -391,19 +407,55 @@ trait Pay
     /**
      * The person is back from PayPal: collects the money they approved, and records what PayPal says. It can be
      * asked again at any time, for example when an answer never came, and never takes the money twice. The race
-     * office may ask too, for a refund, but only the payer's own visit collects money.
+     * office may ask too, for a refund, but does not collect money by asking.
      */
     public function payFinish(array $user, string $id): array
     {
         $this->payTable();
-        $payment = $this->q('SELECT * FROM {pay} WHERE id = ?', [$id])->fetch();
-        if (
-            !$payment ||
-            ($payment['owner'] !== $user['id'] && $user['role'] !== 'admin') ||
-            $payment['mode'] !== $this->payMode()
-        ) {
+        $payment = $this->payRow($id);
+        if (!$payment || ($payment['owner'] !== $user['id'] && $user['role'] !== 'admin')) {
             throw new Refused('paypal', 404, 'That payment is not on file.');
         }
+        return $this->paySettle($id, $payment['owner'] === $user['id']);
+    }
+
+    /** One order from the table {pay}, or null when it is unknown or not from the PayPal site now in use. */
+    private function payRow(string $id): ?array
+    {
+        return $this->q('SELECT * FROM {pay} WHERE id = ? AND mode = ?', [$id, $this->payMode()])->fetch() ?: null;
+    }
+
+    /**
+     * Settles one order, one request at a time. The payer's return and PayPal's notice often come together, and the
+     * second has to see what the first one did. Without MySQL there is no such lock.
+     */
+    private function paySettle(string $id, bool $collect): array
+    {
+        if (!str_starts_with($this->config['dsn'], 'mysql')) {
+            return $this->payAsk($this->payRow($id), $collect);
+        }
+        $lock = "racedesk $id";
+        if ((int) $this->q('SELECT GET_LOCK(?, 40)', [$lock])->fetchColumn() !== 1) {
+            throw new Refused(
+                'paypal',
+                502,
+                'PayPal has not confirmed the payment yet. Do not pay again: look here again in a few minutes.',
+            );
+        }
+        try {
+            return $this->payAsk($this->payRow($id), $collect);
+        } finally {
+            $this->q('SELECT RELEASE_LOCK(?)', [$lock])->fetchColumn();
+        }
+    }
+
+    /**
+     * Asks PayPal how an order stands, collects the money if the payer has approved it and $collect is true, and
+     * records the outcome. $payment is its row in {pay}. Only paySettle calls this.
+     */
+    private function payAsk(array $payment, bool $collect): array
+    {
+        $id = $payment['id'];
         [$code, $order] = $this->paypal('GET', "/v2/checkout/orders/$id");
         if ($code !== 200) {
             throw new Refused(
@@ -415,12 +467,14 @@ trait Pay
             );
         }
         // Approved, and not collected yet.
-        if ($order->status === 'APPROVED' && $payment['owner'] === $user['id']) {
-            // the race office may have written down a payment in the meantime: then do not take the money
+        if ($order->status === 'APPROVED' && $collect) {
+            // The boat may have been paid for in the meantime, by hand or with another order: then do not take the
+            // money. An order dropped for that stays dropped, however often PayPal says it was approved.
             $fee = $this->feesOf($payment['owner'])["{$payment['sid']}_{$payment['bid']}"] ?? null;
+            $owed = $fee && !$fee['waiting'] ? round($fee['due'] - $fee['paid'], 2) : 0.0;
             if (
-                $payment['status'] === 'created' &&
-                (!$fee || round($fee['due'] - $fee['paid'], 2) + 0.001 < (float) $payment['amount'])
+                $payment['status'] === 'dropped' ||
+                ($payment['status'] === 'created' && $owed + 0.001 < (float) $payment['amount'])
             ) {
                 $this->q("UPDATE {pay} SET status = 'dropped' WHERE id = ?", [$id]);
                 throw new Refused(
@@ -459,6 +513,124 @@ trait Pay
         return $this->payRecord($payment, $order);
     }
 
+    /* ---------- PayPal tells this website about payments ---------- */
+    /** The address where PayPal sends its notices (which it calls webhooks). JoomlaApp gives its own. */
+    protected function noticeUrl(): string
+    {
+        return "{$this->config['url']}/api.php?a=paypal";
+    }
+
+    /** Names the PayPal app in use, without giving away its keys: other keys need notices of their own. */
+    private function payApp(): string
+    {
+        return hash('sha256', $this->payMode() . ' ' . ($this->config['paypal']['client_id'] ?? ''));
+    }
+
+    /** Whether notices were switched on for the PayPal app in use. */
+    private function payTold(): bool
+    {
+        return $this->payMode() !== '' && ($this->doc('settings', 'paynotice')->app ?? '') === $this->payApp();
+    }
+
+    /**
+     * The race office switches notices on: asks PayPal to send them to this website, unless it does already.
+     * $secure: the race office's own page has an https address. Behind a proxy PHP may not know that.
+     */
+    public function payTell(bool $secure): array
+    {
+        if ($this->payMode() === '') {
+            throw new Refused('paypal', 400, 'PayPal is not set up yet.');
+        }
+        $url = $secure ? preg_replace('#^http://#', 'https://', $this->noticeUrl()) : $this->noticeUrl();
+        if (!str_starts_with($url, 'https://')) {
+            throw new Refused(
+                'paypal',
+                400,
+                'PayPal can only reach an address that starts with https://. Open the race desk at its public address and try again.',
+            );
+        }
+        [$code, $known] = $this->paypal('GET', '/v1/notifications/webhooks');
+        $same = array_filter($code === 200 ? $known->webhooks ?? [] : [], fn($hook) => ($hook->url ?? '') === $url);
+        $hook = reset($same) ?: null;
+        if (!$hook) {
+            [$code, $hook] = $this->paypal('POST', '/v1/notifications/webhooks', [
+                'url' => $url,
+                'event_types' => array_map(fn($name) => ['name' => $name], self::PAY_EVENTS),
+            ]);
+        }
+        if ($code >= 300 || !is_string($hook->id ?? null)) {
+            throw new Refused(
+                'paypal',
+                502,
+                'PayPal did not accept this website’s address. The website’s error log has PayPal’s reason.',
+            );
+        }
+        $this->put(
+            'settings/paynotice',
+            json_encode(
+                ['app' => $this->payApp(), 'id' => $hook->id, 'url' => $url, 'at' => $this->now()],
+                JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR,
+            ),
+        );
+        return [];
+    }
+
+    /**
+     * A notice from PayPal. Anybody could send one, so nothing in it is believed: it only says which order to ask
+     * PayPal about. A notice about something else is answered in the same way, and PayPal sends one again later if
+     * it gets an error.
+     */
+    public function payNotice(string $body): array
+    {
+        ignore_user_abort(true); // finish even if PayPal does not wait for the answer
+        $done = ['ok' => true];
+        $notice = strlen($body) <= 65536 ? json_decode($body) : null;
+        if ($this->payMode() === '' || !isset($notice->resource) || !($notice->resource instanceof stdClass)) {
+            return $done;
+        }
+        $this->payTable();
+        $id = $this->noticeOrder($notice->resource);
+        if ($id === '' || !$this->payRow($id)) {
+            return $done;
+        }
+        $this->limit("pay notice $id", 60, 3600);
+        try {
+            $this->paySettle($id, true);
+        } catch (Refused $refused) {
+            if ($refused->status >= 500) {
+                throw $refused; // PayPal could not be asked, so let it send the notice again
+            }
+            // the amount changed meanwhile, or the card was refused: nothing was taken, and asking again is no use
+        }
+        return $done;
+    }
+
+    /**
+     * Which order a notice is about. What it describes is the order itself, the money collected for it, or a refund,
+     * which only links to the money it belongs to.
+     */
+    private function noticeOrder(stdClass $about): string
+    {
+        $id = self::word($about->supplementary_data->related_ids->order_id ?? ($about->id ?? null));
+        if ($this->payRow($id)) {
+            return $id;
+        }
+        foreach (is_array($about->links ?? null) ? $about->links : [] as $link) {
+            if (
+                ($link->rel ?? '') === 'up' &&
+                preg_match('#/captures/(\w{5,40})$#', self::word($link->href ?? null), $match)
+            ) {
+                foreach ($this->all('payments') as $order => $payment) {
+                    if ($payment->ref === $match[1]) {
+                        return (string) $order;
+                    }
+                }
+            }
+        }
+        return '';
+    }
+
+    /* ---------- our own record of a payment ---------- */
     /**
      * A payment that PayPal was clearing came to nothing: the race office's record says so, and the owner can pay
      * again. Without a record there is nothing to do.

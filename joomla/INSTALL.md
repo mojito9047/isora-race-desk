@@ -85,9 +85,11 @@ After registering, Joomla shows the website's first published Login menu item, w
 
 Off until keys are added. In Options, PayPal, choose test mode and paste the **Sandbox** client ID and secret from `https://developer.paypal.com`, Apps & Credentials. Test payments use a pretend buyer from Testing Tools, Sandbox Accounts, and are marked as tests. To take real money, change the mode and paste the **Live** keys. Never put the secret in an email, a chat or GitHub.
 
+Then open Fees in the race office, at the website's public `https://` address, and press **Switch on notices from PayPal**. PayPal then tells the website about each payment, so one is collected even if the owner closes the page too soon, and held payments and refunds show by themselves. Press it again after changing to the **Live** keys. The website has to be open to the internet for this.
+
 If a payment stays at "Clearing", the Fees page says what PayPal is waiting for, after pressing "Check with PayPal" beside it. Fees are in the season's currency, usually euros. A business account that holds no money in that currency may have to accept the payment first. In test mode that is the pretend business account, at `https://www.sandbox.paypal.com`.
 
-Refunds are made in PayPal. Afterwards press "Check with PayPal" beside the payment on the Fees page.
+Refunds are made in PayPal. Without notices, afterwards press "Check with PayPal" beside the payment on the Fees page.
 
 ## Ratings from the published lists
 

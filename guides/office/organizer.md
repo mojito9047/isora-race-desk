@@ -243,9 +243,11 @@ Payment is due when an owner enters. Once PayPal is switched on, they get a **Pa
 
 **Entry fees are due once a boat has entered.** They are not refunded if the boat does not start or the race is cancelled.
 
-**To refund a PayPal payment,** make the refund in PayPal, then press **Check with PayPal** beside the payment. If you decline an entry that was paid for, Fees shows “refund due”. Nothing is refunded automatically.
+**Switch on notices from PayPal** once, with the button on the Fees page, at the website’s public address. PayPal then tells the Race Desk about each payment, even if an owner closes the page before coming back. If ISORA changes its PayPal keys, such as from test to live, press it again.
 
-**If a payment stays at “Clearing”,** press **Check with PayPal** beside it. The page then says what PayPal is waiting for, such as ISORA accepting the payment in its PayPal account. Do that in PayPal, then press the button again. “Not paid” means PayPal turned the payment down, and the owner can pay again.
+**To refund a PayPal payment,** make the refund in PayPal. It shows under Fees by itself, or press **Check with PayPal** beside the payment. If you decline an entry that was paid for, Fees shows “refund due”. Nothing is refunded automatically.
+
+**If a payment stays at “Clearing”,** press **Check with PayPal** beside it. The page then says what PayPal is waiting for, such as ISORA accepting the payment in its PayPal account. Do that in PayPal, and the payment then changes to “Paid”. If it does not, press the button again. “Not paid” means PayPal turned the payment down, and the owner can pay again.
 
 **To switch PayPal on,** an administrator opens Components, ISORA Race Desk, Options, PayPal in Joomla. The Fees page links there while PayPal is not set up. They add ISORA’s PayPal keys. Leave it in test mode until you have tried it. In test mode no real money is taken.
 
