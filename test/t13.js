@@ -154,7 +154,7 @@ Lists.start({ irc: Lists.SEABHAC });
     const entry = list('entries').find(x => boatName(x.boatId) === 'Echo');
     await Store.patch('entries', entry.id, { status: 'rejected' });
   });
-  await enter('Cat', 'Celtic Mist', 'IRL 1203');
+  const cat = await enter('Cat', 'Celtic Mist', 'IRL 1203');
   // Ann confirms the crew list, says that the boat starts, and signs. Dan says that his does not start.
   assert.equal((await ann('crew', { do: 'list', eid: 'r1__b1', people: ['me'], pic: 'me' })).s, 200);
   assert.equal((await ann('day', { do: 'start', eid: 'r1__b1', v: 'yes' })).s, 200);
@@ -313,10 +313,13 @@ Lists.start({ irc: Lists.SEABHAC });
   await office.click('#dlg-save');
   await wait(office, 1500);
   boats = await read(office);
-  assert(
-    /^Retired .*\s+Torn sail, going to Pwllheli/.test(boats.Borealis['Finish declaration']),
-    boats.Borealis['Finish declaration'],
-  );
+  assert.equal(boats.Borealis['Finish declaration'], 'Retired');
+  await office.click('#t-race tr:has-text("Borealis") >> text=Retired');
+  const told = await office.innerText('#dlg');
+  assert(/Time retired/.test(told) && /Torn sail, going to Pwllheli/.test(told) && /Edit retirement/.test(told), told);
+  await office.screenshot({ path: '/tmp/r6.png' });
+  await office.keyboard.press('Escape');
+  await wait(office, 300);
   assert(/1 retired\.\s+1 not accounted for/.test(await office.innerText('main')));
   assert.equal(await office.locator('[data-act=daycsv]').count(), 1);
   await office.keyboard.press('Escape');
@@ -356,6 +359,14 @@ Lists.start({ irc: Lists.SEABHAC });
   assert.deepEqual(await overview(), ['R1', 'R2']);
   assert(/not accounted for/.test(await office.innerText('.brief')));
   await race('r1', -3);
+  assert.deepEqual(await overview(), ['R2']);
+  await race('r1', -1);
+  // It goes once every boat is accounted for. Ann finishes, but Cat never said anything, so the race stays until she does.
+  const ended = { eid: 'r1__b1', time: day(-1) + 'T18:00:00', name: 'The Owner', correct: true };
+  const finished = await ann('day', { ...ended, do: 'finish', pen: 'none', told: 'no' });
+  assert.equal(finished.s, 200, JSON.stringify(finished.j));
+  assert.deepEqual(await overview(), ['R1', 'R2']);
+  assert.equal((await cat('day', { ...ended, do: 'retire', note: 'No wind' })).s, 200);
   assert.deepEqual(await overview(), ['R2']);
   await race('r1', 12);
   await race('r2', 14);

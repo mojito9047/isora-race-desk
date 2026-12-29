@@ -303,7 +303,7 @@ trait RaceDay
         string $note,
     ): stdClass {
         if (($input->correct ?? false) !== true || $text('name') === '') {
-            throw new Refused('invalid_argument', 400, 'Tick the start declaration and type your full name.');
+            throw new Refused('invalid_argument', 400, 'Tick the finish declaration and type your full name.');
         }
         // penalties taken while racing: a plain "none", or what they were
         $pen = mb_substr($text('penalties'), 0, 1000);

@@ -54,10 +54,10 @@ Called from `app/public.js` unless it says otherwise.
 | `officePic(entry)` | The name of the Person In Charge | `raceday` | `crew` |
 | `officeDay(entry, race)` | The state of the race day: before the start whether the boat starts, afterwards how the race ended for it | `admin-entries.js`, `raceday` | `raceday` |
 | `officeStart(entry, race)` | Whether the boat is going to start | `admin-day.js`, `raceday` | `raceday` |
-| `officeFinish(entry, race)` | The finish declaration: finished, retired, due or not due yet | `admin-day.js`, `raceday` | `raceday` |
+| `officeFinish(entry, race)` | The finish declaration: submitted, retired, due or not due yet | `admin-day.js`, `raceday` | `raceday` |
 | `officeDayBy(race)` | By when owners say whether they will start | `admin-day.js` | `raceday` |
 | `officeOut(entry)` | Whether the boat said it is not starting | `admin-day.js` | `raceday` |
-| `officeDayMore(entry)` | Under a boat's state on Race day: notes, and the button to record something | `admin-day.js` | `raceday` |
+| `officeDayCell(entry, label)` | A boat's cell on Race day: its state, which opens what was declared, or a button to record something | `admin-day.js` | `raceday` |
 | `officeDayCounts(race, entries)`, `officeDayExport(race, entries)` | How many boats start, finished and retired, and the export button | `admin-day.js` | `raceday` |
 | `online(season id, boat)` | How much a boat has paid through PayPal | `admin.js` | `pay` |
 | `entryRating(entry, race, boat)` | The rating part of an entry's dialog | `admin-entries.js` | `ratings` |

@@ -512,6 +512,7 @@
       <dl class="said">
         <div><dt>Finish time</dt><dd>${finish.time.replace('T', ' ')}</dd></div>
         <div><dt>Declared by</dt><dd>${finish.name}</dd></div>
+        ${finish.at && html`<div><dt>Sent</dt><dd>${Rules.fDT(finish.at)}, by ${finish.by}</dd></div>`}
         <div>
           <dt>Penalties taken</dt>
           <dd>
@@ -542,6 +543,17 @@
             : finish.penalties && html`<div><dt>Instructions from an authority</dt><dd>None</dd></div>`
         }
         ${finish.note && html`<div><dt>Note</dt><dd>${finish.note}</dd></div>`}
+      </dl>
+    `;
+  // A retirement as the race office reads it.
+  const retirement = retired =>
+    retired &&
+    html`
+      <h3>Retirement</h3>
+      <dl class="said">
+        <div><dt>Time retired</dt><dd>${retired.time.replace('T', ' ')}</dd></div>
+        <div><dt>Reason, and where heading</dt><dd>${retired.note || 'Not given'}</dd></div>
+        ${retired.at && html`<div><dt>Sent</dt><dd>${Rules.fDT(retired.at)}, by ${retired.by}</dd></div>`}
       </dl>
     `;
   // Declares the finish: the time and the finish declaration together. save checks the answers one after another
@@ -635,12 +647,14 @@
     (entry.src === 'results' ? { old: true } : undefined);
   // A boat that is not starting needs no crew list.
   PLUG.officeNeed = (entry, race) => (dayOf(entry)?.start?.v === 'no' ? null : officeNeed(entry, race));
-  // Whether a boat is going to start; and its finish declaration: how the race ended for it or, without one, whether
-  // it is due. That is from the start on.
+  // Whether a boat is going to start; and its finish declaration: that it was sent or the boat retired or, without
+  // either, whether it is due. That is from the start on.
   PLUG.officeStart = (entry, race) => intent(dayOf(entry), race);
   PLUG.officeFinish = (entry, race) => {
     const day = dayOf(entry);
-    if (day?.old || day?.finish || day?.retired) return after(day, race);
+    if (day?.old) return after(day, race);
+    if (day?.finish) return ['ok', 'Submitted'];
+    if (day?.retired) return ['', 'Retired'];
     if (day?.start?.v === 'no') return ['', begun(race) ? 'Did not start' : 'Not needed'];
     return begun(race) ? ['warn', 'Due'] : ['', 'Not due'];
   };
@@ -704,23 +718,19 @@
 
   // What the page "Race day" (app/admin-day.js) shows of all this. entries are the race's accepted entries.
   //
-  // Under a boat's state: what was said besides it, and the button to record something the race office was told.
-  PLUG.officeDayMore = entry => {
+  // What stands in a boat's cell, given its state as a label. A finish or a retirement is only the label: pressing it
+  // opens all that was declared, where it can be changed too. Otherwise there is a button below it, to record what the
+  // race office was told.
+  PLUG.officeDayCell = (entry, label) => {
     const race = get('races', entry.raceId),
       day = dayOf(entry),
-      note = day?.retired?.note || day?.finish?.note;
+      open = words => btn('open', words, { dialog: 'dayoffice', id: entry.id }, 'text');
+    if (begun(race) && (day?.finish || day?.retired)) return open(label);
     return html`
-      ${
-        begun(race) &&
-        !day?.finish &&
-        !day?.retired &&
-        day?.start?.v === 'yes' &&
-        html`<br><small>Said it would start</small>`
-      }
-      ${day?.finish?.name && html`<br><small>Declared by ${day.finish.name}</small>`}
-      ${note && html`<br><small>${note}</small>`}
+      ${label}
+      ${begun(race) && day?.start?.v === 'yes' && html`<br><small>Said it would start</small>`}
       <br>
-      ${btn('open', 'Edit', { dialog: 'dayoffice', id: entry.id }, 'text')}
+      ${open('Edit')}
     `;
   };
   // How many boats are starting, and once the race has begun how it ended for them. A missing declaration is only
@@ -728,7 +738,12 @@
   PLUG.officeDayCounts = (race, entries) => {
     const count = test => entries.filter(entry => test(dayOf(entry))).length,
       missing = count(day => after(day, race)[0] === 'warn'),
-      starting = `${count(day => day?.start?.v === 'yes')} starting, ${count(day => day?.start?.v === 'no')} not starting`;
+      starting = `${count(day => day?.start?.v === 'yes')} starting, ${count(day => day?.start?.v === 'no')} not starting`,
+      // Boats whose finish declaration the race office should read before it scores the race.
+      toRead = entries.filter(entry => {
+        const finish = dayOf(entry)?.finish;
+        return finish?.authority || (finish?.penalties && finish.penalties !== 'none');
+      });
     if (!begun(race)) return html`<p>${starting}.</p>`;
     return html`
       <p>
@@ -736,6 +751,10 @@
           missing > 0 && chip('warn', `${missing} not accounted for`)
         }
       </p>
+      ${
+        toRead.length > 0 &&
+        html`<p>Penalties or instructions declared: ${toRead.map(entry => boatName(entry.boatId)).join(', ')}.</p>`
+      }
     `;
   };
   // The export button, once there is a finish or retirement to export.
@@ -802,7 +821,9 @@
       hasBegun = begun(race);
     return {
       title: `${boatName(entry.boatId)}, ${raceName(race)}`,
-      extra: (day?.finish || day?.retired) && btn('dayclear', 'Clear finish', { id: args.id }, 'text bad'),
+      extra:
+        (day?.finish || day?.retired) &&
+        btn('dayclear', day.finish ? 'Clear finish' : 'Clear retirement', { id: args.id }, 'text bad'),
       body: html`
         <dl class="need">
           ${[
@@ -812,12 +833,12 @@
         </dl>
         ${PLUG.officePic?.(entry) && html`<p>Person In Charge: <b>${PLUG.officePic(entry)}</b></p>`}
         ${PLUG.officeTwo?.(entry) && html`<p>${chip('', 'Double-handed')}</p>`}
-        ${declared(day?.finish)}
+        ${declared(day?.finish)}${retirement(day?.retired)}
         <p>Record something the owner or the Person In Charge told you:</p>
         <div class="act">
           ${btn('open', 'Going to start', { dialog: 'daystart', entry: args.id })}
-          ${hasBegun && btn('open', 'Finish', { dialog: 'dayfinish', entry: args.id })}
-          ${hasBegun && btn('open', 'Retirement', { dialog: 'dayretire', entry: args.id })}
+          ${hasBegun && btn('open', day?.finish ? 'Edit finish' : 'Finish', { dialog: 'dayfinish', entry: args.id })}
+          ${hasBegun && btn('open', day?.retired ? 'Edit retirement' : 'Retirement', { dialog: 'dayretire', entry: args.id })}
         </div>
         ${
           day?.log &&

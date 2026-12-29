@@ -144,7 +144,7 @@
       row => {
         const state = chip(...thing.state(row));
         if (row.entry.sent) return thing.key === 'entry' ? link('admin-inbox', state) : state;
-        return html`${state}${thing.record && PLUG.officeDayMore(row.entry)}`;
+        return thing.record ? PLUG.officeDayCell(row.entry, state) : state;
       },
     ]),
   ];
@@ -180,10 +180,19 @@
   const inTotals = things => things.filter(thing => !thing.later);
 
   // ---------- For the overview (VIEW.admin in app/admin.js) ----------
+  // Whether a race is over for all its boats: each finished, retired or said beforehand that it would not start. A boat
+  // that said nothing at all is not accounted for, so the race is not over.
+  const isOver = race =>
+    !!PLUG.officeFinish &&
+    Rules.start(race) <= now() &&
+    boatsIn(
+      race,
+      Admin.entries(entry => entry.raceId === race.id),
+    ).every(row => !isOpen(PLUG.officeFinish(row.entry, race)));
   // The races it sums up: the next one, and any other that starts within three days of it, such as a Welsh and an
-  // Irish coastal race on the same weekend. races are in the order of their dates.
+  // Irish coastal race on the same weekend. A race that is over is left out. races are in the order of their dates.
   Admin.racesNow = races => {
-    const current = races.filter(isCurrent);
+    const current = races.filter(race => isCurrent(race) && !isOver(race));
     return current.filter(race => Rules.start(race) <= Rules.start(current[0]) + 3 * 864e5);
   };
   // One race in short, with the same numbers as its own page.

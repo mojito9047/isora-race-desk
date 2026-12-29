@@ -506,6 +506,11 @@ td button + button {
 #t-race .chip {
   white-space: normal;
 }
+/* A state that can be pressed looks like a link. */
+#t-race button .chip {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 /* A mobile number stays on one line. */
 #t-race .sub {
   white-space: nowrap;

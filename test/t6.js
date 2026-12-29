@@ -576,15 +576,20 @@ Lists.start({ irc: Lists.SEABHAC });
   await officePage.selectOption('#drace', 'r0');
   await wait(officePage, 300);
   text = await officePage.innerText('main');
-  assert(/Finished 18:12:34/.test(text) && /Alex Test/.test(text));
+  // the table only says that it was sent, and the line above it that there is something to read
+  assert(/Submitted/.test(text) && !/18:12:34/.test(text), text);
+  assert(/Penalties or instructions declared: /.test(text), text);
   await officePage.screenshot({ path: '/tmp/p10.png', fullPage: true });
-  await officePage.click('main [data-dialog=dayoffice]');
+  await officePage.click('main >> text=Submitted');
   await wait(officePage, 300);
   assert(/Retired at .* 09:30:00: Torn sail/.test(await officePage.innerText('#dlg-body')));
   {
     const said = await officePage.innerText('#dlg-body');
     for (const x of [
       'Finish declaration',
+      '18:12:34',
+      'Alex Test',
+      'Sent',
       'One turn at the first mark',
       'Holyhead Coastguard',
       'Keep clear of the ferry channel',
@@ -599,7 +604,7 @@ Lists.start({ irc: Lists.SEABHAC });
   await officePage.fill('#d-time', yesterdayAt + '11:00');
   await officePage.click('#dlg-save');
   await wait(officePage, 1500);
-  assert(/Retired 11:00/.test(await officePage.innerText('main')));
+  assert(/Retired/.test(await officePage.innerText('main')));
   ok('race day: start, retirement, finish and the office page');
   assert(
     !/Torn|raceday|payments/.test(JSON.stringify([(await anon('sync&since=0')).j, (await kim('sync&since=0')).j])),

@@ -128,7 +128,7 @@ Certificate choices and start declarations on accepted entries need no approval.
 
 ## See what each boat still has to do
 
-**Overview** opens with the next race in short: how many boats are in it, how many have nothing left to do, and the same totals as **Race day**. If another race starts within three days of it, such as a Welsh and an Irish coastal race on the same weekend, both are there. A race stays until two days after its start. Press **See the … with something to do** to go to those boats. Below are the things waiting for you and the next deadlines.
+**Overview** opens with the next race in short: how many boats are in it, how many have nothing left to do, and the same totals as **Race day**. If another race starts within three days of it, such as a Welsh and an Irish coastal race on the same weekend, both are there. A race goes once every boat has finished, retired or said it is not starting, or two days after its start. **To do** still lists missing finish declarations after that. Press **See the … with something to do** to go to those boats. Below are the things waiting for you and the next deadlines.
 
 **Race day** shows every boat in one race, from the first entry to the last finish, including entries still waiting under **Submissions**.
 
@@ -137,7 +137,7 @@ Certificate choices and start declarations on accepted entries need no approval.
 3. To chase one thing, choose it under **Show**. You then see only the boats that still have to do it.
 4. Contact those owners. Their mobiles are in the table.
 
-Each boat shows how many things it has left to do, or “Ready”. The columns are in the order things are done: race entry, fee, certificate, rating, crew list, going to start, start declaration and finish declaration. The finish declaration says “Not due” until the start, and does not count as something to do. From the start it says “Due” until the boat declares its finish or retirement. After the start, the going to start column goes away: see “Follow race day” below.
+Each boat shows how many things it has left to do, or “Ready”. The columns are in the order things are done: race entry, fee, certificate, rating, crew list, going to start, start declaration and finish declaration. The finish declaration says “Not due” until the start, and does not count as something to do. From the start it says “Due” until the boat declares its finish or retirement, and then “Submitted” or “Retired”. After the start, the going to start column goes away: see “Follow race day” below.
 
 If a boat is not starting, or the race is cancelled, everything but the fee says “Not needed”.
 
@@ -266,13 +266,13 @@ Owners say beforehand whether they will start. After the start, they declare a f
 1. Open **Race day** and choose the race. The line at the top counts who is starting and not starting, and after the start who has finished and retired.
 2. After the due time, set **Show** to **Going to start to do** and contact those owners.
 3. After the start, watch **not accounted for**. It counts boats that have not declared a finish or retirement. Set **Show** to **Finish declaration to do** to see them. Each owner’s mobile is in the table, and the name of the Person In Charge when it is someone else.
-4. If the owner or the Person In Charge tells you directly, press **Edit** in the boat’s row, then **Going to start**, **Finish** or **Retirement**. **Clear finish** removes a finish or retirement recorded by mistake.
-5. Look for boats marked “penalty taken” or “authority instructions”. Press **Edit** to read the finish declaration, with the penalties, the instructions and any engine use, before you score the race.
+4. If the owner or the Person In Charge tells you directly, press **Edit** in the boat’s row, then **Going to start**, **Finish** or **Retirement**. **Clear finish** or **Clear retirement** removes one recorded by mistake.
+5. Press **Submitted** or **Retired** to read what the boat declared: the time, who declared it, any penalties, instructions from an authority and engine use. You can correct it there too. The line at the top names the boats that declared penalties or instructions. Read those before you score the race.
 6. Press **Export finish times** for a CSV file with each boat’s sail number, finish time and any RET or DNS code. DNS means the boat did not start. Enter it in Sailwave yourself. It also gives any penalties taken and any authority instructions, and says each boat’s IRC class and which boats are double-handed.
 
 These are the boats’ own reports. They do not replace the radio or phone calls your sailing instructions ask for. A missing report is only marked, so you decide what it means for the result.
 
-## Collect declarations
+## Collect start declarations
 
 The start declaration covers insurance, rules and risk. The owner or the Person In Charge signs it. Where its text says skipper, it means the Person In Charge. It is separate from the finish declaration on **Race day**.
 
