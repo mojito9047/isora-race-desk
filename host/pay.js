@@ -237,14 +237,36 @@
     boat?.portal
       ? online(sid, boat.portal.uid, boat.portal.bid).reduce((sum, payment) => sum + payment.amt - payment.refunded, 0)
       : 0;
+  // Why PayPal has not cleared a payment, and what the race office can do. The keys are PayPal's own words
+  // (status_details.reason of a capture, in PayPal's documentation of its Payments API).
+  const CLEARING = {
+    RECEIVING_PREFERENCE_MANDATES_MANUAL_ACTION: 'open it in the PayPal account that receives the fees and accept it',
+    INTERNATIONAL_WITHDRAWAL: 'open it in the PayPal account that receives the fees and accept it',
+    UNILATERAL: 'the PayPal account that receives the fees does not exist, or its email address is not confirmed',
+    VERIFICATION_REQUIRED: 'the PayPal account that receives the fees has to be verified',
+    PENDING_REVIEW: 'PayPal is reviewing it, so wait for PayPal',
+    ECHECK: 'the payer’s bank has not sent the money yet, so wait',
+    TRANSACTION_APPROVED_AWAITING_FUNDING: 'the payer still has to send the money to PayPal',
+    BUYER_COMPLAINT: 'the payer has opened a dispute at PayPal',
+    CHARGEBACK: 'the payer has disputed it with their card company',
+  };
+  // The reason of one payment. One that PayPal added since is shown as PayPal gives it.
+  const clearingWhy = payment => {
+    const other = 'look at it in the PayPal account that receives the fees';
+    if (!payment.why) return 'Press "Check with PayPal" to see why.';
+    return `Waiting: ${CLEARING[payment.why] || (payment.why === 'OTHER' ? other : `${other} (${payment.why})`)}.`;
+  };
+  // How a payment stands.
   const STATE = payment =>
     payment.status === 'pending'
-      ? chip('warn', 'Clearing')
-      : payment.refunded >= payment.amt
-        ? chip('', 'Refunded')
-        : payment.refunded
-          ? chip('', Rules.money(payment.refunded, payment.currency) + ' refunded')
-          : chip('ok', 'Paid');
+      ? html`${chip('warn', 'Clearing')}<br><small>${clearingWhy(payment)}</small>`
+      : payment.status === 'denied'
+        ? chip('bad', 'Not paid')
+        : payment.refunded >= payment.amt
+          ? chip('', 'Refunded')
+          : payment.refunded
+            ? chip('', Rules.money(payment.refunded, payment.currency) + ' refunded')
+            : chip('ok', 'Paid');
   // A table of payments.
   const rows = (id, payments) =>
     table(
@@ -381,8 +403,8 @@
   ACT.paycheck = async (data, element) => {
     element.disabled = true;
     try {
-      await settle(data.id);
-      toast('Checked with PayPal');
+      const { status } = await settle(data.id);
+      toast(status === 'pending' ? 'PayPal has not cleared it yet' : 'Checked with PayPal');
     } catch (error) {
       toast(error.text || why(error), true);
     }

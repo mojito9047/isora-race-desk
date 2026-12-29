@@ -91,7 +91,10 @@ if (preg_match('#^/v2/checkout/orders/(\w+)(/capture)?$#', $path, $match) && iss
                         'status' => $state['mode'] === 'pending' ? 'PENDING' : 'COMPLETED',
                         'amount' => $order['purchase_units'][0]['amount'],
                         'create_time' => gmdate('c'),
-                    ],
+                    ] +
+                    ($state['mode'] === 'pending'
+                        ? ['status_details' => ['reason' => 'RECEIVING_PREFERENCE_MANDATES_MANUAL_ACTION']]
+                        : []),
                 ],
             ];
         }

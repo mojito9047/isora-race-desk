@@ -285,6 +285,33 @@ Lists.start({ irc: Lists.SEABHAC });
   assert.equal((await paypal('/dump')).caps, 2);
   assert.equal((await fee()).paid, 150);
   ok('declined card, lost answer and double payment all handled');
+  // a payment that PayPal has not cleared: the office sees why, and the button asks again
+  await poke(office);
+  await goTo(office, '#admin-fees');
+  const captured = async change => {
+    const { o } = await paypal('/dump');
+    Object.assign(o[second].purchase_units[0].payments.captures[0], change);
+    await paypal('/set', { o });
+    await office.locator(`[data-act=paycheck][data-id=${second}]`).first().click();
+    await wait(office, 1500);
+    return office.innerText('main');
+  };
+  const reason = 'RECEIVING_PREFERENCE_MANDATES_MANUAL_ACTION';
+  assert(
+    /Clearing\s*Waiting: open it in the PayPal account/.test(
+      await captured({ status: 'PENDING', status_details: { reason } }),
+    ),
+  );
+  await office.screenshot({ path: '/tmp/p6b.png', fullPage: true });
+  assert.equal((await fee()).waiting, true);
+  assert(!JSON.stringify((await ownerApi('paid', { order: second })).j).includes('RECEIVING'));
+  assert(/receives the fees \(NEW_REASON\)/.test(await captured({ status_details: { reason: 'NEW_REASON' } })));
+  assert(/Press "Check with PayPal" to see why/.test(await captured({ status_details: null })));
+  assert(/Not paid/.test(await captured({ status: 'DECLINED' })));
+  assert.deepEqual([(await fee()).waiting, (await fee()).paid], [false, 75]);
+  assert(!/Not paid|Clearing/.test(await captured({ status: 'COMPLETED' })));
+  assert.equal((await fee()).paid, 150);
+  ok('a payment that is still clearing says why, and one that PayPal turns down is not paid');
   // declined entry, refund
   await poke(office);
   await wait(office, 1500);

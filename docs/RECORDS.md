@@ -180,7 +180,7 @@ The same entry list is written in two places: `Admin.projection` in `app/admin.j
 | `crewlists/<account>~<eid>` | who sails in one race: `{ owner, eid, raceId, bid, people: [{ uid, name }], pic, two, confirmed, at, log }`. `pic` is the account of the Person In Charge, `two` is sailing double-handed |
 | `managers/<account>~<bid>` | the crew manager of a boat: `{ owner, bid, uid, name, since }`. `owner` and `bid` are the boat, `uid` and `name` the crew manager. Gone when there is none |
 | `raceday/<account>~<eid>` or `raceday/office~<entry>` | `{ raceId, start: { v, at, by }, finish, retired, log }`. `start.v` is `yes` or `no`. The second form is for an entry the race office made. `retired` is `{ time, note, at, by }` |
-| `payments/<id>` | one PayPal payment: `{ uid, sid, bid, boat, who, amt, refunded, asked, currency, status, mode, ref, at }`. `asked` is what was charged, `amt` what arrived, `mode` is `sandbox` or `live` |
+| `payments/<id>` | one PayPal payment: `{ uid, sid, bid, boat, who, amt, refunded, asked, currency, status, mode, ref, at }`. `asked` is what was charged, `amt` what arrived, `mode` is `sandbox` or `live`. `status` is `paid`, `pending` (PayPal is still clearing it, and `why` is PayPal's own word for the reason) or `denied` (it came to nothing) |
 | `seekers/<account>` | someone looking for a boat: `{ races, note, level, where, ref, at }` |
 | `places/<account>~<bid>` | a boat looking for crew: `{ races, note, n, ref, at }`, with room for `n` people |
 | `asks/<id>` | a request to get in touch: `{ from, to, bid, by, ref, msg, at, state }`. `by` is `skipper` or `crew`; `state` is `asked`, `yes` or `no` |

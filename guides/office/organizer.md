@@ -245,6 +245,8 @@ Payment is due when an owner enters. Once PayPal is switched on, they get a **Pa
 
 **To refund a PayPal payment,** make the refund in PayPal, then press **Check with PayPal** beside the payment. If you decline an entry that was paid for, Fees shows “refund due”. Nothing is refunded automatically.
 
+**If a payment stays at “Clearing”,** press **Check with PayPal** beside it. The page then says what PayPal is waiting for, such as ISORA accepting the payment in its PayPal account. Do that in PayPal, then press the button again. “Not paid” means PayPal turned the payment down, and the owner can pay again.
+
 **To switch PayPal on,** an administrator opens Components, ISORA Race Desk, Options, PayPal in Joomla. The Fees page links there while PayPal is not set up. They add ISORA’s PayPal keys. Leave it in test mode until you have tried it. In test mode no real money is taken.
 
 To refund or correct a payment you recorded yourself, record a minus figure. A block or sponsor entry is one fixed fee, whatever the number of races.

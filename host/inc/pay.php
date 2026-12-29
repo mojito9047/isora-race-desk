@@ -26,7 +26,8 @@ use stdClass;
  *   started until it has;
  * - paid or pending: collected, or PayPal is still clearing it;
  * - dropped: nothing came of it.
- * Once money was taken there is also a record payments/<order>, which the race office sees.
+ * Once money was taken, or is being cleared, there is also a record payments/<order>, which the race office sees. If
+ * PayPal then turns the payment down, that record says 'denied'.
  */
 trait Pay
 {
@@ -459,6 +460,28 @@ trait Pay
     }
 
     /**
+     * A payment that PayPal was clearing came to nothing: the race office's record says so, and the owner can pay
+     * again. Without a record there is nothing to do.
+     */
+    private function payDenied(string $id): void
+    {
+        $record = $this->doc('payments', $id);
+        if (!$record || $record->status === 'denied') {
+            return;
+        }
+        $record->status = 'denied';
+        unset($record->why);
+        $this->change(
+            fn(int $rev) => $this->store(
+                $rev,
+                'payments',
+                $id,
+                json_encode($record, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+            ),
+        );
+    }
+
+    /**
      * Turns what PayPal says about an order into our own record: the amount received and refunded, its state, and
      * PayPal's reference. Then accepts the owner's entries if the season does that once everything is paid.
      */
@@ -466,6 +489,7 @@ trait Pay
     {
         $got = $back = 0.0;
         $state = '';
+        $why = ''; // PayPal's own word for what a pending payment waits for
         $ref = '';
         $at = $this->now();
         // add up what was collected and what was paid back
@@ -481,6 +505,7 @@ trait Pay
                     $state = 'paid';
                 } elseif ($capture->status === 'PENDING') {
                     $state = $state ?: 'pending';
+                    $why = self::word($capture->status_details->reason ?? null);
                 }
             }
             foreach ($unit->payments->refunds ?? [] as $refund) {
@@ -491,6 +516,7 @@ trait Pay
             // nothing was taken
             if (in_array($order->status ?? '', ['VOIDED', 'COMPLETED'], true)) {
                 $this->q("UPDATE {pay} SET status = 'dropped' WHERE id = ?", [$payment['id']]);
+                $this->payDenied($payment['id']);
             }
             return ['status' => 'none'];
         }
@@ -510,6 +536,9 @@ trait Pay
             'ref' => $ref,
             'at' => $at,
         ];
+        if ($state === 'pending' && $why !== '') {
+            $new->why = $why;
+        }
         // the names stay as they were when it was paid
         $was = $this->doc('payments', $payment['id']);
         if ($was) {
