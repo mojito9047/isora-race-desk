@@ -873,6 +873,12 @@ dialog::backdrop {
   gap: 6px;
   align-items: end;
 }
+/* When declarations close and crew lists are due, in the season's form: only the fields that go with the choice made.
+   A browser that does not know :has shows them all, which works too. */
+.due:not(:has(option:is([value='before'], [value='after']):checked)) .lead,
+.due:not(:has(option[value='weekday']:checked)) .field:has(#d-crewDay, #d-crewTime) {
+  display: none;
+}
 .check {
   display: flex;
   gap: 10px;

@@ -6,6 +6,8 @@
 // A race's deadlines are always saved with the race as clock times. The season only holds the defaults, as hours
 // before the start, and a race gets its deadlines from them when it is made.
 
+// Counted from Sunday as 0, as in the season's crew list rule.
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 // The states of a season, in the order it goes through them.
 const SSTAT = [
   ['draft', 'Draft, hidden from competitors'],
@@ -72,7 +74,7 @@ const seasonFacts = season => html`
               ? `close ${span(-season.hours.decl)} after it`
               : `close ${span(season.hours.decl)} before it`
         }
-        .
+        ${PLUG.steps && `, crew lists ${crewDueText(season.crew)}`}.
       </p>
     </div>
     <div>
@@ -134,14 +136,16 @@ const span = hours =>
   hours && hours % 24 === 0
     ? `${hours / 24} ${hours === 24 ? 'day' : 'days'}`
     : `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
-// Two fields for a time before the start: an amount, and days or hours. The form sends them as key and keyUnit, and
-// the unit's value is the number of hours in it.
-const lead = (key, label, hours) => {
-  const inDays = hours && hours % 24 === 0;
+// Two fields for a length of time: an amount, and days or hours. The form sends them as key and keyUnit, and the
+// unit's value is the number of hours in it. hours is null for no time yet. unitName says in words, for a screen
+// reader, what the unit belongs to.
+const lead = (key, label, hours, { req, unitName = label } = {}) => {
+  const inDays = hours == null || (hours > 0 && hours % 24 === 0),
+    amount = hours == null ? '' : inDays ? hours / 24 : hours;
   return html`
     <div class="lead">
-      ${field(key, label, inDays ? hours / 24 : hours, { type: 'number', min: 0, step: 'any', req: 1 })}
-      <select id="d-${key}Unit" name="${key}Unit" aria-label="Unit for ${label}">
+      ${field(key, label, amount, { type: 'number', min: 0, step: 'any', req })}
+      <select id="d-${key}Unit" name="${key}Unit" aria-label="Unit for ${unitName}">
         ${opts(
           [
             ['24', 'days'],
@@ -153,39 +157,55 @@ const lead = (key, label, hours) => {
     </div>
   `;
 };
+// The hours that the two fields of lead() stand for.
+const leadHours = (values, key) => +values[key] * +values[key + 'Unit'];
 // When declarations close: when the race office says so (hours is null), or so long before the start (hours above
 // 0) or after it (below 0).
-const declLead = hours => {
-  const amount = Math.abs(hours || 0),
-    inDays = amount && amount % 24 === 0;
-  return html`
-    <h3>Declarations</h3>
-    <div class="grid">
-      ${field('declMode', 'Close', hours == null ? 'open' : hours < 0 ? 'after' : 'before', {
-        options: [
-          ['open', 'When the race office closes them'],
-          ['before', 'At a set time before the start'],
-          ['after', 'At a set time after the start'],
-        ],
-      })}
-      <div class="lead">
-        ${field('decl', 'Set time', hours == null ? '' : inDays ? amount / 24 : amount, {
-          type: 'number',
-          min: 0,
-          step: 'any',
-        })}
-        <select id="d-declUnit" name="declUnit" aria-label="Unit for declarations">
-          ${opts(
-            [
-              ['24', 'days'],
-              ['1', 'hours'],
-            ],
-            inDays ? '24' : '1',
-          )}
-        </select>
-      </div>
-    </div>
-  `;
+const declLead = hours => html`
+  <h3>Declarations</h3>
+  <div class="grid due">
+    ${field('declMode', 'Close', hours == null ? 'open' : hours < 0 ? 'after' : 'before', {
+      options: [
+        ['open', 'When the race office closes them'],
+        ['before', 'At a set time before the start'],
+        ['after', 'At a set time after the start'],
+      ],
+    })}
+    ${lead('decl', 'Set time', hours == null ? null : Math.abs(hours), { unitName: 'declarations' })}
+  </div>
+`;
+// When crew lists are due: so long before the start, or at a time on a weekday before it. There is no time after the
+// start to choose, because owners cannot change a list from the start on. app/app.css hides the fields that do not
+// belong to the choice made.
+const crewLead = (crew = Rules.CREW_DUE) => html`
+  <h3>Crew lists</h3>
+  <p class="sub">Owners also say by this time whether they will start.</p>
+  <div class="grid due">
+    ${field('crewMode', 'Due', crew.off ? 'off' : crew.hours != null ? 'before' : 'weekday', {
+      options: [
+        ['before', 'At a set time before the start'],
+        ['weekday', 'On a weekday before the race'],
+        ['off', 'Not collected here'],
+      ],
+    })}
+    ${lead('crew', 'Set time', crew.hours, { unitName: 'crew lists' })}
+    ${field('crewDay', 'Weekday', crew.day ?? Rules.CREW_DUE.day, {
+      options: [1, 2, 3, 4, 5, 6, 0].map(day => [day, WEEKDAYS[day]]),
+    })}
+    ${field('crewTime', 'Time', crew.time || Rules.CREW_DUE.time, { type: 'time' })}
+  </div>
+`;
+// What those fields save as the season's crew: { hours }, { day, time } or { off: true }.
+const crewDue = values => {
+  if (values.crewMode === 'off') return { off: true };
+  if (values.crewMode === 'before') return { hours: leadHours(values, 'crew') };
+  return { day: +values.crewDay, time: values.crewTime || Rules.CREW_DUE.time };
+};
+// The same in words, for the season in short.
+const crewDueText = (crew = Rules.CREW_DUE) => {
+  if (crew.off) return 'not collected here';
+  if (crew.hours != null) return `due ${span(crew.hours)} before it`;
+  return `due at ${crew.time} on the ${WEEKDAYS[crew.day]} before`;
 };
 // The IRC class an entry is in for its race now, from the season's limits and the rating the race uses. null for
 // an IRC boat that has no rating yet, '' for a YTC boat or when the race was deleted.
@@ -197,6 +217,20 @@ const bandOf = entry => {
   }
 };
 // ---------- Dialogs ----------
+// What a season's record says about its declaration, once text is saved as the wording: the text, its version number,
+// and the wordings it replaced. New wording gets a new number and the old one is kept with its own, so that each
+// signature can be matched to the text that was signed. A saved season without a number counts as version 1, as it
+// does when somebody signs.
+const declarationFields = (season, saved, text) => {
+  const ver = season.declVer || 1,
+    earlier = season.wordings || [];
+  if (!saved || text === season.declaration) return { declaration: text, declVer: ver, wordings: earlier };
+  return {
+    declaration: text,
+    declVer: ver + 1,
+    wordings: season.declaration ? [...earlier, { ver, text: season.declaration, until: now() }] : earlier,
+  };
+};
 // Adds or changes a season. A new one starts with ISORA's usual 7 days (168 hours) for entries and ratings,
 // declarations left open, and the newest season's declaration text.
 DLG.season = args => {
@@ -210,8 +244,8 @@ DLG.season = args => {
   };
   return {
     title: args.id ? 'Edit season' : 'New season',
-    // Everything here is saved with the season. PLUG.seasonForm adds what the files in host/ need: crew lists and
-    // accepting entries.
+    // Everything here is saved with the season. PLUG.steps is there when host/crew.js is, which collects
+    // the crew lists. PLUG.seasonForm adds accepting entries.
     body: html`
       <div class="grid">
         ${field('name', 'Name', season.name, { req: 1 })}
@@ -230,10 +264,11 @@ DLG.season = args => {
       </div>
       <h3>Default deadlines, before the start of each race</h3>
       <div class="grid">
-        ${lead('entry', 'Entry closes', season.hours.entry)}
-        ${lead('rating', 'Rating and certificate', season.hours.rating)}
+        ${lead('entry', 'Entry closes', season.hours.entry, { req: 1 })}
+        ${lead('rating', 'Rating and certificate', season.hours.rating, { req: 1 })}
       </div>
       ${declLead(season.hours.decl)}
+      ${PLUG.steps && crewLead(season.crew)}
       ${
         args.id &&
         html`
@@ -268,24 +303,26 @@ DLG.season = args => {
         ${field('declaration', 'Declaration', season.declaration, {
           area: 8,
           wide: 1,
-          hint: 'Changing the wording marks a new version. Declarations already signed keep the version they were signed against.',
+          hint: 'Changing the wording marks a new version. Declarations already signed keep the version they were signed against, and the old wording is kept.',
         })}
       </div>
     `,
     // Checks the form and saves the season, then moves the deadlines of races that follow it.
     save: async values => {
       if (values.declMode !== 'open' && values.decl === '') return 'Give the time for closing declarations.';
+      if (values.crewMode === 'before' && values.crew === '') return 'Give the time crew lists are due.';
       const bands = [Rules.num(values.band0), Rules.num(values.band1)];
       if (!(bands[0] > bands[1] && bands[1] > 0)) return 'Class 0 has to start at a higher rating than Class 1.';
-      const hours = Object.fromEntries(['entry', 'rating'].map(key => [key, +values[key] * +values[key + 'Unit']]));
+      const hours = Object.fromEntries(['entry', 'rating'].map(key => [key, leadHours(values, key)]));
       hours.decl =
-        values.declMode === 'open' ? null : +values.decl * +values.declUnit * (values.declMode === 'after' ? -1 : 1);
+        values.declMode === 'open' ? null : leadHours(values, 'decl') * (values.declMode === 'after' ? -1 : 1);
       // A season's id is its year, with a few letters after it when there is one for that year already.
       const id =
         args.id || String(values.year) + (get('seasons', String(values.year)) ? '-' + Rules.uid().slice(0, 3) : '');
       await Store.set('seasons', id, {
         ...season,
         ...PLUG.seasonSave?.(values),
+        ...(values.crewMode && { crew: crewDue(values) }),
         name: values.name,
         year: +values.year,
         status: values.status,
@@ -299,9 +336,7 @@ DLG.season = args => {
           sponsor: Rules.num(values.sponsor) || 0,
         },
         hours,
-        declaration: values.declaration,
-        // A new number when the wording changed, so that each signature shows which wording it was for.
-        declVer: (season.declVer || 0) + (values.declaration !== season.declaration || !season.declVer ? 1 : 0),
+        ...declarationFields(season, !!args.id, values.declaration),
       });
       State.season = id;
       // The default deadlines may have changed. Move every race ahead that still had exactly the old default. A
@@ -325,11 +360,9 @@ DLG.season = args => {
     },
   };
 };
-// The moment a race's deadlines are counted from: its start, or 09:00 for a race with no start time yet.
-const raceStart = race => race.date + 'T' + (race.time || '09:00');
 // A race's three deadlines from the season's hours.
 const deadlines = (race, hours) => {
-  const start = raceStart(race);
+  const start = Rules.raceStart(race);
   return {
     entryBy: Rules.shiftHours(start, -hours.entry),
     ratingBy: Rules.shiftHours(start, -hours.rating),
@@ -368,7 +401,7 @@ const DEADLINES = {
 // - passed: it has passed, and would have passed at its new time too, so it can stay as it is;
 // - ask: it has passed, and moving it would open again what is closed.
 const deadlineMoves = (race, to) => {
-  const hours = (Date.parse(raceStart(to) + ':00Z') - Date.parse(raceStart(race) + ':00Z')) / 36e5;
+  const hours = (Date.parse(Rules.raceStart(to) + ':00Z') - Date.parse(Rules.raceStart(race) + ':00Z')) / 36e5;
   // no change, or a date that is still being typed
   if (!hours) return [];
   return Object.keys(DEADLINES)
@@ -420,7 +453,7 @@ const ratingNote = locked =>
     : Rules.byList
       ? ', and ratings from the lists are looked up again after the new deadline. Ratings you set yourself stay.'
       : '. Ratings already captured stay.');
-// The same for crew lists when the race has no deadline of its own for them: they follow the season's weekday and time.
+// The same for crew lists when the race has no deadline of its own for them: they follow the season's rule.
 // Nothing when that comes out the same, or when the season collects no crew lists.
 const crewMoveLine = (race, to, season) => {
   const was = !race.crewBy && Rules.crewBy(season, race),

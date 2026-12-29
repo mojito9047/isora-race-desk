@@ -61,8 +61,8 @@ Called from `app/public.js` unless it says otherwise.
 | `boatRating(boat)` | What the lists say about a boat | `admin-people.js` | `ratings` |
 | `feesTop(season)`, `feesExtra(season)` | The top and the bottom of the Fees page | `admin-fees.js` | `pay` |
 | `onlineList(season id, boat id)` | One boat's PayPal payments | `admin-fees.js` | `pay` |
-| `seasonForm(season)` | More fields in the season dialog | `admin-season.js` | `crew`, `pay` |
-| `seasonSave(values)` | Turns those fields into parts of the season's record | `admin-season.js` | `crew`, `pay` |
+| `seasonForm(season)` | Accepting entries automatically, in the season dialog | `admin-season.js` | `pay` |
+| `seasonSave(values)` | Turns that field into a part of the season's record | `admin-season.js` | `pay` |
 | `raceForm(race, season)` | The crew list deadline in the race dialog | `admin-season.js` | `crew` |
 | `raceDocs(race)` | The documents in the race dialog | `admin-season.js` | `papers` |
 | `raceSaved(was, values)` | Runs after a race was saved. Deletes a document that was replaced | `admin-season.js` | `papers` |

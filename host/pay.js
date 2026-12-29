@@ -312,14 +312,11 @@
         }),
     };
   };
-  // What host/crew.js put in these places.
-  const form = PLUG.seasonForm,
-    saved = PLUG.seasonSave,
-    todo = PLUG.todo;
+  // What host/crew.js put in this place.
+  const todo = PLUG.todo;
   // Accepting entries automatically, in the season dialog.
   PLUG.seasonForm = season =>
     html`
-      ${form(season)}
       <h3>Accepting entries</h3>
       <div class="grid">
         ${field('auto', 'Accept entries automatically', season.auto || 'off', {
@@ -335,8 +332,8 @@
         }
       </p>
     `;
-  // Saves it with what host/crew.js saves.
-  PLUG.seasonSave = values => ({ ...saved(values), auto: values.auto });
+  // What that field saves.
+  PLUG.seasonSave = values => ({ auto: values.auto });
   // On the Submissions page: why something is listed there when the season accepts entries by itself.
   PLUG.inboxNote = () => {
     const season = currentSeason();

@@ -227,6 +227,33 @@ const H = require('./harness'),
   await wait(late);
   assert(harness.store.get('portal/comp1').entries[entryKey].decl.at > day2);
   ok('signed after the start');
+  // new wording: the old text is kept, and the entry shows the one that was signed
+  const signedFor = harness.store.get('seasons/2027');
+  await office.evaluate(() => (location.hash = '#admin-season'));
+  await wait(office, 300);
+  await office.click('text=Edit season');
+  await office.fill('#d-declaration', 'New wording for the test.');
+  await office.click('#dlg-save');
+  await wait(office, 1500);
+  const reworded = harness.store.get('seasons/2027');
+  assert.equal(reworded.declVer, signedFor.declVer + 1);
+  assert.equal(reworded.wordings.at(-1).ver, signedFor.declVer);
+  assert.equal(reworded.wordings.at(-1).text, signedFor.declaration);
+  assert(!JSON.stringify(harness.store.get('public/site')).includes('"wordings"'));
+  await office.evaluate(() => (location.hash = '#admin-entries'));
+  await wait(office, 300);
+  // the race office's own id of the entry the owner signed for
+  const [officePath] = [...harness.store].find(
+    ([path, record]) => path.startsWith('entries/') && record.portal?.eid === entryKey,
+  );
+  await office.click(`main [data-dialog=entry][data-id="${officePath.split('/')[1]}"]`);
+  await office.click('dialog summary:has-text("Wording version")');
+  const shownWording = await office.locator('dialog details:has-text("Wording version") .terms').innerText();
+  assert(shownWording.includes(signedFor.declaration.split('\n')[0].trim()));
+  assert(!shownWording.includes('New wording'));
+  await office.screenshot({ path: '/tmp/wording.png' });
+  await office.click('dialog [data-act=close]');
+  ok('earlier wordings kept');
   const pd2 = harness.store.get('portal/comp1');
   delete pd2.entries[entryKey].decl;
   harness.store.set('portal/comp1', pd2);

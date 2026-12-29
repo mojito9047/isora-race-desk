@@ -25,8 +25,7 @@
 // `asked` is the invitation whose link was just opened. The link's secret is kept in the browser (KEY) until it is
 // accepted, because registering leads through other pages in between.
 {
-  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
-    KEY = 'rd-invite';
+  const KEY = 'rd-invite';
   const NONE = { ready: true, boats: {}, lists: {}, aboard: [], invites: [] };
   let mine = NONE,
     asked = null;
@@ -564,29 +563,6 @@
           ]
         );
       });
-  // The crew list deadline in the season dialog. PLUG.seasonSave turns those fields into season.crew: { day, time
-  // }, or { off: true }.
-  PLUG.seasonForm = season => {
-    const crew = season.crew || Rules.CREW_DUE;
-    return html`
-      <h3>Crew lists</h3>
-      <p class="sub">Owners also say by this time whether they will start.</p>
-      <div class="grid">
-        ${field('crewDay', 'Due', crew.off ? 'off' : crew.day, {
-          options: [
-            ...[1, 2, 3, 4, 5, 6, 0].map(weekday => [weekday, DAYS[weekday] + ' before the race']),
-            ['off', 'Not collected here'],
-          ],
-        })}
-        ${field('crewTime', 'Time', crew.time || Rules.CREW_DUE.time, { type: 'time' })}
-      </div>
-    `;
-  };
-  // What the season dialog's crew fields save.
-  PLUG.seasonSave = values => ({
-    crew:
-      values.crewDay === 'off' ? { off: true } : { day: +values.crewDay, time: values.crewTime || Rules.CREW_DUE.time },
-  });
   // A race's own crew list deadline, if it differs from the season's.
   PLUG.raceForm = (race, season) =>
     !season.crew?.off &&

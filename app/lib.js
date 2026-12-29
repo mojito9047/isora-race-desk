@@ -296,12 +296,15 @@ const Rules = {};
   Rules.declText = race => (race.declClosed ? 'Closed' : race.declBy ? Rules.fDT(race.declBy) : 'No cut-off');
   // Crew lists are due by default at 12:00 on the Thursday (day 4, counting Sunday as 0) before the race.
   Rules.CREW_DUE = { day: 4, time: '12:00' };
+  // The moment a race's deadlines are counted from: its start, or 09:00 for a race with no start time yet.
+  Rules.raceStart = race => race.date + 'T' + (race.time || '09:00');
   // When a race's crew list is due, as a clock time: '' when the season does not collect crew lists, the race's own
-  // time if it has one, else the season's weekday and time before the race.
+  // time if it has one, else what the season says: so many hours before the start, or a weekday and time before it.
   Rules.crewBy = (season, race) => {
     const col = season?.crew || Rules.CREW_DUE;
     if (col.off) return '';
     if (race.crewBy) return race.crewBy;
+    if (col.hours != null) return Rules.shiftHours(Rules.raceStart(race), -col.hours);
     // Count back from the race's weekday to the wanted one. If the race is on that weekday itself, go back a whole
     // week.
     const dow = new Date(race.date + 'T00:00:00Z').getUTCDay();

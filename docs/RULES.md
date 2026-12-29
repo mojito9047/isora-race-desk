@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.11.8. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.11.9. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -33,12 +33,12 @@ The examples use an invented boat, *Kittiwake* (IRL 1234), owned by Alex Example
 
 - Changing a season's default moves every coming race that still used the old default. A race with its own deadline, or whose ratings are already fixed, stays as it is.
 - When the race office moves a race to another day or time, each of its deadlines moves by as much, also one set by hand: five days before stays five days before. The gap is counted on the clock face, so 09:00 stays 09:00 when the clocks change in between. The race office sees the old and new times before saving and can type others. *Peter's decision, December 2026.*
-- A crew list deadline the race does not have of its own follows the season's weekday and time, so it is the Thursday before the new date.
+- Crew lists can be due a set time before the start, like the other deadlines, or at a time on a weekday before the race, as in the table. A race without a crew list deadline of its own follows the season's rule, also when it is moved or the rule is changed. There is no time after the start to choose, because owners cannot change a crew list from the start on.
 - A deadline that has passed already opens again only if the race office says so. When moving it would do that, the race cannot be saved until the race office has chosen, for each such deadline, to keep it closed or to open it again. If the new time has passed as well, the deadline stays as it was. Crew lists are the exception: their deadline closes nothing, so it simply moves.
 - Opening the rating deadline again lets owners change their certificate, and ratings from the lists are looked up again after the new deadline. A rating set by the race office stays.
 - Declarations the race office has closed with the tick stay closed until the tick is taken away.
 - A race with no start time counts as starting at 00:00 where being too late would do harm (declaring a finish), at 23:59 where being too early would (changing the crew list), and at 09:00 for working out its deadlines.
-- Code: `deadlines` and `deadlineMoves` in `app/admin-season.js`; `Rules.crewBy`, `Rules.declOpen` in `app/lib.js`.
+- Code: `deadlines` and `deadlineMoves` in `app/admin-season.js`; `crewLead` beside them; `Rules.crewBy`, `Rules.declOpen` in `app/lib.js`.
 
 ## Entering
 
@@ -120,7 +120,7 @@ The Person In Charge named for a race can do four things for that boat in that r
 
 ## Declarations
 
-- **Entry declaration.** The owner or the Person In Charge reads the season's declaration text, ticks two statements and types their full name. The text's version is kept with the signature; changing the wording later does not change what was signed. It can be signed until the race office closes the race, or until a cut-off if one is set. *Peter chose to keep it open after the start for now. The wording and the time limit will follow the 2027 Notice of Race once it is published. Open.*
+- **Entry declaration.** The owner or the Person In Charge reads the season's declaration text, ticks two statements and types their full name. The text's version is kept with the signature, and the race desk keeps the text of every version, so changing the wording later does not change what was signed. It can be signed until the race office closes the race, or until a cut-off if one is set. *Peter chose to keep it open after the start for now. The wording and the time limit will follow the 2027 Notice of Race once it is published. Open.*
 - **Finish declaration.** With the finish time the boat says whether it took any penalties and what they were, and whether it was given instructions by the Coastguard, a harbour authority or similar, including any use of the engine. *ISORA.*
 - A missing declaration is only flagged to the race office. The race desk never removes a result by itself. *What a missing declaration costs is for ISORA to decide. Open.*
 - Code: `host/inc/raceday.php`, `host/raceday.js`.

@@ -49,10 +49,11 @@ A second season in the same year has a dash and three letters after the year.
 | `fees` | `{ coastal, offshore, block, sponsor }`: the fee for one race of each kind, for the whole season, and for a sponsor entry |
 | `hours` | `{ entry, rating, decl }`: how many hours before the start each deadline falls. `decl` is `null` for no cut-off and negative for a time after the start |
 | `bands` | `[1.07, 1.01]`: the ratings at which IRC Class 0 and Class 1 start |
-| `crew` | `{ day, time }`: crew lists are due at that time on the last such weekday before the race (0 is Sunday); or `{ off: true }` when they are not collected here |
+| `crew` | when crew lists are due. `{ hours }`: so many hours before the start; `{ day, time }`: at that time on the last such weekday before the race (0 is Sunday); or `{ off: true }` when they are not collected here |
 | `auto` | accept entries automatically: `now`, `paid` (once nothing is owed), and `off` or missing for never |
 | `payNote` | how to pay, shown to signed-in people only |
 | `declaration`, `declVer` | the wording people sign, and a number that rises each time it changes |
+| `wordings` | the earlier wordings: `[{ ver, text, until }]`, `until` being when it was replaced. For the race office only |
 | `norUrl` | link to the Notice of Race |
 
 ### `races/<season>-<code>`

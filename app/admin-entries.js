@@ -202,6 +202,25 @@ const ratingPart = (id, entry, race, boat, said, passed) => {
     }
   `;
 };
+// The wording of the declaration somebody signed, folded away under its version number. Texts replaced before version
+// 0.11.9 were not kept.
+const signedWording = (sid, ver) => {
+  const season = get('seasons', sid),
+    text =
+      (season?.declVer || 1) === ver
+        ? season?.declaration
+        : season?.wordings?.find(wording => wording.ver === ver)?.text;
+  return html`
+    <details>
+      <summary>Wording version ${ver}</summary>
+      ${
+        text
+          ? html`<div class="terms" tabindex="0">${text.split(/\n+/).map(paragraph => html`<p>${paragraph}</p>`)}</div>`
+          : html`<p>The text of this wording is not on file.</p>`
+      }
+    </details>
+  `;
+};
 // "Declaration" in the entry's dialog: who signed it, or fields to record one that came on paper or by email.
 const declPart = entry => html`
   <h3>Declaration</h3>
@@ -210,9 +229,9 @@ const declPart = entry => html`
       ? html`
         <p>
           Signed by <b>${entry.decl.name}</b>, ${Rules.fDT(entry.decl.at)}
-          ${entry.decl.by === 'portal' ? ', through the portal' : `, recorded by the race office (${entry.decl.how})`}
-          . Wording version ${entry.decl.ver}.
+          ${entry.decl.by === 'portal' ? ', through the portal' : `, recorded by the race office (${entry.decl.how})`}.
         </p>
+        ${signedWording(entry.seasonId, entry.decl.ver)}
       `
       : html`
         <p>If the owner signed on paper or by email, record it here.</p>

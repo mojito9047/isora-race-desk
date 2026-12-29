@@ -12,6 +12,7 @@ const DIST = __dirname + '/../dist/racedesk',
   Rules = require('../app/lib.js');
 assert.equal(Rules.crewBy({}, { date: '2027-05-08' }), '2027-05-06T12:00');
 assert.equal(Rules.crewBy({ crew: { day: 6, time: '18:00' } }, { date: '2027-05-08' }), '2027-05-01T18:00');
+assert.equal(Rules.crewBy({ crew: { hours: 36 } }, { date: '2027-05-08', time: '08:00' }), '2027-05-06T20:00');
 assert.equal(Rules.crewBy({ crew: { off: true } }, { date: '2027-05-08', crewBy: '2027-05-01T10:00' }), '');
 ok('deadline rule');
 fs.writeFileSync(
@@ -291,6 +292,30 @@ Lists.start({ irc: Lists.SEABHAC });
   await office.evaluate(() => (location.hash = '#admin-season'));
   await wait(office, 400);
   await office.click('text=Edit season');
+  // so long before the start, like the declarations; the race follows, also when it is moved
+  assert(await office.isVisible('#d-crewDay'));
+  assert(!(await office.isVisible('#d-crew')));
+  await office.selectOption('#d-crewMode', 'before');
+  assert(!(await office.isVisible('#d-crewDay')));
+  await office.click('#dlg-save');
+  assert(/Give the time crew lists are due/.test(await office.innerText('#dlg-err')));
+  await office.fill('#d-crew', '2');
+  await office.selectOption('#d-crewUnit', '24');
+  await office.screenshot({ path: '/tmp/crewdue.png' });
+  await office.click('#dlg-save');
+  await wait(office, 1800);
+  assert(/crew lists due 2 days before it/.test(await office.innerText('main')));
+  const twoDays = await office.evaluate(() => {
+    const race = get('races', 'r1'),
+      season = get('seasons', race.seasonId);
+    return [Rules.crewBy(season, race), Rules.shiftHours(Rules.raceStart(race), -48), JSON.stringify(season.crew)];
+  });
+  assert.equal(twoDays[0], twoDays[1]);
+  assert.equal(twoDays[2], '{"hours":48}');
+  ok('crew lists due so long before the start');
+  await office.click('text=Edit season');
+  assert.equal(await office.inputValue('#d-crewUnit'), '24');
+  await office.selectOption('#d-crewMode', 'weekday');
   await office.selectOption('#d-crewDay', '5');
   await office.fill('#d-crewTime', '18:00');
   await office.click('#dlg-save');
