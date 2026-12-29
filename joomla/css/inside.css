@@ -1,0 +1,75 @@
+/* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
+
+/* Added to the race desk's own styles in Joomla (joomla/build.py puts it after them, inside the shadow root). */
+
+/* The website's template has margins of its own, which leave little room on a phone. */
+@media (max-width: 640px) {
+  .wrap {
+    padding-inline: 8px;
+  }
+  #nav a {
+    padding-inline: 3px;
+    margin-right: 3px;
+    font-size: 14px;
+  }
+  #nav a:first-child {
+    margin-left: -3px;
+  }
+}
+
+/* On a phone the race desk fills the screen: joomla/js/mount.js moves it to the end of the page and adds .full. The
+   parts marked .fullonly show only then: the short name, the way back to the website and the hint about adding it to
+   the home screen, which goes once it has been opened from there. */
+.fullonly,
+.homehint {
+  display: none;
+}
+.rd.full {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.rd.full .brand.fullonly {
+  display: flex;
+  font-size: 21px;
+  padding-block: 6px;
+  order: 0;
+}
+.rd.full .brand svg {
+  width: 24px;
+}
+.rd.full .site.fullonly {
+  display: inline-flex;
+  order: 0;
+  margin-left: auto;
+  color: var(--on);
+  font-size: 14px;
+  text-underline-offset: 3px;
+  min-height: 44px;
+  align-items: center;
+}
+.rd.full #acct {
+  order: 0;
+  margin-left: 12px;
+}
+.rd.full #acct a {
+  font-size: 14px;
+}
+.rd.full .homehint {
+  display: block;
+  margin: 28px 12px 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  max-width: none;
+}
+@media (display-mode: standalone) {
+  .rd.full .homehint {
+    display: none;
+  }
+}
+@media print {
+  .fullonly,
+  .homehint {
+    display: none !important;
+  }
+}

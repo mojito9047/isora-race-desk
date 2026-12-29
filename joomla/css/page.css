@@ -1,0 +1,75 @@
+/* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
+
+/* Styles for the Joomla page around the race desk. They cannot be in the shadow root with the rest, because they
+   speak of the website's own page. joomla/build.py puts the fonts before them. */
+
+/* On a phone everything of the website except the race desk is hidden. */
+@media screen and (max-width: 760px) {
+  html.rd-full body > :not(#racedesk):not(#racedesk-users) {
+    display: none !important;
+  }
+  html.rd-full,
+  html.rd-full body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  /* Joomla's own sign-in and registration pages, when someone comes to them from the race desk on a phone. The user
+   plugin loads media/users.js, which puts them into this frame. */
+  #racedesk-users {
+    font:
+      16px/1.5 system-ui,
+      sans-serif;
+    color: #1c2b30;
+    min-height: 100vh;
+  }
+  #racedesk-users .rd-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    background: #07485a;
+    padding: 4px 12px;
+  }
+  #racedesk-users .rd-bar a {
+    color: #fff;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    font-size: 14px;
+  }
+  #racedesk-users .rd-bar a:first-child {
+    font-weight: 600;
+    font-size: 18px;
+    text-decoration: none;
+  }
+  #racedesk-users .rd-body {
+    padding: 16px 14px 32px;
+  }
+  #racedesk-users .rd-body input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+  #racedesk-users .rd-body select {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    font-size: 16px;
+  }
+  #racedesk-users .rd-body .input-group {
+    flex-wrap: nowrap;
+  }
+  #racedesk-users .rd-body [class*='col-'] {
+    width: 100%;
+    max-width: 100%;
+    flex: 0 0 100%;
+    margin-left: 0;
+  }
+}
+
+/* Printing the emergency sheets leaves out the website around them. */
+@media print {
+  html:has(#racedesk[data-route='admin-crewsheet']) body :not(:has(#racedesk)):not(#racedesk) {
+    display: none !important;
+  }
+}

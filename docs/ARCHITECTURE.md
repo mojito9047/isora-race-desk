@@ -24,6 +24,7 @@ The pages are one small single-page app with no framework and no bundler.
   - `app/admin-fees.js`: what each boat owes and has paid
   - `app/admin-results.js`: reading Sailwave results and publishing them
   - `app/admin-share.js`: links, website menu, embedding and exports
+- `app/app.css` and `host/host.css`: the look of the pages. `joomla/css/` holds what only Joomla needs, and `joomla/build.py` joins them.
 - `host/*.js`: parts that need the server. Each adds itself through hooks rather than editing the pages.
 
 Words: the screens say "owner" for the account that manages a boat's entries. The code, the data (`skippers`, `skipperId`) and some addresses (`#guide-skipper`) were written when that was called "skipper" and keep the old word, so that saved data and links keep working.

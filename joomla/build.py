@@ -39,31 +39,33 @@ SCRIPTS = [
 
 
 def css() -> tuple[str, str]:
-    """The app's styles moved into its shadow root. Fonts and the print rule have to stay on the page itself."""
+    """The styles as two files: app.css for inside the shadow root the app draws in, and page.css for the website's own
+    page around it. Fonts work only from the page itself, so they go into the second."""
     text = (ROOT / "app/app.css").read_text("utf-8") + (ROOT / "host/host.css").read_text("utf-8")
-    fonts = "".join(re.findall(r"@font-face\{[^}]*\}\n?", text))
-    text = re.sub(r"@font-face\{[^}]*\}\n?", "", text)
-    text = re.sub(r":root\[data-theme=\w+\]\{[^}]*\}", "", text)
-    text = text.replace(":root{color-scheme:light dark;", ":host{all:initial;display:block;color-scheme:light;", 1)
-    text = text.replace(":root", ":host").replace("body>header", ".rd>header").replace("body{margin:0;", ".rd{", 1)
-    # the site's template has margins of its own, which leave little room on a phone
-    text += "@media(max-width:640px){.wrap{padding-inline:8px}#nav a{padding-inline:3px;margin-right:3px;font-size:14px}#nav a:first-child{margin-left:-3px}}\n"
-    assert not re.search(r"(?<![-\w])body", text), "a page-level rule was missed"
-    # on a phone, the race desk (moved to the end of the body by its script) is all that shows
-    text += ".fullonly,.homehint{display:none}.rd.full{min-height:100vh;min-height:100dvh}.rd.full .brand.fullonly{display:flex;font-size:21px;padding-block:6px;order:0}.rd.full .brand svg{width:24px}.rd.full .site.fullonly{display:inline-flex;order:0;margin-left:auto;color:var(--on);font-size:14px;text-underline-offset:3px;min-height:44px;align-items:center}.rd.full #acct{order:0;margin-left:12px}.rd.full #acct a{font-size:14px}.rd.full .homehint{display:block;margin:28px 12px 20px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;max-width:none}@media(display-mode:standalone){.rd.full .homehint{display:none}}@media print{.fullonly,.homehint{display:none!important}}\n"
-    fonts += ("@media screen and (max-width:760px){html.rd-full body>:not(#racedesk):not(#racedesk-users){display:none!important}html.rd-full,html.rd-full body{margin:0!important;padding:0!important;background:#fff!important;height:auto!important;min-height:0!important;overflow:visible!important}"
-              "#racedesk-users{font:16px/1.5 system-ui,sans-serif;color:#1c2b30;min-height:100vh}#racedesk-users .rd-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#07485a;padding:4px 12px}#racedesk-users .rd-bar a{color:#fff;min-height:44px;display:inline-flex;align-items:center;font-size:14px}#racedesk-users .rd-bar a:first-child{font-weight:600;font-size:18px;text-decoration:none}"
-              "#racedesk-users .rd-body{padding:16px 14px 32px}#racedesk-users .rd-body input:not([type=checkbox]):not([type=radio]):not([type=hidden]),#racedesk-users .rd-body select{width:100%;max-width:100%;box-sizing:border-box;font-size:16px}#racedesk-users .rd-body .input-group{flex-wrap:nowrap}#racedesk-users .rd-body [class*=col-]{width:100%;max-width:100%;flex:0 0 100%;margin-left:0}}\n")
-    page = fonts + "@media print{html:has(#racedesk[data-route=admin-crewsheet]) body :not(:has(#racedesk)):not(#racedesk){display:none!important}}\n"
-    return text, page
+    fonts = "".join(re.findall(r"@font-face \{[^}]*\}\n", text))
+    text = re.sub(r"@font-face \{[^}]*\}\n", "", text)
+    # The website decides between light and dark, and the race desk stays light in it.
+    text = re.sub(r":root\[data-theme='\w+'\] \{[^}]*\}\n", "", text)
+    # What the styles say about the page (:root and body) holds for the app's own box instead. "all: initial" keeps the
+    # template's fonts and colours out.
+    for old, new in [
+        (":root {\n  color-scheme: light dark;", ":host {\n  all: initial;\n  display: block;\n  color-scheme: light;"),
+        ("body {\n  margin: 0;", ".rd {"),
+    ]:
+        assert text.count(old) == 1, old
+        text = text.replace(old, new)
+    text = text.replace(":root", ":host").replace("body > header", ".rd > header")
+    assert not re.search(r"(?<![-\w])body(?![\w-])", re.sub(r"/\*.*?\*/", "", text, flags=re.S)), "a page-level rule was missed"
+    return text + (HERE / "css/inside.css").read_text("utf-8"), fonts + (HERE / "css/page.css").read_text("utf-8")
 
 
 def script() -> str:
-    # one scope, so nothing meets the site's own scripts
+    """All the scripts as one, inside one scope, so that no name in them meets a name in the website's own scripts."""
     return "(() => {\n" + "\n".join((ROOT / name).read_text("utf-8") for name in SCRIPTS) + "\n})();\n"
 
 
 def zipped(files: dict[str, bytes]) -> bytes:
+    """A zip file made in memory from { path: content }."""
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for name in sorted(files):
@@ -72,11 +74,14 @@ def zipped(files: dict[str, bytes]) -> bytes:
 
 
 def tree(folder: Path) -> dict[str, bytes]:
+    """Every file in a folder, as { path: content }."""
     return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
 
 
 def main() -> None:
+    """Puts the component together from joomla/com_racedesk and the shared code, then the package with its plugins."""
     com = tree(HERE / "com_racedesk")
+    # The shared PHP goes in as it is, with Joomla's usual line added so that no file can be opened by its address.
     for p in (ROOT / "host/inc").glob("*.php"):
         if p.name not in ("config.sample.php", "config.php"):
             guarded = re.sub(r"(namespace Isora\\RaceDesk;\n)", r"\1\n\\defined('_JEXEC') or die;\n", p.read_text("utf-8"), count=1)
@@ -86,6 +91,7 @@ def main() -> None:
         com["admin/lib/yb-fleetsheet-template.xlsx"] = (ROOT / "host/inc/yb-fleetsheet-template.xlsx").read_bytes()
     else:
         print("Note: host/inc/yb-fleetsheet-template.xlsx is missing, so this build cannot make YB fleet sheets. See THIRD-PARTY.md.")
+    # The starting data as a PHP file, so that it cannot be downloaded from the website.
     seed = (ROOT / "seed.json").read_text("utf-8")
     assert "RACEDESKSEED" not in seed
     com["admin/lib/seed.php"] = f"<?php\n\n\\defined('_JEXEC') or die;\n\nreturn <<<'RACEDESKSEED'\n{seed}\nRACEDESKSEED;\n".encode()
@@ -93,6 +99,7 @@ def main() -> None:
     com |= {"media/app.css": app.encode(), "media/page.css": page.encode(), "media/app.js": script().encode()}
     com |= {f"media/fonts/{p.name}": p.read_bytes() for p in (ROOT / "host/fonts").iterdir()}
     package = tree(HERE / "pkg_racedesk") | {"packages/com_racedesk.zip": zipped(com), "packages/plg_user_racedesk.zip": zipped(tree(HERE / "plg_user_racedesk")), "packages/plg_task_racedesk.zip": zipped(tree(HERE / "plg_task_racedesk"))}
+    # Joomla reads a version from each part. They have to be the same.
     versions = set(re.findall(r"<version>(.*?)</version>", "".join(p.read_text("utf-8") for p in HERE.rglob("*.xml"))))
     assert len(versions) == 1, versions
     target = ROOT / "dist/pkg_racedesk.zip"

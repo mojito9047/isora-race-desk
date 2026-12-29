@@ -12,7 +12,7 @@ PLUG.need = (entry, race) => [['Crew list', state, deadline]];
 
 - Every hook is optional. A page always asks with `PLUG.name?.()` and must work without an answer.
 - To find who calls a hook, search for `PLUG.name`. To find who fills it, search for `PLUG.name =`.
-- **When two files fill the same hook, the later file keeps the earlier one's function and calls it inside its own.** `host/raceday.js` does this with `need`: it takes over what `host/crew.js` put there, adds the race day lines, and leaves the crew list out for a boat that is not starting. So the order of the files matters. It is: `crew`, `pay`, `raceday`, `ratings`, `finder`, `photo`, `papers`, `safety`, `guide`, and in Joomla `joomla.js` last.
+- **When two files fill the same hook, the later file keeps the earlier one's function and calls it inside its own.** `host/raceday.js` does this with `need`: it takes over what `host/crew.js` put there, adds the race day lines, and leaves the crew list out for a boat that is not starting. So the order of the files matters. It is: `crew`, `pay`, `raceday`, `ratings`, `finder`, `photo`, `papers`, `safety`, `guide`. In Joomla, `joomla/js/joomla.js` comes before all of them.
 - Files also wrap whole pages and dialogs the same way: they keep `VIEW.x` or `DLG.x` in a variable and put their own function in its place. `DLG.profile` in `host/crew.js` is a short example. The race office's menu (`DESK`) and the columns of its list of entries (`entryCols`) are lists that files insert into.
 
 A **state** below is `[colour, words]`. The colour is `ok`, `warn`, `bad` or empty, and `chip(...state)` draws it. "Something to show" is HTML, or nothing.
