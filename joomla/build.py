@@ -28,6 +28,7 @@ SCRIPTS = [
     "host/crew.js",
     "host/pay.js",
     "host/raceday.js",
+    "host/manager.js",
     "host/ratings.js",
     "host/finder.js",
     "host/photo.js",

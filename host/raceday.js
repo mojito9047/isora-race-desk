@@ -13,8 +13,8 @@
 // is never saved, for an entry worked out from results of before the race desk was used.
 //
 // Three people can say these things: the owner, for their own entries; the Person In Charge the owner named, for
-// that one race; and the race office, for any boat. The dialogs are the same for all three, and asked() below works
-// out who is asking.
+// that one race; and the race office, for any boat. A crew manager (host/manager.js) can say whether the boat starts.
+// The dialogs are the same for all of them, and asked() below works out who is asking.
 //
 // `days` holds the days of the signed-in owner's own entries, by entry id. `charge` holds the races in which
 // another boat's owner has named this person as Person In Charge: { owner, eid, raceId, boat, sail, ownerName,
@@ -104,11 +104,13 @@
   PLUG.need = (entry, race) => {
     const day = days[entry.id];
     return [
-      ['Going to start', intent(day, race), due(race)],
+      PLUG.startNeed(day, race),
       ...(day?.start?.v === 'no' ? [] : need(entry, race)),
       ['Finish declaration', begun(race) ? after(day, race) : ['', 'Due after the race']],
     ];
   };
+  // The line about starting on its own, for a crew manager (host/manager.js).
+  PLUG.startNeed = (day, race) => ['Going to start', intent(day, race), due(race)];
   // "Going to start?" beside the crew list button.
   PLUG.act = entry =>
     html`
@@ -366,7 +368,7 @@
   // The time now as a clock time with seconds, to start a finish time with.
   const nowLocal = () => Rules.toLocal(now()) + ':' + String(new Date(now()).getUTCSeconds()).padStart(2, '0');
   // Who is asking, and about which race. args has `entry` when the race office opened the dialog, `owner` and `eid`
-  // when a named Person In Charge did, and `eid` alone when the owner did. Gives the race, the boat's name, its
+  // when a named Person In Charge or a crew manager did, and `eid` alone when the owner did. Gives the race, the boat's name, its
   // day, the fields that tell the server which entry is meant (to), and the name to suggest.
   const asked = args => {
     if (args.entry) {
@@ -380,11 +382,12 @@
       };
     }
     if (args.owner) {
-      const duty = charge.find(duty => duty.owner === args.owner && duty.eid === args.eid);
+      const duty = charge.find(duty => duty.owner === args.owner && duty.eid === args.eid),
+        entry = duty || PLUG.managedEntry(args.owner, args.eid);
       return {
-        race: raceOf(duty),
-        boatText: duty.boat,
-        day: duty.day,
+        race: raceOf(entry),
+        boatText: duty ? duty.boat : entry.boat.boat,
+        day: entry.day,
         to: { eid: args.eid, owner: args.owner },
         name: State.mine.profile?.name || '',
       };

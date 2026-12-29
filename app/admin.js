@@ -45,6 +45,7 @@ Admin.full = entry => {
   return {
     ...entry,
     certs: [...(entry.certs || []), ...(sent?.certs || [])],
+    by: sent?.by || '',
     decl: entry.decl || (sent?.decl && { ...sent.decl, by: 'portal' }) || null,
     status: sent?.withdrawn && entry.status !== 'rejected' ? 'withdrawn' : entry.status,
   };

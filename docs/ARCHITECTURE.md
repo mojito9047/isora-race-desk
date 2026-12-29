@@ -67,6 +67,7 @@ Records worth knowing by name:
 
 - `portal/<user id>`: the owner's own record: `profile`, `boats`, `entries` (keyed `raceId__boatId`) and `cats` (how they pay). The owner's browser writes it; `App::stamp` decides which fields the owner may set.
 - `crewlists/<owner>~<entry id>`: who is aboard for one race, `pic` (the Person In Charge, when not the owner) and `two` (sailing double-handed).
+- `managers/<owner>~<boat id>`: the boat's crew manager.
 - `raceday/<owner>~<entry id>`: going to start, retirement, finish and finish declaration, with a log of who said what.
 
 Crew, payments and the rating lists have tables of their own (`racedesk_crew`, `racedesk_pay`, `racedesk_lists`), because they need to be searched or must never reach a browser whole.
@@ -80,6 +81,7 @@ Crew, payments and the rating lists have tables of their own (`racedesk_crew`, `
 | `accept.php` | Checking what competitors send, and accepting it automatically when the season allows |
 | `crew.php` | Crew accounts, invitations, crew lists |
 | `pay.php` | Entry fees and PayPal |
+| `manager.php` | The crew manager: naming one, and what they may do for an owner |
 | `raceday.php` | Going to start, retirements, finish times, declarations, the entries feed |
 | `ratings.php` | Reading the IRC and YTC lists and fixing each race's ratings after its deadline |
 | `finder.php` | The crew finder |

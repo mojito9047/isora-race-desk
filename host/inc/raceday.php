@@ -111,9 +111,10 @@ trait RaceDay
     }
 
     /**
-     * Everything that is said on race day; $input->do says what. Three people can do it:
+     * Everything that is said on race day; $input->do says what. Four people can do it:
      * - the owner, for their own entry ($input->eid);
      * - the Person In Charge the owner named on the crew list, for that one race ($input->owner and eid);
+     * - the boat's crew manager, but only whether it will start ($input->owner and eid);
      * - the race office, for any boat ($input->entry, the id in its own records).
      */
     public function dayDo(array $user, stdClass $input): array
@@ -131,12 +132,17 @@ trait RaceDay
                     : 'office~' . $text('entry');
                 $raceId = $entry->raceId;
             } else {
-                // the owner, or the Person In Charge the owner named on this race's crew list
-                $owner = $text('owner') !== '' && $text('owner') !== $user['id'] ? $text('owner') : $user['id'];
-                if ($owner !== $user['id'] && $this->picOf($owner, $text('eid')) !== $user['id']) {
+                // the owner, the Person In Charge named on this race's crew list, or the boat's crew manager, who can
+                // only say whether the boat starts
+                $owner = $text('owner') ?: $user['id'];
+                $entry = $this->doc('portal', $owner)->entries->{$text('eid')} ?? null;
+                $pic = $owner !== $user['id'] && $this->picOf($owner, $text('eid')) === $user['id'];
+                $manager =
+                    $text('do') === 'start' &&
+                    $this->managerOf($owner, self::word($entry->bid ?? null)) === $user['id'];
+                if ($owner !== $user['id'] && !$pic && !$manager) {
                     throw new Refused('entry', 404, 'You are not the Person In Charge of that boat for this race.');
                 }
-                $entry = $this->doc('portal', $owner)->entries->{$text('eid')} ?? null;
                 if (!($entry instanceof stdClass) || ($entry->withdrawn ?? false)) {
                     throw new Refused('entry', 404, 'That entry has been withdrawn.');
                 }
@@ -149,7 +155,11 @@ trait RaceDay
             $now = $this->now();
             $who =
                 $this->personName($user['id']) .
-                ($office ? ' (race office)' : (($owner ?? $user['id']) !== $user['id'] ? ' (Person In Charge)' : ''));
+                match (true) {
+                    $office => ' (race office)',
+                    $pic => ' (Person In Charge)',
+                    default => self::asManager($user, $owner),
+                };
             $start = $this->startOf($race) ?? $this->irish("{$race->date} 00:00");
             $day = $this->doc('raceday', $key) ?? new stdClass();
             $note = mb_substr($text('note'), 0, 500);
@@ -260,9 +270,7 @@ trait RaceDay
             throw new Refused(
                 'closed',
                 400,
-                $closed
-                    ? self::SIGNING_CLOSED
-                    : 'The declaration for this race is already signed.',
+                $closed ? self::SIGNING_CLOSED : 'The declaration for this race is already signed.',
             );
         }
         $portal->entries->{$text('eid')}->decl = (object) [

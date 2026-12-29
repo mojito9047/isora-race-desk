@@ -660,21 +660,22 @@ const readBoat = values => ({ ...values, tcc: Rules.num(values.tcc), tcc2: Rules
 // With Rules.byList the server looks each accepted boat up in the published lists and puts what it found in
 // State.feedback.boats, by the owner's boat id (see Rules.listed for its shape).
 
-// The rating on today's list for one of my boats and one of its certificates, or null.
-const onList = (boat, cert = 'primary') => Rules.listed({ list: State.feedback.boats?.[boat?.id] }, boat?.cls, cert);
+// The functions below also serve a crew manager (host/manager.js), whose boat belongs to somebody else and who gives
+// what the lists say about it as `listed`.
+
+// The rating on today's list for one of a boat's certificates, or null.
+const onList = (boat, cert = 'primary', listed = State.feedback.boats?.[boat?.id]) =>
+  Rules.listed({ list: listed }, boat?.cls, cert);
 // Whether the boat has a secondary certificate, so that there is a choice to make.
-const has2 = boat =>
-  Rules.byList && State.feedback.boats?.[boat?.id]?.st === 'ok'
-    ? !!State.feedback.boats[boat.id].s
-    : boat?.tcc2 != null;
+const has2 = (boat, listed = State.feedback.boats?.[boat?.id]) =>
+  Rules.byList && listed?.st === 'ok' ? !!listed.s : boat?.tcc2 != null;
 const LIST_NAME = boat => (Rules.isYtc(boat?.cls) ? 'YTC' : 'IRC');
 // The rating line of one entry, as [colour, words]. In this order: the fixed rating; after the deadline and not
 // fixed, whether the look-up failed or is still to come; before it, what today's list says.
-const listRating = (entry, race, boat, feedback) => {
-  const listed = State.feedback.boats?.[boat?.id],
-    listName = LIST_NAME(boat),
+const listRating = (entry, race, boat, feedback, listed) => {
+  const listName = LIST_NAME(boat),
     passed = now() >= Rules.toMs(race.ratingBy),
-    rating = onList(boat, Rules.latest(entry.certs, now())?.v);
+    rating = onList(boat, Rules.latest(entry.certs, now())?.v, listed);
   if (feedback?.lock)
     return [
       'ok',
@@ -687,40 +688,18 @@ const listRating = (entry, race, boat, feedback) => {
       ? ['bad', `No match on the ${listName} list`]
       : ['', 'To be looked up'];
 };
-// ---------- One entry and what is outstanding for it ----------
-// Works out everything an entry needs before it is ready to race.
-// Gives { items, said, open, locked, note }:
-// - items: one line for each thing, as [label, [colour, words], deadline], in the order shown;
-// - said: the race office's answer, 'accepted', 'rejected' or nothing yet;
-// - open: how many are red or amber, so still to do;
-// - locked: true once the rating and certificate can no longer change;
-// - note: the race office's note to the owner.
-// Here pub is the entry as published, feedback the race office's answer, and acc what is due and paid for the boat
-// this season.
-const mustDo = (entry, race, boat) => {
-  const pub = get('public', 'e_' + race.id)?.items.find(x => x.ref === State.me + '/' + entry.id),
-    time = now(),
-    feedback = State.feedback.entries?.[entry.id],
-    acc = State.feedback.accounts?.[race.seasonId + '_' + entry.bid];
-  const cert = Rules.latest(entry.certs, time),
-    ratingDeadline = Rules.toMs(race.ratingBy),
-    said = pub?.status === 'accepted' ? 'accepted' : feedback?.status;
-  const items = [
-    // the race office's answer
-    [
-      'Entry',
-      said === 'accepted'
-        ? ['ok', 'Accepted']
-        : said === 'rejected'
-          ? ['bad', 'Declined']
-          : ['', PLUG.waiting?.(race) || 'With the race office'],
-      race.entryBy,
-    ],
+// The two lines about an entry's rating and certificate, in the form mustDo gives its items. feedback is the race
+// office's answer, with the fixed rating as lock.
+const ratingNeeds = (entry, race, boat, feedback, listed = State.feedback.boats?.[boat?.id]) => {
+  const time = now(),
+    cert = Rules.latest(entry.certs, time),
+    ratingDeadline = Rules.toMs(race.ratingBy);
+  return [
     // the rating: from the published lists, or what the owner typed, which is fixed after the deadline
     [
       'Rating',
       Rules.byList
-        ? listRating(entry, race, boat, feedback)
+        ? listRating(entry, race, boat, feedback, listed)
         : feedback?.lock
           ? ['ok', `${Rules.tcc(feedback.lock.tcc) || 'None'} captured`]
           : boat?.tcc != null
@@ -739,11 +718,43 @@ const mustDo = (entry, race, boat) => {
         ? ['ok', feedback.lock.cert === 'secondary' ? 'Secondary' : 'Primary']
         : cert
           ? ['ok', cert.v === 'secondary' ? 'Secondary' : 'Primary']
-          : has2(boat)
+          : has2(boat, listed)
             ? [time > ratingDeadline ? 'warn' : 'bad', time > ratingDeadline ? 'Primary applies' : 'Say which one']
             : ['ok', 'Primary, the only one'],
       race.ratingBy,
     ],
+  ];
+};
+// ---------- One entry and what is outstanding for it ----------
+// Works out everything an entry needs before it is ready to race.
+// Gives { items, said, open, locked, note }:
+// - items: one line for each thing, as [label, [colour, words], deadline], in the order shown;
+// - said: the race office's answer, 'accepted', 'rejected' or nothing yet;
+// - open: how many are red or amber, so still to do;
+// - locked: true once the rating and certificate can no longer change;
+// - note: the race office's note to the owner.
+// Here pub is the entry as published, feedback the race office's answer, and acc what is due and paid for the boat
+// this season.
+const mustDo = (entry, race, boat) => {
+  const pub = get('public', 'e_' + race.id)?.items.find(x => x.ref === State.me + '/' + entry.id),
+    time = now(),
+    feedback = State.feedback.entries?.[entry.id],
+    acc = State.feedback.accounts?.[race.seasonId + '_' + entry.bid];
+  const ratingDeadline = Rules.toMs(race.ratingBy),
+    said = pub?.status === 'accepted' ? 'accepted' : feedback?.status;
+  const items = [
+    // the race office's answer
+    [
+      'Entry',
+      said === 'accepted'
+        ? ['ok', 'Accepted']
+        : said === 'rejected'
+          ? ['bad', 'Declined']
+          : ['', PLUG.waiting?.(race) || 'With the race office'],
+      race.entryBy,
+    ],
+    // the rating and which certificate it comes from
+    ...ratingNeeds(entry, race, boat, feedback),
     // the crew list and race day
     ...(PLUG.need?.(entry, race) || []),
     [
@@ -796,6 +807,20 @@ const boatRating = boat => {
     ${boat.tcc != null && Rules.tcc(boat.tcc) !== Rules.tcc(primary) ? ` (you gave ${Rules.tcc(boat.tcc)})` : ''}
   `;
 };
+// What an entry still needs, from items as mustDo gives them. The deadline shows only where something is to be done.
+const needList = items => html`
+  <dl class="need">
+    ${items.map(
+      ([label, status, by]) => html`
+        <div>
+          <dt>${label}</dt>
+          <dd>${chip(...status)}</dd>
+          ${by && ['bad', 'warn'].includes(status[0]) && html`<small>by ${Rules.fDT(by)}</small>`}
+        </div>
+      `,
+    )}
+  </dl>
+`;
 // One entry in full: what is outstanding and every button for it. Used for the list of races on My entries and for
 // the "Your next race" panel (host/raceday.js), so that both always show the same. PLUG.head, PLUG.act and
 // PLUG.after add the race day state and buttons.
@@ -808,7 +833,10 @@ const entryCard = entry => {
       <header>
         <div>
           <h3>${link('race-' + entry.race.id, raceName(entry.race))}</h3>
-          <p>${Rules.fFull(entry.race.date)}. ${boat?.name || ''}, ${entry.skipper}</p>
+          <p>
+            ${Rules.fFull(entry.race.date)}. ${boat?.name || ''}, ${entry.skipper}
+            ${entry.by && html`<br>Entered by <b>${entry.by}</b>, your crew manager`}
+          </p>
         </div>
         ${
           PLUG.head?.(entry, past) ||
@@ -825,17 +853,7 @@ const entryCard = entry => {
                   : chip('', 'Awaiting acceptance'))
         }
       </header>
-      <dl class="need">
-        ${todo.items.map(
-          ([label, status, by]) => html`
-            <div>
-              <dt>${label}</dt>
-              <dd>${chip(...status)}</dd>
-              ${by && ['bad', 'warn'].includes(status[0]) && html`<small>by ${Rules.fDT(by)}</small>`}
-            </div>
-          `,
-        )}
-      </dl>
+      ${needList(todo.items)}
       ${todo.note && html`<p class="notes">Race office: ${todo.note}</p>`}
       ${
         (!past || PLUG.after || (!entry.decl && Rules.declOpen(entry.race, now()))) &&
@@ -1115,37 +1133,41 @@ DLG.choose = args => {
 // Saves a change to one of the owner's entries.
 const mineEntry = (eid, changes) =>
   Store.setMine({ entries: { ...State.mine.entries, [eid]: { ...State.mine.entries[eid], ...changes } } });
+// The form to choose the certificate for one race.
+const certForm = (entry, race, boat, listed = State.feedback.boats?.[boat?.id]) => {
+  const current = Rules.latest(entry.certs, now())?.v;
+  return html`
+    <p>
+      For ${raceName(race)}. You can change this until ${Rules.fDT(race.ratingBy)}
+      . If you say nothing, the primary certificate is used.
+    </p>
+    <fieldset class="pick">
+      ${[
+        ['primary', Rules.byList ? onList(boat, 'primary', listed) : boat.tcc],
+        ['secondary', Rules.byList ? onList(boat, 'secondary', listed) : boat.tcc2],
+      ].map(
+        ([cert, rating]) =>
+          html`
+            <label class="check">
+              <input type="radio" id="d-v-${cert}" name="v" value="${cert}" required ${
+                current === cert && raw('checked')
+              }>
+              <span><b>${cert === 'primary' ? 'Primary' : 'Secondary'} certificate</b> ${Rules.tcc(rating)}</span>
+            </label>
+          `,
+      )}
+    </fieldset>
+  `;
+};
 // The owner says which certificate applies to one race. Each choice is added to the entry's list and none is
 // replaced, because the last one before the rating deadline is the one that counts (Rules.latest).
 DLG.mycert = args => {
   const entry = State.mine.entries[args.eid],
     race = site().races.find(x => x.id === entry.raceId),
-    boat = { ...State.mine.boats[entry.bid], id: entry.bid },
-    current = Rules.latest(entry.certs, now())?.v;
+    boat = { ...State.mine.boats[entry.bid], id: entry.bid };
   return {
     title: 'Certificate in use',
-    body: html`
-      <p>
-        For ${raceName(race)}. You can change this until ${Rules.fDT(race.ratingBy)}
-        . If you say nothing, the primary certificate is used.
-      </p>
-      <fieldset class="pick">
-        ${[
-          ['primary', Rules.byList ? onList(boat) : boat.tcc],
-          ['secondary', Rules.byList ? onList(boat, 'secondary') : boat.tcc2],
-        ].map(
-          ([cert, rating]) =>
-            html`
-              <label class="check">
-                <input type="radio" id="d-v-${cert}" name="v" value="${cert}" required ${
-                  current === cert && raw('checked')
-                }>
-                <span><b>${cert === 'primary' ? 'Primary' : 'Secondary'} certificate</b> ${Rules.tcc(rating)}</span>
-              </label>
-            `,
-        )}
-      </fieldset>
-    `,
+    body: certForm(entry, race, boat),
     save: values =>
       now() >= Rules.toMs(race.ratingBy)
         ? 'The rating deadline has passed. Contact the race office.'

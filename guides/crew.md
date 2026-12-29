@@ -1,6 +1,6 @@
 # ISORA Race Desk: guide for crew
 
-To sail as crew you need your own account, your contact details filled in, and a place on a boat’s crew. The boat’s owner enters the races and chooses who sails.
+To sail as crew you need your own account, your contact details filled in, and a place on a boat’s crew. The boat’s owner, or a crew manager they name, enters the races and chooses who sails.
 
 You can see the schedule, entry lists and results without an account.
 
@@ -45,7 +45,7 @@ One account does for everything. You can crew on several boats, and enter a boat
 
 The device numbers help rescuers and the race office match a signal to you. The PLB hex ID is on its label, with 15 characters, or 23 on the newest ones. An AIS MOB number has nine digits and starts with 972. Giving a number here does not register your PLB, so register it with the national authority too.
 
-The race office sees these details so that it can reach your shore contact in an emergency. The boat’s owner sees only your name, whether your details are complete, and any device numbers you give. They are never on the public pages.
+The race office sees these details so that it can reach your shore contact in an emergency. The boat’s owner, and its crew manager if it has one, see only your name, whether your details are complete, and any device numbers you give. They are never on the public pages.
 
 To change them later, press **Edit** under **Your details**.
 
@@ -75,7 +75,7 @@ To stop sharing, press **Stop sharing my details**, then press it again.
 
 ## Check your races
 
-**Sailing as crew** on My entries shows the races where you are on the crew list. The owner chooses who sails in each one.
+**Sailing as crew** on My entries shows the races where you are on the crew list. The owner or the crew manager chooses who sails in each one.
 
 - **A race is missing:** ask the owner to add you to the crew list.
 - **You cannot make a race:** press **I am not sailing**, then press it again. You can do this until the start. Tell the owner too, because the site does not message them.
@@ -93,7 +93,23 @@ A gold panel at the top of **Schedule** and **My entries** says “You are Perso
 
 The panel stays until the declaration is signed and the finish or retirement is declared. If declarations close first, it goes once the finish or retirement is in.
 
-The owner can do these things too, so agree who does what. Only the owner can enter races, pay, choose the certificate and change the crew list.
+The owner can do these things too, so agree who does what. Only the owner can pay. Entering races, choosing the certificate and changing the crew list are for the owner or the crew manager.
+
+## If you are the crew manager
+
+The owner can make one person in the boat’s crew its crew manager. This is a person, not ISORA’s Crew Manager app. Under **Boat you manage** on My entries, you can:
+
+- **Look after the crew:** invite people and remove them.
+- **Confirm the crew list for each race:** say who is sailing and name the Person In Charge.
+- **Choose the certificate:** primary or secondary, until the rating deadline.
+- **Say whether the boat will start.**
+- **Enter more races:** press **Enter races**. The owner has to pay the fee, so ask them first. You see what they will owe, and have to tick that they know the fee is due before you can send the entry.
+
+The owner still pays, chooses the entry type and looks after the boat’s details. You can sign the declaration and declare a finish only in a race where you are the Person In Charge.
+
+You see each person’s name, whether their details are complete, and any PLB or AIS MOB number they have given. You do not see anyone’s contact or shore contact details, or the owner’s payments.
+
+To give it up, press **Stop managing**. It also ends if you leave the crew or the owner chooses someone else.
 
 ## Before and after the race
 

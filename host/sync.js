@@ -129,7 +129,7 @@ const Host = {}; // for the other scripts of these versions
         : { docs: mark.map(([path, doc]) => snap(path.slice(path.indexOf('/') + 1), doc)), metadata: META },
     );
   };
-  // The files that take a part of the server's answers: crew, fees, day and finder.
+  // The files that take a part of the server's answers: crew, fees, day, managed and finder.
   const parts = {};
   // Takes in an answer: new and changed records, deleted ones (doc is null), each file's own part if it changed,
   // and the server's clock. Then tells the watchers. An answer that starts from revision 0 replaces everything.

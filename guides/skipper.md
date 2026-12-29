@@ -118,7 +118,7 @@ You do this once for each person, not for every race.
 
 You see each person’s name, whether their details are complete, and any PLB or AIS MOB number they have given. You do not see their other details.
 
-If you are short of crew, offer a place in the crew finder. See “Find crew” below.
+If you are short of crew, offer a place in the crew finder. See “Find crew” below. Someone in your crew can also look after all this for you. See “Name a crew manager” below.
 
 ### 9. Confirm your crew list
 
@@ -133,7 +133,7 @@ Do this for each race, once your crew have joined.
 
 A double-handed list can have two people at most, and that includes you if you are sailing. You choose this for each race. It is shown on the public entry list, and it does not change your class or rating.
 
-The Person In Charge can sign the declaration, say whether the boat will start, and declare the finish from their own account. They can still sign after the start, until the race office closes declarations. They cannot enter races, pay, choose the certificate or change the crew list. You can still do everything yourself, so agree who does what. If they drop out, choose someone else and confirm the list again.
+The Person In Charge can sign the declaration, say whether the boat will start, and declare the finish from their own account. They can still sign after the start, until the race office closes declarations. Being Person In Charge does not let them enter races, pay, choose the certificate or change the crew list. You can still do everything yourself, so agree who does what. If they drop out, choose someone else and confirm the list again.
 
 If your crew changes, open the list, correct it and confirm it again. After the start, only the race office can change it, so contact them straight away if it is wrong.
 
@@ -201,6 +201,27 @@ To correct either one, press **Change finish** or **Change retirement**. The fin
 - **Not racing after all:** press **Going to start?** or **Change start**, and choose no. You can change this until the start. The entry fee is still due.
 - **Owner or class (IRC, IRC Non-Spinnaker or YTC) on an entry you have already sent:** contact the race office.
 - **Anything after a deadline:** contact the race office.
+
+## Name a crew manager
+
+One person in your crew can look after the crew and enter races for you, from their own account. You name them for the boat, not for each race. This is a person, not ISORA’s Crew Manager app.
+
+1. On **My entries**, press **Crew** beside your boat.
+2. Press **Make crew manager** beside someone who has joined your crew.
+
+They can then:
+
+- Invite and remove crew.
+- Confirm the crew list for each race, and name the Person In Charge.
+- Choose the certificate, until the rating deadline.
+- Say whether the boat will start.
+- Enter the boat in more races.
+
+**You owe the fee for any race they enter,** so agree first which races they may enter. Before they send an entry, they see what you will owe and have to tick that you know the fee is due. The entry then says “Entered by”, with their name.
+
+You still pay, choose the entry type and look after the boat’s details. Only you or the Person In Charge can sign the declaration and declare a finish. Your crew manager does not see your contact details or payments.
+
+To choose someone else, press **Make crew manager** beside their name. They replace the first. To have nobody, press **End crew manager**. It also ends if they stop, or leave your crew.
 
 ## Find crew
 

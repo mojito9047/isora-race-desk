@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.11.12. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.12.0. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -17,6 +17,7 @@ The examples use an invented boat, *Kittiwake* (IRL 1234), owned by Alex Example
 | Owner | The person whose account manages a boat's entries: registers the boat, enters races, pays, chooses the certificate and names the crew. The code and the saved data call this person the "skipper". |
 | Crew | Anyone else aboard. Each has an account of their own and keeps their own details. |
 | Person In Charge | The one person responsible for the boat in one race. The owner, unless the owner names someone else on that race's crew list. |
+| Crew manager | One person from a boat's crew whom the owner has asked to look after its entries. This is a person, not ISORA's Crew Manager app. |
 | Race office | People with the "Work in the race office" permission. They see everything and can override most things. |
 
 ## Seasons, races and deadlines
@@ -106,11 +107,22 @@ The class and the double-handed tick appear on the public entry list, in the rac
 ## Crew lists
 
 - The owner invites crew by email or link. A person joins a boat's crew by accepting with their own account.
-- For each race the owner ticks who is sailing and confirms the list. A person whose details are incomplete (name, mobile, a shore contact, and their age group, with a date of birth for anyone under 25) is flagged "Details missing" to the owner and the race office. The list can still be confirmed.
+- For each race the owner, or their crew manager, ticks who is sailing and confirms the list. A person whose details are incomplete (name, mobile, a shore contact, and their age group, with a date of birth for anyone under 25) is flagged "Details missing" to the owner and the race office. The list can still be confirmed.
 - Exactly one person on the list is the Person In Charge.
 - The list can be changed until the start and every change is logged. From the start only the race office can change it.
 - A season can switch crew lists off altogether. *Whether the race desk becomes ISORA's way of collecting crew details is for the committee. Open.*
 - Code: `host/inc/crew.php`, `host/crew.js`.
+
+## Crew manager
+
+*Peter's decision, December 2026.*
+
+- An owner can name one crew manager for each boat: somebody who has joined its crew, with their own account. Naming another replaces the first. It lasts until the owner or the crew manager ends it, or that person leaves the crew or deletes their account.
+- From their own account the crew manager can invite and remove crew, confirm crew lists and name the Person In Charge, choose the certificate until the rating deadline, say whether the boat will start, and **enter the boat in more races**.
+- The fee for such an entry is the owner's and is due at once, as always. The crew manager is shown what it adds and has to tick that the owner knows. The entry says who made it, to the owner and to the race office.
+- The owner keeps the boat's details, the way of paying, payments, and naming the crew manager. Signing the declaration and declaring a finish are for the owner or the Person In Charge.
+- The crew manager sees what the owner sees of the crew, and not the owner's contact details or payments.
+- The server checks all this on every request. Code: `host/inc/manager.php`, `host/manager.js`.
 
 ## Person In Charge
 
@@ -137,8 +149,8 @@ The Person In Charge named for a race can do four things for that boat in that r
 
 - Public: schedule, entry lists (boat, sail number, design, class, club, owner's name, rating) and results.
 - Race office only: every competitor's contact details, shore contacts, dates of birth and fees, the safety list for a race, and the organizers' guide.
-- Shared more narrowly: an owner sees the details of the crew who joined their boat, including their PLB and AIS MOB device numbers. Two people in the crew finder see each other's mobile and email only after one asks and the other says yes.
-- When an account is deleted, the person's own record goes: contact details, shore contact, date of birth and beacon numbers, also in the race office's copy. So do their crew places, their boats' crew lists, race day records and crew finder listings. What stays: accepted entries with the boat (including its MMSI and EPIRB numbers), the owner's name, their certificate choices and the signed declaration (who signed, when, and which wording; *Peter's decision, December 2026*), payments, and names on other boats' past crew lists. It takes effect at once, also during a race. Code: `forgetPerson` in `host/inc/app.php`.
+- Shared more narrowly: an owner, and the crew manager if they named one, sees of the crew who joined the boat their names, whether their details are complete, and their PLB and AIS MOB device numbers, not their contact details. Two people in the crew finder see each other's mobile and email only after one asks and the other says yes.
+- When an account is deleted, the person's own record goes: contact details, shore contact, date of birth and beacon numbers, also in the race office's copy. So do their crew places, their boats' crew lists, race day records and crew finder listings. What stays: accepted entries with the boat (including its MMSI and EPIRB numbers), the owner's name, their certificate choices and the signed declaration (who signed, when, and which wording; *Peter's decision, December 2026*), payments, names on other boats' past crew lists, and the name of a crew manager on the entries they made. It takes effect at once, also during a race. Code: `forgetPerson` in `host/inc/app.php`.
 - The entries feed for another race office's software needs a key and carries no contact or crew details. See `host/ENTRIES-FEED.md`.
 
 ## Not yet decided

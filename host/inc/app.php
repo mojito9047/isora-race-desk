@@ -16,6 +16,7 @@ use Throwable;
 
 require_once __DIR__ . '/rows.php';
 require_once __DIR__ . '/crew.php';
+require_once __DIR__ . '/manager.php';
 require_once __DIR__ . '/pay.php';
 require_once __DIR__ . '/raceday.php';
 require_once __DIR__ . '/accept.php';
@@ -69,6 +70,7 @@ final class Refused extends Exception
 class App
 {
     use Crew;
+    use Manager;
     use Pay;
     use RaceDay;
     use Accept;
@@ -315,7 +317,8 @@ class App
     {
         [$collection, $id] = self::split($path);
         $office = in_array($collection, [...self::OFFICE, 'public', 'feedback'], true);
-        // Nobody else writes a competitor's record, but for a Person In Charge's signature (signForOwner in raceday.php).
+        // Nobody else writes a competitor's record, but for a Person In Charge's signature (signForOwner in raceday.php)
+        // and a crew manager's entries and certificate choices (saveForOwner in manager.php).
         $own = $collection === 'portal' && $id === $user['id'] && !$delete;
         if (!($office && $user['role'] === 'admin') && !$own) {
             throw new Refused('invalid_argument', 403);
@@ -443,6 +446,11 @@ class App
                 ];
             } else {
                 unset($entry->decl);
+            }
+            // who entered the boat, if that was a crew manager, is the server's to say (managerEnter)
+            unset($entry->by);
+            if (isset($old->by)) {
+                $entry->by = $old->by;
             }
             // An entry stands once made, and so does its fee: a skipper who will not race says so as "not
             // starting". Only an old withdrawal is kept.
@@ -586,6 +594,7 @@ class App
                 'crew' => $this->crewView($user),
                 'fees' => $this->payView($user),
                 'day' => $this->dayView($user),
+                'managed' => $this->managerView($user),
                 'finder' => $this->finderView($user),
             ];
         }
@@ -628,6 +637,7 @@ class App
                 $action === 'crew' && $user !== null => $this->crewView($user),
                 $action === 'fees' && $user !== null => $this->payView($user),
                 $action === 'day' && $user !== null => $this->dayView($user),
+                $action === 'managed' && $user !== null => $this->managerView($user),
                 $action === 'finder' && $user !== null => $this->finderView($user),
                 $action === 'guide' && $office => [
                     'text' => is_file(__DIR__ . '/organizer.php') ? require __DIR__ . '/organizer.php' : '',

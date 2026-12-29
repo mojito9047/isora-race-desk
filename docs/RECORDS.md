@@ -20,9 +20,9 @@ Things that hold for all of them:
 | --- | --- | --- |
 | `seasons` `races` `clubs` `boats` `skippers` `entries` `accounts` `results` `standings` `settings` | the race office | the race office; the server, for ratings and automatic acceptance |
 | `public` | everyone | the race office's pages and the server |
-| `portal/<account>` | that person and the race office | that person, through `App::stamp`, which checks what they sent. One exception: a Person In Charge's signature is added by `signForOwner` in `host/inc/raceday.php` |
+| `portal/<account>` | that person and the race office | that person, through `App::stamp`, which checks what they sent. Two exceptions: a Person In Charge's signature is added by `signForOwner` in `host/inc/raceday.php`, and a crew manager's entries and certificate choices by `saveForOwner` in `host/inc/manager.php` |
 | `feedback/<account>` | that person and the race office | the race office's pages and the server |
-| `crewlists` `raceday` `payments` | the race office. A page gets its own person's part from the server | the server only |
+| `crewlists` `raceday` `payments` `managers` | the race office. A page gets its own person's part from the server | the server only |
 | `seekers` `places` `asks` `photos` `files` | nobody directly. The server gives out what each person may see | the server only |
 
 ### An entry exists twice
@@ -152,7 +152,7 @@ What one boat owes and has paid in one season. The amount due is not saved. `Rul
 | --- | --- |
 | `profile` | the person's own details, with the fields listed under `skippers`, and `at` |
 | `boats` | by `bid`: the boat form's fields, with the ratings the owner typed in `tcc` and `tcc2`, and `at` |
-| `entries` | by `eid`: `{ raceId, bid, skipper, certs, decl, withdrawn, at }`. `skipper` is the owner's name as typed |
+| `entries` | by `eid`: `{ raceId, bid, skipper, certs, decl, withdrawn, at, by }`. `skipper` is the owner's name as typed. `by` is the name of the crew manager who made the entry, and missing when the owner did. A certificate choice by a crew manager has `by` as `manager` |
 | `cats` | by `<season>_<bid>`: the way of paying they want: `single`, `block` or `sponsor` |
 
 In an entry, `certs` is `[{ v, at }]` and only ever grows. `decl` is `{ name, at, ver }`, plus `pic`, the account of the Person In Charge if that person signed. `withdrawn` is true only for entries withdrawn before that was abolished.
@@ -178,6 +178,7 @@ The same entry list is written in two places: `Admin.projection` in `app/admin.j
 | Record | Meaning |
 | --- | --- |
 | `crewlists/<account>~<eid>` | who sails in one race: `{ owner, eid, raceId, bid, people: [{ uid, name }], pic, two, confirmed, at, log }`. `pic` is the account of the Person In Charge, `two` is sailing double-handed |
+| `managers/<account>~<bid>` | the crew manager of a boat: `{ owner, bid, uid, name, since }`. `owner` and `bid` are the boat, `uid` and `name` the crew manager. Gone when there is none |
 | `raceday/<account>~<eid>` or `raceday/office~<entry>` | `{ raceId, start: { v, at, by }, finish, retired, log }`. `start.v` is `yes` or `no`. The second form is for an entry the race office made. `retired` is `{ time, note, at, by }` |
 | `payments/<id>` | one PayPal payment: `{ uid, sid, bid, boat, who, amt, refunded, asked, currency, status, mode, ref, at }`. `asked` is what was charged, `amt` what arrived, `mode` is `sandbox` or `live` |
 | `seekers/<account>` | someone looking for a boat: `{ races, note, level, where, ref, at }` |

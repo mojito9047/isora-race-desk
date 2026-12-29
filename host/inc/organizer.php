@@ -15,6 +15,7 @@ The Race Desk runs an ISORA season in one place: the schedule, entries, ratings,
 - **Anyone** (no sign-in needed): See the published schedule, entry lists and results.
 - **Owner** (website account): Add boats, enter and pay for races, choose a certificate, confirm crew lists, sign declarations, declare a finish or retirement.
 - **Person In Charge** (website account): Sign the declaration, say whether the boat will start, and declare a finish or retirement, for a race where the owner names them.
+- **A crew manager** (website account): Invite and remove crew, confirm crew lists, choose the certificate, say whether the boat will start and enter more races, for a boat whose owner names them. The owner still pays.
 - **Crew member** (website account): Find a boat, join its crew, keep their own contact details, say they are not sailing.
 - **Race office** (website account with permission): Everything in this guide, from the **Race office** tab.
 
@@ -169,6 +170,8 @@ Your changes to seasons and races reach the public pages only while someone has 
 ## Check crew lists
 
 Owners invite their crew, then confirm who is sailing in each race. Each person looks after their own contact details.
+
+An owner can name one person in the boat’s crew as its **crew manager**, to do this for them. The crew manager can also enter the boat in more races, and the owner owes the fee. The entry shows you who sent it, and the boat’s crew list shows the crew manager’s name. This is a person, not ISORA’s Crew Manager app.
 
 Each list names one **Person In Charge**, who is responsible for the boat and crew in that race. It is the owner, unless they choose someone else who is sailing.
 
@@ -338,7 +341,7 @@ Making a new key stops the old one. **Switch off** ends access.
 
 ## What the public can see
 
-Each race’s page shows its details and race documents. Entry lists show boat, sail number, design, class, club, owner, rating, certificate in use, entry status, whether the boat is sailing double-handed and whether the declaration is signed. Crew names, phone numbers, emails, addresses, dates of birth, shore contacts and safety device numbers are never public. Owners see their crew’s names, whether each person’s details are complete, and any PLB or AIS MOB number they have given.
+Each race’s page shows its details and race documents. Entry lists show boat, sail number, design, class, club, owner, rating, certificate in use, entry status, whether the boat is sailing double-handed and whether the declaration is signed. Crew names, phone numbers, emails, addresses, dates of birth, shore contacts and safety device numbers are never public. Owners, and any crew manager they name, see their crew’s names, whether each person’s details are complete, and any PLB or AIS MOB number they have given.
 
 © 2026 ISORA
 RACEDESKGUIDE;

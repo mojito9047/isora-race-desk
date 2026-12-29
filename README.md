@@ -23,6 +23,7 @@ Status: under test on a copy of the ISORA website. It has not been installed on 
 - A panel at the top shows the race under way or the next race, with everything still to do for it.
 - Say which rating certificate is in use, confirm the crew list, sign the declaration, say whether the boat is going to start, and report a retirement or a finish with its finish declaration.
 - The crew list names one Person In Charge for the race, the owner unless they choose someone else aboard. That person can sign and declare for the boat in that race from their own account.
+- An owner can name one of the crew as crew manager, who then looks after the crew and crew lists, the certificate and starting, and can enter the boat in races. The fee stays the owner's.
 - The crew list can say the boat is sailing double-handed, which limits it to two people.
 - Crew are invited by link. Each crew member has their own account and keeps their own details.
 

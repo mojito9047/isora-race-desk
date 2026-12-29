@@ -100,6 +100,20 @@
   max-width: none;
 }
 
+/* One race of a boat somebody looks after as crew manager. */
+.managed {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.entry footer + p {
+  margin-top: 12px;
+}
+.managed h4 {
+  margin: 0;
+  font-size: 18px;
+}
+
 /* On paper only the sheets are left. */
 @media print {
   body > header,

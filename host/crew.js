@@ -4,6 +4,8 @@
 // an account and keeps their own contact details.
 //
 // How it fits together:
+// - The owner may name one person of a boat's crew as its crew manager, who then does for the owner what this file
+//   lets an owner do. The dialogs are the same, with args.owner saying whose boat it is. See host/manager.js.
 // - An owner invites somebody to a boat's crew (dialog "crew"). That makes a link, and an email if there is an
 //   address. Whoever opens the link signs in or registers and accepts.
 // - For each race the owner ticks who is sailing and names the Person In Charge (dialog "crewlist"). That is saved
@@ -15,7 +17,7 @@
 // What the server sends a signed-in person is kept in `mine`:
 // - ready: whether their own details are complete;
 // - boats: the crew of each of their boats, by the owner's boat id. A person is { id, name, joined, ready, expired,
-//   plb, mob };
+//   plb, mob, manager };
 // - lists: the crew list of each of their entries, by entry id: { people, confirmed, pic, two, at }. In these lists
 //   the owner's own id is 'me';
 // - aboard: the boats they sail on as crew, with the races they are listed for;
@@ -95,7 +97,7 @@
   PLUG.steps = race => (due(race) ? [['Crew lists due', due(race)]] : []);
   // Added to the privacy line under "Your details".
   PLUG.privacy =
-    ' If you sail as crew, the owner sees your name, whether your details are complete, and any PLB or AIS MOB number you give. Nothing else.';
+    ' If you sail as crew, the owner, and the crew manager if the owner has named one, see your name, whether your details are complete, and any PLB or AIS MOB number you give. Nothing else.';
   // The age fields in "Your details".
   PLUG.person = person =>
     html`
@@ -144,22 +146,23 @@
         : ['warn', 'Not confirmed'];
   };
   // The crew list line in what an entry still needs.
-  PLUG.need = (entry, race) =>
-    off(race)
-      ? []
-      : [
-          [
-            'Crew list',
-            (state => (mine.lists[entry.id]?.two ? [state[0], state[1] + ', double-handed'] : state))(
-              listState(mine.lists[entry.id], race, now()),
-            ),
-            due(race),
-          ],
-        ];
+  PLUG.need = (entry, race) => PLUG.crewNeed(mine.lists[entry.id], race);
+  // The same for any crew list. Nothing when the season does not collect them.
+  PLUG.crewNeed = (crewList, race) => {
+    if (off(race)) return [];
+    const [colour, words] = listState(crewList, race, now());
+    return [['Crew list', [colour, crewList?.two ? words + ', double-handed' : words], due(race)]];
+  };
   // The "Crew list" button on an entry.
   PLUG.act = entry => !off(entry.race) && btn('open', 'Crew list', { dialog: 'crewlist', eid: entry.id });
-  // The "Crew" button on one of my boats.
-  PLUG.boat = boat => btn('open', 'Crew', { dialog: 'crew', bid: boat.id });
+  // The "Crew" button on one of my boats, and who its crew manager is.
+  PLUG.boat = boat => {
+    const manager = mine.boats[boat.id]?.find(person => person.manager);
+    return html`
+      ${btn('open', 'Crew', { dialog: 'crew', bid: boat.id })}
+      ${manager && html`<span class="sub">Crew manager: ${manager.name}</span>`}
+    `;
+  };
   // The Person In Charge's name on one of my entries. pic is a person's id on that list, or 'me'.
   PLUG.picName = eid => {
     const crewList = mine.lists[eid];
@@ -220,7 +223,10 @@
         return html`
           <article class="entry">
             <header>
-              <div><h3>${boat.boat} <span class="sub">${boat.sail}</span></h3><p>Owner ${boat.skipper}</p></div>
+              <div>
+                <h3>${boat.boat} <span class="sub">${boat.sail}</span></h3>
+                <p>Owner ${boat.skipper}${boat.manager && `, crew manager ${boat.manager}`}</p>
+              </div>
               ${btn('crewleave', 'Leave this crew', { id: boat.id }, 'text')}
             </header>
             ${
@@ -242,7 +248,11 @@
                     )}
                   </ul>
                 `
-                : html`<p>You are not on a crew list for a race ahead. The owner chooses who sails in each race.</p>`
+                : html`
+                  <p>
+                    You are not on a crew list for a race ahead. The owner or crew manager chooses who sails in each race.
+                  </p>
+                `
             }
           </article>
         `;
@@ -275,16 +285,48 @@
     told(() => act({ do: 'off', id: data.id, eid: data.eid }, 'You are off the list. Tell the owner too.'));
 
   // ---------- The owner's side ----------
+  // Whose boat the server should look at: the owner's account when a crew manager asks, nothing when the owner does.
+  const whose = args => (args.owner ? { owner: args.owner } : {});
+  // The boat's name and crew for the dialogs below. For a crew manager they come from host/manager.js.
+  const crewOf = args => {
+    if (!args.owner) return { boat: State.mine.boats[args.bid].name, crew: mine.boats[args.bid] || [] };
+    return PLUG.managedBoat(args.owner, args.bid);
+  };
+  // The buttons beside one person of the crew. Only the owner names the crew manager. A crew manager is not offered
+  // to remove themselves here: "Stop managing" and "Leave this crew" are on My entries.
+  const personButtons = (person, args) => {
+    const to = { id: person.id, bid: args.bid, ...whose(args) };
+    if (args.owner && person.manager) return '';
+    return html`
+      ${!person.joined && btn('crewlink', 'New link', { ...to, who: person.name }, 'text')}
+      ${
+        !args.owner &&
+        person.joined &&
+        (person.manager
+          ? btn('nomanager', 'End crew manager', to, 'text')
+          : btn('crewmanager', 'Make crew manager', to, 'text'))
+      }
+      ${btn('crewdrop', 'Remove', to, 'text bad')}
+    `;
+  };
+  // What a crew manager is, for an owner whose crew somebody has joined.
+  const managerHelp = crew =>
+    crew.some(person => person.joined) &&
+    html`
+      <p class="note">
+        You can make one of your crew the <b>crew manager</b> of this boat. From their own account they can then invite and remove crew, confirm crew lists, name the Person In Charge, choose the certificate, say whether the boat will start, and <b>enter it in more races, for which you pay</b>
+        . They cannot change the boat's details or sign for you, and they do not see your contact details or payments. You can end it at any time.
+      </p>
+    `;
   // A boat's crew: who is in it, and inviting more. After an invitation the dialog opens again with args.link, the
   // link to send, and args.mailed when an email has gone too.
   DLG.crew = args => {
-    const boat = State.mine.boats[args.bid],
-      crew = mine.boats[args.bid] || [];
+    const { boat, crew } = crewOf(args);
     return {
-      title: `Crew of ${boat.name}`,
+      title: `Crew of ${boat}`,
       body: html`
         <p>
-          Everyone who may sail with you this season. Each person has their own account and looks after their own contact details. You see their name, whether the details are complete, and any PLB or AIS MOB device they have listed.
+          Everyone who may sail on this boat this season. Each person has their own account and looks after their own contact details. You see their name, whether the details are complete, and any PLB or AIS MOB device they have listed.
         </p>
         ${
           args.link &&
@@ -317,14 +359,10 @@
                               : chip('warn', 'Details missing')
                             : chip('', person.expired ? 'Invitation ran out' : 'Invited, not joined yet')
                         }
+                        ${person.manager && chip('', 'Crew manager')}
                         ${PLUG.crewDevices?.(person)}
                       </span>
-                      <span>
-                        ${
-                          !person.joined &&
-                          btn('crewlink', 'New link', { id: person.id, bid: args.bid, who: person.name }, 'text')
-                        } ${btn('crewdrop', 'Remove', { id: person.id, bid: args.bid }, 'text bad')}
-                      </span>
+                      <span>${personButtons(person, args)}</span>
                     </li>
                   `,
                 )}
@@ -332,12 +370,13 @@
             `
             : html`<p class="none">No crew yet.</p>`
         }
+        ${!args.owner && managerHelp(crew)}
         <h3>Invite someone</h3>
         <div class="grid">
           ${field('cname', 'Name', '')}
           ${field('cemail', 'Email', '', { type: 'email', hint: 'Leave empty to send the link yourself' })}
         </div>
-        ${btn('crewinvite', 'Invite', { bid: args.bid }, 'primary')}
+        ${btn('crewinvite', 'Invite', { bid: args.bid, ...whose(args) }, 'primary')}
       `,
     };
   };
@@ -352,8 +391,8 @@
     element.disabled = true;
     $('#dlg-err').textContent = '';
     try {
-      const reply = await act({ do: 'invite', bid: data.bid, name: who, email });
-      openDlg('crew', { bid: data.bid, link: reply.link, mailed: reply.mailed, who });
+      const reply = await act({ do: 'invite', ...whose(data), bid: data.bid, name: who, email });
+      openDlg('crew', { ...whose(data), bid: data.bid, link: reply.link, mailed: reply.mailed, who });
     } catch (error) {
       say(error);
       element.disabled = false;
@@ -363,7 +402,7 @@
   ACT.crewlink = async data => {
     try {
       const reply = await act({ do: 'link', id: data.id });
-      openDlg('crew', { bid: data.bid, link: reply.link, who: data.who });
+      openDlg('crew', { ...whose(data), bid: data.bid, link: reply.link, who: data.who });
       $('#d-invlink').scrollIntoView({ block: 'nearest' });
     } catch (error) {
       say(error);
@@ -385,6 +424,26 @@
     if (!twice(element, 'Press again to remove')) return;
     try {
       await act({ do: 'leave', id: data.id });
+      openDlg('crew', { ...whose(data), bid: data.bid });
+    } catch (error) {
+      say(error);
+    }
+  };
+  // The owner makes somebody crew manager, in place of the one before if there was one.
+  ACT.crewmanager = async (data, element) => {
+    if (!twice(element, 'Press again to confirm')) return;
+    try {
+      await act({ do: 'manager', id: data.id }, 'Crew manager named');
+      openDlg('crew', { bid: data.bid });
+    } catch (error) {
+      say(error);
+    }
+  };
+  // The owner takes it away. The person stays in the crew.
+  ACT.nomanager = async (data, element) => {
+    if (!twice(element, 'Press again to end it')) return;
+    try {
+      await act({ do: 'nomanager', bid: data.bid }, 'This boat has no crew manager now');
       openDlg('crew', { bid: data.bid });
     } catch (error) {
       say(error);
@@ -430,20 +489,37 @@
         html`<p class="sub">Invited but not joined, so they cannot be chosen yet: ${people(waiting)}.</p>`
       }
     `;
+  // What the crew list dialog needs, for the owner or their crew manager: the race and boat, the crew, the list so far,
+  // and the owner as the first person to choose from.
+  const listAsked = args => {
+    if (args.owner) {
+      const { raceId, crewList, boat } = PLUG.managedEntry(args.owner, args.eid);
+      return {
+        raceId,
+        crewList,
+        bid: boat.bid,
+        boat: boat.boat,
+        crew: boat.crew,
+        owner: { id: 'me', name: `${boat.ownerName} (owner)`, ready: boat.ownerReady },
+      };
+    }
+    const entry = State.mine.entries[args.eid];
+    return {
+      raceId: entry.raceId,
+      crewList: mine.lists[args.eid],
+      bid: entry.bid,
+      ...crewOf({ bid: entry.bid }),
+      owner: { id: 'me', me: 1, name: State.mine.profile?.name || 'You', ready: mine.ready },
+    };
+  };
   // The crew list for one race. The owner is on it to begin with. From the start of the race it can only be read,
   // because a change then has to go through the race office (Rules.crewShut).
   DLG.crewlist = args => {
-    const entry = State.mine.entries[args.eid],
-      race = site().races.find(x => x.id === entry.raceId),
-      boat = State.mine.boats[entry.bid],
-      crewList = mine.lists[args.eid],
-      crew = mine.boats[entry.bid] || [],
+    const { raceId, bid, boat, crew, crewList, owner } = listAsked(args),
+      race = site().races.find(x => x.id === raceId),
       dueAt = due(race),
       time = now();
-    const all = [
-        { id: 'me', me: 1, name: State.mine.profile?.name || 'You', ready: mine.ready },
-        ...crew.filter(person => person.joined),
-      ],
+    const all = [owner, ...crew.filter(person => person.joined)],
       on = crewList ? crewList.people.map(person => person.id) : ['me'];
     if (time >= Rules.crewShut(race))
       return {
@@ -468,9 +544,9 @@
     return {
       title: 'Crew list',
       cta: 'Confirm crew list',
-      extra: btn('open', 'Invite crew', { dialog: 'crew', bid: entry.bid }),
+      extra: btn('open', 'Invite crew', { dialog: 'crew', bid, ...whose(args) }),
       body: html`
-        <p><b>${boat.name}</b>, ${raceName(race)}, ${Rules.fFull(race.date)}.</p>
+        <p><b>${boat}</b>, ${raceName(race)}, ${Rules.fFull(race.date)}.</p>
         <p>
           ${dueAt ? `Due by ${Rules.fDT(dueAt)}. ` : ''}You can change it until the start, and the race office sees each change.
         </p>
@@ -501,7 +577,14 @@
           if (!formData.getAll('who').includes(values.pic))
             return 'The Person In Charge has to be one of the people sailing.';
           await act(
-            { do: 'list', eid: args.eid, people: formData.getAll('who'), pic: values.pic, two: !!values.two },
+            {
+              do: 'list',
+              ...whose(args),
+              eid: args.eid,
+              people: formData.getAll('who'),
+              pic: values.pic,
+              two: !!values.two,
+            },
             'Crew list confirmed',
           );
         } catch (error) {
@@ -699,7 +782,7 @@
         <p>
           ${chip(...PLUG.officeNeed(entry, race))} ${
             crewList ? 'Last change ' + Rules.fDT(crewList.at) : 'The owner has not confirmed a list.'
-          }
+          } ${PLUG.officeManager?.(entry) && html`Crew manager: <b>${PLUG.officeManager(entry)}</b>.`}
         </p>
         ${
           crewList &&

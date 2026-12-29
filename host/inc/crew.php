@@ -200,32 +200,24 @@ trait Crew
     }
 
     /**
-     * What one person may know about crew, for their own pages: their boats' crews and lists, the boats they sail
-     * on, and invitations waiting for them. host/crew.js describes the parts.
+     * The crew of one boat as its owner and crew manager see them: each person's name, whether their details are
+     * complete, and the numbers of their beacons. Invitations not accepted yet are in it too.
      */
-    public function crewView(array $user): array
+    private function crewMembers(string $owner, string $bid): array
     {
-        $this->crewTable();
-        $myId = $user['id'];
-        $mine = $this->doc('portal', $myId);
-        $out = [
-            'ready' => self::ready($this->profile($myId)),
-            'boats' => new stdClass(),
-            'lists' => new stdClass(),
-            'aboard' => [],
-            'invites' => [],
-        ];
-        $row = []; // user id => the id the skipper knows them by, for each boat
-        // the crews of my boats
-        foreach ($this->q('SELECT * FROM {crew} WHERE owner = ? ORDER BY name', [$myId]) as $member) {
-            $bid = $member['bid'];
-            $row[$bid][$member['user_id']] = $member['id'];
-            $out['boats']->$bid[] = $member['joined']
+        $manager = $this->managerOf($owner, $bid);
+        $out = [];
+        foreach (
+            $this->q('SELECT * FROM {crew} WHERE owner = ? AND bid = ? ORDER BY name', [$owner, $bid])
+            as $member
+        ) {
+            $out[] = $member['joined']
                 ? [
                         'id' => $member['id'],
                         'name' => $this->personName($member['user_id']),
                         'joined' => true,
                         'ready' => self::ready($this->profile($member['user_id'])),
+                        'manager' => $member['user_id'] === $manager,
                     ] + $this->devices($member['user_id'])
                 : [
                     'id' => $member['id'],
@@ -235,20 +227,30 @@ trait Crew
                     'expired' => $member['expires'] < $this->now(),
                 ];
         }
-        // the crew lists of my entries
-        foreach ($this->lists($myId) as $crewList) {
-            $out['lists']->{$crewList->eid} = [
+        return $out;
+    }
+
+    /**
+     * The crew lists of one owner's entries, by entry id, as the owner's and the crew manager's pages get them. People
+     * go by their id in the boat's crew, and the owner by 'me'.
+     */
+    private function listsFor(string $owner): array
+    {
+        $ids = []; // for each boat: account => id in the crew
+        foreach ($this->q("SELECT * FROM {crew} WHERE owner = ? AND user_id <> ''", [$owner]) as $member) {
+            $ids[$member['bid']][$member['user_id']] = $member['id'];
+        }
+        $out = [];
+        foreach ($this->lists($owner) as $crewList) {
+            $idOf = fn(string $uid): string => $uid === $owner ? 'me' : $ids[$crewList->bid][$uid] ?? '';
+            $out[$crewList->eid] = [
                 'at' => $crewList->at,
                 'confirmed' => $crewList->confirmed,
                 'two' => (bool) ($crewList->two ?? false),
-                'pic' => !isset($crewList->pic)
-                    ? ''
-                    : ($crewList->pic === $myId
-                        ? 'me'
-                        : $row[$crewList->bid][$crewList->pic] ?? ''),
+                'pic' => isset($crewList->pic) ? $idOf($crewList->pic) : '',
                 'people' => array_map(
                     fn($person) => [
-                        'id' => $person->uid === $myId ? 'me' : $row[$crewList->bid][$person->uid] ?? '',
+                        'id' => $idOf($person->uid),
                         'name' => $person->name,
                         'ready' => self::ready($this->profile($person->uid)),
                     ],
@@ -256,6 +258,29 @@ trait Crew
                 ),
             ];
         }
+        return $out;
+    }
+
+    /**
+     * What one person may know about crew, for their own pages: their boats' crews and lists, the boats they sail
+     * on, and invitations waiting for them. host/crew.js describes the parts.
+     */
+    public function crewView(array $user): array
+    {
+        $this->crewTable();
+        $myId = $user['id'];
+        $out = [
+            'ready' => self::ready($this->profile($myId)),
+            'boats' => new stdClass(),
+            'aboard' => [],
+            'invites' => [],
+        ];
+        // the crews of my boats
+        foreach ($this->q('SELECT DISTINCT bid FROM {crew} WHERE owner = ?', [$myId])->fetchAll(App::COLUMN) as $bid) {
+            $out['boats']->$bid = $this->crewMembers($myId, (string) $bid);
+        }
+        // the crew lists of my entries
+        $out['lists'] = (object) $this->listsFor($myId);
         // the boats I am crew on, and the races I am listed for
         foreach ($this->q('SELECT * FROM {crew} WHERE user_id = ?', [$myId]) as $member) {
             $boat = $this->doc('portal', $member['owner'])->boats->{$member['bid']} ?? null;
@@ -281,6 +306,10 @@ trait Crew
                 'boat' => $boat->name ?? '',
                 'sail' => $boat->sail ?? '',
                 'skipper' => $this->personName($member['owner']),
+                'manager' =>
+                    ($manager = $this->managerOf($member['owner'], $member['bid'])) === ''
+                        ? ''
+                        : $this->personName($manager),
                 'races' => $races,
             ];
         }
@@ -359,6 +388,10 @@ trait Crew
         return match ($text('do')) {
             'invite' => $this->crewInvite($user, $text),
             'link' => $this->crewLink($user, $text('id')),
+            'manager' => $this->managerName($user, $text('id')),
+            'nomanager' => $this->managerEnd($user, $text('owner'), $text('bid')),
+            'enter' => $this->managerEnter($user, $text('owner'), $text('bid'), $input),
+            'cert' => $this->managerCert($user, $text('owner'), $text('eid'), $text('v')),
             'join' => $this->crewJoin($user, $text),
             'leave' => $this->crewLeave($user, $text('id')),
             'off' => $this->crewOff($user, $text('id'), $text('eid')),
@@ -379,27 +412,28 @@ trait Crew
     }
 
     /**
-     * An owner invites somebody to a boat's crew, by name and perhaps email address. Gives the link to send. At
-     * most 60 invitations a day, so an account cannot be used to send unwanted mail.
+     * An owner or crew manager invites somebody to a boat's crew, by name and perhaps email address. Gives the link to
+     * send. At most 60 invitations a day, so an account cannot be used to send unwanted mail.
      */
     private function crewInvite(array $user, callable $text): array
     {
         $myId = $user['id'];
         $bid = $text('bid');
-        $boat = $this->boatOf($myId, $bid);
+        $owner = $this->forBoat($user, $text('owner'), $bid);
+        $boat = $this->boatOf($owner, $bid);
         $name = mb_substr(preg_replace('/\s+/u', ' ', $text('name')), 0, 120);
         $email = $text('email') === '' ? '' : self::email($text('email'));
         if ($name === '') {
             throw new Refused('name', 400, 'Give their name.');
         }
         $this->limit("invite $myId", 60, 86400);
-        if ($this->q('SELECT COUNT(*) FROM {crew} WHERE owner = ? AND bid = ?', [$myId, $bid])->fetchColumn() >= 100) {
+        if ($this->q('SELECT COUNT(*) FROM {crew} WHERE owner = ? AND bid = ?', [$owner, $bid])->fetchColumn() >= 100) {
             throw new Refused('crew', 400, 'This boat has too many people. Remove some first.');
         }
         if (
             $email !== '' &&
             $this->q("SELECT id FROM {crew} WHERE owner = ? AND bid = ? AND email = ? AND user_id = ''", [
-                $myId,
+                $owner,
                 $bid,
                 $email,
             ])->fetch()
@@ -409,7 +443,7 @@ trait Crew
         $id = 'c' . bin2hex(random_bytes(8));
         $this->q('INSERT INTO {crew} (id, owner, bid, name, email) VALUES (?, ?, ?, ?, ?)', [
             $id,
-            $myId,
+            $owner,
             $bid,
             $name,
             $email,
@@ -417,15 +451,15 @@ trait Crew
         return $this->invite($id, $user, (string) ($boat->name ?? ''), true);
     }
 
-    /** An owner makes a new link for an invitation that was not used yet. The old link stops working. */
+    /** Makes a new link for an invitation that was not used yet, for the owner or crew manager. The old one stops working. */
     private function crewLink(array $user, string $id): array
     {
-        $myId = $user['id'];
         $member = $this->crewRow($id);
-        if ($member['owner'] !== $myId || $member['user_id'] !== '') {
+        $owner = $this->forBoat($user, $member['owner'], $member['bid']);
+        if ($member['user_id'] !== '') {
             throw new Refused('crew', 404, 'That invitation has already been used.');
         }
-        return $this->invite($member['id'], $user, (string) ($this->boatOf($myId, $member['bid'])->name ?? ''), false);
+        return $this->invite($member['id'], $user, (string) ($this->boatOf($owner, $member['bid'])->name ?? ''), false);
     }
 
     /**
@@ -469,7 +503,7 @@ trait Crew
     }
 
     /**
-     * Takes somebody out of a boat's crew. Either they leave, or the owner removes them. Also takes back an
+     * Takes somebody out of a boat's crew. Either they leave, or the owner or crew manager removes them. Also takes back an
      * invitation that was not used.
      */
     private function crewLeave(array $user, string $id): array
@@ -477,7 +511,10 @@ trait Crew
         $myId = $user['id'];
         return $this->change(function (int $rev) use ($id, $myId) {
             $member = $this->crewRow($id);
-            if ($member['owner'] !== $myId && $member['user_id'] !== $myId) {
+            if (
+                !in_array($myId, [$member['owner'], $member['user_id']], true) &&
+                $this->managerOf($member['owner'], $member['bid']) !== $myId
+            ) {
                 throw new Refused('crew', 404, 'That person is no longer on this list.');
             }
             if ($member['user_id'] !== '') {
@@ -490,6 +527,7 @@ trait Crew
                     $member['user_id'] === $myId ? "$name left the boat's crew" : "$name removed from the boat's crew",
                     $member['bid'],
                 );
+                $this->managerLeft($rev, $member['owner'], $member['bid'], $member['user_id']);
             }
             $this->q('DELETE FROM {crew} WHERE id = ?', [$member['id']]);
             return [];
@@ -572,7 +610,7 @@ trait Crew
 
     /**
      * Saves who is sailing in one race: the people, the Person In Charge and whether the boat sails double-handed.
-     * Used by the owner, and by the race office for any boat, which then names the $owner.
+     * Used by the owner, by their crew manager, and by the race office for any boat. The last two name the $owner.
      *
      * $ids are the people as the page knows them ('me' or a {crew} id), $pic one of those, and $two null when the
      * page did not say.
@@ -586,13 +624,16 @@ trait Crew
         string $pic = '',
         ?bool $two = null,
     ): array {
-        // May this person change this list now? An owner may until the start.
-        $office = $user['role'] === 'admin' && $owner !== '';
-        $owner = $office ? $owner : $user['id'];
-        $portal = $this->doc('portal', $owner);
-        $entry = $portal->entries->$eid ?? null;
+        // May this person change this list now? An owner and their crew manager may until the start.
+        $owner = $owner ?: $user['id'];
+        $entry = $this->doc('portal', $owner)->entries->$eid ?? null;
         if (!($entry instanceof stdClass) || ($entry->withdrawn ?? false)) {
             throw new Refused('entry', 404, 'That entry has been withdrawn.');
+        }
+        $manager = $owner !== $user['id'] && $this->managerOf($owner, $entry->bid) === $user['id'];
+        $office = !$manager && $user['role'] === 'admin' && $owner !== $user['id'];
+        if (!$office) {
+            $this->forBoat($user, $owner, $entry->bid);
         }
         if (!$office && $this->started($this->doc('races', $entry->raceId))) {
             throw new Refused(
@@ -664,7 +705,7 @@ trait Crew
             $rev,
             $key,
             $crewList,
-            $this->personName($user['id']) . ($office ? ' (race office)' : ''),
+            $this->personName($user['id']) . ($office ? ' (race office)' : self::asManager($user, $owner)),
             $diff ? ucfirst(implode('; ', $diff)) : 'Confirmed again, no change',
         );
         return [];
@@ -695,6 +736,7 @@ trait Crew
                 $this->store($rev, 'raceday', (string) $id, null); // what they said about starting and finishing
             }
             $this->q('DELETE FROM {crew} WHERE owner = ? OR user_id = ?', [$uid, $uid]);
+            $this->managerForget($rev, $uid);
             $this->finderForget($rev, $uid);
             $this->photoForget($rev, $uid);
         });

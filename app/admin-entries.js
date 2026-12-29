@@ -271,6 +271,7 @@ DLG.entry = args => {
           ['Fee', need.fee],
         ].map(([label, state]) => html`<div><dt>${label}</dt><dd>${chip(...state)}</dd></div>`)}
       </dl>
+      ${entry.by && html`<p>Entered by <b>${entry.by}</b>, crew manager, for the owner.</p>`}
       <div class="grid">
         ${field('status', 'Entry status', base.status, { options: Object.entries(Rules.entryStatus) })}
         ${field('cls', 'Class', entry.cls, { options: classOptions(entry.cls) })}
