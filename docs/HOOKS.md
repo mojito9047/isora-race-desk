@@ -52,11 +52,13 @@ Called from `app/public.js` unless it says otherwise.
 | `officeNeed(entry, race)` | The state of the crew list, or `null` when none is needed | `admin.js`, `crew` | `crew`, `raceday` |
 | `officeTwo(entry)` | Whether the boat sails double-handed | `admin.js`, `raceday` | `crew` |
 | `officePic(entry)` | The name of the Person In Charge | `raceday` | `crew` |
-| `officeDay(entry, race)` | The state of the race day: starting, finished, retired | `admin-entries.js`, `raceday` | `raceday` |
+| `officeDay(entry, race)` | The state of the race day: starting, finished, retired | `admin-entries.js`, `admin-race.js`, `raceday` | `raceday` |
+| `officeDayBy(race)` | By when owners say whether they will start | `admin-race.js` | `raceday` |
+| `officeOut(entry)` | Whether the boat said it is not starting | `admin-race.js` | `raceday` |
 | `online(season id, boat)` | How much a boat has paid through PayPal | `admin.js` | `pay` |
 | `entryRating(entry, race, boat)` | The rating part of an entry's dialog | `admin-entries.js` | `ratings` |
-| `raceTools(race id)` | Buttons above the list of entries when one race is chosen | `admin-entries.js` | `raceday`, `papers`, `safety` |
-| `inboxNote()`, `inboxFee(item)` | A note on Submissions, and what a boat there still owes | `admin-inbox.js` | `pay` |
+| `raceTools(race id)` | Buttons above the list of entries when one race is chosen, and on Race status | `admin-entries.js`, `admin-race.js` | `raceday`, `papers`, `safety` |
+| `inboxNote()`, `inboxFee(item)` | A note on Submissions, and what a boat there still owes, as a state | `admin-inbox.js`, `admin-race.js` | `pay` |
 | `lists()` | How the last reading of the rating lists went | `admin-people.js` | `ratings` |
 | `boatRating(boat)` | What the lists say about a boat | `admin-people.js` | `ratings` |
 | `feesTop(season)`, `feesExtra(season)` | The top and the bottom of the Fees page | `admin-fees.js` | `pay` |

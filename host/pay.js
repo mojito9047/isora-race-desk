@@ -388,7 +388,7 @@
     }
     element.disabled = false;
   };
-  // What the boat of an entry under Submissions still owes, as a chip. The entry is not in the race office's
+  // What the boat of an entry under Submissions still owes, as [colour, words]. The entry is not in the race office's
   // records yet, so this works from the owner's own record, by the same rule as feesOf in host/inc/pay.php.
   PLUG.inboxFee = item => {
     const uid = item.uid,
@@ -417,7 +417,7 @@
         (account?.payments || []).reduce((sum, x) => sum + x.amt, 0) +
         online(sid, uid, bid).reduce((sum, payment) => sum + payment.amt - payment.refunded, 0);
     return paid >= due
-      ? chip('ok', due ? 'Fees paid' : 'Nothing due')
-      : chip('warn', `Unpaid, ${Rules.money(due - paid, season.currency)} due`);
+      ? ['ok', due ? 'Fees paid' : 'Nothing due']
+      : ['warn', `Unpaid, ${Rules.money(due - paid, season.currency)} due`];
   };
 }

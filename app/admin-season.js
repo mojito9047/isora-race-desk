@@ -32,7 +32,7 @@ const raceCols = [
   [
     'n',
     'Entries',
-    race => list('entries').filter(entry => entry.raceId === race.id).length,
+    race => link('admin-race-' + race.id, list('entries').filter(entry => entry.raceId === race.id).length),
     race => list('entries').filter(entry => entry.raceId === race.id).length,
   ],
   [

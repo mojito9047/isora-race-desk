@@ -1,0 +1,289 @@
+/* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
+// The race office's page "Race status" on the self-hosted version: every boat in a race, and what each still has to do.
+// Needs the same test database as t3.js.
+const { chromium } = require('/opt/node-tools/node_modules/playwright-core'),
+  { spawn, execSync } = require('child_process'),
+  fs = require('fs'),
+  Lists = require('./lists.js'),
+  assert = require('assert');
+const DIST = __dirname + '/../dist/racedesk',
+  BASE = 'http://localhost:8099',
+  MAIL = '/tmp/mails.txt',
+  ok = message => console.log('ok', message);
+fs.writeFileSync(
+  DIST + '/inc/config.php',
+  `<?php return ['dsn'=>'mysql:host=127.0.0.1;port=3307;dbname=rd;charset=utf8mb4','user'=>'rd','password'=>'rdpw','prefix'=>'racedesk_','url'=>'${BASE}','mail_from'=>'racing@example.org',${Lists.CONFIG},'setup_key'=>'a long set-up phrase'];`,
+);
+
+// Emails are not sent but added to a file, where the test reads the links in them.
+fs.writeFileSync('/tmp/tools/fakemail', '#!/bin/sh\ncat >> ' + MAIL + '\n', { mode: 0o755 });
+fs.rmSync(MAIL, { force: true });
+
+execSync('mariadb -S /tmp/my/s.sock -uroot -e "DROP DATABASE rd; CREATE DATABASE rd"');
+
+// PHP's own small web server, serving the build in dist/racedesk.
+const srv = spawn('php', ['-d', 'sendmail_path=/tmp/tools/fakemail', '-S', 'localhost:8099', '-t', DIST], {
+  env: { ...process.env, PHP_CLI_SERVER_WORKERS: 6 },
+  detached: true,
+  stdio: ['ignore', 'ignore', fs.openSync('/tmp/php.log', 'w')],
+});
+
+// verifyLink: the token in the newest email that confirms an address. wait: gives the page time to ask the server and draw.
+const verifyLink = () => [...fs.readFileSync(MAIL, 'utf8').matchAll(/\?verify=(\w+)/g)].pop()[1],
+  wait = (page, ms = 900) => page.waitForTimeout(ms);
+
+// A person without a browser: gives a function that sends one request to the server and keeps its cookie, so that
+// several people can be signed in at once. It gives { s: the status, j: the answer }.
+const client = () => {
+  let cookie = '';
+  return async (action, body) => {
+    const response = await fetch(BASE + '/api.php?a=' + action, {
+      method: body ? 'POST' : 'GET',
+      headers: {
+        ...(cookie && { cookie: cookie }),
+        ...(body && { 'X-Race-Desk': '1', 'content-type': 'application/json' }),
+      },
+      body: body && JSON.stringify(body),
+    });
+    const setCookie = response.headers.get('set-cookie');
+    if (setCookie) cookie = setCookie.split(';')[0];
+    return { s: response.status, j: await response.json().catch(() => null) };
+  };
+};
+
+// day(3) is the date in three days, as text.
+const day = days => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10),
+  PASSWORD = 'a good password';
+Lists.start({ irc: Lists.SEABHAC });
+
+// Five owners with a boat each, in one race: Ann's boat has done everything but pay, Ben's has done nothing, Cat's still
+// waits under Submissions, Dan's is not starting, and Eve's entry is declined.
+(async () => {
+  await new Promise(resolve => setTimeout(resolve, 700));
+  const adm = client();
+  await adm('setup', { key: 'a long set-up phrase', name: 'Office One', email: 'office@example.org', pass: PASSWORD });
+  const seasonDoc = (await adm('sync&since=0')).j.docs.find(doc => doc[0] === 'seasons' && doc[1] === '2027')[2];
+  await adm('write', { path: 'seasons/2027', data: { ...seasonDoc, status: 'open' } });
+  const race = (id, inDays, changes = {}) =>
+    adm('write', {
+      path: 'races/' + id,
+      data: {
+        seasonId: '2027',
+        code: id.toUpperCase(),
+        name: 'Test race',
+        series: 'O',
+        date: day(inDays),
+        time: '08:00',
+        entryBy: day(inDays - 2) + 'T08:00',
+        ratingBy: day(inDays - 2) + 'T08:00',
+        declBy: day(inDays) + 'T07:00',
+        status: 'scheduled',
+        published: true,
+        ...changes,
+      },
+    });
+  await race('r1', 12);
+  await race('r2', 20);
+
+  // Makes an owner with a boat, entered in r1. The boats have the names and sail numbers given.
+  const enter = async (name, boatName, sail, entry = {}) => {
+    const owner = client(),
+      email = name.toLowerCase() + '@example.com';
+    await owner('register', { name: name + ' Owner', email, pass: PASSWORD });
+    assert.equal((await owner('verify', { token: verifyLink() })).s, 200);
+    const id = (await owner('me')).j.id;
+    const profile = {
+      name: name + ' Owner',
+      email,
+      mobile: '+353 555 01' + sail.slice(-2),
+      shoreName: 'Pat',
+      shorePhone: '+353 555 0199',
+      age: 'over',
+      dob: '',
+    };
+    const saved = await owner('write', {
+      path: 'portal/' + id,
+      data: {
+        profile,
+        boats: { b1: { name: boatName, sail, design: 'J/109', cls: 'IRC' } },
+        entries: {
+          r1__b1: { raceId: 'r1', bid: 'b1', skipper: profile.name, certs: [], withdrawn: false, ...entry },
+        },
+      },
+    });
+    assert.equal(saved.s, 200);
+    return owner;
+  };
+  const ann = await enter('Ann', 'Séabhac', 'IRL 9999', { certs: [{ v: 'primary', at: Date.now() - 1000 }] });
+  await enter('Ben', 'Borealis', 'IRL 1202');
+  const dan = await enter('Dan', 'Dawn', 'IRL 1204');
+  await enter('Eve', 'Echo', 'IRL 1205');
+
+  // ---------- The pages ----------
+  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }),
+    errs = [];
+  const tab = async width => {
+    const page = await (await browser.newContext({ viewport: { width, height: 850 } })).newPage();
+    page.on('pageerror', error => errs.push(error.stack || error.message));
+    page.on(
+      'console',
+      message => message.type() === 'error' && !/status of 4/.test(message.text()) && errs.push(message.text()),
+    );
+    await page.goto(BASE + '/#enter');
+    await wait(page);
+    if (!(await page.locator('.sign[data-mode=login]').count())) await page.click('text=I already have an account');
+    await page.fill('#d-email', 'office@example.org');
+    await page.fill('#d-pass', PASSWORD);
+    await page.click('.sign .primary');
+    await wait(page, 1500);
+    return page;
+  };
+  const poke = async page => {
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await wait(page, 1500);
+    },
+    goTo = async (page, hash) => {
+      await page.evaluate(hash => (location.hash = hash), hash);
+      await wait(page);
+    };
+  const office = await tab(1250);
+  await goTo(office, 'admin-inbox');
+  await office.click('text=Accept all');
+  await wait(office, 2500);
+  await office.evaluate(async () => {
+    const entry = list('entries').find(x => boatName(x.boatId) === 'Echo');
+    await Store.patch('entries', entry.id, { status: 'rejected' });
+  });
+  await enter('Cat', 'Celtic Mist', 'IRL 1203');
+  // Ann confirms the crew list, says that the boat starts, and signs. Dan says that his does not start.
+  assert.equal((await ann('crew', { do: 'list', eid: 'r1__b1', people: ['me'], pic: 'me' })).s, 200);
+  assert.equal((await ann('day', { do: 'start', eid: 'r1__b1', v: 'yes' })).s, 200);
+  assert.equal((await dan('day', { do: 'start', eid: 'r1__b1', v: 'no' })).s, 200);
+  const signed = (await ann('sync&since=0')).j.docs.find(doc => doc[0] === 'portal');
+  signed[2].entries.r1__b1.decl = { name: 'Ann Owner', at: Date.now(), ver: 1 };
+  assert.equal((await ann('write', { path: 'portal/' + signed[1], data: signed[2] })).s, 200);
+  await poke(office);
+
+  // The table as { boat's name: { column: text } }.
+  const read = page =>
+    page.evaluate(() =>
+      Object.fromEntries(
+        [...document.querySelectorAll('#t-race tbody tr')].map(line => [
+          line.querySelector('b').textContent,
+          Object.fromEntries([...line.children].map(cell => [cell.dataset.label, cell.innerText.trim()])),
+        ]),
+      ),
+    );
+  await office.click('#desk >> text=Race status');
+  await wait(office);
+  let boats = await read(office);
+  console.log(boats);
+  assert.deepEqual(Object.keys(boats), ['Borealis', 'Celtic Mist', 'Dawn', 'Séabhac']);
+  const seabhac = boats['Séabhac'];
+  assert.equal(seabhac.Status, '1 to do');
+  assert(/due/.test(seabhac.Fee) && seabhac.Declaration === 'Signed' && seabhac['Crew list'] === 'Confirmed');
+  assert(seabhac['Going to start'] === 'Starting' && /^\d\.\d{3}/.test(seabhac.Rating));
+  assert(/Ann Owner\s+\+353 555 0199/.test(seabhac.Owner));
+  assert.equal(boats.Borealis['Going to start'], 'Not said');
+  assert.equal(boats.Borealis.Declaration, 'Due');
+  ok('every boat in the race, with what is done and what is still to do');
+  assert.equal(boats['Celtic Mist']['Race entry'], 'To accept');
+  assert.equal(boats['Celtic Mist'].Rating, 'Once accepted');
+  assert(/due/.test(boats['Celtic Mist'].Fee));
+  assert.equal(boats.Dawn.Status, '1 to do', 'only the fee');
+  assert.equal(boats.Dawn['Crew list'] + boats.Dawn.Declaration, 'Not neededNot needed');
+  assert(/Echo \(declined\)/.test(await office.innerText('main')));
+  ok('entries to accept are there too; a boat not starting only owes the fee; declined ones are named below');
+  const figures = await office.innerText('.figs');
+  assert(/3 of 4\s*Race entry/.test(figures) && /2 of 4\s*Declaration/.test(figures), figures);
+  await office.screenshot({ path: '/tmp/r1.png', fullPage: true });
+  await office.selectOption('#rneed', 'decl');
+  assert.deepEqual(Object.keys(await read(office)), ['Borealis', 'Celtic Mist']);
+  await office.selectOption('#rneed', '');
+  await office.fill('#rsq', 'ann');
+  assert.deepEqual(Object.keys(await read(office)), ['Séabhac']);
+  await office.fill('#rsq', '');
+  ok('totals, and only the boats that still have one thing to do');
+
+  // from a waiting entry to Submissions, and a boat's own dialog
+  await office.click('#t-race >> text=To accept');
+  await wait(office);
+  assert(office.url().endsWith('#admin-inbox'));
+  await goTo(office, 'admin-race-r1');
+  await office.click('#t-race >> text=Borealis');
+  assert(/Borealis/.test(await office.innerText('#dlg')));
+  await office.keyboard.press('Escape');
+  // another race goes into the address, and a race without boats says so
+  await office.selectOption('#racestatus', 'r2');
+  await wait(office);
+  assert(office.url().endsWith('#admin-race-r2'));
+  assert(/No boats have entered this race yet/.test(await office.innerText('main')));
+  await goTo(office, 'admin-season');
+  await office.click('a[href="#admin-race-r1"]');
+  await wait(office);
+  assert.equal(Object.keys(await read(office)).length, 4);
+  ok('reached from Season and races, one address for each race');
+
+  // when everything is done the boat is ready; the page follows by itself
+  await office.evaluate(async () => {
+    const entry = list('entries').find(x => boatName(x.boatId) === 'Séabhac');
+    await Store.set('accounts', '2027__' + entry.boatId, {
+      ...Admin.account('2027', entry.boatId),
+      payments: [{ amt: 5000, at: Date.now(), how: 'Bank' }],
+    });
+  });
+  await wait(office);
+  assert.equal((await read(office))['Séabhac'].Status, 'Ready');
+  await office.selectOption('#rneed', 'none');
+  assert.deepEqual(Object.keys(await read(office)), ['Séabhac']);
+  await office.selectOption('#rneed', '');
+  ok('a boat with nothing left to do is ready');
+
+  // after the start the same column says how the race ended
+  await race('r1', -1, { declBy: '' });
+  await poke(office);
+  boats = await read(office);
+  assert.equal(boats['Séabhac'].Finish, 'Not declared');
+  assert.equal(boats.Dawn.Finish, 'Did not start');
+  await race('r1', 12, { status: 'cancelled' });
+  await poke(office);
+  boats = await read(office);
+  assert.equal(boats.Borealis.Declaration, 'Not needed');
+  assert(/This race is cancelled/.test(await office.innerText('main')));
+  await race('r1', 12);
+  ok('after the start, and when the race is cancelled');
+
+  const phone = await tab(390);
+  await goTo(phone, 'admin-race-r1');
+  await phone.screenshot({ path: '/tmp/r2.png', fullPage: true });
+  assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  // the number of things to do is not covered by another label
+  const [status, entry] = await Promise.all(
+    ['Status', 'Race entry'].map(label => phone.locator(`#t-race [data-label="${label}"]`).first().boundingBox()),
+  );
+  assert(
+    status.y + status.height <= entry.y + 1 || entry.y + entry.height <= status.y + 1,
+    'Status and Race entry overlap',
+  );
+  ok('fits a phone');
+  console.log(
+    'page errors',
+    errs,
+    fs
+      .readFileSync('/tmp/php.log', 'utf8')
+      .split('\n')
+      .filter(line => /race desk:|PHP (Warn|Fatal|Notice|Depr)/.test(line))
+      .slice(0, 5),
+  );
+  await browser.close();
+})()
+  .catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(() => {
+    try {
+      process.kill(-srv.pid);
+    } catch {}
+    setTimeout(() => process.exit(), 300);
+  });

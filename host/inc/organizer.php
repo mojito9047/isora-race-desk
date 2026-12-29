@@ -134,6 +134,21 @@ Certificate choices and declarations on accepted entries need no approval.
 
 **To take out an entry made by mistake,** set its status to Withdrawn or Declined. Delete is only for entries you added yourself. A competitor’s deleted entry comes back under **Submissions**. If a boat will not race, leave its entry in and record that it is not starting on **Race day**.
 
+## See what each boat still has to do
+
+**Race status** shows every boat in one race, including entries still waiting under **Submissions**.
+
+1. Open **Race status** and choose the race. You can also get there from **Overview**, or by pressing the number of entries under **Season and races**.
+2. Look at the totals above the table, such as “2 of 4 Declaration”. The first number is the boats that have done it. Each shows when it is due.
+3. To chase one thing, choose it under **Show**. You then see only the boats that still have to do it.
+4. Contact those owners. Their mobiles are in the table.
+
+Each boat shows how many things it has left to do, or “Ready”. The columns are race entry, certificate, rating, crew list, going to start, declaration and fee. After the start, the finish takes the place of going to start.
+
+If a boat is not starting, or the race is cancelled, everything but the fee says “Not needed”.
+
+**To accept** means the entry is waiting for you. Press it to go to **Submissions**. Withdrawn and declined entries are named below the table.
+
 ## Check ratings and certificates
 
 The app looks up each boat’s rating on the published IRC or YTC list, just after the race’s rating deadline. It uses the certificate the owner chose by then, or the primary if they chose none. A certificate issued after the day of the deadline does not count. The rating an owner types in is only for information.

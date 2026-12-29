@@ -346,6 +346,7 @@ Lists.start({ irc: Lists.SEABHAC });
   const dialog = await office.innerText('#dlg-body');
   assert(/Crew manager: Sam Crew/.test(dialog) && /Sam Crew \(crew manager\)/.test(dialog), dialog);
   await office.keyboard.press('Escape');
+  await wait(office, 300); // the closing dialog empties itself just after
   await office.evaluate(() => {
     const entry = list('entries').find(entry => entry.raceId === 'r2');
     openDlg('entry', { id: entry.id });

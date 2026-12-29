@@ -742,6 +742,10 @@ td button + button {
   display: block;
   font-size: 40px;
 }
+.figs small {
+  display: block;
+  color: var(--soft);
+}
 
 /* Submissions: what was sent, with its buttons at the right. */
 .inbox li {

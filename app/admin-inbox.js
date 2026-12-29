@@ -63,9 +63,9 @@ const submissionRow = (item, index) => {
       <div>
         <b>${what}: ${item.boat.name} ${item.boat.sail}</b>
         <p>${about}</p>
-        <small>From ${item.who || 'a competitor'}, ${Rules.fDT(item.at)}</small> ${isEntry && PLUG.inboxFee?.(item)} ${
-          late && chip('warn', 'After entries closed')
-        }
+        <small>From ${item.who || 'a competitor'}, ${Rules.fDT(item.at)}</small> ${
+          isEntry && PLUG.inboxFee && chip(...PLUG.inboxFee(item))
+        } ${late && chip('warn', 'After entries closed')}
         ${!isEntry && item.cur && !item.cur.portal && chip('', 'Matches a boat on file by sail number')}
         ${sentBeforeLock(item) && chip('warn', 'Sent before a deadline already captured, check that entry')}
       </div>

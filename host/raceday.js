@@ -641,6 +641,9 @@
       state = after(day, race);
     return begun(race) ? state : intent(day, race);
   };
+  // By when owners say whether they will start, and whether a boat is not going to start, for the page "Race status".
+  PLUG.officeDayBy = race => due(race);
+  PLUG.officeOut = entry => dayOf(entry)?.start?.v === 'no';
   // To do: boats that retired, boats that have not said whether they start, and boats not accounted for. From two
   // days before a race until 14 days after it.
   PLUG.todo = season => [
@@ -676,7 +679,7 @@
       return race && chip(...PLUG.officeDay(entry, race));
     },
   ]);
-  DESK.splice(5, 0, ['day', 'Race day']);
+  DESK.splice(6, 0, ['day', 'Race day']);
   // The boats in a race, each with its day.
   const dayRows = race =>
     Admin.entries(entry => entry.raceId === race.id)

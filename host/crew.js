@@ -664,7 +664,7 @@
   ]);
 
   // In the race office's menu, after Entries.
-  DESK.splice(4, 0, ['crew', 'Crew lists']);
+  DESK.splice(5, 0, ['crew', 'Crew lists']);
   // The columns of the crew list table (see table() in app/core.js). An entry's crewList is what listOf gives.
   const crewCols = race => [
     [
