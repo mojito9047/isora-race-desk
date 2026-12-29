@@ -113,7 +113,7 @@ One boat in one race. The id makes it impossible to enter a boat twice.
 | `cls` | the boat's entry class when it entered |
 | `status` | `accepted`, `rejected` (shown as "Declined") or `withdrawn`. The race office can also set `pending` ("Awaiting review") by hand. An entry that waits under Submissions has no record here yet: it exists only in the owner's portal record |
 | `certs` | the certificate choices made in the race office: `[{ v, at, by }]`, `v` being `primary` or `secondary`. The owner's own choices are in their portal record. The last one before the rating deadline, from either, counts |
-| `decl` | a declaration the office recorded, for instance one on paper: `{ name, at, ver, by, how }`; or `null` |
+| `decl` | a declaration the office recorded, for instance one on paper: `{ name, at, ver, by, how }`; or `null`. When the owner's account is deleted, the one they signed is copied here with `by` as `portal` and no `how` |
 | `look` | what the server found in the rating list after the deadline; see below |
 | `lock` | the rating the race uses, once it is fixed; see below |
 | `note` | the race office's note to the owner |

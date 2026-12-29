@@ -585,7 +585,28 @@ Lists.start({ irc: Lists.SEABHAC });
   await anon('sync&since=0');
   assert.deepEqual(officeCopy('s2'), { name: 'Gone Before' });
   assert.equal(officeCopy('s1').mobile, details.mobile);
+  // three entries on file: one the owner signed, one declined, and one with a declaration on paper
+  const fileEntry = (id, more) =>
+      adm('write', {
+        path: `entries/${id}__x`,
+        data: {
+          ...{ raceId: id, boatId: 'x', seasonId: '2027', skipperId: 's1', cls: 'IRC', certs: [], decl: null },
+          ...{ portal: { uid: skid, eid: id + '__b1' }, status: 'accepted', ...more },
+        },
+      }),
+    entryOf = id => JSON.parse(sql(`SELECT body FROM racedesk_docs WHERE col='entries' AND id='${id}__x'`)),
+    signedBefore = JSON.parse(sql(`SELECT body FROM racedesk_docs WHERE col='portal' AND id='${skid}'`)).entries,
+    paper = { name: 'Alex Test', at: 5, ver: 1, by: 'office', how: 'on paper' };
+  assert(signedBefore.r0__b1.decl.pic && signedBefore.r2__b1.decl && signedBefore.r1__b1.decl);
+  await fileEntry('r0', {});
+  await fileEntry('r1', { status: 'rejected' });
+  await fileEntry('r2', { decl: paper });
   assert.equal((await adm('manage', { id: skid, do: 'delete' })).s, 200);
+  const { name, at, ver } = signedBefore.r0__b1.decl;
+  assert.deepEqual(entryOf('r0').decl, { name, at, ver, by: 'portal' });
+  assert.equal(entryOf('r1').decl, null);
+  assert.deepEqual(entryOf('r2').decl, paper);
+  ok('the declaration somebody signed stays with the entry when their account is deleted: name, time and wording only');
   assert.deepEqual(officeCopy('s1'), { name: 'Alex Test' });
   assert.equal(officeCopy('s3').mobile, details.mobile);
   const kept = sql("SELECT col, id FROM racedesk_docs WHERE body LIKE '%0101%' OR body LIKE '%0102%'").trim();
