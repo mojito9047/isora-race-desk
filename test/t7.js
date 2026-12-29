@@ -510,10 +510,13 @@ const wait = (page, ms = 1300) => page.waitForTimeout(ms);
   assert(!/COM_RACEDESK/.test(await dashboard.innerText('body')));
   await dashboard.screenshot({ path: '/tmp/j8.png' });
   ok('administrator pages');
-  const sid = sql("SELECT id FROM tst_users WHERE username='alex'");
+  const sid = sql("SELECT id FROM tst_users WHERE username='alex'"),
+    officeCopy = () => sql(`SELECT body FROM tst_racedesk_docs WHERE col='skippers' AND body LIKE '%"Alex Test"%'`);
+  assert(officeCopy().includes(`"uid":"j${sid}"`), officeCopy());
   execSync(`php ${SITE}/cli/joomla.php user:delete --username=alex -n`);
   const left = sql(`SELECT col, gone FROM tst_racedesk_docs WHERE id LIKE 'j${sid}%' ORDER BY col`);
   assert(/portal\t1/.test(left) && !/portal\t0/.test(left), left);
+  assert.deepEqual(JSON.parse(officeCopy()), { name: 'Alex Test' });
   assert.equal(sql(`SELECT COUNT(*) FROM tst_racedesk_crew WHERE owner='j${sid}'`), '0');
   assert.equal(
     sql(

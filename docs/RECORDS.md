@@ -101,7 +101,7 @@ A second season in the same year has a dash and three letters after the year.
 
 ### `skippers/<id>`
 
-The people who own boats: `name`, `email`, `mobile`, `country`, `address`, `club`, the shore contact (`shoreName`, `shoreRel`, `shorePhone`, `shoreEmail`), `age`, `dob`, `plb`, `aisMob`, and `uid`, the account, if the person has one. Someone known only from old results has just a `name`.
+The people who own boats: `name`, `email`, `mobile`, `country`, `address`, `club`, the shore contact (`shoreName`, `shoreRel`, `shorePhone`, `shoreEmail`), `age`, `dob`, `plb`, `aisMob`, and `uid`, the account, if the person has one. Someone known only from old results has just a `name`, and so has someone whose account was deleted (`clearOfficeCopies` in `host/inc/app.php`).
 
 ### `entries/<race>__<boat>`
 

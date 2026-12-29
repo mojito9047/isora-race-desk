@@ -185,7 +185,7 @@ Lists.start({ irc: Lists.SEABHAC });
     `UPDATE racedesk_docs SET body = REPLACE(body, '"band":"IRC Class 1",', '') WHERE col='public' AND id='e_r1'; UPDATE racedesk_meta SET v=1 WHERE k='listsfmt'`,
   );
   assert.equal((await anonList('r1'))[0].band, 'IRC Class 1');
-  assert.equal(+sql("SELECT v FROM racedesk_meta WHERE k='listsfmt'"), 2);
+  assert.equal(+sql("SELECT v FROM racedesk_meta WHERE k='listsfmt'"), 3);
   console.log('ok published lists are rewritten once after an update');
   assert.equal(
     (await ownerApi('sync&since=0')).j.docs.find(doc => doc[0] === 'feedback')[2].entries.r1__b1.status,

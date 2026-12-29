@@ -933,20 +933,46 @@ class App
             case 'link':
                 return ['link' => $this->link($user, 'reset')];
             case 'delete':
-                // first crew, lists, photos and crew finder. Accepted entries stay, with the race office's own copy
-                // of the names
-                $this->crewForget($id);
                 $this->q('DELETE FROM {tokens} WHERE user_id = ?', [$id]);
                 $this->q('DELETE FROM {users} WHERE id = ?', [$id]);
-                $this->change(function (int $rev) use ($id) {
-                    $this->store($rev, 'portal', $id, null);
-                    $this->store($rev, 'feedback', $id, null);
-                });
+                $this->forgetPerson($id);
                 break;
             default:
                 throw new Refused('invalid_argument');
         }
         return [];
+    }
+
+    /**
+     * Everything that has to go once an account is deleted: crew places, crew lists, race day records, crew finder
+     * listings and photos (see crewForget), the person's own record and what they were told, and the contact details
+     * in the race office's copy. What stays: accepted entries and their boats, payments, and names on past lists.
+     */
+    protected function forgetPerson(string $uid): void
+    {
+        $this->crewForget($uid);
+        $this->change(function (int $rev) use ($uid) {
+            $this->store($rev, 'portal', $uid, null);
+            $this->store($rev, 'feedback', $uid, null);
+            $this->clearOfficeCopies($rev);
+        });
+    }
+
+    /**
+     * Accepting an entry copies the owner's details into the race office's record of them (skippers). Once the
+     * account is gone only the name may stay, because past entries show it. Looks at every such record, not at one
+     * person's, so that none is missed. An account is taken as gone when it has no record of its own any more and
+     * cannot be found either.
+     */
+    private function clearOfficeCopies(int $rev): void
+    {
+        $portals = $this->all('portal');
+        foreach ($this->all('skippers') as $id => $person) {
+            $uid = (string) ($person->uid ?? '');
+            if ($uid !== '' && !isset($portals[$uid]) && $this->userById($uid) === null) {
+                $this->keep($rev, 'skippers', (string) $id, ['name' => $person->name ?? '']);
+            }
+        }
     }
 
     /** Sends one plain-text email. The Joomla version replaces this with Joomla's mailer. */

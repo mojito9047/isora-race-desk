@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.11.6. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.11.7. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -138,6 +138,7 @@ The Person In Charge named for a race can do four things for that boat in that r
 - Public: schedule, entry lists (boat, sail number, design, class, club, owner's name, rating) and results.
 - Race office only: every competitor's contact details, shore contacts, dates of birth and fees, the safety list for a race, and the organizers' guide.
 - Shared more narrowly: an owner sees the details of the crew who joined their boat, including their PLB and AIS MOB device numbers. Two people in the crew finder see each other's mobile and email only after one asks and the other says yes.
+- When an account is deleted, the person's own record goes: contact details, shore contact, date of birth and beacon numbers, also in the race office's copy. So do their crew places, their boats' crew lists, race day records and signed declarations, and their crew finder listings. What stays: accepted entries with the boat (including its MMSI and EPIRB numbers) and the owner's name, payments, and names on other boats' past crew lists. It takes effect at once, also during a race. Code: `forgetPerson` in `host/inc/app.php`.
 - The entries feed for another race office's software needs a key and carries no contact or crew details. See `host/ENTRIES-FEED.md`.
 
 ## Not yet decided

@@ -573,7 +573,24 @@ Lists.start({ irc: Lists.SEABHAC });
   let past = JSON.parse(sql(`SELECT body FROM racedesk_docs WHERE col='crewlists' AND id='${skid}~r0__b1'`));
   assert(past.people.some(person => person.uid === samid));
   ok('leaving takes them off races ahead, past lists stay');
+  // the race office's copies of two owners: this one, and one whose account is gone already. A third was typed by the
+  // race office for somebody without an account
+  const details = { mobile: '+353 555 0101', shorePhone: '+353 555 0102', plb: '1D0EA08C52FFBFF', aisMob: '972123456' };
+  await adm('write', { path: 'skippers/s1', data: { name: 'Alex Test', ...details, uid: skid } });
+  await adm('write', { path: 'skippers/s2', data: { name: 'Gone Before', ...details, uid: 'nobody' } });
+  await adm('write', { path: 'skippers/s3', data: { name: 'No Account', ...details } });
+  const officeCopy = id => JSON.parse(sql(`SELECT body FROM racedesk_docs WHERE col='skippers' AND id='${id}'`));
+  // an update clears the copy of anybody whose account is gone, and of nobody else
+  sql("UPDATE racedesk_meta SET v=2 WHERE k='listsfmt'");
+  await anon('sync&since=0');
+  assert.deepEqual(officeCopy('s2'), { name: 'Gone Before' });
+  assert.equal(officeCopy('s1').mobile, details.mobile);
   assert.equal((await adm('manage', { id: skid, do: 'delete' })).s, 200);
+  assert.deepEqual(officeCopy('s1'), { name: 'Alex Test' });
+  assert.equal(officeCopy('s3').mobile, details.mobile);
+  const kept = sql("SELECT col, id FROM racedesk_docs WHERE body LIKE '%0101%' OR body LIKE '%0102%'").trim();
+  assert.equal(kept, 'skippers\ts3');
+  ok("deleting an account clears the race office's copy of the person's details, but for the name");
   assert.equal(sql("SELECT COUNT(*) FROM racedesk_docs WHERE col='crewlists' AND gone=0").trim(), '0');
   assert.equal(sql('SELECT COUNT(*) FROM racedesk_crew').trim(), '0');
   assert.deepEqual((await kim('crew')).j.aboard, []);

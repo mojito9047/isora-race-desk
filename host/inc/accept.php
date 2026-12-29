@@ -331,12 +331,16 @@ trait Accept
         }
     }
 
-    /** Raise this when the published entry lists gain or change a field, so that every site rewrites them after the update. */
-    private const LISTS_FORMAT = 2;
+    /**
+     * Raise this when the published entry lists gain or change a field, so that every site rewrites them after the
+     * update. Version 3 is for clearOfficeCopies, which runs in the same go.
+     */
+    private const LISTS_FORMAT = 3;
 
     /**
      * Rewrites every published entry list once after an update that changed what a list holds, so nobody has to open
-     * the race office first. Costs one small query on every other request.
+     * the race office first. In the same go it clears the race office's copies of people whose account is gone. Costs
+     * one small query on every other request.
      */
     public function republish(): void
     {
@@ -345,6 +349,7 @@ trait Accept
             return;
         }
         $this->change(function (int $rev) use ($format): void {
+            $this->clearOfficeCopies($rev);
             $entries = $this->all('entries');
             foreach (array_keys($this->all('races')) as $rid) {
                 try {

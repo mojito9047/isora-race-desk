@@ -215,17 +215,11 @@ class JoomlaApp extends App
     }
 
     /**
-     * A Joomla user has been deleted: their contact details, crew places and lists go too. Accepted entries and
-     * payments stay. The user plugin calls this.
+     * A Joomla user has been deleted: their details go too, see forgetPerson. The user plugin calls this.
      */
     public function forget(int $userId): void
     {
-        $id = 'j' . $userId;
-        $this->crewForget($id);
-        $this->change(function (int $rev) use ($id) {
-            $this->store($rev, 'portal', $id, null);
-            $this->store($rev, 'feedback', $id, null);
-        });
+        $this->forgetPerson('j' . $userId);
     }
 
     /** Sends through Joomla's mailer, so the site's own mail settings (and its off switch) apply. */
