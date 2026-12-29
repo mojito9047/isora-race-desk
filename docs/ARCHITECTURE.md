@@ -87,14 +87,14 @@ Crew, payments and the rating lists have tables of their own (`racedesk_crew`, `
 | `papers.php` | Race documents: sailing instructions and risk assessment as uploaded PDFs |
 | `safety.php` | EPIRB, PLB and AIS MOB device numbers, and the race office's safety list |
 | `fleetsheet.php` | The YB Tracking fleet sheet |
-| `rows.php` | Small database helpers |
+| `rows.php` | Database rows read through Joomla, made to work like PHP's own |
 
-Every request goes through `App::serve`. A GET reads; a POST changes something and must carry the header `X-Race-Desk: 1`, which another website cannot send, so a forged request from elsewhere is refused. Changes are made inside `App::change`, which takes the next revision number under a lock.
+Every request about records goes through `App::serve`. Signing in, photos, documents, the fleet sheet and the entries feed are answered before it, in `host/api.php` and Joomla's `ApiController.php`. A GET reads; a POST changes something and must carry the header `X-Race-Desk: 1`, which another website cannot send, so a forged request from elsewhere is refused. Changes are made inside `App::change`, which takes the next revision number under a lock.
 
 ## Rules worth knowing
 
 - **Deadlines** are per season, as days or hours before each race, and can be overridden per race. The entry and rating deadlines default to 7 days.
-- **Ratings**: the race uses the rating on the published list in the first copy read at or after the rating deadline, for the certificate the owner declared. Boat name and sail number must both agree with the list. Anything else is flagged to the race office and never guessed. An override needs a reason.
+- **Ratings**: the race uses the rating on the published list in the first copy read at or after the rating deadline, for the certificate the owner declared. Boat name and sail number must both agree with the list; for the sail number the same digits are enough if no row has the whole number. Anything else is flagged to the race office and never guessed. An override needs a reason.
 - **IRC classes**: Class 0, 1 and 2 come from the rating the race uses and the two numbers in the season's `bands` (1.070 and 1.010 unless changed). `Rules.ircClass` in `app/lib.js` and `ircClass` in `host/inc/ratings.php` are the same rule and must change together.
 - **Fees**: due once an entry is sent, also when the boat does not start or the race is cancelled. Entries paid race by race never total more than the season's block fee (`Rules.feeDue`, `pay.php`).
 - **Not starting** replaces withdrawing for owners: the boat comes off the YB fleet sheet, stays on the safety list marked as not starting, and is exported as DNS. Only the race office can mark an entry withdrawn.

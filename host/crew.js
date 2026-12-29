@@ -75,6 +75,7 @@
           `${asked.skipper} has invited you to join the crew of ${asked.boat}. Create an account, or sign in if you have one, then accept.`,
         );
     }
+    // The race office also gets every crew list.
     if (State.me || Host.me().role === 'admin')
       claude.use('db').then(
         db =>
@@ -602,6 +603,7 @@
     },
   ]);
 
+  // In the race office's menu, after Entries.
   DESK.splice(4, 0, ['crew', 'Crew lists']);
   // The columns of the crew list table (see table() in app/core.js). An entry's crewList is what listOf gives.
   const crewCols = race => [
@@ -756,8 +758,9 @@
           `
         }
       `,
-      // Asks the server who is in this boat's crew, and fills in the form when it has answered. The office's entry
-      // id is <race>__<boat>, so what follows the race's id is the owner's id of the boat.
+      // Asks the server who is in this boat's crew, and fills in the form when it has answered. entry.portal.eid
+      // is the owner's own id for the entry, <race>__<bid>, so what follows the race's id is the owner's id for
+      // the boat.
       after: async () => {
         try {
           const crew = await Host.api(

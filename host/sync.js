@@ -176,8 +176,8 @@ const Host = {}; // for the other scripts of these versions
   };
   // Saves or deletes one record.
   const write = (path, write) => save({ path, ...write });
-  // Saves several records at once. list holds [path, data], or [path] to delete. They go in as few requests as the
-  // size limit allows: see PAUSE above.
+  // Saves several records at once. list holds [path, data], or [path] to delete. They go in as few requests as
+  // fit under the server's limit for one request (MAX_DOC in host/inc/app.php), with room to spare.
   const many = async list => {
     let part = [],
       size = 0;

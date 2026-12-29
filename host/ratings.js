@@ -6,8 +6,8 @@
 //
 // What the server finds is saved in two places:
 // - boat.list: what today's list says about a boat: { k, st, p, s, near } (see Rules.listed);
-// - entry.look: what the list said at the race's rating deadline: { st, tcc, cert, no, issued, near }. If a rating
-//   was found, entry.lock then holds it for good.
+// - entry.look: what the list said at the race's rating deadline: { st, tcc, cert, no, issued, near }. If a
+//   rating was found, entry.lock holds it, and that is what the race uses.
 // st is 'ok' or a key of Rules.LOOK. near holds rows of the list that nearly matched, to help the race office.
 Rules.byList = true;
 {
@@ -27,7 +27,7 @@ Rules.byList = true;
   // competitor or race office, sets it off.
   Host.part('due', () => {
     look(false).catch(() => {});
-  }); // whoever has a page open sets it off
+  });
 
   // Names of the two lists, and one row of a list in words.
   const NAME = { irc: 'IRC', ytc: 'YTC' },

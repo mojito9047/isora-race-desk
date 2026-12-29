@@ -41,8 +41,9 @@ const esc = value =>
       : value == null || value === false
         ? ''
         : String(value).replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`);
-// Makes HTML from a template: html`<p>${name}</p>`. Values are escaped. A line break in the template and the indentation
-// after it are dropped, so templates can be laid out over several lines without adding spaces to the page.
+// Makes HTML from a template: html`<p>${name}</p>`. Values are escaped. A line break in the template and the
+// indentation after it are dropped, so templates can be laid out over several lines without adding spaces to the
+// page.
 const templateParts = new WeakMap(); // the tidied text of each template, worked out once
 const html = (parts, ...values) => {
   if (!templateParts.has(parts))
@@ -59,7 +60,8 @@ const ROOT = globalThis.RACEDESK?.root || document;
 const $ = (selector, within = ROOT) => within.querySelector(selector);
 
 // ---------- State and the registries ----------
-// The collections of saved records that only the race office can read. Everyone reads 'public' as well.
+// The collections the race office reads. Everyone reads 'public' as well, and a signed-in person also their own record
+// in 'portal' and in 'feedback'.
 const ADMIN = [
   'seasons',
   'races',
@@ -84,7 +86,9 @@ const ADMIN = [
 // - admin: true for the race office.
 // - canWrite: false when the account may not save anything.
 // - ready: true once every collection has arrived.
-// - off: why there is no data: '' (all well), 'signedout', 'slow', 'revoked', 'setup' or 'config'.
+// - off: why there is no data: '' (all well), 'signedout', 'slow', 'revoked', 'setup' or 'config'. With ISORA's
+//   own server (host/sync.js) only 'signedout' and '' occur: it starts the page after the first answer and tries
+//   again by itself when the connection drops.
 // - importing: the Sailwave file being checked (app/admin-results.js), null when there is none.
 // - skew: the server's clock less this computer's, in ms. Use now(), which allows for it.
 // - host: the address of the race desk.
@@ -228,6 +232,7 @@ const Store = {
       }
       await this.many([...writes.values()]);
     } catch (error) {
+      // Unless the server's own newer data has taken a collection's place in the meantime.
       for (const [col, map, old] of was) if (State.all[col] === map) State.all[col] = old;
       render();
       throw error;
@@ -243,6 +248,8 @@ const Store = {
   },
   // Saves a whole record, replacing what was there. The id is left out of what is saved, because it is the record's
   // name and not part of it. Going through JSON makes a separate copy and drops fields that are undefined.
+  // State.all does not change here but when the server's answer comes in, so code that needs its own change
+  // sooner puts it into State.all itself.
   set(col, id, data) {
     if (this.queue) return this.later(col, id, data);
     const { id: ignoredId, ...body } = JSON.parse(JSON.stringify(data));
@@ -272,7 +279,8 @@ const Store = {
     return this.run(() => this.db.doc(col + '/' + id).delete());
   },
   // Changes the signed-in owner's own record, for example setMine({ boats }). Refused until that record has
-  // arrived, because saving before then would wipe what is already in it.
+  // arrived, because saving before then would wipe what is already in it. The page shows the change at once. If
+  // the save fails, the next answer from the server that holds this record puts it right.
   setMine(changes) {
     if (!State.fresh.mine) return Promise.reject({ code: 'unavailable' });
     State.mine = { ...State.mine, ...changes };
@@ -289,8 +297,9 @@ const why = error =>
   })[error?.code] || 'It could not be saved. Check your connection and try again.';
 
 // ---------- Drawing ----------
-// Called when any data changed: draws the page again, once, a moment after the last of several changes. In the race
-// office it then also brings the public pages up to date (Admin.background in app/admin.js).
+// Called when any data changed: draws the page again, once, a moment after the last of several changes. For
+// someone signed in as race office it then also brings the public pages up to date (Admin.background in
+// app/admin.js).
 let timer;
 const changed = () => {
   clearTimeout(timer);
@@ -845,7 +854,8 @@ ROOT.addEventListener('change', event => {
   }
   if (input.dataset?.actChange) ACT[input.dataset.actChange]({ ...input.dataset, value: input.value }, input);
 });
-// Another season chosen: forget which race was picked on each page, because it belongs to the old season.
+// Another season chosen: forget which race was picked on each page, because it belongs to the old season. Crew
+// lists and Race day look after this themselves: they go to another race when theirs is not in the season.
 ACT.season = data => {
   State.season = data.value;
   for (const raceFilter of ['race', 'erace', 'rrace']) delete State.filters[raceFilter];

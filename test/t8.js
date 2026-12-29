@@ -23,15 +23,22 @@ $_SERVER['HTTP_HOST']='localhost:8097';$_SERVER['SCRIPT_NAME']=$_SERVER['PHP_SEL
 );
 const Lists = require('./lists.js');
 Lists.start({ irc: Lists.SEABHAC }); // t7.js left the extension set to read these
+
+// PHP's own small web server, serving the build in dist/racedesk.
 const srv = spawn('php', ['-S', 'localhost:8097', '-t', SITE, '/tmp/frouter.php'], {
   env: { ...process.env, PHP_CLI_SERVER_WORKERS: 6 },
   detached: true,
   stdio: 'ignore',
 });
+
+// Looks into the database directly, for what no page shows.
 const sql = query => execSync('mariadb -S /tmp/my/s.sock -uroot jt', { input: query });
 const lines = () => fs.readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean),
   refused = () => lines().filter(line => line.startsWith('403')).length,
   api = () => lines().filter(line => line.includes('task=api')).length;
+
+// Everything below is one story, told in order: each step works on what the steps before it left. An assert stops the
+// test when something is not as it should be, and each ok(...) says what the lines above it have shown.
 (async () => {
   await new Promise(resolve => setTimeout(resolve, 800));
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }),

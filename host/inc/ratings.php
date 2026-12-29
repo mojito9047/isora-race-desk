@@ -17,18 +17,24 @@ use Throwable;
  * list, YTC from the YTC sheet. host/ratings.js shows them.
  *
  * The rules (docs/RULES.md, "Ratings"):
- * - the lists are read once a day, and again as soon as a race's rating deadline has passed;
+ * - the lists are read once a day, and again once a race's rating deadline has passed. Something has to set that
+ *   off: a page that anyone has open (the `due` part of everything(), see host/ratings.js), Joomla's scheduled
+ *   task, or a request for the entries feed;
  * - a race uses the first copy of the list read at or after its deadline;
  * - a certificate issued after the day of the deadline does not count. The boat keeps the one it had in the last
  *   copy read before the deadline;
- * - only a boat whose name and sail number both agree with one certificate gets a rating. Anything else is left to
- *   the race office;
- * - a rating the race office has set is never changed here.
+ * - only a boat whose name and sail number both agree with one certificate gets a rating. For the sail number the
+ *   digits are enough when no row has the whole number, so other country letters still match. Anything else is
+ *   left to the race office;
+ * - a rating the race office has set is never changed here. One from the list is looked up again if the boat's
+ *   name, sail number, class, certificate choice or the deadline changes, until the race has been sailed. After
+ *   that it is final.
  *
  * What is kept:
  * - on a boat, `list`: what today's lists say, as brief() makes it;
  * - on an entry, `look`: what was found for its race, and `lock`: the rating the race uses. lock.by is 'list',
- *   'office' for one set by the race office, or 'deadline' on old entries from before the lists were used;
+ *   'office' for one set by the race office, 'results' for one taken from old race results, or 'deadline' on old
+ *   entries from before the lists were used;
  * - in the table {lists}, every copy read, by list (`scheme`, irc or ytc) and time (`at`). When a list has not
  *   changed since the last time, only a row pointing to the earlier copy is added (`src`);
  * - in settings/ratings, for the race office's page: when each list was read, how many boats it has, and what went
@@ -406,8 +412,9 @@ trait Ratings
     }
 
     /**
-     * Finds a boat in a list. Name and sail number both agreeing is a match, and the sail number may lack its
-     * letters. If only one of the two agrees, it is something for the race office to look at.
+     * Finds a boat in a list. Name and sail number both agreeing is a match. If no row has the whole sail number,
+     * the same digits are enough, whatever the country letters: "1234" and "GBR 1234" both match "IRL 1234". If
+     * only one of the two agrees, it is something for the race office to look at.
      *
      * Gives st: 'ok', 'many' (several certificates with different ratings), 'check' (only near ones) or 'none'; the
      * primary certificate p and the secondary s, either of them null; and near, the rows to look at.
@@ -674,6 +681,8 @@ trait Ratings
         $by = empty($race->ratingBy) ? null : $this->irish($race->ratingBy);
         $ends = $this->sailed($race);
         $lock = $entry->lock ?? null;
+        // Nothing to look up for a boat or race that is out, or from 30 days after the race. And once the race has been
+        // sailed, a rating that was found is final.
         if (
             !in_array($entry->status, ['accepted', 'pending'], true) ||
             $race->status === 'cancelled' ||
@@ -857,7 +866,7 @@ trait Ratings
      * - after the deadline it is the entry's `lock`, or nothing while there is none;
      * - before the deadline it is what today's list says for the certificate the owner chose last, and can still
      *   change.
-     * source is 'list', 'office' or 'deadline'; said is the owner's choice of certificate, or null.
+     * source is 'list', 'office', 'results' or 'deadline'; said is the owner's choice of certificate, or null.
      */
     private function raceRating(stdClass $entry, stdClass $boat, stdClass $race, ?stdClass $sent, int $now): stdClass
     {

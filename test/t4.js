@@ -3,6 +3,9 @@
 const H = require('./harness'),
   assert = require('assert'),
   fs = require('fs');
+
+// Everything below is one story, told in order: each step works on what the steps before it left. An assert stops the
+// test when something is not as it should be, and each ok(...) says what the lines above it have shown.
 (async () => {
   const harness = await H.start(),
     clock = Date.UTC(2027, 2, 1, 12),

@@ -59,8 +59,9 @@ trait Pay
 
     /**
      * What each of a person's boats owes for each season: "<season>_<boat>" => what the page shows. Entries that
-     * wait to be accepted count as well, because the fee is due on entering. The race office's own page works out
-     * the same in Admin.account (app/admin.js); keep the two in step.
+     * wait to be accepted count as well, because the fee is due on entering. The race office's own page uses the
+     * same rule in Admin.account (app/admin.js), so keep the two in step, but from its own records: an entry
+     * still under Submissions is missing there, and PLUG.inboxFee in host/pay.js shows what it costs.
      */
     private function feesOf(string $uid): array
     {

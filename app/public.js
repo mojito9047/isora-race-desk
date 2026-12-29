@@ -414,7 +414,7 @@ VIEW.race = () => {
       </div>
     </section>
     <section class="wrap sec">
-      ${race.status !== 'scheduled' && race.status !== 'sailed' && html`<p>${chip(...raceState(race))}</p>`}
+      ${race.status !== 'scheduled' && html`<p>${chip(...raceState(race))}</p>`}
       ${race.notes && html`<p class="notes">${race.notes}</p>`}
       ${
         PLUG.racePapers
@@ -1008,7 +1008,8 @@ DLG.choose = args => {
     return entry && !entry.withdrawn;
   };
   // Shows the season's fee for this boat with the ticks as they are now, counting races it entered earlier that
-  // have closed since. The server works out the real amount by the same rule.
+  // have closed since. The server works out the real amount by the same rule, except that it leaves out entries
+  // the race office declined.
   const total = () => {
     const form = $('#dlg-form'),
       bid = form.bid.value,
@@ -1087,7 +1088,8 @@ DLG.choose = args => {
         entries = { ...State.mine.entries };
       if (!pick.length && values.cat === (State.mine.cats?.[args.sid + '_' + values.bid] || 'single'))
         return 'Choose at least one race.';
-      // Sending the same race again keeps what the entry already had, such as its certificate choice.
+      // A race the boat is in already is ticked but locked, and a locked tick is not sent, so pick holds only new
+      // ones. What an old withdrawn entry had, such as its certificate choice, is kept.
       for (const id of pick) {
         const entryId = id + '__' + values.bid;
         entries[entryId] = {
@@ -1166,6 +1168,7 @@ DLG.sign = args => {
         otherEntry.bid === entry.bid &&
         !otherEntry.withdrawn &&
         !otherEntry.decl &&
+        // a race's id starts with its season's
         otherEntry.raceId.startsWith(race.seasonId) &&
         site().races.some(y => y.id === otherEntry.raceId && Rules.declOpen(y, now())),
     )

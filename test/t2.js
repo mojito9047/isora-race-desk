@@ -4,6 +4,9 @@ const H = require('./harness'),
   Rules = require('../app/lib.js'),
   fs = require('fs'),
   assert = require('assert');
+
+// Everything below is one story, told in order: each step works on what the steps before it left. An assert stops the
+// test when something is not as it should be, and each ok(...) says what the lines above it have shown.
 (async () => {
   const harness = await H.start();
   for (const [key, value] of JSON.parse(fs.readFileSync('/tmp/dump.json'))) harness.store.set(key, value);

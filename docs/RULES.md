@@ -32,23 +32,25 @@ The examples use an invented boat, *Kittiwake* (IRL 1234), owned by Alex Example
 | Crew list | 12:00 on the Thursday before the race | After this a list is shown as late. It can still be changed until the start |
 
 - Changing a season's default moves every coming race that still used the old default. A race with its own deadline, or whose ratings are already fixed, stays as it is.
+- When the race office moves a race to another day or time and leaves the deadlines alone, all of them are worked out again from the season's defaults, also any that had been set by hand.
+- A race with no start time counts as starting at 00:00 where being too late would do harm (declaring a finish), at 23:59 where being too early would (changing the crew list), and at 09:00 for working out its deadlines.
 - Code: `deadlines` in `app/admin-season.js`; `Rules.crewBy`, `Rules.declOpen` in `app/lib.js`.
 
 ## Entering
 
 1. The owner registers, fills in their details and adds a boat. The club is chosen from the race office's list, or typed after choosing "Not listed".
 2. The owner picks the races and how to pay, and sends the entry. From that moment the fee is due (see Fees).
-3. The entry waits under Submissions in the race office as "Awaiting review" until it is accepted or declined.
+3. The entry waits under Submissions in the race office until it is accepted or declined. Until then it is not on the public entry list.
 
 **Accepting by itself.** A season can accept entries automatically: as soon as they are sent, or once nothing is owed. The server does this with no race office page open. It never accepts by itself:
 
 - an entry sent or completed after the entry deadline;
 - an entry the race office has declined;
-- an entry whose boat or owner looks like one already on file but not linked to this account (same name, ignoring case, accents and punctuation). Anyone can register, so a person must confirm such a match.
+- the first entry of a boat whose sail number, or whose owner's name, is already on file but not linked to this account (ignoring case, accents and punctuation). Anyone can register, so a person must confirm such a match.
 
 Two things always wait for the race office, even when a season accepts by itself: an entry the race office deletes, which comes back under Submissions, and a change to a boat's details.
 
-An entry has one of four states: awaiting review, accepted, declined, withdrawn. *Race Desk.* Code: `host/inc/accept.php`.
+An entry the race office has dealt with is accepted, declined or withdrawn. The race office can also set one back to "Awaiting review" by hand. *Race Desk.* Code: `host/inc/accept.php`.
 
 **An owner cannot withdraw.** The owner says the boat is not starting instead (see Starting and finishing). The server ignores a withdrawal sent from an owner's page. Only the race office can mark an entry withdrawn, for an entry made by mistake. *Peter's decision, December 2026.* Code: `App::stamp` in `host/inc/app.php`.
 
@@ -75,12 +77,14 @@ The class and the double-handed tick appear on the public entry list, in the rac
 
 *Peter's decision, December 2026: ratings come from the published lists, as his earlier race office plugin did.*
 
-- The server reads the published IRC list and the YTC list. A boat matches a list row only when the boat name and the sail number both agree. One match is used; no match, a near match or several matches are never guessed, and are shown to the race office with the reason.
+- The server reads the published IRC list and the YTC list. A boat matches a list row only when the boat name and the sail number both agree. If no row has the whole sail number, the same digits are enough, so "1234" on the list matches IRL 1234, and so does GBR 1234 when the name is the same. One match is used; no match, a near match or several matches are never guessed, and are shown to the race office with the reason.
 - An IRC boat may hold a primary and a secondary certificate. The owner says which one applies to each race, any time up to the rating deadline. If the owner says nothing, the primary applies.
 - Just after a race's rating deadline, the first copy of the list read at or after the deadline fixes the rating for every entry in that race. A certificate issued on the day of the deadline still counts; one issued on a later day does not.
-- The race office can override a rating or a certificate choice for one entry, and must give a reason. The override is kept with the entry's history.
+- The race office can record a certificate choice for a boat before the deadline, and can set the rating for one entry. Setting a rating needs a reason. The override is kept with the entry's history.
 - What an owner types as their rating is for information only.
-- If the race office corrects a boat's name or sail number after the deadline, that boat is looked up again.
+- If the race office corrects a boat's name, sail number or class after the deadline, or moves the deadline, the rating is looked up again. Once the race has been sailed, a rating that was found is final. A rating set by the race office always stays.
+- A certificate issued too late does not count, but the one it replaced still does if the last copy of the list from before the deadline has it.
+- A look-up needs something to set it off: any page that is open, Joomla's scheduled task, or a request for the entries feed.
 - Code: `host/inc/ratings.php`; `Rules.ratingState` and `Rules.certState` in `app/lib.js`.
 
 ## Fees
@@ -108,7 +112,7 @@ The class and the double-handed tick appear on the public entry list, in the rac
 
 *Peter's decision, December 2026.*
 
-The Person In Charge named for a race can do four things for that boat in that race from their own account: sign the declaration, say whether the boat will start, declare the finish, and report a retirement. They cannot change the entry, the payment, the certificate, the crew list or the boat. The server checks this on every request. Code: `inCharge` and `dayDo` in `host/inc/raceday.php`.
+The Person In Charge named for a race can do four things for that boat in that race from their own account: sign the declaration and say whether the boat will start, both until the start, and then declare the finish or report a retirement. Once that is done, only the owner or the race office can correct it. They cannot change the entry, the payment, the certificate, the crew list or the boat. The server checks this on every request. Code: `inCharge` and `dayDo` in `host/inc/raceday.php`.
 
 ## Declarations
 

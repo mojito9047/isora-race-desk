@@ -20,8 +20,10 @@
 //
 // Some of these rules exist a second time in PHP, because the server has to apply them itself and must not trust
 // the page. When one changes, change the other:
-// - Rules.crewReady and ready() in host/inc/crew.php
-// - Rules.listed, Rules.ircClass and the functions of the same purpose in host/inc/ratings.php
+// - Rules.crewReady and ready() in host/inc/crew.php, Rules.crewShut and started() there
+// - Rules.latest and latest(), Rules.declOpen and the check in signForOwner(), in host/inc/raceday.php
+// - Rules.listed, Rules.ircClass, Rules.ratingState (raceRating() there) and the functions of the same purpose in
+//   host/inc/ratings.php
 // - Rules.feeDue and feesOf() in host/inc/pay.php
 
 const Rules = {};
@@ -195,7 +197,9 @@ const Rules = {};
   };
 
   // ---------- Entry rules ----------
-  // When a race starts, as a moment. A race without a time counts from midnight.
+  // When a race starts, as a moment. A race without a time counts from midnight. That is the earliest it can be,
+  // so a finish can always be declared. Where being too early would shut people out, such as changing a crew list
+  // (Rules.crewShut), it counts as 23:59 instead.
   Rules.start = race => Rules.toMs(race.date + 'T' + (race.time || '00:00'));
   // Certificate choices and typed ratings are kept as a list of everything that was ever said, each with the moment
   // it was said (at). This finds the one that counted at a given moment: the last one said by then.
@@ -244,7 +248,8 @@ const Rules = {};
     const deadline = Rules.toMs(race.ratingBy),
       passed = !isNaN(deadline) && now >= deadline,
       at = passed ? deadline : now;
-    // Once fixed, by the server at the deadline or by the race office, the rating stays what it is.
+    // Fixed, by the server at the deadline or by the race office. The server may still look its own up again
+    // until the race is sailed, if the boat or the deadline is corrected (lookUpEntry in host/inc/ratings.php).
     if (entry.lock) return { ...entry.lock, passed: true, locked: true };
     // The certificate the owner last chose by the deadline. No choice means the primary one.
     const cert = Rules.latest(entry.certs, at)?.v || 'primary',

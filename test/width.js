@@ -16,11 +16,16 @@ fs.writeFileSync(
   '/tmp/jrouter.php',
   `<?php $p=(string)parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);$r=$_SERVER['DOCUMENT_ROOT'];if($p!=='/'&&is_file($r.$p))return false;$i=(strncmp($p,'/administrator',14)===0?'/administrator':'').'/index.php';$_SERVER['SCRIPT_NAME']=$_SERVER['PHP_SELF']=$i;$_SERVER['SCRIPT_FILENAME']=$r.$i;chdir(dirname($r.$i));require $r.$i;`,
 );
+
+// PHP's own small web server, serving the build in dist/racedesk.
 const srv = spawn('php', ['-S', 'localhost:8097', '-t', '/tmp/jsite', '/tmp/jrouter.php'], {
   env: { ...process.env, PHP_CLI_SERVER_WORKERS: 6 },
   detached: true,
   stdio: 'ignore',
 });
+
+// Everything below is one story, told in order: each step works on what the steps before it left. An assert stops the
+// test when something is not as it should be, and each ok(...) says what the lines above it have shown.
 (async () => {
   await new Promise(resolve => setTimeout(resolve, 700));
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });

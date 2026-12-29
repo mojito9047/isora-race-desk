@@ -21,9 +21,10 @@ use stdClass;
  * - A crew list, crewlists/<owner>~<entry id>, says who sails in one race: { owner, eid, raceId, bid, people:
  *   [{uid, name}], pic, two, confirmed, at, log }. pic is the Person In Charge, two means double-handed.
  *
- * A crew member's contact details are only in their own portal record. The owner is told whether they are complete,
- * never what they are. The race office reads them there. So an owner's page never gets account ids either: people
- * go by the id of their row in {crew}, and the owner by 'me'.
+ * A crew member's contact details are only in their own portal record. The owner is told whether they are
+ * complete, never what they are, except for the numbers of a personal locator beacon or AIS device (devices() in
+ * safety.php), which the boat needs to know. The race office reads them there. So an owner's page never gets
+ * account ids either: people go by the id of their row in {crew}, and the owner by 'me'.
  */
 trait Crew
 {
@@ -626,7 +627,8 @@ trait Crew
             $was ?? (object) ['owner' => $owner, 'eid' => $eid, 'raceId' => $entry->raceId, 'bid' => $entry->bid];
         $crewList->people = array_values($people);
         $crewList->confirmed = true;
-        // Sailing double-handed is said for each race, and then two people is the most the list can hold. Nobody is dropped for the owner.
+        // Sailing double-handed is said for each race, and then two people is the most the list can hold. Nobody
+        // is dropped for the owner.
         $two = $two ?? (bool) ($crewList->two ?? false);
         if ($two && count($people) > 2) {
             throw new Refused(
@@ -639,7 +641,8 @@ trait Crew
             $diff[] = $two ? 'Sailing double-handed' : 'No longer double-handed';
         }
         $crewList->two = $two;
-        // One person aboard is in charge for the race: the owner unless someone else is named.
+        // One person aboard is in charge for the race. In this order: the one the page names; the one named
+        // before, if still aboard; the owner, if aboard; the only person aboard. Otherwise the page has to say.
         $picUid =
             $pic !== ''
                 ? $known[$pic]['uid'] ?? ''

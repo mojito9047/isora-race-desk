@@ -426,12 +426,15 @@ Admin.projection = () => {
   }
   return pub;
 };
-// Runs after every change while a race office page is open, and does three things:
+// Runs after every change, and at least once a minute, in the browser of anyone signed in as race office,
+// whatever page they are on. It does three things:
 // 1. fixes the rating of every entry whose rating deadline has passed. Only without Rules.byList; otherwise the
 //    server does it from the published lists;
 // 2. publishes what changed, and takes down entry lists that are now empty;
 // 3. tells each owner what was decided about their boats and entries (feedback/<account id>).
-// Only what differs from what is there already is saved. busy keeps two runs from overlapping.
+// Only what differs from what is there already is saved. For feedback that is judged by Admin.sent, what this
+// browser sent since it was opened, so opening the race desk writes it all once. busy keeps two runs from
+// overlapping.
 Admin.background = async () => {
   if (Admin.busy || State.importing?.saving) return;
   Admin.busy = true;
@@ -527,7 +530,7 @@ const DESK = [
   ['share', 'Website links'],
 ];
 // Pages that are the same whichever season is chosen, so they show no season list.
-const NO_SEASON = new Set(['admin-inbox', 'admin-boats', 'admin-skippers', 'admin-clubs', 'admin-accounts']); // the same whichever season is chosen
+const NO_SEASON = new Set(['admin-inbox', 'admin-boats', 'admin-skippers', 'admin-clubs', 'admin-accounts']);
 // The frame round every race office page: the menu with the number of waiting submissions, the title, the season
 // list and the page's own buttons (tools). It also keeps out anyone who is not the race office; the server never
 // sends such a person the records anyway. On a narrow screen the menu is folded up behind one button.

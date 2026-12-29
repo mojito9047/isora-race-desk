@@ -13,11 +13,14 @@ use stdClass;
  * Two things the server does by itself, so that no race office page has to be open:
  *
  * 1. Accepting entries, when a season asks for it. Its `auto` is 'now', or 'paid' for once nothing is owed.
- * 2. Keeping the published entry lists (public/e_<race>) up to date.
+ * 2. Keeping the published entry lists (public/e_<race>) up to date after an owner's save, a payment, a rating
+ *    look-up or an update of the race desk. What the race office itself changes is published by its own browser
+ *    (Admin.background in app/admin.js), which also takes down a list that has become empty.
  *
  * Anybody can make an account, so whatever would touch a record the race office already has is left to the race
- * office: a boat whose sail number is on file but not linked to this person, or an owner of the same name. Such
- * entries wait under Submissions, and so do late ones.
+ * office: a new boat whose sail number is on file but not linked to this person, or whose owner has the name of
+ * somebody on file. Such entries wait under Submissions, and so do late ones. If the owner typed on the entry is
+ * somebody other than the account's own person, a person of that name on file is used.
  *
  * The race office accepts entries by hand in app/admin.js (accept), which makes the same records.
  */

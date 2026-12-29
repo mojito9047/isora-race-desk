@@ -10,6 +10,8 @@ const BASE = 'http://localhost:8097',
   PASSWORD = 'a good password 1A!',
   ok = message => console.log('ok', message),
   day = days => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
+
+// Looks into the database directly, for what no page shows.
 const sql = query => execSync('mariadb -N -S /tmp/my/s.sock -uroot jt', { input: query }).toString().trim();
 fs.writeFileSync(
   '/tmp/jrouter.php',
@@ -57,6 +59,9 @@ const log = fs.openSync('/tmp/j.log', 'w'),
     spawn('php', ['-S', 'localhost:8098', __dirname + '/fakepaypal.php'], { detached: true, stdio: 'ignore' }),
   ];
 const wait = (page, ms = 1300) => page.waitForTimeout(ms);
+
+// Everything below is one story, told in order: each step works on what the steps before it left. An assert stops the
+// test when something is not as it should be, and each ok(...) says what the lines above it have shown.
 (async () => {
   await new Promise(resolve => setTimeout(resolve, 900));
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }),

@@ -55,14 +55,16 @@ final class Refused extends Exception
  *
  * Who may read and write what:
  * - the race office (role 'admin'): the collections in OFFICE, and also 'public' and 'feedback', which hold what
- *   others see;
+ *   others see. It also reads every portal record, crew list, race day and payment;
  * - everybody signed in: their own portal/<id>, checked by stamp(), and reading their own feedback/<id>;
  * - visitors: reading 'public', the published copy without contact details.
  * Crew lists, race day, payments and the crew finder are not written that way: each has methods of its own that
  * check every change.
  *
- * The rest of the server's work is in the traits, one file each in this folder. Times are in milliseconds since
- * 1970, and a time as typed on a page is Irish time.
+ * The rest of the server's work is in the traits, one file each in this folder. Small helpers that several of
+ * them use stand in the trait that needed them first: doc(), word() and started() in crew.php, all() in pay.php,
+ * keep() in accept.php, irish(), startOf() and latest() in raceday.php. Times are in milliseconds since 1970, and
+ * a time as typed on a page is Irish time.
  */
 class App
 {
@@ -77,9 +79,12 @@ class App
     use Papers;
     use Safety;
 
-    /** The largest record that can be saved, in bytes. */
+    /**
+     * The largest record that can be saved, in bytes. A whole request may be hardly larger (body()), so
+     * host/sync.js splits a big save into parts of 200,000.
+     */
     public const MAX_DOC = 262144;
-    public const COLUMN = 7; // PDO::FETCH_COLUMN, for servers without PDO
+    public const COLUMN = 7; // the value of PDO::FETCH_COLUMN: under Joomla PDO may be missing, see rows.php
     /** Collections the race office works in. Nobody else can read or write them. */
     private const OFFICE = [
         'seasons',
@@ -310,7 +315,8 @@ class App
     {
         [$collection, $id] = self::split($path);
         $office = in_array($collection, [...self::OFFICE, 'public', 'feedback'], true);
-        $own = $collection === 'portal' && $id === $user['id'] && !$delete; // a competitor's record is theirs alone to change
+        // Nobody else writes a competitor's record, but for a Person In Charge's signature (signForOwner in raceday.php).
+        $own = $collection === 'portal' && $id === $user['id'] && !$delete;
         if (!($office && $user['role'] === 'admin') && !$own) {
             throw new Refused('invalid_argument', 403);
         }
@@ -428,7 +434,8 @@ class App
             } else {
                 unset($entry->decl);
             }
-            // An entry stands once made, and so does its fee: a skipper who will not race says so as "not starting". Only an old withdrawal is kept.
+            // An entry stands once made, and so does its fee: a skipper who will not race says so as "not
+            // starting". Only an old withdrawal is kept.
             $entry->withdrawn = (bool) ($entry->withdrawn ?? false) && (bool) ($old->withdrawn ?? false);
             $entry->at =
                 $old && self::plain($old, ['at', 'certs', 'decl']) === self::plain($entry, ['at', 'certs', 'decl'])

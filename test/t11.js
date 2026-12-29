@@ -16,10 +16,16 @@ fs.writeFileSync(
   DIST + '/inc/config.php',
   `<?php return ['dsn'=>'mysql:host=127.0.0.1;port=3307;dbname=rd;charset=utf8mb4','user'=>'rd','password'=>'rdpw','prefix'=>'racedesk_','url'=>'${BASE}','mail_from'=>'racing@example.org',${Lists.CONFIG},'setup_key'=>'a long set-up phrase'];`,
 );
+
+// Emails are not sent but added to a file, where the test reads the links in them.
 fs.writeFileSync('/tmp/tools/fakemail', '#!/bin/sh\ncat >> ' + MAIL + '\n', { mode: 0o755 });
 fs.rmSync(MAIL, { force: true });
+
+// Looks into the database directly, for what no page shows.
 const sql = query => execSync('mariadb -N -S /tmp/my/s.sock -uroot rd', { input: query }).toString();
 execSync('mariadb -S /tmp/my/s.sock -uroot -e "DROP DATABASE rd; CREATE DATABASE rd"');
+
+// PHP's own small web server, serving the build in dist/racedesk.
 const srv = spawn('php', ['-d', 'sendmail_path=/tmp/tools/fakemail', '-S', 'localhost:8099', '-t', DIST], {
   env: { ...process.env, PHP_CLI_SERVER_WORKERS: 6 },
   detached: true,
@@ -28,6 +34,9 @@ const srv = spawn('php', ['-d', 'sendmail_path=/tmp/tools/fakemail', '-S', 'loca
 const mails = () => (fs.existsSync(MAIL) ? fs.readFileSync(MAIL, 'utf8') : ''),
   mailLink = kind => [...mails().matchAll(new RegExp(`${BASE}/\\?${kind}=\\w+`, 'g'))].pop()[0],
   wait = (page, ms = 900) => page.waitForTimeout(ms);
+
+// A person without a browser: gives a function that sends one request to the server and keeps its cookie, so that
+// several people can be signed in at once. It gives { s: the status, j: the answer }.
 const client = () => {
   let cookie = '';
   return async (action, body) => {
@@ -44,8 +53,13 @@ const client = () => {
     return { s: response.status, j: await response.json().catch(() => null) };
   };
 };
+
+// day(3) is the date in three days, as text.
 const day = days => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
 Lists.start({ irc: Lists.SEABHAC });
+
+// Everything below is one story, told in order: each step works on what the steps before it left. An assert stops the
+// test when something is not as it should be, and each ok(...) says what the lines above it have shown.
 (async () => {
   await new Promise(resolve => setTimeout(resolve, 700));
   const adm = client(),

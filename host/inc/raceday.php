@@ -53,6 +53,7 @@ trait RaceDay
             ])
             as $row
         ) {
+            // the search above is only a quick first sieve through the text
             $crewList = json_decode($row['body']);
             if (($crewList->pic ?? '') !== $myId || ($crewList->owner ?? $myId) === $myId) {
                 continue;
@@ -225,8 +226,10 @@ trait RaceDay
 
     /**
      * The declaration before the race, signed by the Person In Charge in the owner's place. It goes into the
-     * owner's own record, where the owner's signature would be, and `pic` says whose account signed it. The same
-     * checks as for the owner: declarations are open, and it is not signed already.
+     * owner's own record, where the owner's signature would be, and `pic` says whose account signed it. It is
+     * refused when declarations have closed or it is signed already. (The owner's own signature is checked for
+     * the closing time only in the page, DLG.sign in app/public.js; stamp() in app.php keeps the first
+     * signature.)
      */
     private function signForOwner(
         int $rev,
@@ -483,7 +486,8 @@ trait RaceDay
                     ($boat->list->st ?? '') === 'ok'
                         ? $boat->list->s !== null
                         : (self::latest($boat->ratings ?? [], $now)->s ?? null) !== null,
-                // "IRC Class 0", 1 or 2 from the season's rating bands; null while the boat has no rating or is not rated under IRC
+                // "IRC Class 0", 1 or 2 from the season's rating bands; null while the boat has no rating or is
+                // not rated under IRC
                 'irc_class' =>
                     $this->ircClass(
                         $this->doc('seasons', (string) ($race->seasonId ?? '')),

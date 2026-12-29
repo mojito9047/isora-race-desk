@@ -20,7 +20,7 @@ Things that hold for all of them:
 | --- | --- | --- |
 | `seasons` `races` `clubs` `boats` `skippers` `entries` `accounts` `results` `standings` `settings` | the race office | the race office; the server, for ratings and automatic acceptance |
 | `public` | everyone | the race office's pages and the server |
-| `portal/<account>` | that person and the race office | that person, through `App::stamp`, which checks what they sent |
+| `portal/<account>` | that person and the race office | that person, through `App::stamp`, which checks what they sent. One exception: a Person In Charge's signature is added by `signForOwner` in `host/inc/raceday.php` |
 | `feedback/<account>` | that person and the race office | the race office's pages and the server |
 | `crewlists` `raceday` `payments` | the race office. A page gets its own person's part from the server | the server only |
 | `seekers` `places` `asks` `photos` `files` | nobody directly. The server gives out what each person may see | the server only |
@@ -50,7 +50,7 @@ A second season in the same year has a dash and three letters after the year.
 | `hours` | `{ entry, rating, decl }`: how many hours before the start each deadline falls. `decl` is `null` for no cut-off and negative for a time after the start |
 | `bands` | `[1.07, 1.01]`: the ratings at which IRC Class 0 and Class 1 start |
 | `crew` | `{ day, time }`: crew lists are due at that time on the last such weekday before the race (0 is Sunday); or `{ off: true }` when they are not collected here |
-| `auto` | accept entries automatically: `now`, `paid` (once nothing is owed), or empty for never |
+| `auto` | accept entries automatically: `now`, `paid` (once nothing is owed), and `off` or missing for never |
 | `payNote` | how to pay, shown to signed-in people only |
 | `declaration`, `declVer` | the wording people sign, and a number that rises each time it changes |
 | `norUrl` | link to the Notice of Race |
@@ -111,7 +111,7 @@ One boat in one race. The id makes it impossible to enter a boat twice.
 | --- | --- |
 | `raceId`, `seasonId`, `boatId`, `skipperId` | the other records it belongs to |
 | `cls` | the boat's entry class when it entered |
-| `status` | `pending`, `accepted`, `rejected` (shown as "Declined") or `withdrawn` |
+| `status` | `accepted`, `rejected` (shown as "Declined") or `withdrawn`. The race office can also set `pending` ("Awaiting review") by hand. An entry that waits under Submissions has no record here yet: it exists only in the owner's portal record |
 | `certs` | the certificate choices made in the race office: `[{ v, at, by }]`, `v` being `primary` or `secondary`. The owner's own choices are in their portal record. The last one before the rating deadline, from either, counts |
 | `decl` | a declaration the office recorded, for instance one on paper: `{ name, at, ver, by, how }`; or `null` |
 | `look` | what the server found in the rating list after the deadline; see below |
@@ -139,7 +139,7 @@ What one boat owes and has paid in one season. The amount due is not saved. `Rul
 
 ### Results, clubs and settings
 
-- `results/<race>` and `standings/<season>-<series>`: tables read from a Sailwave file. `{ seasonId, raceId or title, provisional, note, source, at, tables }`. Each table is `{ title, caption, cols, rows }`, and each row is `{ c: [the cells] }`.
+- `results/<race>` and `standings/<season>-<title>`: tables read from a Sailwave file. A file gives one standings record, named by the title the race office typed, with a table for each class. `{ seasonId, raceId or title, provisional, note, source, at, tables }`. Each table is `{ title, caption, cols, rows }`, and each row is `{ c: [the cells] }`.
 - `clubs/<name>`: `{ name, short, place, url }`.
 - `settings/site`: `{ url }`, the race desk's address for links.
 - `settings/ratings`: how the last reading of each list went. For `irc` and `ytc`: `at`, `n` (how many boats), `published`, `used` (the copy boats were last compared with), `error`, `fails`, `tried`.
@@ -168,9 +168,9 @@ In an entry, `certs` is `[{ v, at }]` and only ever grows. `decl` is `{ name, at
 
 - `public/site`: `{ seasons, races, clubs }`, for seasons that are not drafts and races that are published. `clubs` holds only names.
 - `public/e_<race>`: `{ raceId, items }`, a race's entry list. Each item has `id`, `boat`, `sail`, `design`, `club`, `cls`, `skipper` (the owner's name), `rating` and `cert` (the rating used, and from which certificate), `band` ("IRC Class 0", 1 or 2), `decl` (signed or not), `status`, `ref` (`<account>/<eid>`, so owners recognise their own), `two` (sailing double-handed) and `old` (worked out from results).
-- `public/r_<race>` and `public/s_<series>`: a copy of a published result or standings.
+- `public/r_<race>` and `public/s_<standings id>`: a copy of a published result or standings.
 
-The same entry list is written in two places: `Admin.projection` in `app/admin.js` and `publishRaces` in `host/inc/accept.php`. Change both together.
+The same entry list is written in two places: `Admin.projection` in `app/admin.js` and `publishRaces` in `host/inc/accept.php`. Change both together. The server writes it after an owner's save, a payment or a rating look-up. After a change by the race office, the race office's own browser does.
 
 ## Kept by the server alone
 

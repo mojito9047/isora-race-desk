@@ -1,20 +1,109 @@
-<?php // A stand-in for PayPal's Orders API, for t6.js. State is in /tmp/fakepp.json.
+<?php
 /**
+ * A stand-in for PayPal, for t6.js and t7.js: enough of its Orders API to pay, refuse and lose a payment.
+ *
+ * Everything it knows is in /tmp/fakepp.json: `o`, the orders by id; `caps`, how many payments were taken; and `mode`,
+ * how it should behave: '' (normal), 'pending' (the payment is not cleared yet), 'decline' (the card is refused),
+ * 'lost' (the payment is taken but the answer never arrives, and then PayPal is down) or 'down'. A test changes these
+ * with /set and reads them with /dump, which the real PayPal does not have.
+ *
  * @copyright  Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association).
  * @license    GPL-2.0-or-later, see LICENSE.
  */
-$f = '/tmp/fakepp.json'; $h = fopen($f, 'c+'); flock($h, LOCK_EX); $d = json_decode(stream_get_contents($h) ?: '{}', true) ?: ['o' => [], 'mode' => '', 'caps' => 0];
-$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH); $in = json_decode(file_get_contents('php://input'), true);
-$end = function ($x, $code = 200) use (&$d, $h) { ftruncate($h, 0); rewind($h); fwrite($h, json_encode($d)); fclose($h); http_response_code($code); header('Content-Type: application/json'); echo json_encode($x); exit; };
-if ($path === '/set') { $d = array_merge($d, $in); $end($d); }
-if ($path === '/dump') { $end($d); }
-if ($path === '/approve') { $o = &$d['o'][$_GET['token']]; $o['status'] = 'APPROVED'; $u = $o['ret'] . '&token=' . $_GET['token'] . '&PayerID=X'; ftruncate($h, 0); rewind($h); fwrite($h, json_encode($d)); header('Location: ' . $u, true, 302); exit; }
-if ($path === '/v1/oauth2/token') { ($_SERVER['HTTP_AUTHORIZATION'] ?? '') === 'Basic ' . base64_encode('id:secret') ? $end(['access_token' => 'T']) : $end(['name' => 'x'], 401); }
-if (($_SERVER['HTTP_AUTHORIZATION'] ?? '') !== 'Bearer T') { $end([], 401); }
-if ($path === '/v2/checkout/orders') { $id = 'ORDER' . (count($d['o']) + 1); $c = $in['payment_source']['paypal']['experience_context']; $d['o'][$id] = ['id' => $id, 'status' => 'PAYER_ACTION_REQUIRED', 'purchase_units' => $in['purchase_units'], 'ret' => $c['return_url'], 'cancel' => $c['cancel_url']]; $end(['id' => $id, 'links' => [['rel' => 'self', 'href' => 'x'], ['rel' => 'payer-action', 'href' => "http://localhost:8098/approve?token=$id"]]]); }
-if (preg_match('#^/v2/checkout/orders/(\w+)(/capture)?$#', $path, $m) && isset($d['o'][$m[1]])) { $o = &$d['o'][$m[1]];
-  if (isset($m[2])) { if ($d['mode'] === 'decline') $end(['details' => [['issue' => 'INSTRUMENT_DECLINED']]], 422);
-    if ($o['status'] !== 'COMPLETED') { $o['status'] = 'COMPLETED'; $d['caps']++; $o['purchase_units'][0]['payments'] = ['captures' => [['id' => 'CAP' . $m[1], 'status' => $d['mode'] === 'pending' ? 'PENDING' : 'COMPLETED', 'amount' => $o['purchase_units'][0]['amount'], 'create_time' => gmdate('c')]]]; }
-    if ($d['mode'] === 'lost') { $d['mode'] = 'down'; $end([], 500); } $end($o, 201); }
-  if ($d['mode'] === 'down') $end([], 503); $end($o); }
-$end(['name' => 'NOT_FOUND'], 404);
+// The file stays locked while a request is dealt with, so that two at once do not mix.
+$file = '/tmp/fakepp.json';
+$handle = fopen($file, 'c+');
+flock($handle, LOCK_EX);
+$state = json_decode(stream_get_contents($handle) ?: '{}', true) ?: ['o' => [], 'mode' => '', 'caps' => 0];
+$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$input = json_decode(file_get_contents('php://input'), true);
+// Saves the state, sends an answer and stops.
+$answer = function ($reply, $code = 200) use (&$state, $handle) {
+    ftruncate($handle, 0);
+    rewind($handle);
+    fwrite($handle, json_encode($state));
+    fclose($handle);
+    http_response_code($code);
+    header('Content-Type: application/json');
+    echo json_encode($reply);
+    exit();
+};
+if ($path === '/set') {
+    $state = array_merge($state, $input);
+    $answer($state);
+}
+if ($path === '/dump') {
+    $answer($state);
+}
+// The page on which a person would agree to pay: agrees at once, and sends them back to the race desk.
+if ($path === '/approve') {
+    $order = &$state['o'][$_GET['token']];
+    $order['status'] = 'APPROVED';
+    $back = $order['ret'] . '&token=' . $_GET['token'] . '&PayerID=X';
+    ftruncate($handle, 0);
+    rewind($handle);
+    fwrite($handle, json_encode($state));
+    header('Location: ' . $back, true, 302);
+    exit();
+}
+// The race desk's server signs in with its keys and gets a token, which every other request has to carry.
+if ($path === '/v1/oauth2/token') {
+    ($_SERVER['HTTP_AUTHORIZATION'] ?? '') === 'Basic ' . base64_encode('id:secret')
+        ? $answer(['access_token' => 'T'])
+        : $answer(['name' => 'x'], 401);
+}
+if (($_SERVER['HTTP_AUTHORIZATION'] ?? '') !== 'Bearer T') {
+    $answer([], 401);
+}
+// A new order. The answer holds the address where the person goes to pay.
+if ($path === '/v2/checkout/orders') {
+    $id = 'ORDER' . (count($state['o']) + 1);
+    $context = $input['payment_source']['paypal']['experience_context'];
+    $state['o'][$id] = [
+        'id' => $id,
+        'status' => 'PAYER_ACTION_REQUIRED',
+        'purchase_units' => $input['purchase_units'],
+        'ret' => $context['return_url'],
+        'cancel' => $context['cancel_url'],
+    ];
+    $answer([
+        'id' => $id,
+        'links' => [
+            ['rel' => 'self', 'href' => 'x'],
+            ['rel' => 'payer-action', 'href' => "http://localhost:8098/approve?token=$id"],
+        ],
+    ]);
+}
+// An order: with /capture the money is taken, once however often it is asked; without it, how the order stands.
+if (preg_match('#^/v2/checkout/orders/(\w+)(/capture)?$#', $path, $match) && isset($state['o'][$match[1]])) {
+    $order = &$state['o'][$match[1]];
+    if (isset($match[2])) {
+        if ($state['mode'] === 'decline') {
+            $answer(['details' => [['issue' => 'INSTRUMENT_DECLINED']]], 422);
+        }
+        if ($order['status'] !== 'COMPLETED') {
+            $order['status'] = 'COMPLETED';
+            $state['caps']++;
+            $order['purchase_units'][0]['payments'] = [
+                'captures' => [
+                    [
+                        'id' => 'CAP' . $match[1],
+                        'status' => $state['mode'] === 'pending' ? 'PENDING' : 'COMPLETED',
+                        'amount' => $order['purchase_units'][0]['amount'],
+                        'create_time' => gmdate('c'),
+                    ],
+                ],
+            ];
+        }
+        if ($state['mode'] === 'lost') {
+            $state['mode'] = 'down';
+            $answer([], 500);
+        }
+        $answer($order, 201);
+    }
+    if ($state['mode'] === 'down') {
+        $answer([], 503);
+    }
+    $answer($order);
+}
+$answer(['name' => 'NOT_FOUND'], 404);

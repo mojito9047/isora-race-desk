@@ -4,8 +4,8 @@
 // 1. a file is chosen, dropped or pasted, and Admin.take reads it into State.importing. Nothing is saved yet;
 // 2. review() shows what was found, with everything that looks wrong (Admin.warnings), and lets the race office say
 //    which race and which boat each part belongs to;
-// 3. ACT.impsave saves it as a draft: a results record for each race and a standings record for each series, and
-//    boats that were not on file;
+// 3. ACT.impsave saves it as a draft: a results record for each race, one standings record for the file, named by
+//    its title, and boats that were not on file;
 // 4. publishing copies a draft to the public records, r_<race id> and s_<standings id>. Until then competitors see
 //    nothing, and a changed draft shows as "Changed since publishing".
 
@@ -33,8 +33,8 @@ Admin.findBoat = sail => {
 };
 // Reads a file and works out what belongs where. Gives what Rules.parseSailwave gives, with these added:
 // - source, the file's name; provisional, unless the file says "final";
-// - each race's raceId: the race in the season with the same code or, failing that, the same number; '' when there
-//   is none;
+// - each race's raceId: the race in the season with the same code or, failing that and only in a CSV file, the
+//   same number; '' when there is none;
 // - boats: each boat in the file, with to, the id of the boat on file, 'new' or 'skip'.
 // Null when the file holds nothing usable.
 Admin.read = (text, name) => {
@@ -408,8 +408,8 @@ ACT.impcancel = () => {
   State.importing = null;
   render();
 };
-// Saves the checked file as drafts. First the boats, because results name boats by what is on file; then the
-// results.
+// Saves the checked file as drafts. First the boats, then the results. Results are kept as the text Sailwave
+// gave, so they are not tied to the boats on file.
 ACT.impsave = async (data, element) => {
   const imported = State.importing,
     season = currentSeason();
@@ -421,7 +421,8 @@ ACT.impsave = async (data, element) => {
     placed = [];
   try {
     // Boats on file are left alone, except that a list of boats (kind 'boats') brings new ratings for them. Boats
-    // that are not on file are added, with their owner; the Sailwave fleet tells their class. All of it is
+    // that are not on file are added, with their owner; the Sailwave fleet tells their class. A two-handed fleet
+    // still gives the old class "IRC 2-Handed", because results say nothing about a crew list. All of it is
     // collected in batch and saved in one go.
     for (const boat of imported.boats) {
       if (boat.to === 'skip') continue;

@@ -1,4 +1,10 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
+// A stand-in for the place the pages get their data from, for the tests that need no server (t2.js, t4.js). It
+// serves app/, keeps the records in memory, and gives each browser page an object called `claude` like the one
+// host/sync.js makes. It refuses what the real server would refuse.
+//
+// start() gives open(user, options), which opens a page as somebody; store, all the records by path; refused, the
+// saves that were turned down; writes(), how many were made; and stop().
 // In-memory stand-in for the hosted store, enforcing the same access rules the page declares.
 const { chromium } = require('/opt/node-tools/node_modules/playwright-core');
 const http = require('http'),
@@ -18,10 +24,12 @@ exports.start = async () => {
     response.end(fs.readFileSync(file));
   });
   await new Promise(resolve => srv.listen(0, resolve));
+  // store holds the records by path. ver rises with every save, so that open pages notice.
   const store = new Map();
   let ver = 0,
     writes = 0;
   const refused = [];
+  // What each kind of person may do: view, interact (a competitor) or admin (the race office).
   const RANK = { view: 0, interact: 1, admin: 2 };
   const may = (user, path, operation) => {
     const [collection, id] = path.split('/'),
@@ -33,6 +41,8 @@ exports.start = async () => {
     return level >= 2;
   };
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  // Opens a page as this person. options: w and h the size of the window, dark, hash the page to open, and clock, a
+  // moment the page should take for now.
   const open = async (user, options = {}) => {
     const ctx = await browser.newContext({
         viewport: { width: options.w || 1200, height: options.h || 850 },
@@ -46,6 +56,7 @@ exports.start = async () => {
       message =>
         message.type() === 'error' && !/ERR_|Failed to load/.test(message.text()) && page.errors.push(message.text()),
     );
+    // The pages reach the records through this one function: the version, a list, one record, a save or a deletion.
     await page.exposeFunction('__db', (operation, path, doc) => {
       if (operation === 'ver') return ver;
       if (operation === 'list')
@@ -64,8 +75,10 @@ exports.start = async () => {
       operation === 'set' ? store.set(path, doc) : store.delete(path);
       return 'ok';
     });
+    // Runs in the page before the app's own scripts.
     await page.addInitScript(
       ({ user, clock }) => {
+        // Another date and time for the page, running on from there.
         if (clock) {
           const RealDate = Date,
             off = clock - RealDate.now();
@@ -78,6 +91,7 @@ exports.start = async () => {
             }
           };
         }
+        // Records are handed out locked, so that a page that changes one by mistake fails here.
         const freeze = object => {
           if (object && typeof object === 'object') {
             Object.values(object).forEach(freeze);
@@ -85,6 +99,7 @@ exports.start = async () => {
           }
           return object;
         };
+        // Watching records: sub() starts watching, and poke() calls back if what is watched has changed.
         const subs = [];
         let seen = -1;
         const meta = { fromCache: false, hasPendingWrites: false };
@@ -113,6 +128,7 @@ exports.start = async () => {
             subs.forEach(poke);
           }
         }, 60);
+        // One record in the form the pages expect, and a check that a path is well formed.
         const snap = (id, doc) => ({
           id,
           exists: doc != null,
@@ -124,6 +140,7 @@ exports.start = async () => {
             throw new TypeError('bad path ' + page);
           return page;
         };
+        // The same functions as `db` in host/sync.js, without many(), so records are saved one by one here.
         const db = {
           doc: page => (
             seg(page, true),

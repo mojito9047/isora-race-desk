@@ -41,12 +41,15 @@ const PNG = Buffer.from(
   'base64',
 ); // a plain 120 x 80 picture
 
+// Everything below is one story, told in order: each step works on what the steps before it left. An assert stops the
+// test when something is not as it should be, and each ok(...) says what the lines above it have shown.
 (async () => {
   const browser = await chromium.launch({
       executablePath: process.env.CHROME || '/usr/bin/google-chrome',
       args: ['--no-sandbox'],
     }),
     errs = [];
+  // Opens a page of the site. Only errors from the race desk's own scripts count, not those of the site's template.
   const open = async (opt, path) => {
     const context = await browser.newContext(opt),
       page = await context.newPage();
@@ -54,7 +57,7 @@ const PNG = Buffer.from(
       'pageerror',
       error => /racedesk/i.test(String(error.stack)) && errs.push(String(error.stack).slice(0, 300)),
     );
-    /* only the race desk's own errors, not the site template's */ await page.goto(BASE + path, {
+    await page.goto(BASE + path, {
       waitUntil: 'domcontentloaded',
     });
     await wait(page, 2500);
@@ -62,6 +65,8 @@ const PNG = Buffer.from(
   };
   const phone = { ...devices['Galaxy S9+'], viewport: { width: 360, height: 740 }, deviceScaleFactor: 1 },
     desk = { viewport: { width: 1300, height: 900 } };
+  // A request made from inside a page, so with that person's sign-in. A server that refuses because of too many
+  // requests is asked again after 11 seconds.
   const api = (page, action, body) =>
     page.evaluate(
       async ([url, body]) => {
@@ -89,6 +94,7 @@ const PNG = Buffer.from(
       },
       [API + action, body],
     );
+  // main: the text of the page now. poke: makes it ask for news at once. goTo: opens another page of the race desk.
   const main = page => page.locator('#racedesk #main').innerText(),
     poke = async page => {
       await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -100,6 +106,7 @@ const PNG = Buffer.from(
       }, hash);
       await wait(page, 1200);
     };
+  // Signs in on Joomla's own page.
   const signIn = async (page, who) => {
     await page.goto(BASE + '/index.php?option=com_users&view=login', { waitUntil: 'domcontentloaded' });
     await wait(page, 1500);
@@ -111,6 +118,7 @@ const PNG = Buffer.from(
       .click();
     await wait(page, 3500);
   };
+  // Presses a dialog's main button and checks that it did not answer with an error.
   const save = async (page, ms = 2500) => {
     await page.click('#dlg-save');
     await wait(page, ms);
@@ -120,9 +128,11 @@ const PNG = Buffer.from(
       .catch(() => '');
     assert(!text, 'The form answered: ' + text);
   };
+  // A picture of the page, if SHOTS names a folder for them.
   const shot = (page, name) =>
     process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
 
+  // Makes the three accounts, and keeps their passwords in a file only this user can read.
   if (phase === 'register') {
     assert(
       !fs.existsSync(FILE),

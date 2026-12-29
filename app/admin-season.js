@@ -187,8 +187,8 @@ const declLead = hours => {
     </div>
   `;
 };
-// The IRC class an entry is in for its race now, from the season's limits and the rating the race uses. '' when it
-// cannot be worked out, for example for a race that was deleted.
+// The IRC class an entry is in for its race now, from the season's limits and the rating the race uses. null for
+// an IRC boat that has no rating yet, '' for a YTC boat or when the race was deleted.
 const bandOf = entry => {
   try {
     return Rules.ircClass(get('seasons', entry.seasonId), entry.cls, Rules.num(Admin.need(entry).rate.tcc));
@@ -396,8 +396,9 @@ DLG.race = args => {
       const key = Rules.raceKey(values.code) || values.code,
         id = args.id || race.seasonId + '-' + Rules.slug(key);
       if (!args.id && get('races', id)) return 'That race code is already in this season.';
-      // When only the start moved, and no deadline was typed, the deadlines move with it. Otherwise a deadline left
-      // empty gets the default.
+      // When the start moved and none of the deadlines was touched, all of them are worked out again from the
+      // season's defaults, also any that had been set by hand, and the race's own crew list deadline is dropped.
+      // Otherwise a deadline left empty gets the default.
       const moved =
           args.id &&
           (values.date !== race.date || values.time !== (race.time || '')) &&

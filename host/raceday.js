@@ -9,8 +9,8 @@
 // - finish: { time, name, note, penalties, authority };
 // - retired: { time, note };
 // - log: who said what and when;
-// - old: true when the race was over before the race desk was used.
-// For an entry the race office made, the record is raceday/office~<entry id>.
+// For an entry the race office made, the record is raceday/office~<entry id>. dayOf() below adds old: true, which
+// is never saved, for an entry worked out from results of before the race desk was used.
 //
 // Three people can say these things: the owner, for their own entries; the Person In Charge the owner named, for
 // that one race; and the race office, for any boat. The dialogs are the same for all three, and asked() below works
@@ -115,7 +115,9 @@
       ${btn('open', days[entry.id]?.start ? 'Change start' : 'Going to start?', { dialog: 'daystart', eid: entry.id })}
       ${act(entry)}
     `;
-  // The state shown at the top of an entry, when race day has something to say about it. Otherwise app/public.js
+  // The state shown at the top of an entry, when race day has something to say about it: that the boat is not
+  // starting, how the race ended for it, or that its finish is not declared. A boat that has finished without a signed
+  // declaration gets nothing here, so that the page says that the declaration is missing. Otherwise app/public.js
   // decides.
   PLUG.head = (entry, past) => {
     const day = days[entry.id];
@@ -269,8 +271,9 @@
       </article>
     `;
   };
-  // The races in which an owner named this person as Person In Charge. From here they can sign the declaration, say
-  // whether the boat starts, and declare the finish or a retirement, and nothing else.
+  // The races in which an owner named this person as Person In Charge. From here they can sign the declaration
+  // and say whether the boat starts, until the start, and afterwards declare the finish or a retirement. Nothing
+  // else. Once that is done the card goes, and a correction is for the owner or the race office.
   const chargeCards = () =>
     charge
       .map(duty => ({ ...duty, race: raceOf(duty) }))
@@ -662,6 +665,7 @@
         ];
       }),
   ];
+  // A column for the list of entries, before the last two (fee and state), and a place in the menu after Crew lists.
   entryCols.splice(-2, 0, [
     'day',
     'Race day',
