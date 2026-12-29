@@ -70,7 +70,7 @@ Most people should install a release and do not need to build anything:
 2. In Joomla's administrator area, open System, Install, Extensions and upload the file.
 3. Follow [joomla/INSTALL.md](joomla/INSTALL.md) for the menu items, permissions, accounts, updating and checking that it worked.
 
-It needs Joomla 5, PHP 8.1 or newer and MySQL or MariaDB. Take a backup first, and try it on a test copy of the website.
+It needs Joomla 5, PHP 8.2 or newer and MySQL or MariaDB. Take a backup first, and try it on a test copy of the website.
 
 ## Build from source
 

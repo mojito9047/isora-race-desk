@@ -4,25 +4,38 @@
 // PayPal. The sums come from Admin.account (app/admin.js) and Rules.feeDue (app/lib.js). host/pay.js adds the
 // PayPal parts through hooks.
 
-// The columns of the Fees table (see table() in app/core.js). Each row is a boat's account as Admin.account gives it.
+// The columns of the Fees table (see table() in app/core.js). Each row is a boat's account as Admin.account gives
+// it, or a boat that is not on file yet, from newBoats below.
 const feeCols = season => [
   [
     'b',
     'Boat',
     account =>
-      btn(
-        'open',
-        html`<b>${boatName(account.bid)}</b> ${get('boats', account.bid)?.sail}`,
-        { dialog: 'account', sid: season.id, bid: account.bid },
-        'text',
-      ),
+      account.boat
+        ? html`<b>${account.boat.name}</b> ${account.boat.sail}`
+        : btn(
+            'open',
+            html`<b>${boatName(account.bid)}</b> ${get('boats', account.bid)?.sail}`,
+            { dialog: 'account', sid: season.id, bid: account.bid },
+            'text',
+          ),
   ],
   [
     'c',
     'Entry type',
-    account => html`${CAT[account.cat]}${account.capped && html` <span class="sub">capped at the block fee</span>`}`,
+    account => html`${CAT[account.pays]}${account.capped && html` <span class="sub">capped at the block fee</span>`}`,
   ],
-  ['r', 'Races', account => account.races.length, account => account.races.length, 1],
+  [
+    'r',
+    'Races',
+    account =>
+      html`
+        ${account.races.length}
+        ${account.sent > 0 && html` <span class="sub">${account.sent} under Submissions</span>`}
+      `,
+    account => account.races.length,
+    1,
+  ],
   ['d', 'Due', account => Rules.money(account.due, season.currency), account => account.due],
   ['p', 'Paid', account => Rules.money(account.paid, season.currency), account => account.paid],
   [
@@ -55,13 +68,38 @@ const feeTotals = (all, season) => {
     </div>
   `;
 };
-// Page #admin-fees. It lists every boat with an entry this season or with an account on file, so that a payment
-// stays visible when the entry is gone. fst is the filter "Payment".
+// Boats of this season that are not on file yet, because their first entry still waits under Submissions. Given in the
+// form of Admin.account, with boat (as the owner sent it) in place of bid.
+const newBoats = season =>
+  list('portal').flatMap(portal =>
+    Object.entries(portal.boats || {})
+      .filter(([bid, boat]) => Admin.boatFor(portal.id, bid, boat.sail)?.portal?.uid !== portal.id)
+      .map(([bid, boat]) => {
+        const races = Admin.sentRaces(portal.id, bid, season.id),
+          pays = portal.cats?.[season.id + '_' + bid] || 'single';
+        return {
+          boat,
+          pays,
+          races,
+          sent: races.length,
+          due: Rules.feeDue(season, pays, races),
+          paid: PLUG.online?.(season.id, { portal: { uid: portal.id, bid } }) || 0,
+          capped: Rules.feeCapped(season, pays, races),
+        };
+      })
+      .filter(account => account.races.length),
+  );
+// Page #admin-fees. It lists every boat with an entry this season, also one that still waits under Submissions,
+// or with an account on file, so that a payment stays visible when the entry is gone. fst is the filter
+// "Payment".
 VIEW['admin-fees'] = () => {
   const season = currentSeason();
   if (!season) return desk('Fees', noSeason());
   const ids = [
     ...new Set([
+      ...list('boats')
+        .filter(boat => boat.portal && Admin.sentRaces(boat.portal.uid, boat.portal.bid, season.id, boat.id).length)
+        .map(boat => boat.id),
       ...list('entries')
         .filter(entry => entry.seasonId === season.id)
         .map(entry => entry.boatId),
@@ -70,10 +108,14 @@ VIEW['admin-fees'] = () => {
         .map(account => account.id.split('__')[1]),
     ]),
   ];
-  const all = ids.map(boatId => Admin.account(season.id, boatId)),
+  const all = [...ids.map(boatId => Admin.account(season.id, boatId)), ...newBoats(season)],
     rows = all.filter(
       account =>
-        hit(State.filters.fq, boatName(account.bid), get('boats', account.bid)?.sail) &&
+        hit(
+          State.filters.fq,
+          account.boat?.name || boatName(account.bid),
+          (account.boat || get('boats', account.bid))?.sail,
+        ) &&
         (!State.filters.fst ||
           (State.filters.fst === 'due' ? account.paid < account.due : account.paid >= account.due)),
     );
@@ -114,7 +156,8 @@ DLG.account = data => {
         })}
       </div>
       <p>
-        ${account.races.length} ${account.races.length === 1 ? 'race' : 'races'}, ${Rules.money(
+        ${account.races.length} ${account.races.length === 1 ? 'race' : 'races'}
+        ${account.sent > 0 && `, of which ${account.sent} under Submissions`}, ${Rules.money(
           account.due,
           season.currency,
         )} due, ${Rules.money(account.paid, season.currency)} received.

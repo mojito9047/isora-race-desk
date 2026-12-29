@@ -70,7 +70,7 @@ A boat’s class can change until the rating deadline, because its rating can. I
 
 Always give a first warning time. Without one, the app treats the race as started at midnight and works out deadlines from 09:00.
 
-**To change a race:** open it and edit the date. If you leave the deadlines alone, they move with it. Set the status to Postponed or Cancelled where that applies. The entry fee for a cancelled race is still due.
+**To change a race:** open it and edit the date. Deadlines still on the season’s default move with it. A deadline you set by hand stays where it was, so check it. The form says “Set by hand” beside it, and the app names it when you save. Set the status to Postponed or Cancelled where that applies. The entry fee for a cancelled race is still due.
 
 **To change a default deadline:** edit the season. Upcoming races still on the old default move with it. Races with their own deadline, or with ratings already set, stay as they are.
 
@@ -210,8 +210,8 @@ Listings come down by themselves after the last race chosen. A crew listing with
 
 Payment is due when an owner enters. Once PayPal is switched on, they get a **Pay** button and can use a card or a PayPal account. Those payments record themselves.
 
-1. Open **Fees** to see what each boat owes, what it has paid and the list of PayPal payments.
-2. For a payment made any other way, open the boat and enter the amount, date, method and reference.
+1. Open **Fees** to see what each boat owes, what it has paid and the list of PayPal payments. Entries still waiting under **Submissions** count too, and the Races column says how many, such as “1 under Submissions”.
+2. For a payment made any other way, open the boat and enter the amount, date, method and reference. If the boat’s first entry is still waiting, accept it first, because you cannot open the boat until then.
 3. Press **Save**. The owner sees the new balance on My entries.
 
 **To tell owners how else to pay,** press **Say how to pay** on the Fees page and write a note, such as the bank details and the reference to use. Owners see it with the amount due when they send an entry, and on My entries. Only people signed in to the website see it. If you leave it empty and PayPal is off, they are told to contact the race office.
@@ -247,7 +247,7 @@ This is the declaration covering insurance, rules and risk. The owner or the Per
 
 1. After the start, open **Entries** and set **Outstanding** to Declaration.
 2. Contact those owners. They can still sign on My entries.
-3. To stop further signing, open the race and tick **Declarations closed**.
+3. To stop further signing, open the race and tick **Declarations closed**. After that, or after a cut-off you set, neither the owner nor the Person In Charge can sign. The start alone does not close signing.
 
 **Overview** counts the declarations still missing for races that have started.
 

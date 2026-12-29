@@ -95,7 +95,8 @@
   // Adds "Crew lists due" to a race's deadlines.
   PLUG.steps = race => (due(race) ? [['Crew lists due', due(race)]] : []);
   // Added to the privacy line under "Your details".
-  PLUG.privacy = ' If you sail as crew, the owner sees your name and whether your details are complete, nothing else.';
+  PLUG.privacy =
+    ' If you sail as crew, the owner sees your name, whether your details are complete, and any PLB or AIS MOB number you give. Nothing else.';
   // The age fields in "Your details".
   PLUG.person = person =>
     html`

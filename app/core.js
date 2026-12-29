@@ -279,12 +279,17 @@ const Store = {
     return this.run(() => this.db.doc(col + '/' + id).delete());
   },
   // Changes the signed-in owner's own record, for example setMine({ boats }). Refused until that record has
-  // arrived, because saving before then would wipe what is already in it. The page shows the change at once. If
-  // the save fails, the next answer from the server that holds this record puts it right.
+  // arrived, because saving before then would wipe what is already in it. The page shows the change at once, and
+  // goes back to what it was if the save fails.
   setMine(changes) {
     if (!State.fresh.mine) return Promise.reject({ code: 'unavailable' });
-    State.mine = { ...State.mine, ...changes };
-    return this.set('portal', State.me, State.mine);
+    const was = State.mine,
+      mine = (State.mine = { ...was, ...changes });
+    return this.set('portal', State.me, mine).catch(error => {
+      if (State.mine === mine) State.mine = was;
+      render();
+      throw error;
+    });
   },
 };
 // What to tell the person when a save failed.
@@ -293,6 +298,7 @@ const why = error =>
     busy: 'The website is refusing requests at the moment. Wait a minute, then try again.',
     quota_exceeded: 'The data store is full. Remove old seasons, then try again.',
     invalid_argument: 'Your access level does not allow this change.',
+    closed: 'Declarations for this race have closed. Contact the race office.',
     revoked: 'The connection to the data was lost. Reopen the page.',
   })[error?.code] || 'It could not be saved. Check your connection and try again.';
 

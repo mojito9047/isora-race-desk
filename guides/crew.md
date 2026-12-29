@@ -87,9 +87,11 @@ The owner can name you as Person In Charge on the crew list for a race. You are 
 
 A gold panel at the top of **Schedule** and **My entries** says “You are Person In Charge”. Use it to:
 
-- **Sign the declaration:** press **Sign declaration**, read it in full, tick both statements and type your full name.
+- **Sign the declaration:** press **Sign declaration**, read it in full, tick both statements and type your full name. You can still do this after the start, until the race office closes declarations.
 - **Say whether the boat will start:** press **Going to start?** You can change the answer until the start.
 - **Report how the race ended:** after the start, press **Declare finish** or **We have retired**. The owner guide explains what the finish declaration asks.
+
+The panel stays until the declaration is signed and the finish or retirement is declared. If declarations close first, it goes once the finish or retirement is in.
 
 The owner can do these things too, so agree who does what. Only the owner can enter races, pay, choose the certificate and change the crew list.
 

@@ -4,7 +4,7 @@ It runs beside Joomla, in its own folder, and does not change Joomla. Allow abou
 
 ## What you need
 
-- PHP 8.1 or newer with the PDO MySQL extension
+- PHP 8.2 or newer with the PDO MySQL extension
 - MySQL 5.7+ or MariaDB 10.3+
 - An https address
 - Hosting that lets PHP send email

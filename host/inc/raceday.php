@@ -23,6 +23,9 @@ use stdClass;
  */
 trait RaceDay
 {
+    /** What anybody is told who signs too late. */
+    private const SIGNING_CLOSED = 'Declarations for this race have closed. Contact the race office.';
+
     /** A local date and time as typed on the pages (Irish time) in milliseconds. */
     private function irish(string $local): int
     {
@@ -225,11 +228,20 @@ trait RaceDay
     }
 
     /**
+     * Whether the entry declaration can no longer be signed: the race office has closed the declarations, or a cut-off
+     * is set for the race and has passed. The start by itself closes nothing. The same rule as Rules.declOpen in
+     * app/lib.js.
+     */
+    private function signingClosed(stdClass $race): bool
+    {
+        return ($race->declClosed ?? false) ||
+            (($race->declBy ?? '') !== '' && $this->irish(str_replace('T', ' ', $race->declBy)) <= $this->now());
+    }
+
+    /**
      * The declaration before the race, signed by the Person In Charge in the owner's place. It goes into the
-     * owner's own record, where the owner's signature would be, and `pic` says whose account signed it. It is
-     * refused when declarations have closed or it is signed already. (The owner's own signature is checked for
-     * the closing time only in the page, DLG.sign in app/public.js; stamp() in app.php keeps the first
-     * signature.)
+     * owner's own record, where the owner's signature would be, and `pic` says whose account signed it. It is refused
+     * when declarations have closed or it is signed already, as it is for the owner (writeOne in app.php).
      */
     private function signForOwner(
         int $rev,
@@ -242,16 +254,14 @@ trait RaceDay
         if (($input->agree ?? false) !== true || ($input->privacy ?? false) !== true || $text('name') === '') {
             throw new Refused('invalid_argument', 400, 'Tick both statements and type your full name.');
         }
-        $closed =
-            ($race->declClosed ?? false) ||
-            (($race->declBy ?? '') !== '' && $this->irish(str_replace('T', ' ', $race->declBy)) <= $this->now());
+        $closed = $this->signingClosed($race);
         $portal = $this->doc('portal', $owner);
         if ($closed || isset($portal->entries->{$text('eid')}->decl)) {
             throw new Refused(
                 'closed',
                 400,
                 $closed
-                    ? 'Declarations for this race have closed. Contact the race office.'
+                    ? self::SIGNING_CLOSED
                     : 'The declaration for this race is already signed.',
             );
         }

@@ -133,7 +133,7 @@ Do this for each race, once your crew have joined.
 
 A double-handed list can have two people at most, and that includes you if you are sailing. You choose this for each race. It is shown on the public entry list, and it does not change your class or rating.
 
-The Person In Charge can sign the declaration, say whether the boat will start, and declare the finish from their own account. They cannot enter races, pay, choose the certificate or change the crew list. You can still do everything yourself, so agree who does what. If they drop out, choose someone else and confirm the list again.
+The Person In Charge can sign the declaration, say whether the boat will start, and declare the finish from their own account. They can still sign after the start, until the race office closes declarations. They cannot enter races, pay, choose the certificate or change the crew list. You can still do everything yourself, so agree who does what. If they drop out, choose someone else and confirm the list again.
 
 If your crew changes, open the list, correct it and confirm it again. After the start, only the race office can change it, so contact them straight away if it is wrong.
 

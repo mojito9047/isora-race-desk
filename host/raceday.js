@@ -223,57 +223,57 @@
       return [];
     }
   };
+  // Whether the declaration is still to be signed and can be. Like the owner, they can sign after the start too, until
+  // declarations close.
+  const canSign = duty => !duty.signed && Rules.declOpen(duty.race, now());
+  // What the card says about the boat. Before the start: whether the declaration is signed, and whether the boat starts.
+  // After it: the finish or retirement, and a declaration that can still be signed.
+  const chargeState = duty => {
+    const { race, day } = duty;
+    if (!begun(race))
+      return html`
+        ${duty.signed ? chip('ok', 'Declaration signed') : chip('warn', 'Declaration not signed')}
+        ${chip(...intent(day, race))}
+      `;
+    return html`
+      ${canSign(duty) && chip('warn', 'Declaration not signed')}
+      ${day?.finish || day?.retired ? chip(...after(day, race)) : chip('warn', 'Finish not declared')}
+    `;
+  };
+  // The buttons on the card, for what is still to be done. The first of them stands out.
+  const chargeButtons = duty => {
+    const { race, day } = duty,
+      to = { eid: duty.eid, owner: duty.owner },
+      sign = canSign(duty) && btn('open', 'Sign declaration', { dialog: 'picsign', ...to }, 'primary');
+    if (!begun(race)) {
+      const label = day?.start ? 'Change start' : 'Going to start?';
+      return html`${sign} ${btn('open', label, { dialog: 'daystart', ...to }, sign || day?.start ? '' : 'primary')}`;
+    }
+    if (day?.finish || day?.retired) return sign;
+    return html`
+      ${sign} ${btn('open', 'Declare finish', { dialog: 'dayfinish', ...to }, sign ? '' : 'primary')}
+      ${btn('open', 'We have retired', { dialog: 'dayretire', ...to })}
+    `;
+  };
   // One boat this person is in charge of: what is still to be said about it, and the buttons to say it.
   const chargeCard = duty => {
     const race = duty.race,
-      past = begun(race),
-      day = duty.day,
-      sign = !duty.signed && Rules.declOpen(race, now()),
-      to = { eid: duty.eid, owner: duty.owner };
+      when = begun(race) ? 'Started ' + Rules.fDT(race.date + 'T' + (race.time || '00:00')) : Rules.fFull(race.date);
     return html`
       <article>
         <div>
           <small>You are Person In Charge</small>
           <h2>${link('race-' + race.id, raceName(race))}</h2>
-          <p>
-            ${duty.boat} ${duty.sail}, for ${duty.ownerName}. ${
-              past ? 'Started ' + Rules.fDT(race.date + 'T' + (race.time || '00:00')) : Rules.fFull(race.date)
-            }
-          </p>
-          ${
-            past
-              ? chip('warn', 'Finish not declared')
-              : html`
-                ${chip(...(duty.signed ? ['ok', 'Declaration signed'] : ['warn', 'Declaration not signed']))} ${chip(
-                  ...intent(day, race),
-                )}
-              `
-          }
+          <p>${duty.boat} ${duty.sail}, for ${duty.ownerName}. ${when}</p>
+          ${chargeState(duty)}
         </div>
-        <div class="act">
-          ${
-            past
-              ? html`
-                ${btn('open', 'Declare finish', { dialog: 'dayfinish', ...to }, 'primary')}
-                ${btn('open', 'We have retired', { dialog: 'dayretire', ...to })}
-              `
-              : html`
-                ${sign && btn('open', 'Sign declaration', { dialog: 'picsign', ...to }, 'primary')}
-                ${btn(
-                  'open',
-                  day?.start ? 'Change start' : 'Going to start?',
-                  { dialog: 'daystart', ...to },
-                  !sign && !day?.start ? 'primary' : '',
-                )}
-              `
-          }
-        </div>
+        <div class="act">${chargeButtons(duty)}</div>
       </article>
     `;
   };
-  // The races in which an owner named this person as Person In Charge. From here they can sign the declaration
-  // and say whether the boat starts, until the start, and afterwards declare the finish or a retirement. Nothing
-  // else. Once that is done the card goes, and a correction is for the owner or the race office.
+  // The races in which an owner named this person as Person In Charge. From here they can say whether the
+  // boat starts, sign the declaration, and after the start declare the finish or a retirement. Nothing else. The card
+  // goes once all of it is done, and a correction is then for the owner or the race office.
   const chargeCards = () =>
     charge
       .map(duty => ({ ...duty, race: raceOf(duty) }))
@@ -283,9 +283,8 @@
           duty.race.status !== 'cancelled' &&
           (begun(duty.race)
             ? now() < Rules.start(duty.race) + 14 * 864e5 &&
-              !duty.day?.finish &&
-              !duty.day?.retired &&
-              duty.day?.start?.v !== 'no'
+              duty.day?.start?.v !== 'no' &&
+              ((!duty.day?.finish && !duty.day?.retired) || canSign(duty))
             : true),
       )
       .sort((x, y) => Rules.start(x.race) - Rules.start(y.race))

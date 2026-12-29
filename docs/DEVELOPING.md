@@ -36,7 +36,7 @@ The tests drive Chromium with Playwright against a real MariaDB and PHP's built-
 
 Each test is one story told in order: every step works on what the steps before it left. It stops at the first `assert` that fails, and each `ok ...` line it prints says what has been shown by then, so the last one printed tells you where to look. The tests with a server first write `dist/racedesk/inc/config.php`, make an empty database and start PHP; `client()` is a person without a browser, and `mailLink()` reads the emails, which are written to a file.
 
-You need Node.js with Playwright, PHP 8.1 or newer with pdo_mysql, zip and dom, MariaDB, and Python 3 with openpyxl and Pillow for the fleet sheet and photo checks. The Joomla tests need a Joomla 5 full package zip, which `test/joomla-site.sh` unpacks into a fresh site.
+You need Node.js with Playwright, PHP 8.2 or newer with pdo_mysql, zip and dom, MariaDB, and Python 3 with openpyxl and Pillow for the fleet sheet and photo checks. The Joomla tests need a Joomla 5 full package zip, which `test/joomla-site.sh` unpacks into a fresh site.
 
 | Test | Covers |
 | --- | --- |

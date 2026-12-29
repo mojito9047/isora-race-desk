@@ -60,6 +60,13 @@ const H = require('./harness'),
     account = () => [...harness.store].find(([key]) => key.startsWith('accounts/'))?.[1],
     inbox = () => office.innerText('main');
   assert.equal(await badge(), 'Awaiting acceptance');
+  // the Fees page counts what waits under Submissions, also for a boat that is not on file yet
+  await office.evaluate(() => (location.hash = '#admin-fees'));
+  await wait(office, 300);
+  assert(/Testboat[\s\S]*1 under Submissions[\s\S]*€75/.test(await inbox()), await inbox());
+  await office.evaluate(() => (location.hash = '#admin-inbox'));
+  await wait(office, 300);
+  ok('an entry under Submissions is on the Fees page');
   await office.click('text=Accept all');
   await wait(office, 2000);
   assert.equal(await badge(), '1 outstanding');
@@ -113,6 +120,11 @@ const H = require('./harness'),
   await owner.click('#dlg-save');
   await wait(owner, 1200);
   await wait(office);
+  await office.evaluate(() => (location.hash = '#admin-fees'));
+  await wait(office, 300);
+  assert(/Testboat[\s\S]*2\s*1 under Submissions[\s\S]*€150/.test(await inbox()), await inbox());
+  await office.evaluate(() => (location.hash = '#admin-inbox'));
+  await wait(office, 300);
   await office.click('main [data-act=accept]');
   await wait(office, 1500);
   assert.equal([...harness.store.keys()].filter(key => key.startsWith('entries/')).length, 2);

@@ -54,34 +54,62 @@ Admin.entries = keepEntry =>
   list('entries')
     .filter(keepEntry || (() => true))
     .map(Admin.full);
+// The races of a season that an owner sent an entry for and that still wait under Submissions. Here bid is the owner's
+// own id of the boat. boatId is the race office's record of it, if there is one: a race it is entered in already is
+// left out.
+Admin.sentRaces = (uid, bid, sid, boatId) => {
+  // whether the race office has the entry already: taken over from the owner, or added by itself
+  const onFile = (eid, raceId) =>
+    list('entries').some(
+      entry =>
+        (entry.portal?.uid === uid && entry.portal.eid === eid) || (entry.boatId === boatId && entry.raceId === raceId),
+    );
+  return Object.entries(get('portal', uid)?.entries || {})
+    .filter(([eid, entry]) => entry.bid === bid && !entry.withdrawn && !onFile(eid, entry.raceId))
+    .map(([eid, entry]) => get('races', entry.raceId))
+    .filter(race => race?.seasonId === sid);
+};
 // What a boat owes and has paid for a season. Here bid is the race office's boat id.
-// Gives the saved account (cat, payments, asked) and with it: races (the ones that count), due, paid (recorded by
-// hand and through PayPal), capped (it has reached the price of a block entry), and refund (paid too much after an
-// entry was declined).
+// The fee is due once an entry is sent, so entries that wait under Submissions count as well. The server works out the
+// same for the owner in feesOf (host/inc/pay.php).
+// Gives the saved account (cat, payments, asked) and with it: races (the ones that count), sent (how many of them
+// still wait), pays (the way of paying that counts: cat, or what the owner asked for with an entry that waits), due,
+// paid (recorded by hand and through PayPal), capped (it has reached the price of a block entry), and refund (paid too
+// much after an entry was declined).
 Admin.account = (sid, bid) => {
   const id = sid + '__' + bid,
     account = get('accounts', id) || { cat: 'single', payments: [] };
-  const races = Admin.entries(entry => entry.seasonId === sid && entry.boatId === bid)
-    .filter(Rules.active)
-    .map(entry => get('races', entry.raceId))
-    .filter(Boolean);
+  const boat = get('boats', bid),
+    owner = boat?.portal,
+    sent = owner ? Admin.sentRaces(owner.uid, owner.bid, sid, bid) : [],
+    // Accepting what was sent also brings the way of paying the owner asked for, so that is what counts then.
+    wants = sent.length && get('portal', owner.uid).cats?.[sid + '_' + owner.bid],
+    pays = wants && wants !== (account.asked || get('accounts', id)?.cat) ? wants : account.cat;
+  const races = [
+    ...Admin.entries(entry => entry.seasonId === sid && entry.boatId === bid)
+      .filter(Rules.active)
+      .map(entry => get('races', entry.raceId))
+      .filter(Boolean),
+    ...sent,
+  ];
   // A boat whose every entry was declined owes nothing, also with a block entry.
   const turned = list('entries').some(
     entry => entry.seasonId === sid && entry.boatId === bid && entry.status === 'rejected',
   );
-  const due = !races.length && turned ? 0 : Rules.feeDue(get('seasons', sid), account.cat, races),
+  const due = !races.length && turned ? 0 : Rules.feeDue(get('seasons', sid), pays, races),
     paid =
-      (account.payments || []).reduce((total, payment) => total + payment.amt, 0) +
-      (PLUG.online?.(sid, get('boats', bid)) || 0);
+      (account.payments || []).reduce((total, payment) => total + payment.amt, 0) + (PLUG.online?.(sid, boat) || 0);
   return {
     ...account,
     id,
     sid,
     bid,
+    pays,
     races,
+    sent: sent.length,
     due,
     paid,
-    capped: !(!races.length && turned) && Rules.feeCapped(get('seasons', sid), account.cat, races),
+    capped: !(!races.length && turned) && Rules.feeCapped(get('seasons', sid), pays, races),
     refund: turned && paid > due ? paid - due : 0,
   };
 };

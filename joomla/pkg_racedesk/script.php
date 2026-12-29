@@ -15,9 +15,9 @@ class Pkg_RacedeskInstallerScript
     /** Stops the install on a PHP that is too old. */
     public function preflight($type, $parent)
     {
-        if ($type !== 'uninstall' && PHP_VERSION_ID < 80100) {
+        if ($type !== 'uninstall' && PHP_VERSION_ID < 80200) {
             Factory::getApplication()->enqueueMessage(
-                'ISORA Race Desk needs PHP 8.1 or newer. This server runs ' . PHP_VERSION . '.',
+                'ISORA Race Desk needs PHP 8.2 or newer. This server runs ' . PHP_VERSION . '.',
                 'error',
             );
 

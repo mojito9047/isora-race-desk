@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.11.4. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.11.5. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -32,7 +32,7 @@ The examples use an invented boat, *Kittiwake* (IRL 1234), owned by Alex Example
 | Crew list | 12:00 on the Thursday before the race | After this a list is shown as late. It can still be changed until the start |
 
 - Changing a season's default moves every coming race that still used the old default. A race with its own deadline, or whose ratings are already fixed, stays as it is.
-- When the race office moves a race to another day or time and leaves the deadlines alone, all of them are worked out again from the season's defaults, also any that had been set by hand.
+- When the race office moves a race to another day or time, each deadline that still was the season's default moves with it. One that was set by hand stays, and the race office is told to check it.
 - A race with no start time counts as starting at 00:00 where being too late would do harm (declaring a finish), at 23:59 where being too early would (changing the crew list), and at 09:00 for working out its deadlines.
 - Code: `deadlines` in `app/admin-season.js`; `Rules.crewBy`, `Rules.declOpen` in `app/lib.js`.
 
@@ -95,7 +95,7 @@ The class and the double-handed tick appear on the public entry list, in the rac
 - An owner pays in one of three ways for a boat and season: per race (coastal or offshore fee, or a race's own fee), a block entry for the whole season, or a sponsor entry.
 - Paying per race never costs more than the block entry. The total is counted over the whole season, all races included.
 - Example with fees of 75 (coastal), 150 (offshore) and 650 (block): four offshore races cost 600; a fifth brings the total to 650, not 750, and every further race that season adds nothing.
-- Only entries that are awaiting review or accepted count. An entry the race office declined or withdrew is not charged. *Peter's decision, December 2026.*
+- Only entries that wait under Submissions or are accepted count, on the owner's page and on the race office's Fees page alike. An entry the race office declined or withdrew is not charged. *Peter's decision, December 2026.*
 - Payment is by PayPal when its keys are set, or as the season's "how to pay" note says. The race office records other payments by hand. An unpaid entry still reaches the race office, unless the season accepts only paid entries automatically.
 - Code: `Rules.feeDue` in `app/lib.js` (what the page shows) and `feesOf` in `host/inc/pay.php` (what is charged). They must agree.
 
@@ -112,7 +112,7 @@ The class and the double-handed tick appear on the public entry list, in the rac
 
 *Peter's decision, December 2026.*
 
-The Person In Charge named for a race can do four things for that boat in that race from their own account: sign the declaration and say whether the boat will start, both until the start, and then declare the finish or report a retirement. Once that is done, only the owner or the race office can correct it. They cannot change the entry, the payment, the certificate, the crew list or the boat. The server checks this on every request. Code: `inCharge` and `dayDo` in `host/inc/raceday.php`.
+The Person In Charge named for a race can do four things for that boat in that race from their own account: say whether the boat will start, until the start; sign the declaration, until declarations close, so after the start too; and then declare the finish or report a retirement. Once that is done, only the owner or the race office can correct it. They cannot change the entry, the payment, the certificate, the crew list or the boat. The server checks this on every request. Code: `inCharge` and `dayDo` in `host/inc/raceday.php`.
 
 ## Declarations
 

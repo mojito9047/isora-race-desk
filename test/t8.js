@@ -210,7 +210,8 @@ const lines = () => fs.readFileSync(LOG, 'utf8').trim().split('\n').filter(Boole
     'refused',
   );
   assert(refused() - before <= 2);
-  await wait(1200);
+  // let the published copy be saved first, or the reload could be the third request in one second and be refused
+  await calm();
   await page.reload();
   await wait(1500);
   assert(/Club Four/.test(await page.locator('#racedesk #main').innerText()));

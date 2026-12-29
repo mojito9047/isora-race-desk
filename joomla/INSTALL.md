@@ -2,7 +2,7 @@
 
 You do not need to build anything. The race desk comes as one file, `pkg_racedesk.zip`, which Joomla installs like any other extension.
 
-**You need:** Joomla 5, PHP 8.1 or newer, MySQL or MariaDB, and a Super User login for the website. Tested on Joomla 5.4.
+**You need:** Joomla 5, PHP 8.2 or newer, MySQL or MariaDB, and a Super User login for the website. Tested on Joomla 5.4.
 
 **Try it on a test copy of the website first.** The releases are marked as pre-releases while the race desk is still under test.
 

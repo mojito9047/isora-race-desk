@@ -402,6 +402,92 @@ Lists.start({ irc: Lists.SEABHAC });
     await wait(owner, 300);
     ok('the owner names a Person In Charge, who can sign and say whether the boat starts for that race only');
   }
+  // declarations stay open after the start, until the race office closes them; both for the Person In Charge and the owner
+  {
+    const as = { owner: skid, eid: 'r0__b1' },
+      signed = () => JSON.parse(sql(`SELECT body FROM racedesk_docs WHERE col='portal' AND id='${skid}'`)).entries,
+      raceDoc = async id => (await adm('sync&since=0')).j.docs.find(doc => doc[0] === 'races' && doc[1] === id)[2],
+      ownerSigns = async id =>
+        await ownerApi('write', {
+          path: 'portal/' + skid,
+          data: {
+            profile: prof,
+            boats: { b1: boat },
+            entries: {
+              r1__b1: ent('r1'),
+              r2__b1: ent('r2'),
+              r0__b1: ent('r0'),
+              [id + '__b1']: { ...ent(id), decl: { name: 'Alex Test', ver: 1 } },
+            },
+          },
+        }),
+      race2 = await raceDoc('r2'),
+      setRace2 = more => adm('write', { path: 'races/r2', data: { ...race2, ...more } });
+    await setRace2({ declClosed: true });
+    let answer = await ownerSigns('r2');
+    assert.equal(answer.s, 400);
+    assert.equal(answer.j.error, 'closed');
+    await setRace2({ declBy: day(-1) + 'T08:00' });
+    assert.equal((await ownerSigns('r2')).j.error, 'closed');
+    assert(!signed().r2__b1.decl);
+    await setRace2({ declBy: day(1) + 'T08:00' });
+    assert.equal((await ownerSigns('r2')).s, 200);
+    assert.equal(signed().r2__b1.decl.name, 'Alex Test');
+    // what was signed in time can still be saved along with everything else after closing
+    await setRace2({ declClosed: true });
+    assert.equal((await ownerSigns('r2')).s, 200);
+    await setRace2({});
+    ok('the server refuses an owner who signs after declarations have closed, and only then');
+    assert.equal((await crew(adm, { ...as, do: 'list', people: ['me', samc], pic: samc })).s, 200);
+    await crewPage.reload();
+    await wait(crewPage, 2500);
+    assert(/Declaration not signed/.test(await crewPage.innerText('main')), await crewPage.innerText('main'));
+    await crewPage.locator('[data-dialog=picsign][data-eid=r0__b1]').first().click();
+    await crewPage.screenshot({ path: '/tmp/pic3.png' });
+    await crewPage.click('#dlg-foot button:not(.primary)');
+    assert.equal((await sam('day', { ...as, do: 'sign', agree: true, privacy: true, name: 'Sam Crew' })).s, 200);
+    assert.equal(signed().r0__b1.decl.name, 'Sam Crew');
+    await crewPage.reload();
+    await wait(crewPage, 2500);
+    assert.equal(await crewPage.locator('[data-dialog=picsign][data-eid=r0__b1]').count(), 0);
+    assert(await crewPage.locator('[data-dialog=dayfinish]').count());
+    ok('the Person In Charge can sign after the start as well');
+  }
+  // moving a race: deadlines still on the season's default move with it, one set by hand stays
+  {
+    const raceDoc = async () =>
+        (await adm('sync&since=0')).j.docs.find(doc => doc[0] === 'races' && doc[1] === 'r2')[2],
+      back = await raceDoc(),
+      move = async date => {
+        await office.evaluate(() => (location.hash = '#admin-season'));
+        await wait(office, 500);
+        await office.click('main [data-dialog=race][data-id=r2]');
+        await office.fill('#d-date', date);
+      };
+    // day(13) at 08:00 is the default of seven days for a race on day(20)
+    await adm('write', {
+      path: 'races/r2',
+      data: { ...back, entryBy: day(13) + 'T08:00', ratingBy: day(16) + 'T12:00', declBy: '' },
+    });
+    await poke(office);
+    await move(day(21));
+    const form = await office.innerText('#dlg-body');
+    assert.equal(form.match(/Set by hand/g).length, 1, form);
+    await office.click('#dlg-save');
+    await wait(office, 600);
+    const told = await office.innerText('#toast');
+    assert(/set by hand/.test(told) && /rating and certificate/.test(told) && !/entries close/.test(told), told);
+    await wait(office, 1500);
+    const now = await raceDoc();
+    assert.equal(now.date, day(21));
+    assert.equal(now.entryBy, day(14) + 'T08:00');
+    assert.equal(now.ratingBy, day(16) + 'T12:00');
+    assert.equal(now.declBy, '');
+    await adm('write', { path: 'races/r2', data: back });
+    await poke(office);
+    await office.evaluate(() => (location.hash = '#admin-crew'));
+    ok('moving a race keeps a deadline set by hand and says so');
+  }
   // double-handed
   {
     const kimc = (await ownerApi('crew')).j.boats.b1.find(x => x.name === 'Kim Young').id,

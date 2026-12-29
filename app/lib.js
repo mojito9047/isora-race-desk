@@ -21,7 +21,7 @@
 // Some of these rules exist a second time in PHP, because the server has to apply them itself and must not trust
 // the page. When one changes, change the other:
 // - Rules.crewReady and ready() in host/inc/crew.php, Rules.crewShut and started() there
-// - Rules.latest and latest(), Rules.declOpen and the check in signForOwner(), in host/inc/raceday.php
+// - Rules.latest and latest(), Rules.declOpen and signingClosed(), in host/inc/raceday.php
 // - Rules.listed, Rules.ircClass, Rules.ratingState (raceRating() there) and the functions of the same purpose in
 //   host/inc/ratings.php
 // - Rules.feeDue and feesOf() in host/inc/pay.php

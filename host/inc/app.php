@@ -328,7 +328,17 @@ class App
             $was = $this->q("SELECT body FROM {docs} WHERE col = 'portal' AND id = ? AND gone = 0", [
                 $id,
             ])->fetchColumn();
-            $doc = self::stamp($was ? json_decode($was) : new stdClass(), $doc, $this->now());
+            $was = $was ? json_decode($was) : new stdClass();
+            $doc = self::stamp($was, $doc, $this->now());
+            // a declaration signed just now, for a race whose declarations have closed
+            foreach ($doc->entries as $eid => $entry) {
+                if (isset($entry->decl) && !isset($was->entries->$eid->decl)) {
+                    $race = $this->doc('races', $entry->raceId);
+                    if ($race && $this->signingClosed($race)) {
+                        throw new Refused('closed', 400, self::SIGNING_CLOSED);
+                    }
+                }
+            }
         }
         $body = $delete
             ? null

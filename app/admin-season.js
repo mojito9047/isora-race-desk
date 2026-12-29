@@ -334,6 +334,25 @@ const deadlines = (race, hours) => {
     declBy: hours.decl == null ? '' : Rules.shiftHours(start, -hours.decl),
   };
 };
+// The deadlines a race can have of its own, as the race office reads them.
+const DEADLINE_NAME = {
+  entryBy: 'entries close',
+  ratingBy: 'rating and certificate',
+  declBy: 'declarations close',
+  crewBy: 'crew lists due',
+};
+// The field for one deadline of a race. When it differs from the season's default it was set by hand, and the hint
+// says so, with the default beside it.
+const raceDeadline = (key, label, race, season) => {
+  const normal = race.date && deadlines(race, season.hours)[key];
+  return field(key, label, race[key], {
+    type: 'datetime-local',
+    hint:
+      race[key] && normal !== undefined && race[key] !== normal
+        ? `Set by hand. ${normal ? `Season default: ${Rules.fDT(normal)}` : 'The season has no default.'}`
+        : '',
+  });
+};
 // Adds or changes a race. A race with entries cannot be deleted.
 DLG.race = args => {
   const race = get('races', args.id) || { seasonId: args.sid, series: 'O', status: 'scheduled' },
@@ -378,13 +397,19 @@ DLG.race = args => {
       ${
         locked &&
         html`
-          <p class="note">Ratings have been captured for this race. Moving the rating deadline does not change them.</p>
+          <p class="note">
+            ${
+              Rules.byList
+                ? 'Ratings have been captured for this race. If you move the rating deadline before the race has been sailed, ratings from the lists are looked up again. Ratings you set yourself stay.'
+                : 'Ratings have been captured for this race. Moving the rating deadline does not change them.'
+            }
+          </p>
         `
       }
       <div class="grid three">
-        ${field('entryBy', 'Entries close', race.entryBy, { type: 'datetime-local' })}
-        ${field('ratingBy', 'Rating and certificate', race.ratingBy, { type: 'datetime-local' })}
-        ${field('declBy', 'Declarations close', race.declBy, { type: 'datetime-local' })}
+        ${raceDeadline('entryBy', 'Entries close', race, season)}
+        ${raceDeadline('ratingBy', 'Rating and certificate', race, season)}
+        ${raceDeadline('declBy', 'Declarations close', race, season)}
         ${PLUG.raceForm?.(race, season)}
       </div>
       ${field('notes', 'Notes for competitors', race.notes, { area: 3, wide: 1 })}
@@ -396,31 +421,41 @@ DLG.race = args => {
       const key = Rules.raceKey(values.code) || values.code,
         id = args.id || race.seasonId + '-' + Rules.slug(key);
       if (!args.id && get('races', id)) return 'That race code is already in this season.';
-      // When the start moved and none of the deadlines was touched, all of them are worked out again from the
-      // season's defaults, also any that had been set by hand, and the race's own crew list deadline is dropped.
-      // Otherwise a deadline left empty gets the default.
-      const moved =
-          args.id &&
-          (values.date !== race.date || values.time !== (race.time || '')) &&
-          values.entryBy === race.entryBy &&
-          values.ratingBy === race.ratingBy &&
-          values.declBy === race.declBy,
-        byDefault = deadlines(values, season.hours);
+      // When the start moves, a deadline that still was the season's default moves with it. One that was set by hand
+      // stays, and the race office is told to check it. A deadline left empty gets the default.
+      const moved = args.id && (values.date !== race.date || values.time !== (race.time || '')),
+        before = deadlines(race, season.hours),
+        byDefault = deadlines(values, season.hours),
+        deadline = key =>
+          moved && values[key] === race[key] && race[key] === before[key]
+            ? byDefault[key]
+            : values[key] || byDefault[key],
+        kept = moved
+          ? Object.entries(DEADLINE_NAME)
+              .filter(([key]) => race[key] && values[key] === race[key] && race[key] !== before[key])
+              .map(([key, name]) => name)
+          : [];
       await Store.set('races', id, {
         ...race,
         ...values,
         fee: Rules.num(values.fee),
         miles: Rules.num(values.miles),
         weight: Rules.num(values.weight),
-        entryBy: moved ? byDefault.entryBy : values.entryBy || byDefault.entryBy,
-        ratingBy: moved ? byDefault.ratingBy : values.ratingBy || byDefault.ratingBy,
-        declBy: moved ? byDefault.declBy : values.declBy || byDefault.declBy,
+        entryBy: deadline('entryBy'),
+        ratingBy: deadline('ratingBy'),
+        declBy: deadline('declBy'),
         declClosed: !!values.declClosed,
         published: !!values.published,
-        crewBy: moved && values.crewBy === (race.crewBy || '') ? '' : values.crewBy,
       });
       PLUG.raceSaved?.(race, values);
-      toast(moved ? 'Race saved, deadlines moved with it' : 'Race saved');
+      toast(
+        kept.length
+          ? `Race saved. Check these deadlines, which were set by hand and have not moved: ${kept.join(', ')}.`
+          : moved
+            ? 'Race saved, deadlines moved with it'
+            : 'Race saved',
+        kept.length > 0,
+      );
     },
   };
 };
