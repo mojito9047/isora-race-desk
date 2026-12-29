@@ -325,33 +325,150 @@ DLG.season = args => {
     },
   };
 };
-// A race's three deadlines from the season's hours. A race with no start time yet is counted from 09:00.
+// The moment a race's deadlines are counted from: its start, or 09:00 for a race with no start time yet.
+const raceStart = race => race.date + 'T' + (race.time || '09:00');
+// A race's three deadlines from the season's hours.
 const deadlines = (race, hours) => {
-  const start = race.date + 'T' + (race.time || '09:00');
+  const start = raceStart(race);
   return {
     entryBy: Rules.shiftHours(start, -hours.entry),
     ratingBy: Rules.shiftHours(start, -hours.rating),
     declBy: hours.decl == null ? '' : Rules.shiftHours(start, -hours.decl),
   };
 };
-// The deadlines a race can have of its own, as the race office reads them.
-const DEADLINE_NAME = {
-  entryBy: 'entries close',
-  ratingBy: 'rating and certificate',
-  declBy: 'declarations close',
-  crewBy: 'crew lists due',
+// ---------- A race moves, and its deadlines with it ----------
+// The deadlines a race can have of its own. name is the label of its field. The other texts are for a deadline that has
+// passed already: moving it would open again what is closed, so the race office is asked. Crew lists are not asked
+// about, because their deadline closes nothing: it only marks later changes as late.
+const DEADLINES = {
+  entryBy: {
+    name: 'Entries close',
+    closed: 'Entries closed on',
+    keep: 'Keep entries closed',
+    again: 'Open entries again until',
+  },
+  ratingBy: {
+    name: 'Rating and certificate',
+    closed: 'Ratings and certificates were fixed on',
+    keep: 'Keep them fixed',
+    again: 'Open them again until',
+  },
+  declBy: {
+    name: 'Declarations close',
+    closed: 'Declarations closed on',
+    keep: 'Keep declarations closed',
+    again: 'Open declarations again until',
+  },
+  crewBy: { name: 'Crew lists due' },
 };
-// The field for one deadline of a race. When it differs from the season's default it was set by hand, and the hint
-// says so, with the default beside it.
-const raceDeadline = (key, label, race, season) => {
-  const normal = race.date && deadlines(race, season.hours)[key];
-  return field(key, label, race[key], {
-    type: 'datetime-local',
-    hint:
-      race[key] && normal !== undefined && race[key] !== normal
-        ? `Set by hand. ${normal ? `Season default: ${Rules.fDT(normal)}` : 'The season has no default.'}`
-        : '',
+// What becomes of each deadline a race has when the race moves to another start. Every one keeps its gap to the start,
+// also one set by hand. The gap is counted on the clock face, so 09:00 stays 09:00 when the clocks change in between.
+// Gives a list of { key, was, moved, passed, ask }:
+// - was and moved: the deadline as it is, and as it would be;
+// - passed: it has passed, and would have passed at its new time too, so it can stay as it is;
+// - ask: it has passed, and moving it would open again what is closed.
+const deadlineMoves = (race, to) => {
+  const hours = (Date.parse(raceStart(to) + ':00Z') - Date.parse(raceStart(race) + ':00Z')) / 36e5;
+  // no change, or a date that is still being typed
+  if (!hours) return [];
+  return Object.keys(DEADLINES)
+    .filter(key => race[key])
+    .map(key => {
+      const was = race[key],
+        moved = Rules.shiftHours(was, hours),
+        closed = DEADLINES[key].closed && Rules.toMs(was) <= now(),
+        opens = Rules.toMs(moved) > now();
+      return { key, was, moved, passed: closed && !opens, ask: closed && opens };
+    });
+};
+// One line about a deadline, for the box under the race's date. value is what its field in the form holds now.
+const moveLine = ({ key, was, moved, passed, ask }, value, locked) => {
+  const text = DEADLINES[key];
+  if (ask)
+    return html`
+      <li>
+        <label class="field">
+          <span>${text.closed} ${Rules.fDT(was)} <i>required</i></span>
+          <select data-deadline="${key}" required>
+            ${opts(
+              [
+                ['', 'Choose what to do'],
+                [was, text.keep],
+                [moved, `${text.again} ${Rules.fDT(moved)}`],
+              ],
+              '',
+            )}
+          </select>
+          ${key === 'ratingBy' && html`<small>${ratingNote(locked)}</small>`}
+        </label>
+      </li>
+    `;
+  if (passed) return html`<li>${text.closed} ${Rules.fDT(was)}. That stays.</li>`;
+  const late = text.closed && Rules.toMs(value) <= now();
+  return html`
+    <li>
+      <b>${text.name}:</b> ${value ? Rules.fDT(value) : 'the season default'}, was ${Rules.fDT(was)}.
+      ${late && 'That has passed, so it closes as soon as you save.'}
+    </li>
+  `;
+};
+// What opening the ratings again does. locked: the race has ratings already.
+const ratingNote = locked =>
+  'If you open them again, owners can change their certificate' +
+  (!locked
+    ? '.'
+    : Rules.byList
+      ? ', and ratings from the lists are looked up again after the new deadline. Ratings you set yourself stay.'
+      : '. Ratings already captured stay.');
+// The same for crew lists when the race has no deadline of its own for them: they follow the season's weekday and time.
+// Nothing when that comes out the same, or when the season collects no crew lists.
+const crewMoveLine = (race, to, season) => {
+  const was = !race.crewBy && Rules.crewBy(season, race),
+    fresh = Rules.crewBy(season, to);
+  return was && fresh && fresh !== was
+    ? html`<li><b>${DEADLINES.crewBy.name}:</b> ${Rules.fDT(fresh)}, was ${Rules.fDT(was)}.</li>`
+    : '';
+};
+// The box itself, or nothing when no deadline is affected.
+const movesBox = (lines, declClosed) =>
+  lines.length > 0 &&
+  html`
+    <div class="note">
+      <b>The deadlines move with the race.</b> You can change them below before you save.
+      <ul>${lines}${declClosed && html`<li>Declarations stay closed until you take away the tick below.</li>`}</ul>
+    </div>
+  `;
+// Keeps the deadlines in the race's dialog in step with its date and time while they are being changed, and says in the
+// box #d-moves what happens to each. The race office sees the new times before saving and can type others.
+const followRace = (race, season, locked) => {
+  const input = key => ROOT.getElementById('d-' + key),
+    keys = Object.keys(DEADLINES).filter(input),
+    // what this function last put in each field: anything else was typed by the race office, and is left alone
+    put = Object.fromEntries(keys.map(key => [key, race[key] || '']));
+  const follow = () => {
+    const to = { date: input('date').value, time: input('time').value },
+      moves = deadlineMoves(race, to).filter(move => keys.includes(move.key)),
+      typed = key => input(key).value !== put[key];
+    // the fields first: each to its new time, and back to what it was when the date is put back
+    for (const key of keys) {
+      if (typed(key)) continue;
+      const move = moves.find(x => x.key === key);
+      input(key).value = put[key] = move && !move.ask && !move.passed ? move.moved : race[key] || '';
+    }
+    // then the box, where a deadline the race office typed is shown as typed, with nothing to ask
+    const lines = moves.map(move =>
+      moveLine(typed(move.key) ? { ...move, ask: false, passed: false } : move, input(move.key).value, locked),
+    );
+    if (!input('crewBy')?.value) lines.push(crewMoveLine(race, to, season));
+    $('#d-moves').innerHTML = esc(movesBox(lines.filter(Boolean), race.declClosed));
+  };
+  // an answer about a deadline that has passed goes into its field
+  $('#d-moves').addEventListener('change', event => {
+    const key = event.target.dataset.deadline;
+    input(key).value = put[key] = event.target.value || race[key];
   });
+  for (const key of ['date', 'time', ...keys]) input(key).addEventListener('change', follow);
+  follow();
 };
 // Adds or changes a race. A race with entries cannot be deleted.
 DLG.race = args => {
@@ -388,6 +505,7 @@ DLG.race = args => {
         })}
         ${!PLUG.raceDocs && field('siUrl', 'Sailing Instructions link', race.siUrl, { type: 'url' })}
       </div>
+      <div id="d-moves" aria-live="polite"></div>
       ${PLUG.raceDocs?.(race)}
       <h3>Deadlines, Irish and UK time</h3>
       <p>
@@ -407,55 +525,38 @@ DLG.race = args => {
         `
       }
       <div class="grid three">
-        ${raceDeadline('entryBy', 'Entries close', race, season)}
-        ${raceDeadline('ratingBy', 'Rating and certificate', race, season)}
-        ${raceDeadline('declBy', 'Declarations close', race, season)}
+        ${field('entryBy', DEADLINES.entryBy.name, race.entryBy, { type: 'datetime-local' })}
+        ${field('ratingBy', DEADLINES.ratingBy.name, race.ratingBy, { type: 'datetime-local' })}
+        ${field('declBy', DEADLINES.declBy.name, race.declBy, { type: 'datetime-local' })}
         ${PLUG.raceForm?.(race, season)}
       </div>
       ${field('notes', 'Notes for competitors', race.notes, { area: 3, wide: 1 })}
       ${check('declClosed', 'Declarations closed: competitors can no longer sign for this race', race.declClosed)}
       ${check('published', 'Show this race to competitors', race.published)}
     `,
+    after: () => args.id && followRace(race, season, locked),
     save: async values => {
       // A race's id is the season's id and its code, "2027-6o1".
       const key = Rules.raceKey(values.code) || values.code,
         id = args.id || race.seasonId + '-' + Rules.slug(key);
       if (!args.id && get('races', id)) return 'That race code is already in this season.';
-      // When the start moves, a deadline that still was the season's default moves with it. One that was set by hand
-      // stays, and the race office is told to check it. A deadline left empty gets the default.
-      const moved = args.id && (values.date !== race.date || values.time !== (race.time || '')),
-        before = deadlines(race, season.hours),
-        byDefault = deadlines(values, season.hours),
-        deadline = key =>
-          moved && values[key] === race[key] && race[key] === before[key]
-            ? byDefault[key]
-            : values[key] || byDefault[key],
-        kept = moved
-          ? Object.entries(DEADLINE_NAME)
-              .filter(([key]) => race[key] && values[key] === race[key] && race[key] !== before[key])
-              .map(([key, name]) => name)
-          : [];
+      // The deadlines are as the form shows them: followRace has moved them with the race. One left empty gets the
+      // season's default.
+      const byDefault = deadlines(values, season.hours);
       await Store.set('races', id, {
         ...race,
         ...values,
         fee: Rules.num(values.fee),
         miles: Rules.num(values.miles),
         weight: Rules.num(values.weight),
-        entryBy: deadline('entryBy'),
-        ratingBy: deadline('ratingBy'),
-        declBy: deadline('declBy'),
+        entryBy: values.entryBy || byDefault.entryBy,
+        ratingBy: values.ratingBy || byDefault.ratingBy,
+        declBy: values.declBy || byDefault.declBy,
         declClosed: !!values.declClosed,
         published: !!values.published,
       });
       PLUG.raceSaved?.(race, values);
-      toast(
-        kept.length
-          ? `Race saved. Check these deadlines, which were set by hand and have not moved: ${kept.join(', ')}.`
-          : moved
-            ? 'Race saved, deadlines moved with it'
-            : 'Race saved',
-        kept.length > 0,
-      );
+      toast('Race saved');
     },
   };
 };

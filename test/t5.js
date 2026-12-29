@@ -453,40 +453,84 @@ Lists.start({ irc: Lists.SEABHAC });
     assert(await crewPage.locator('[data-dialog=dayfinish]').count());
     ok('the Person In Charge can sign after the start as well');
   }
-  // moving a race: deadlines still on the season's default move with it, one set by hand stays
+  // moving a race: every deadline keeps its gap to the start, and one that has passed is asked about
   {
     const raceDoc = async () =>
         (await adm('sync&since=0')).j.docs.find(doc => doc[0] === 'races' && doc[1] === 'r2')[2],
       back = await raceDoc(),
-      move = async date => {
+      setRace = async more => {
+        await adm('write', { path: 'races/r2', data: { ...back, ...more } });
+        await poke(office);
+      },
+      openRace = async () => {
         await office.evaluate(() => (location.hash = '#admin-season'));
         await wait(office, 500);
         await office.click('main [data-dialog=race][data-id=r2]');
-        await office.fill('#d-date', date);
+      },
+      // what the dialog's fields hold, and what its box says
+      shown = key => office.inputValue('#d-' + key),
+      box = () => office.innerText('#d-moves'),
+      saveRace = async () => {
+        await office.click('#dlg-save');
+        await wait(office, 1500);
+        return raceDoc();
       };
-    // day(13) at 08:00 is the default of seven days for a race on day(20)
-    await adm('write', {
-      path: 'races/r2',
-      data: { ...back, entryBy: day(13) + 'T08:00', ratingBy: day(16) + 'T12:00', declBy: '' },
+    // the race is on day(20) at 08:00: entries on the default of seven days, ratings by hand, the crew list by hand
+    await setRace({
+      entryBy: day(13) + 'T08:00',
+      ratingBy: day(16) + 'T12:00',
+      declBy: '',
+      crewBy: day(18) + 'T21:00',
     });
-    await poke(office);
-    await move(day(21));
-    const form = await office.innerText('#dlg-body');
-    assert.equal(form.match(/Set by hand/g).length, 1, form);
+    await openRace();
+    assert.equal(await box(), '');
+    await office.fill('#d-date', day(25));
+    assert.equal(await shown('entryBy'), day(18) + 'T08:00');
+    assert.equal(await shown('ratingBy'), day(21) + 'T12:00');
+    assert.equal(await shown('crewBy'), day(23) + 'T21:00');
+    assert.equal(await shown('declBy'), '');
+    assert(/Rating and certificate:.*12:00, was .*12:00/.test(await box()), await box());
+    await office.screenshot({ path: '/tmp/move1.png' });
+    // back to the old date, then another date and time with one deadline typed by hand
+    await office.fill('#d-date', day(20));
+    assert.equal(await shown('ratingBy'), day(16) + 'T12:00');
+    assert.equal(await box(), '');
+    await office.fill('#d-entryBy', day(10) + 'T10:00');
+    await office.fill('#d-date', day(21));
+    await office.fill('#d-time', '09:30');
+    let now = await saveRace();
+    assert.equal(now.date, day(21));
+    assert.equal(now.entryBy, day(10) + 'T10:00');
+    assert.equal(now.ratingBy, day(17) + 'T13:30');
+    assert.equal(now.crewBy, day(19) + 'T22:30');
+    assert.equal(now.declBy, '');
+    ok('moving a race moves its deadlines by as much, shows them first, and leaves a typed one alone');
+    // entries and ratings have closed: nothing is saved until the race office has said what to do about each
+    await setRace({ date: day(4), entryBy: day(-3) + 'T08:00', ratingBy: day(-2) + 'T08:00', declBy: '', crewBy: '' });
+    await openRace();
+    await office.fill('#d-date', day(14));
+    assert.equal(await shown('entryBy'), day(-3) + 'T08:00');
     await office.click('#dlg-save');
     await wait(office, 600);
-    const told = await office.innerText('#toast');
-    assert(/set by hand/.test(told) && /rating and certificate/.test(told) && !/entries close/.test(told), told);
-    await wait(office, 1500);
-    const now = await raceDoc();
-    assert.equal(now.date, day(21));
-    assert.equal(now.entryBy, day(14) + 'T08:00');
-    assert.equal(now.ratingBy, day(16) + 'T12:00');
-    assert.equal(now.declBy, '');
-    await adm('write', { path: 'races/r2', data: back });
-    await poke(office);
+    assert.equal((await raceDoc()).date, day(4));
+    await office.selectOption('[data-deadline=entryBy]', { index: 2 });
+    await office.selectOption('[data-deadline=ratingBy]', { index: 1 });
+    await office.screenshot({ path: '/tmp/move2.png' });
+    now = await saveRace();
+    assert.equal(now.date, day(14));
+    assert.equal(now.entryBy, day(7) + 'T08:00');
+    assert.equal(now.ratingBy, day(-2) + 'T08:00');
+    // a move so small that they would have closed all the same changes nothing and asks nothing
+    await setRace({ date: day(4), entryBy: day(-3) + 'T08:00', ratingBy: day(-3) + 'T08:00', declBy: '', crewBy: '' });
+    await openRace();
+    await office.fill('#d-date', day(5));
+    assert.equal(await office.locator('[data-deadline]').count(), 0);
+    assert(/That stays/.test(await box()));
+    now = await saveRace();
+    assert.equal(now.entryBy, day(-3) + 'T08:00');
+    ok('a deadline that has passed opens again only when the race office says so');
+    await setRace({});
     await office.evaluate(() => (location.hash = '#admin-crew'));
-    ok('moving a race keeps a deadline set by hand and says so');
   }
   // double-handed
   {

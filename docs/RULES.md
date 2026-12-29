@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.11.5. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.11.6. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -32,9 +32,13 @@ The examples use an invented boat, *Kittiwake* (IRL 1234), owned by Alex Example
 | Crew list | 12:00 on the Thursday before the race | After this a list is shown as late. It can still be changed until the start |
 
 - Changing a season's default moves every coming race that still used the old default. A race with its own deadline, or whose ratings are already fixed, stays as it is.
-- When the race office moves a race to another day or time, each deadline that still was the season's default moves with it. One that was set by hand stays, and the race office is told to check it.
+- When the race office moves a race to another day or time, each of its deadlines moves by as much, also one set by hand: five days before stays five days before. The gap is counted on the clock face, so 09:00 stays 09:00 when the clocks change in between. The race office sees the old and new times before saving and can type others. *Peter's decision, December 2026.*
+- A crew list deadline the race does not have of its own follows the season's weekday and time, so it is the Thursday before the new date.
+- A deadline that has passed already opens again only if the race office says so. When moving it would do that, the race cannot be saved until the race office has chosen, for each such deadline, to keep it closed or to open it again. If the new time has passed as well, the deadline stays as it was. Crew lists are the exception: their deadline closes nothing, so it simply moves.
+- Opening the rating deadline again lets owners change their certificate, and ratings from the lists are looked up again after the new deadline. A rating set by the race office stays.
+- Declarations the race office has closed with the tick stay closed until the tick is taken away.
 - A race with no start time counts as starting at 00:00 where being too late would do harm (declaring a finish), at 23:59 where being too early would (changing the crew list), and at 09:00 for working out its deadlines.
-- Code: `deadlines` in `app/admin-season.js`; `Rules.crewBy`, `Rules.declOpen` in `app/lib.js`.
+- Code: `deadlines` and `deadlineMoves` in `app/admin-season.js`; `Rules.crewBy`, `Rules.declOpen` in `app/lib.js`.
 
 ## Entering
 

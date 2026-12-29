@@ -78,7 +78,14 @@ A boat’s class can change until the rating deadline, because its rating can. I
 
 Always give a first warning time. Without one, the app treats the race as started at midnight and works out deadlines from 09:00.
 
-**To change a race:** open it and edit the date. Deadlines still on the season’s default move with it. A deadline you set by hand stays where it was, so check it. The form says “Set by hand” beside it, and the app names it when you save. Set the status to Postponed or Cancelled where that applies. The entry fee for a cancelled race is still due.
+**To change a race:** open it and edit the date or first warning time. Every deadline moves by the same amount, including one you set by hand, so five days before stays five days before. If the race has no crew list deadline of its own, crew lists follow the season’s rule, such as the Thursday before the new date.
+
+1. Check the box under the date. It lists each deadline’s new and old time.
+2. To use a different time, type it in the fields below.
+3. If entries, ratings or declarations have already closed and the move would open them again, choose for each one: keep it closed, or open it again until the new time. You cannot save the race until you have answered.
+4. Set the status to Postponed or Cancelled where that applies, then save. The entry fee for a cancelled race is still due.
+
+If you open ratings again, owners can change their certificate. Ratings from the published lists are looked up again after the new deadline, but ratings you set yourself stay. If **Declarations closed** is ticked, it stays ticked. Untick it to open them again.
 
 **To change a default deadline:** edit the season. Upcoming races still on the old default move with it. Races with their own deadline, or with ratings already set, stay as they are.
 
