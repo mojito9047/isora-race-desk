@@ -1,0 +1,505 @@
+/* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
+/* ---------- Sailwave: read, review, save as draft, publish ---------- */
+Admin.pubDoc = published => {
+  const { id, source, at, ...doc } = published;
+  return doc;
+};
+Admin.isPublished = (pid, published) => {
+  const { id, ...current } = get('public', pid) || {};
+  return Rules.canon(current) === Rules.canon(Admin.pubDoc(published));
+};
+Admin.findBoat = sail => {
+  const sailKey = Rules.normSail(sail),
+    all = list('boats'),
+    exact = all.find(boat => Rules.normSail(boat.sail) === sailKey);
+  if (exact) return exact;
+  const tail = x => Rules.normSail(x).replace(/^(GBR|IRL|FRA|NED|GER|BEL|USA)/, ''),
+    near = all.filter(boat => tail(boat.sail) === tail(sailKey));
+  return near.length === 1 ? near[0] : null;
+};
+Admin.read = (text, name) => {
+  const imported = Rules.parseSailwave(text, name),
+    season = currentSeason(),
+    races = aRaces(season.id);
+  if (!imported.kind || (imported.kind === 'page' && !imported.races.length && !imported.standings.length)) return null;
+  imported.source = name;
+  imported.provisional = !/final/i.test(imported.note);
+  for (const race of imported.races) {
+    const match =
+      races.find(x => race.key && Rules.raceKey(x.code) === race.key) ||
+      (race.no && races.find(x => Rules.raceNo(x.code) === race.no));
+    race.raceId = match?.id || '';
+  }
+  imported.boats = Rules.boatsIn(imported).map(boat => {
+    const match = Admin.findBoat(boat.sail);
+    return { ...boat, to: match ? match.id : 'new' };
+  });
+  return imported;
+};
+Admin.warnings = imported => {
+  const warnings = [],
+    used = {};
+  for (const parsed of imported.races) {
+    const race = get('races', parsed.raceId);
+    if (!race) {
+      if (parsed.raceId !== 'skip')
+        warnings.push([parsed.label, 'does not match a race in this season. Choose one below or it will be left out.']);
+      continue;
+    }
+    if (used[race.id]) warnings.push([parsed.label, `goes to the same race as ${used[race.id]}.`]);
+    used[race.id] = parsed.label;
+    if (parsed.date && parsed.date !== race.date)
+      warnings.push([
+        race.code,
+        `is dated ${Rules.fFull(parsed.date)} in Sailwave and ${Rules.fFull(race.date)} in the schedule.`,
+      ]);
+    const entries = Admin.entries(entry => entry.raceId === race.id).filter(Rules.active),
+      seen = new Set();
+    for (const table of parsed.tables) {
+      const columns = Rules.columns(table.cols),
+        here = new Set();
+      for (const { c: cells } of table.rows) {
+        const sailKey = Rules.normSail(cells[columns.sail]),
+          boat = imported.boats.find(x => x.key === sailKey),
+          bid = boat?.to;
+        if (here.has(sailKey)) warnings.push([race.code, `${cells[columns.sail]} appears twice in ${table.title}.`]);
+        here.add(sailKey);
+        if (!entries.length) continue;
+        seen.add(bid);
+        const entry = entries.find(x => x.boatId === bid),
+          amount = columns.rating != null ? Rules.num(cells[columns.rating]) : null;
+        if (!entry) {
+          if (!/DNC/.test(cells.join(' ')))
+            warnings.push([race.code, `${cells[columns.boat] || cells[columns.sail]} has a result but no entry.`]);
+        } else {
+          const rating = Admin.need(entry).rate;
+          if (amount != null && rating.tcc != null && Math.abs(amount - rating.tcc) > 0.0005)
+            warnings.push([
+              race.code,
+              `${boatName(entry.boatId)} was scored on ${Rules.tcc(amount)}, but ${Rules.tcc(rating.tcc)} (${rating.cert}) ${rating.locked ? 'was captured' : 'is on file'}.`,
+            ]);
+        }
+      }
+    }
+    for (const entry of entries)
+      if (!seen.has(entry.boatId))
+        warnings.push([race.code, `${boatName(entry.boatId)} entered but is not in the results.`]);
+  }
+  return warnings;
+};
+// Page #admin-results.
+VIEW['admin-results'] = () => {
+  const season = currentSeason();
+  if (!season) return desk('Sailwave results', noSeason());
+  const imported = State.importing;
+  if (imported) return review(imported);
+  const races = aRaces(season.id),
+    standings = list('standings').filter(x => x.seasonId === season.id),
+    sets = [
+      ...standings.map(published => ({
+        doc: published,
+        pid: 's_' + published.id,
+        collection: 'standings',
+        name: published.title,
+        date: '',
+      })),
+      ...races
+        .filter(race => get('results', race.id))
+        .map(race => ({
+          doc: get('results', race.id),
+          pid: 'r_' + race.id,
+          collection: 'results',
+          name: raceName(race),
+          date: race.date,
+        })),
+    ];
+  return desk(
+    'Sailwave results',
+    html`
+      <div class="drop" id="drop">
+        <div>
+          <h2>Import from Sailwave</h2>
+          <p>
+            Use the results page Sailwave publishes (.htm), or a CSV export of a race, a series or a competitor list. You check everything before it is saved, and nothing reaches competitors until you publish it.
+          </p>
+        </div>
+        <div>
+          <label class="filebtn">
+            <input type="file" id="swfile" accept=".htm,.html,.csv,.txt" data-act-change="swfile">
+            <span>Choose a file</span>
+          </label>
+          ${btn('open', 'Paste instead', { dialog: 'paste' })}
+        </div>
+      </div>
+      <h2>Result sets for ${season.name}</h2>
+      ${table(
+        'sets',
+        [
+          ['n', 'Set', x => html`<b>${x.name}</b>`],
+          ['d', 'Race date', row => row.date && Rules.fDay(row.date), row => row.date],
+          [
+            'b',
+            'Boats',
+            x => x.doc.tables.reduce((sum, table) => sum + table.rows.length, 0),
+            x => x.doc.tables.reduce((sum, table) => sum + table.rows.length, 0),
+          ],
+          ['i', 'Imported', x => html`${Rules.fDT(x.doc.at)} <span class="sub">${x.doc.source}</span>`, x => x.doc.at],
+          [
+            'k',
+            'Standing',
+            row =>
+              btn(
+                'provis',
+                row.doc.provisional ? 'Provisional' : 'Final',
+                { collection: row.collection, id: row.doc.id },
+                'text',
+              ),
+          ],
+          [
+            'p',
+            'Status',
+            row =>
+              Admin.isPublished(row.pid, row.doc)
+                ? chip('ok', 'Published')
+                : get('public', row.pid)
+                  ? chip('warn', 'Changed since publishing')
+                  : chip('warn', 'Draft'),
+          ],
+          [
+            'a',
+            '',
+            row =>
+              html`
+                ${
+                  !Admin.isPublished(row.pid, row.doc) &&
+                  btn('pubset', 'Publish', { collection: row.collection, id: row.doc.id, pid: row.pid }, 'primary')
+                }
+                ${
+                  get('public', row.pid)
+                    ? btn('unpub', 'Take down', { pid: row.pid })
+                    : btn('delset', 'Delete', { collection: row.collection, id: row.doc.id })
+                }
+              `,
+          ],
+        ],
+        sets,
+        'No results have been imported for this season.',
+      )}
+    `,
+    sets.some(row => !Admin.isPublished(row.pid, row.doc)) && btn('puball', 'Publish all drafts', {}, 'primary'),
+  );
+};
+const review = imported => {
+  const season = currentSeason(),
+    races = aRaces(season.id),
+    warn = Admin.warnings(imported),
+    fresh = imported.boats.filter(boat => boat.to === 'new');
+  return desk(
+    'Check the import',
+    html`
+      <p>
+        <b>${imported.title || (imported.source === 'pasted' ? 'Pasted rows' : imported.source)}</b>
+        ${imported.note && ', ' + imported.note.charAt(0).toLowerCase() + imported.note.slice(1)}. ${[
+          imported.races.length && `${imported.races.length} ${imported.races.length === 1 ? 'race' : 'races'}`,
+          imported.standings.length &&
+            `${imported.standings.length} series ${imported.standings.length === 1 ? 'table' : 'tables'}`,
+          `${imported.boats.length} boats`,
+        ]
+          .filter(Boolean)
+          .join(', ')}
+        , going into <b>${season.name}</b>.
+      </p>
+      ${
+        warn.length
+          ? html`
+            <div class="note">
+              <b>${warn.length} ${warn.length === 1 ? 'thing' : 'things'} to check</b>
+              <ul>${warn.slice(0, 40).map(([title, detail]) => html`<li><b>${title}</b> ${detail}</li>`)}</ul>
+              ${warn.length > 40 && html`<p>And ${warn.length - 40} more.</p>`}
+            </div>
+          `
+          : html`<p>${chip('ok', 'No problems found')}</p>`
+      }
+      ${
+        imported.standings.length > 0 &&
+        html`
+          <h2>Series tables</h2>
+          <label class="field">
+            <span>Published as</span>
+            <input id="imptitle" data-act-change="imptitle" value="${imported.stTitle}">
+          </label>
+          <p class="sub">${imported.standings.map(table => `${table.title} (${table.rows.length})`).join(', ')}</p>
+        `
+      }
+      ${
+        imported.races.length > 0 &&
+        html`
+          <h2>Races</h2>
+          ${table(
+            'impr',
+            [
+              [
+                'l',
+                'In Sailwave',
+                race =>
+                  html`<b>${race.label}</b>${race.date && html` <span class="sub">${Rules.fDay(race.date)}</span>`}`,
+              ],
+              ['t', 'Classes', race => race.tables.map(table => `${table.title} (${table.rows.length})`).join(', ')],
+              [
+                'to',
+                'Goes to',
+                race =>
+                  html`
+                    <select id="imp-r-${imported.races.indexOf(race)}" aria-label="Race for ${race.label}" data-act-change="imprace" data-index="${imported.races.indexOf(
+                      race,
+                    )}">
+                      ${opts(
+                        [['', 'Choose a race'], ['skip', 'Leave out'], ...races.map(x => [x.id, raceName(x)])],
+                        race.raceId,
+                      )}
+                    </select>
+                  `,
+              ],
+            ],
+            imported.races,
+            '',
+          )}
+        `
+      }
+      <h2>Boats</h2>
+      <p>
+        ${imported.boats.length - fresh.length} already on file. ${fresh.length} not found by sail number: they will be added unless you match or skip them.
+        ${
+          imported.kind === 'boats'
+            ? ' Ratings in this list are recorded for every matched boat.'
+            : ' Ratings already on file are not changed.'
+        }
+      </p>
+      ${table(
+        'impb',
+        [
+          ['b', 'Boat', boat => html`<b>${boat.name || boat.sail}</b> <span class="sub">${boat.sail}</span>`],
+          ['d', 'Design', boat => boat.design],
+          ['s', 'Owner', boat => boat.skipper],
+          ['r', 'Rating', boat => Rules.tcc(boat.rating), boat => boat.rating || 0],
+          [
+            'to',
+            'On file as',
+            event =>
+              html`
+                <select id="imp-b-${event.key}" aria-label="Match for ${event.name || event.sail}" data-act-change="impboat" data-key="${event.key}">
+                  ${opts(
+                    [
+                      ['new', 'Add as a new boat'],
+                      ['skip', 'Do not add'],
+                      ...list('boats')
+                        .sort((x, y) => x.name.localeCompare(y.name))
+                        .map(boat => [boat.id, `${boat.name} ${boat.sail}`]),
+                    ],
+                    event.to,
+                  )}
+                </select>
+              `,
+          ],
+        ],
+        imported.kind === 'boats'
+          ? imported.boats
+          : fresh.concat(imported.boats.filter(boat => boat.touched && boat.to !== 'new')),
+        'Every boat is already on file.',
+      )}
+      <div class="act">
+        ${btn(
+          'impsave',
+          imported.saving ? 'Saving' : imported.kind === 'boats' ? 'Save boats' : 'Save as draft',
+          {},
+          'primary',
+        )}
+        ${btn('impcancel', 'Discard import')}
+      </div>
+    `,
+  );
+};
+Admin.take = (text, name) => {
+  const imported = Admin.read(text, name);
+  if (!imported) {
+    toast(
+      'That file has no Sailwave results or sail numbers in it. Use the published .htm page or a CSV export.',
+      true,
+    );
+    return false;
+  }
+  imported.stTitle = (imported.title || currentSeason().name + ' series').replace(/\s+-\s+/, ' ');
+  State.importing = imported;
+  render();
+  scrollTo(0, 0);
+  return true;
+};
+// Button action "swfile" (data-act="swfile").
+ACT.swfile = async (data, element) => {
+  const file = element.files[0];
+  if (!file) return;
+  if (/\.blw$/i.test(file.name))
+    return toast(
+      'That is the Sailwave working file. Publish the results from Sailwave and import the .htm page.',
+      true,
+    );
+  Admin.take(Rules.decode(await file.arrayBuffer()), file.name);
+};
+for (const type of ['dragover', 'drop'])
+  ROOT.addEventListener(type, async event => {
+    if (!$('#drop')) return;
+    event.preventDefault();
+    if (type === 'drop' && event.dataTransfer.files[0]) ACT.swfile({}, { files: event.dataTransfer.files });
+  });
+// Dialog "paste": returns its title, body and what Save does.
+DLG.paste = () => ({
+  title: 'Paste from Sailwave',
+  cta: 'Check it',
+  body: html`${field('text', 'CSV rows with their heading line, or the source of a results page', '', {
+    area: 12,
+    wide: 1,
+    req: 1,
+  })}`,
+  save: values => (Admin.take(values.text, 'pasted') ? '' : 'No sail number column was found.'),
+});
+// Button action "imprace" (data-act="imprace").
+ACT.imprace = data => {
+  State.importing.races[data.index].raceId = data.value;
+  render();
+};
+// Button action "impboat" (data-act="impboat").
+ACT.impboat = data => {
+  const boat = State.importing.boats.find(x => x.key === data.key);
+  boat.to = data.value;
+  boat.touched = true;
+  render();
+};
+// Button action "imptitle" (data-act="imptitle").
+ACT.imptitle = data => {
+  State.importing.stTitle = data.value;
+};
+// Button action "impcancel" (data-act="impcancel").
+ACT.impcancel = () => {
+  State.importing = null;
+  render();
+};
+// Button action "impsave" (data-act="impsave").
+ACT.impsave = async (data, element) => {
+  const imported = State.importing,
+    season = currentSeason();
+  if (imported.saving) return;
+  imported.saving = true;
+  element.disabled = true;
+  let added = 0;
+  const batch = [],
+    placed = [];
+  try {
+    for (const boat of imported.boats) {
+      if (boat.to === 'skip') continue;
+      const cur = get('boats', boat.to);
+      if (cur && imported.kind !== 'boats') continue;
+      if (cur) {
+        if (boat.rating != null) {
+          const current = currentRating(cur),
+            added = addRating(cur, boat.rating, boat.rating2 ?? current.tcc2, now(), 'import');
+          if (added !== cur.ratings) batch.push(['boats', cur.id, { ...cur, ratings: added }]);
+        }
+        continue;
+      }
+      const id = Rules.uid(),
+        owner = await Admin.skipper(boat.skipper, null, null, batch),
+        cls = /ytc/i.test(boat.fleet)
+          ? 'YTC'
+          : /2|two/i.test(boat.fleet) && /hand/i.test(boat.fleet)
+            ? 'IRC 2-Handed'
+            : 'IRC';
+      const doc = {
+        name: boat.name || boat.sail,
+        sail: boat.sail,
+        design: boat.design,
+        club: clubName(boat.club),
+        cls,
+        skipperId: owner,
+        ratings:
+          boat.rating != null || boat.rating2 != null
+            ? [{ p: boat.rating, s: boat.rating2, at: now(), src: 'import' }]
+            : [],
+      };
+      State.all.boats.set(id, { ...doc, id });
+      batch.push(['boats', id, doc]);
+      placed.push([boat, id]);
+      added++;
+    }
+    if (batch.length) {
+      toast('Saving boats');
+      await Store.many(batch);
+    }
+    for (const [boat, id] of placed) boat.to = id;
+    const base = { provisional: imported.provisional, note: imported.note, source: imported.source, at: now() },
+      strip = table => ({ title: table.title, caption: table.caption, cols: table.cols, rows: table.rows });
+    await Store.many(
+      imported.races
+        .filter(race => get('races', race.raceId))
+        .map(race => [
+          'results',
+          race.raceId,
+          { ...base, seasonId: season.id, raceId: race.raceId, tables: race.tables.map(strip) },
+        ])
+        .concat(
+          imported.standings.length
+            ? [
+                [
+                  'standings',
+                  season.id + '-' + Rules.slug(imported.stTitle),
+                  { ...base, seasonId: season.id, title: imported.stTitle, tables: imported.standings.map(strip) },
+                ],
+              ]
+            : [],
+        ),
+    );
+    State.importing = null;
+    toast(imported.kind === 'boats' ? `${added} boats added` : 'Saved as draft. Publish when you are happy with it.');
+    render();
+  } catch (error) {
+    imported.saving = false;
+    render();
+    throw error;
+  }
+};
+// Button action "pubset" (data-act="pubset").
+ACT.pubset = async data => {
+  await Store.set('public', data.pid, Admin.pubDoc(get(data.collection, data.id)));
+  toast('Published');
+};
+// Button action "unpub" (data-act="unpub").
+ACT.unpub = async (data, element) => {
+  if (!twice(element, 'Press again to take down')) return;
+  await Store.del('public', data.pid);
+  toast('Taken down');
+};
+// Button action "delset" (data-act="delset").
+ACT.delset = async (data, element) => {
+  if (!twice(element, 'Press again to delete')) return;
+  await Store.del(data.collection, data.id);
+  toast('Deleted');
+};
+// Button action "provis" (data-act="provis").
+ACT.provis = async data => {
+  await Store.patch(data.collection, data.id, { provisional: !get(data.collection, data.id).provisional });
+};
+// Button action "puball" (data-act="puball").
+ACT.puball = async (data, element) => {
+  element.disabled = true;
+  const season = currentSeason();
+  await Store.many(
+    [
+      ['standings', 's_'],
+      ['results', 'r_'],
+    ].flatMap(([collection, prefix]) =>
+      list(collection)
+        .filter(result => result.seasonId === season.id && !Admin.isPublished(prefix + result.id, result))
+        .map(doc => ['public', prefix + doc.id, Admin.pubDoc(doc)]),
+    ),
+  );
+  toast('Published');
+};

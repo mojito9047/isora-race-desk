@@ -1,0 +1,340 @@
+/* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
+/* entries */
+VIEW['admin-entries'] = () => {
+  const season = currentSeason();
+  if (!season) return desk('Entries', noSeason());
+  const races = aRaces(season.id);
+  if (State.filters.erace == null) State.filters.erace = nextRace(races)?.id || '';
+  const rows = Admin.entries(
+    entry =>
+      entry.seasonId === season.id &&
+      (!State.filters.erace || entry.raceId === State.filters.erace) &&
+      (!State.filters.ecls || entry.cls === State.filters.ecls),
+  ).filter(entry => {
+    const boat = get('boats', entry.boatId) || {},
+      need = Admin.need(entry),
+      wanted = State.filters.eneed;
+    return (
+      (!State.filters.est || entry.status === State.filters.est) &&
+      hit(State.filters.eq, boat.name, boat.sail, boat.club, skipperOf(entry).name) &&
+      (!wanted ||
+        (Rules.active(entry) &&
+          (wanted === 'any'
+            ? need.open
+            : wanted === 'none'
+              ? !need.open
+              : ['bad', 'warn'].includes(need[wanted]?.[0]))))
+    );
+  });
+  return desk(
+    'Entries',
+    html`
+      <div class="bar">
+        ${filter('erace', 'Race', [
+          ['', 'All races'],
+          ...races.map(race => [race.id, `${race.code} ${Rules.fDay(race.date)}`]),
+        ])}
+        ${filter('ecls', 'Class', [['', 'All classes'], ...CLASSES])}
+        ${filter('est', 'Entry', [
+          ['', 'Any status'],
+          ...Object.entries(Rules.entryStatus).filter(x => x[0] !== 'pending'),
+        ])}
+        ${filter('eneed', 'Outstanding', [
+          ['', 'Everything'],
+          ['any', 'Anything outstanding'],
+          ['rating', 'Rating'],
+          ['cert', 'Certificate'],
+          ['decl', 'Declaration'],
+          ...(PLUG.steps ? [['crew', 'Crew list']] : []),
+          ['fee', 'Fee'],
+          ['none', 'Ready to race'],
+        ])}
+        ${search('eq', 'Search')}
+      </div>
+      <p class="count">${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}</p>
+      ${table(
+        'ae',
+        entryCols.filter(col => !State.filters.erace || col[0] !== 'race'),
+        rows,
+        'No entries match.',
+      )}
+    `,
+    html`
+      ${
+        races.length > 0 &&
+        btn('open', 'Add entries', { dialog: 'addentries', rid: State.filters.erace || '' }, 'primary')
+      }
+      ${rows.length > 0 && btn('csventries', 'Export for Sailwave')}
+      ${State.filters.erace && rows.length > 0 && PLUG.raceTools?.(State.filters.erace)}
+    `,
+  );
+};
+// Dialog "addentries": returns its title, body and what Save does.
+DLG.addentries = args => {
+  const season = currentSeason(),
+    races = aRaces(season.id),
+    boats = list('boats').sort((x, y) => x.name.localeCompare(y.name));
+  if (!boats.length) return { title: 'Add entries', body: html`<p>Add boats first, on the Boats page.</p>` };
+  return {
+    title: 'Add entries',
+    cta: 'Add entries',
+    body: html`
+      <div class="grid">
+        ${field('race', 'Race', args.rid || nextRace(races)?.id, {
+          options: races.map(race => [race.id, `${raceName(race)}, ${Rules.fDay(race.date)}`]),
+        })}
+      </div>
+      <fieldset>
+        <legend>Boats</legend>
+        <div class="picks">
+          ${boats.map(boat => check('boats', html`<b>${boat.name}</b> ${boat.sail}`, false, boat.id))}
+        </div>
+      </fieldset>
+    `,
+    save: async (values, formData) => {
+      const ids = formData.getAll('boats');
+      if (!ids.length) return 'Choose at least one boat.';
+      const made = [];
+      for (const bid of ids) {
+        const id = values.race + '__' + bid,
+          boat = get('boats', bid);
+        if (get('entries', id)) continue;
+        made.push([
+          'entries',
+          id,
+          {
+            raceId: values.race,
+            seasonId: season.id,
+            boatId: bid,
+            cls: boat.cls,
+            skipperId: boat.skipperId || '',
+            status: 'accepted',
+            certs: [],
+            decl: null,
+            log: note(null, 'Entry added by the race office'),
+          },
+        ]);
+      }
+      await Store.many(made);
+      const count = made.length;
+      toast(
+        `${count} ${count === 1 ? 'entry' : 'entries'} added${ids.length > count ? `, ${ids.length - count} already there` : ''}`,
+      );
+    },
+  };
+};
+// Dialog "entry": returns its title, body and what Save does.
+DLG.entry = args => {
+  const base = get('entries', args.id),
+    entry = Admin.full(base),
+    race = get('races', entry.raceId),
+    boat = get('boats', entry.boatId) || {},
+    need = Admin.need(entry),
+    current = currentRating(boat),
+    passed = now() >= Rules.toMs(race.ratingBy),
+    time = now();
+  const said = Rules.latest(entry.certs, Infinity);
+  return {
+    title: `${boat.name}, ${raceName(race)}`,
+    extra: btn('delentry', 'Delete', { id: args.id }, 'text bad'),
+    body: html`
+      <dl class="need">
+        ${[
+          ['Rating', need.rating],
+          ['Certificate', need.cert],
+          ['Declaration', need.decl],
+          ...(need.crew ? [['Crew list', need.crew]] : []),
+          ...(PLUG.officeDay ? [['Race day', PLUG.officeDay(entry, race)]] : []),
+          ['Fee', need.fee],
+        ].map(([label, state]) => html`<div><dt>${label}</dt><dd>${chip(...state)}</dd></div>`)}
+      </dl>
+      <div class="grid">
+        ${field('status', 'Entry status', base.status, { options: Object.entries(Rules.entryStatus) })}
+        ${field('cls', 'Class', entry.cls, { options: classOptions(entry.cls) })}
+        ${field('skipperId', 'Owner', entry.skipperId, {
+          options: [
+            ['', 'Not set'],
+            ...list('skippers')
+              .sort((x, y) => x.name.localeCompare(y.name))
+              .map(person => [person.id, person.name]),
+          ],
+        })}
+      </div>
+      <h3>Certificate and rating</h3>
+      ${
+        PLUG.entryRating?.(entry, race, boat) ||
+        html`
+          <p>
+            On file now: primary ${Rules.tcc(current.tcc) || 'none'}, secondary ${Rules.tcc(current.tcc2) || 'none'}. Deadline ${Rules.fDT(
+              race.ratingBy,
+            )}
+            .
+          </p>
+        `
+      }
+      ${
+        !passed &&
+        html`
+          <div class="grid">
+            ${field('cert', 'Owner is using', said?.v || '', {
+              options: [
+                ['', 'Not said'],
+                ['primary', 'Primary certificate'],
+                ['secondary', 'Secondary certificate'],
+              ],
+            })}
+          </div>
+        `
+      }
+      ${
+        passed || Rules.byList
+          ? html`
+            ${
+              Rules.byList &&
+              html`
+                <details class="over" ${entry.lock?.by === 'office' || (passed && !entry.lock) ? raw('open') : ''}>
+                  <summary>${entry.lock?.by === 'office' ? 'Change the override' : 'Set the rating yourself'}</summary>
+              `
+            }
+            <div class="grid">
+              ${field('otcc', 'Rating for this race', entry.lock ? Rules.tcc(entry.lock.tcc) : '', {
+                type: 'number',
+                step: '0.001',
+                min: 0.3,
+                max: 3,
+              })}
+              ${field('ocert', 'Certificate', entry.lock?.cert || need.rate.cert, {
+                options: [
+                  ['primary', 'Primary'],
+                  ['secondary', 'Secondary'],
+                ],
+              })}
+              ${field('why', Rules.byList ? 'Reason' : 'Reason for a change after the deadline', '', { wide: 1 })}
+            </div>
+            ${
+              Rules.byList &&
+              html`
+                <p class="sub">Your rating stays, whatever a later look-up finds.</p>
+                ${entry.lock?.by === 'office' && btn('relook', 'Use the list instead', { id: args.id })}
+                </details>
+              `
+            }
+          `
+          : ''
+      }
+      <h3>Declaration</h3>
+      ${
+        entry.decl
+          ? html`
+            <p>
+              Signed by <b>${entry.decl.name}</b>, ${Rules.fDT(entry.decl.at)}
+              ${
+                entry.decl.by === 'portal'
+                  ? ', through the portal'
+                  : `, recorded by the race office (${entry.decl.how})`
+              }
+              . Wording version ${entry.decl.ver}.
+            </p>
+          `
+          : html`
+            <p>If the owner signed on paper or by email, record it here.</p>
+            <div class="grid">
+              ${field('dname', 'Signed by', '')}
+              ${field('how', 'How it was received', 'Paper', { options: ['Paper', 'Email', 'Entry form'] })}
+            </div>
+          `
+      }
+      ${field('note', 'Note to the competitor', entry.note, { area: 2, wide: 1 })}
+      <details>
+        <summary>History</summary>
+        <ul class="log">
+          ${[...(entry.log || [])].reverse().map(line => html`<li>${Rules.fDT(line.at)}: ${line.msg}</li>`)}
+        </ul>
+      </details>
+    `,
+    save: async values => {
+      const changes = { status: values.status, cls: values.cls, skipperId: values.skipperId, note: values.note };
+      let log = base,
+        say = x => (log = { log: note(log, x) });
+      if (values.status !== base.status) say('Status set to ' + Rules.entryStatus[values.status]);
+      if (!passed && now() >= Rules.toMs(race.ratingBy))
+        return 'The rating deadline passed while this was open. Close it and open it again.';
+      if (!passed && values.cert && values.cert !== said?.v) {
+        changes.certs = [...(base.certs || []), { v: values.cert, at: now(), by: 'office' }];
+        say(`${values.cert === 'secondary' ? 'Secondary' : 'Primary'} certificate recorded`);
+      }
+      if (passed || Rules.byList) {
+        const amount = Rules.num(values.otcc);
+        if (amount != null && (amount !== entry.lock?.tcc || values.ocert !== entry.lock?.cert)) {
+          if (!values.why)
+            return Rules.byList
+              ? 'Give a reason for setting the rating yourself.'
+              : 'Give a reason for changing the rating after the deadline.';
+          changes.lock = {
+            tcc: amount,
+            cert: values.ocert,
+            at: now(),
+            deadline: Rules.toMs(race.ratingBy),
+            by: 'office',
+            why: values.why,
+          };
+          say(`Rating set to ${Rules.tcc(amount)} (${values.ocert}) by the race office: ${values.why}`);
+        }
+      }
+      if (values.dname) {
+        changes.decl = {
+          name: values.dname,
+          at: now(),
+          how: values.how,
+          by: 'office',
+          ver: get('seasons', entry.seasonId).declVer || 1,
+        };
+        say(`Declaration by ${values.dname} recorded (${values.how})`);
+      }
+      await Store.patch('entries', args.id, { ...changes, log: log.log || [] });
+      toast('Entry saved');
+    },
+  };
+};
+// Button action "delentry" (data-act="delentry").
+ACT.delentry = async (data, element) => {
+  if (!twice(element, 'Press again to delete')) return;
+  await Store.del('entries', data.id);
+  $('#dlg').close();
+  toast('Entry deleted');
+};
+// Button action "csventries" (data-act="csventries").
+ACT.csventries = () => {
+  const season = currentSeason(),
+    race = get('races', State.filters.erace),
+    entries = Admin.entries(entry => entry.seasonId === season.id && (!race || entry.raceId === race.id)).filter(
+      Rules.active,
+    ),
+    seen = new Set(),
+    rows = [];
+  for (const entry of entries) {
+    const boat = get('boats', entry.boatId);
+    if (!boat || (!race && seen.has(boat.id))) continue;
+    seen.add(boat.id);
+    const rating = race
+      ? Admin.need(entry).rate.tcc
+      : Rules.byList
+        ? Rules.listed(boat, entry.cls, 'primary')
+        : currentRating(boat).tcc;
+    rows.push([
+      entry.cls,
+      boat.name,
+      boat.sail,
+      boat.design,
+      boat.club,
+      skipperOf(entry).name,
+      Rules.tcc(rating),
+      Rules.ircClass(season, entry.cls, Rules.num(rating)) || '',
+    ]);
+  }
+  return save(
+    `isora-${race ? Rules.slug(race.code) : season.year}-sailwave.csv`,
+    Rules.csv([['Fleet', 'Boat', 'SailNo', 'Division', 'Club', 'HelmName', 'Rating', 'Class'], ...rows]),
+    'Sailwave competitor list',
+  );
+};

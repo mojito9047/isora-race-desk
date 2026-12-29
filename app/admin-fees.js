@@ -1,0 +1,151 @@
+/* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
+/* fees */
+VIEW['admin-fees'] = () => {
+  const season = currentSeason();
+  if (!season) return desk('Fees', noSeason());
+  const ids = [
+    ...new Set([
+      ...list('entries')
+        .filter(entry => entry.seasonId === season.id)
+        .map(entry => entry.boatId),
+      ...list('accounts')
+        .filter(account => account.id.startsWith(season.id + '__'))
+        .map(account => account.id.split('__')[1]),
+    ]),
+  ];
+  const all = ids.map(boatId => Admin.account(season.id, boatId)),
+    rows = all.filter(
+      account =>
+        hit(State.filters.fq, boatName(account.bid), get('boats', account.bid)?.sail) &&
+        (!State.filters.fst ||
+          (State.filters.fst === 'due' ? account.paid < account.due : account.paid >= account.due)),
+    ),
+    sum = key => all.reduce((sum, account) => sum + account[key], 0);
+  return desk(
+    'Fees',
+    html`
+      ${PLUG.feesTop?.(season)}
+      <div class="figs">
+        ${[
+          [Rules.money(sum('due'), season.currency), 'due in all'],
+          [Rules.money(sum('paid'), season.currency), 'received'],
+          [all.filter(account => account.paid < account.due).length, 'boats still to pay'],
+        ].map(([count, label]) => html`<div><b>${count}</b>${label}</div>`)}
+      </div>
+      <div class="bar">
+        ${search('fq', 'Search boats')}
+        ${filter('fst', 'Payment', [
+          ['', 'All'],
+          ['due', 'Still to pay'],
+          ['paid', 'Paid'],
+        ])}
+      </div>
+      ${table(
+        'fees',
+        [
+          [
+            'b',
+            'Boat',
+            account =>
+              btn(
+                'open',
+                html`<b>${boatName(account.bid)}</b> ${get('boats', account.bid)?.sail}`,
+                { dialog: 'account', sid: season.id, bid: account.bid },
+                'text',
+              ),
+          ],
+          [
+            'c',
+            'Entry type',
+            account =>
+              html`${CAT[account.cat]}${account.capped && html` <span class="sub">capped at the block fee</span>`}`,
+          ],
+          ['r', 'Races', account => account.races.length, account => account.races.length, 1],
+          ['d', 'Due', account => Rules.money(account.due, season.currency), account => account.due],
+          ['p', 'Paid', account => Rules.money(account.paid, season.currency), account => account.paid],
+          [
+            's',
+            'Balance',
+            account =>
+              account.refund
+                ? chip('bad', Rules.money(account.refund, season.currency) + ' refund due')
+                : account.paid >= account.due
+                  ? chip(
+                      'ok',
+                      account.paid > account.due
+                        ? Rules.money(account.paid - account.due, season.currency) + ' over'
+                        : 'Settled',
+                    )
+                  : chip('warn', Rules.money(account.due - account.paid, season.currency) + ' due'),
+            account => account.due - account.paid,
+          ],
+        ],
+        rows,
+        'No boats have entered this season yet.',
+      )}
+      ${PLUG.feesExtra?.(season)}
+    `,
+  );
+};
+// Dialog "account": returns its title, body and what Save does.
+DLG.account = data => {
+  const season = get('seasons', data.sid),
+    account = Admin.account(data.sid, data.bid);
+  return {
+    title: `${boatName(data.bid)}, ${season.name} fees`,
+    body: html`
+      <div class="grid">
+        ${field('cat', 'Entry type', account.cat, {
+          options: [
+            ['single', 'Per race'],
+            ['block', 'Block entry'],
+            ['sponsor', 'Sponsor entry'],
+          ],
+        })}
+      </div>
+      <p>
+        ${account.races.length} ${account.races.length === 1 ? 'race' : 'races'}, ${Rules.money(
+          account.due,
+          season.currency,
+        )} due, ${Rules.money(account.paid, season.currency)} received.
+      </p>
+      ${
+        (account.payments || []).length > 0 &&
+        html`
+          <ul class="log">
+            ${account.payments.map(
+              payment => html`
+                <li>
+                  ${Rules.fFull(payment.date)}: ${Rules.money(payment.amt, season.currency)}, ${payment.method}
+                  ${payment.ref ? ', ' + payment.ref : ''}
+                </li>
+              `,
+            )}
+          </ul>
+        `
+      }
+      ${PLUG.onlineList?.(data.sid, data.bid)}
+      <h3>Record a payment</h3>
+      <div class="grid">
+        ${field('amt', 'Amount', '', { type: 'number', step: '0.01', hint: 'Use a minus figure for a refund' })}
+        ${field('date', 'Date', Rules.toLocal(now()).slice(0, 10), { type: 'date' })}
+        ${field('method', 'Method', 'PayPal', { options: ['PayPal', 'Card', 'Bank transfer', 'Cash', 'Other'] })}
+        ${field('ref', 'Reference')}
+      </div>
+    `,
+    save: async values => {
+      const amount = Rules.num(values.amt),
+        boat = get('boats', data.bid)?.portal,
+        asked = boat && get('portal', boat.uid)?.cats?.[data.sid + '_' + boat.bid];
+      await Store.set('accounts', account.id, {
+        cat: values.cat,
+        ...(values.cat !== account.cat && asked ? { asked } : account.asked && { asked: account.asked }),
+        payments: [
+          ...(account.payments || []),
+          ...(amount ? [{ amt: amount, date: values.date, method: values.method, ref: values.ref }] : []),
+        ],
+      });
+      toast(amount ? 'Payment recorded' : 'Saved');
+    },
+  };
+};

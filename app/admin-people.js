@@ -1,0 +1,260 @@
+/* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
+/* boats, skippers, clubs */
+const rateOf = (boat, cert = 'primary') =>
+  Rules.byList ? Rules.listed(boat, boat.cls, cert) : currentRating(boat)[cert === 'secondary' ? 'tcc2' : 'tcc'];
+// Page #admin-boats.
+VIEW['admin-boats'] = () => {
+  const rows = list('boats').filter(
+    boat =>
+      hit(State.filters.bq, boat.name, boat.sail, boat.design, boat.club, get('skippers', boat.skipperId)?.name) &&
+      (!State.filters.bcls || boat.cls === State.filters.bcls) &&
+      (!State.filters.brat ||
+        (State.filters.brat === 'none' ? rateOf(boat) == null : rateOf(boat, 'secondary') != null)),
+  );
+  return desk(
+    'Boats',
+    html`
+      <div class="bar">
+        ${search('bq', 'Search boat, sail number, design, club or owner')}
+        ${filter('bcls', 'Class', [['', 'All classes'], ...CLASSES])}
+        ${filter('brat', 'Ratings', [
+          ['', 'All'],
+          ['none', Rules.byList ? 'No rating from the list' : 'No rating on file'],
+          ['two', 'Has a secondary certificate'],
+        ])}
+      </div>
+      <p class="count">${rows.length} ${rows.length === 1 ? 'boat' : 'boats'}</p>
+      ${PLUG.lists?.()}
+      ${table(
+        'boats',
+        [
+          ['n', 'Boat', boat => btn('open', html`<b>${boat.name}</b>`, { dialog: 'boat', id: boat.id }, 'text')],
+          ['s', 'Sail number', boat => boat.sail],
+          ['d', 'Design', boat => boat.design, , 1],
+          ['c', 'Class', boat => boat.cls],
+          ['cl', 'Club', boat => boat.club, , 1],
+          ['sk', 'Owner', boat => get('skippers', boat.skipperId)?.name],
+          [
+            'p',
+            'Primary',
+            boat =>
+              Rules.tcc(rateOf(boat)) ||
+              (boat.list ? chip('bad', Rules.LOOK[boat.list.st] || Rules.LOOK.nocert) : chip('warn', 'None')),
+            boat => rateOf(boat) || 0,
+          ],
+          ['r2', 'Secondary', boat => Rules.tcc(rateOf(boat, 'secondary')), boat => rateOf(boat, 'secondary') || 0],
+        ],
+        [...rows].sort((a, b) => a.name.localeCompare(b.name)),
+        list('boats').length
+          ? 'No boat matches.'
+          : 'No boats yet. Add one, or import a list on the Sailwave results page.',
+      )}
+    `,
+    btn('open', 'Add boat', { dialog: 'boat' }, 'primary'),
+  );
+};
+// Dialog "boat": returns its title, body and what Save does.
+DLG.boat = args => {
+  const boat = get('boats', args.id) || {},
+    used = args.id && list('entries').some(entry => entry.boatId === args.id);
+  return {
+    title: args.id ? boat.name : 'Add boat',
+    extra: args.id && !used && btn('del', 'Delete', { collection: 'boats', id: args.id }, 'text bad'),
+    body: html`
+      ${boatFields(
+        { ...boat, ...currentRating(boat) },
+        list('clubs').map(club => club.name),
+      )}
+      <div class="grid">
+        ${field('skipperId', 'Owner', boat.skipperId, {
+          options: [
+            ['', 'Not set'],
+            ...list('skippers')
+              .sort((x, y) => x.name.localeCompare(y.name))
+              .map(person => [person.id, person.name]),
+          ],
+        })}
+      </div>
+      ${PLUG.boatRating?.(boat)}
+      ${
+        (boat.ratings || []).length > 0 &&
+        html`
+          <h3>${Rules.byList ? 'Ratings the owner gave' : 'Rating history'}</h3>
+          ${!Rules.byList && html`<p>Each race uses the last rating recorded at or before its deadline.</p>`}
+          <ul class="log">
+            ${[...boat.ratings].reverse().map(
+              rating => html`
+                <li>
+                  ${Rules.fFull(Rules.toLocal(rating.at))} ${Rules.toLocal(rating.at).slice(11)}: primary ${
+                    Rules.tcc(rating.p) || 'none'
+                  }
+                  , secondary ${Rules.tcc(rating.s) || 'none'} (${rating.src})
+                </li>
+              `,
+            )}
+          </ul>
+        `
+      }
+    `,
+    save: async values => {
+      const { tcc, tcc2, ...boatBody } = readBoat(values),
+        dup = list('boats').find(
+          other => other.id !== args.id && Rules.normSail(other.sail) === Rules.normSail(values.sail),
+        );
+      if (dup) return `${dup.name} already has that sail number.`;
+      await Store.set('boats', args.id || Rules.uid(), {
+        ...boat,
+        ...boatBody,
+        ratings: addRating(boat, tcc, tcc2, now(), 'race office'),
+      });
+      toast('Boat saved');
+    },
+  };
+};
+// Page #admin-skippers.
+VIEW['admin-skippers'] = () => {
+  const rows = list('skippers').filter(owner =>
+    hit(State.filters.kq, owner.name, owner.email, owner.club, owner.mobile),
+  );
+  return desk(
+    'Owners',
+    html`
+      <div class="bar">${search('kq', 'Search name, email or phone')}</div>
+      <p class="count">${rows.length} ${rows.length === 1 ? 'owner' : 'owners'}</p>
+      ${table(
+        'sk',
+        [
+          ['n', 'Owner', owner => btn('open', html`<b>${owner.name}</b>`, { dialog: 'skipper', id: owner.id }, 'text')],
+          [
+            'b',
+            'Boats',
+            owner =>
+              list('boats')
+                .filter(boat => boat.skipperId === owner.id)
+                .map(boat => boat.name)
+                .join(', '),
+          ],
+          ['c', 'Club', owner => owner.club, , 1],
+          ['e', 'Email', owner => owner.email],
+          ['m', 'Mobile', owner => owner.mobile],
+          ['sh', 'Shore contact', owner => [owner.shoreName, owner.shorePhone].filter(Boolean).join(', ')],
+        ],
+        [...rows].sort((a, b) => a.name.localeCompare(b.name)),
+        'No owners match.',
+      )}
+    `,
+    btn('open', 'Add owner', { dialog: 'skipper' }, 'primary'),
+  );
+};
+// Dialog "skipper": returns its title, body and what Save does.
+DLG.skipper = args => {
+  const owner = get('skippers', args.id) || {},
+    used =
+      args.id &&
+      (list('boats').some(boat => boat.skipperId === args.id) ||
+        list('entries').some(entry => entry.skipperId === args.id));
+  return {
+    title: args.id ? owner.name : 'Add owner',
+    extra: args.id && !used && btn('del', 'Delete', { collection: 'skippers', id: args.id }, 'text bad'),
+    body: html`
+      <div class="grid">
+        ${field('name', 'Full name', owner.name, { req: 1 })}
+        ${clubField(
+          owner.club,
+          list('clubs').map(club => club.name),
+        )}
+        ${field('email', 'Email', owner.email, { type: 'email' })}
+        ${field('mobile', 'Mobile', owner.mobile, { type: 'tel' })}
+        ${field('address', 'Postal address', owner.address, { area: 2, wide: 1 })}
+      </div>
+      <h3>Shore contact</h3>
+      <div class="grid">
+        ${field('shoreName', 'Name', owner.shoreName)}
+        ${field('shoreRel', 'Relationship', owner.shoreRel, { options: REL })}
+        ${field('shorePhone', 'Phone', owner.shorePhone, { type: 'tel' })}
+        ${field('shoreEmail', 'Email', owner.shoreEmail, { type: 'email' })}
+      </div>
+    `,
+    save: async values => {
+      await Store.set('skippers', args.id || Rules.uid(), { ...owner, ...values });
+      toast('Owner saved');
+    },
+  };
+};
+// Page #admin-clubs.
+VIEW['admin-clubs'] = () => {
+  const rows = list('clubs').filter(club => hit(State.filters.cq, club.name, club.short, club.place));
+  return desk(
+    'Clubs',
+    html`
+      <div class="bar">${search('cq', 'Search clubs')}</div>
+      ${table(
+        'clubs',
+        [
+          ['n', 'Club', club => btn('open', html`<b>${club.name}</b>`, { dialog: 'club', id: club.id }, 'text')],
+          ['s', 'Short name', club => club.short],
+          ['p', 'Country', club => club.place],
+          [
+            'b',
+            'Boats',
+            club => list('boats').filter(boat => boat.club === club.name).length,
+            club => list('boats').filter(boat => boat.club === club.name).length,
+          ],
+          [
+            'w',
+            'Website',
+            club => web(club.url) && html`<a href="${web(club.url)}">${club.url.replace(/^https:\/\//, '')}</a>`,
+          ],
+        ],
+        [...rows].sort((a, b) => a.name.localeCompare(b.name)),
+        'No clubs match.',
+      )}
+    `,
+    btn('open', 'Add club', { dialog: 'club' }, 'primary'),
+  );
+};
+// Dialog "club": returns its title, body and what Save does.
+DLG.club = args => {
+  const club = get('clubs', args.id) || {};
+  return {
+    title: args.id ? club.name : 'Add club',
+    extra:
+      args.id &&
+      !list('boats').some(boat => boat.club === club.name) &&
+      btn('del', 'Delete', { collection: 'clubs', id: args.id }, 'text bad'),
+    body: html`
+      <div class="grid">
+        ${field('name', 'Name', club.name, { req: 1 })}
+        ${field('short', 'Short name', club.short, { hint: 'As Sailwave may show it, such as CHPSC' })}
+        ${field('place', 'Country', club.place, {
+          options: ['', 'Ireland', 'Northern Ireland', 'Wales', 'England', 'Isle of Man', 'Scotland', 'Other'],
+        })}
+        ${field('url', 'Website', club.url, { type: 'url', hint: 'Starts with https://' })}
+      </div>
+    `,
+    save: async values => {
+      await Store.many([
+        ['clubs', args.id || Rules.slug(values.name), { ...club, ...values }],
+        ...(args.id && club.name !== values.name
+          ? list('boats')
+              .filter(boat => boat.club === club.name)
+              .map(boat => ['boats', boat.id, { ...boat, club: values.name }])
+          : []),
+      ]);
+      toast('Club saved');
+    },
+  };
+};
+// Button action "del" (data-act="del").
+ACT.del = async (data, element) => {
+  if (!twice(element, 'Press again to delete')) return;
+  await Store.del(data.collection, data.id);
+  $('#dlg').close();
+  toast('Deleted');
+};
+const clubName = clubText =>
+  list('clubs').find(
+    club => Rules.sameName(club.name, clubText) || (club.short && Rules.sameName(club.short, clubText)),
+  )?.name ||
+  clubText ||
+  '';
