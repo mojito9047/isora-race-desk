@@ -70,7 +70,7 @@ A boat’s class can change until the rating deadline, because its rating can. I
 
 ## Add and publish races
 
-1. On **Season and races**, press **Copy races from another season** to start from last year. Races keep their weekday and arrive hidden. For a single race, press **Add race**.
+1. On **Season and races**, press **Copy races from another season** to start from last year. Races keep their weekday and arrive hidden, without last year’s race documents. For a single race, press **Add race**.
 2. Open each race and check the date, first warning time, course, distance and points weighting. Use the same race code as in Sailwave, such as 06O1.
 3. Leave the deadlines empty to use the season defaults, or type your own. All times are Irish and UK time.
 4. Add any notes for competitors, and the race documents if you have them. See “Add the race documents” below.

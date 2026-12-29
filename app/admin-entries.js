@@ -11,6 +11,7 @@ VIEW['admin-entries'] = () => {
   if (!season) return desk('Entries', noSeason());
   const races = aRaces(season.id);
   if (State.filters.erace == null) State.filters.erace = nextRace(races)?.id || '';
+  // The first test needs only the entry itself. The second has to work out what is outstanding, which takes longer.
   const rows = Admin.entries(
     entry =>
       entry.seasonId === season.id &&
@@ -32,6 +33,7 @@ VIEW['admin-entries'] = () => {
               : ['bad', 'warn'].includes(need[wanted]?.[0]))))
     );
   });
+  // The filters and the table, and then the buttons at the top of the page.
   return desk(
     'Entries',
     html`
@@ -130,6 +132,97 @@ DLG.addentries = args => {
     },
   };
 };
+// "Certificate and rating" in the entry's dialog. Until the rating deadline the race office can say which certificate
+// the owner is using (said is what was said last). After it, passed is true and the race office can set the rating
+// itself. When ratings come from the published lists (Rules.byList) that is an override, folded away unless there is
+// one or the lists gave nothing.
+const ratingPart = (id, entry, race, boat, said, passed) => {
+  const current = currentRating(boat);
+  return html`
+    ${
+      PLUG.entryRating?.(entry, race, boat) ||
+      html`
+        <p>
+          On file now: primary ${Rules.tcc(current.tcc) || 'none'}, secondary ${Rules.tcc(current.tcc2) || 'none'}. Deadline ${Rules.fDT(
+            race.ratingBy,
+          )}
+          .
+        </p>
+      `
+    }
+    ${
+      !passed &&
+      html`
+        <div class="grid">
+          ${field('cert', 'Owner is using', said?.v || '', {
+            options: [
+              ['', 'Not said'],
+              ['primary', 'Primary certificate'],
+              ['secondary', 'Secondary certificate'],
+            ],
+          })}
+        </div>
+      `
+    }
+    ${
+      passed || Rules.byList
+        ? html`
+          ${
+            Rules.byList &&
+            html`
+              <details class="over" ${entry.lock?.by === 'office' || (passed && !entry.lock) ? raw('open') : ''}>
+                <summary>${entry.lock?.by === 'office' ? 'Change the override' : 'Set the rating yourself'}</summary>
+            `
+          }
+          <div class="grid">
+            ${field('otcc', 'Rating for this race', entry.lock ? Rules.tcc(entry.lock.tcc) : '', {
+              type: 'number',
+              step: '0.001',
+              min: 0.3,
+              max: 3,
+            })}
+            ${field('ocert', 'Certificate', entry.lock?.cert || Admin.need(entry).rate.cert, {
+              options: [
+                ['primary', 'Primary'],
+                ['secondary', 'Secondary'],
+              ],
+            })}
+            ${field('why', Rules.byList ? 'Reason' : 'Reason for a change after the deadline', '', { wide: 1 })}
+          </div>
+          ${
+            Rules.byList &&
+            html`
+              <p class="sub">Your rating stays, whatever a later look-up finds.</p>
+              ${entry.lock?.by === 'office' && btn('relook', 'Use the list instead', { id })}
+              </details>
+            `
+          }
+        `
+        : ''
+    }
+  `;
+};
+// "Declaration" in the entry's dialog: who signed it, or fields to record one that came on paper or by email.
+const declPart = entry => html`
+  <h3>Declaration</h3>
+  ${
+    entry.decl
+      ? html`
+        <p>
+          Signed by <b>${entry.decl.name}</b>, ${Rules.fDT(entry.decl.at)}
+          ${entry.decl.by === 'portal' ? ', through the portal' : `, recorded by the race office (${entry.decl.how})`}
+          . Wording version ${entry.decl.ver}.
+        </p>
+      `
+      : html`
+        <p>If the owner signed on paper or by email, record it here.</p>
+        <div class="grid">
+          ${field('dname', 'Signed by', '')}
+          ${field('how', 'How it was received', 'Paper', { options: ['Paper', 'Email', 'Entry form'] })}
+        </div>
+      `
+  }
+`;
 // One entry in full, and everything the race office may change about it: its state, class and owner; the
 // certificate, before the rating deadline; the rating, by overriding it with a reason; a declaration that came on
 // paper; and a note to the owner.
@@ -141,7 +234,6 @@ DLG.entry = args => {
     race = get('races', entry.raceId),
     boat = get('boats', entry.boatId) || {},
     need = Admin.need(entry),
-    current = currentRating(boat),
     passed = now() >= Rules.toMs(race.ratingBy),
     time = now();
   // The certificate last chosen, whenever that was.
@@ -173,89 +265,8 @@ DLG.entry = args => {
         })}
       </div>
       <h3>Certificate and rating</h3>
-      ${
-        PLUG.entryRating?.(entry, race, boat) ||
-        html`
-          <p>
-            On file now: primary ${Rules.tcc(current.tcc) || 'none'}, secondary ${Rules.tcc(current.tcc2) || 'none'}. Deadline ${Rules.fDT(
-              race.ratingBy,
-            )}
-            .
-          </p>
-        `
-      }
-      ${
-        !passed &&
-        html`
-          <div class="grid">
-            ${field('cert', 'Owner is using', said?.v || '', {
-              options: [
-                ['', 'Not said'],
-                ['primary', 'Primary certificate'],
-                ['secondary', 'Secondary certificate'],
-              ],
-            })}
-          </div>
-        `
-      }
-      ${
-        passed || Rules.byList
-          ? html`
-            ${
-              Rules.byList &&
-              html`
-                <details class="over" ${entry.lock?.by === 'office' || (passed && !entry.lock) ? raw('open') : ''}>
-                  <summary>${entry.lock?.by === 'office' ? 'Change the override' : 'Set the rating yourself'}</summary>
-              `
-            }
-            <div class="grid">
-              ${field('otcc', 'Rating for this race', entry.lock ? Rules.tcc(entry.lock.tcc) : '', {
-                type: 'number',
-                step: '0.001',
-                min: 0.3,
-                max: 3,
-              })}
-              ${field('ocert', 'Certificate', entry.lock?.cert || need.rate.cert, {
-                options: [
-                  ['primary', 'Primary'],
-                  ['secondary', 'Secondary'],
-                ],
-              })}
-              ${field('why', Rules.byList ? 'Reason' : 'Reason for a change after the deadline', '', { wide: 1 })}
-            </div>
-            ${
-              Rules.byList &&
-              html`
-                <p class="sub">Your rating stays, whatever a later look-up finds.</p>
-                ${entry.lock?.by === 'office' && btn('relook', 'Use the list instead', { id: args.id })}
-                </details>
-              `
-            }
-          `
-          : ''
-      }
-      <h3>Declaration</h3>
-      ${
-        entry.decl
-          ? html`
-            <p>
-              Signed by <b>${entry.decl.name}</b>, ${Rules.fDT(entry.decl.at)}
-              ${
-                entry.decl.by === 'portal'
-                  ? ', through the portal'
-                  : `, recorded by the race office (${entry.decl.how})`
-              }
-              . Wording version ${entry.decl.ver}.
-            </p>
-          `
-          : html`
-            <p>If the owner signed on paper or by email, record it here.</p>
-            <div class="grid">
-              ${field('dname', 'Signed by', '')}
-              ${field('how', 'How it was received', 'Paper', { options: ['Paper', 'Email', 'Entry form'] })}
-            </div>
-          `
-      }
+      ${ratingPart(args.id, entry, race, boat, said, passed)}
+      ${declPart(entry)}
       ${field('note', 'Note to the competitor', entry.note, { area: 2, wide: 1 })}
       <details>
         <summary>History</summary>

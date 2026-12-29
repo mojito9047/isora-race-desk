@@ -172,6 +172,73 @@ const steps = race => {
   `;
 };
 
+// The columns of the list of races (see table() in app/core.js).
+const scheduleCols = [
+  [
+    'code',
+    'Race',
+    race =>
+      html`
+        ${link('race-' + race.id, race.code, 'strong')} <span class="sub">${race.name}</span>
+        ${entered(race) && html` ${chip('ok', 'Entered')}`}
+      `,
+    race => Rules.raceNo(race.code),
+  ],
+  [
+    'date',
+    'Date',
+    race => html`${Rules.fDay(race.date)}${race.time && ' ' + race.time}`,
+    race => race.date + race.time,
+  ],
+  [
+    'route',
+    'Course',
+    race => html`${route(race) || SERIES[race.series]}${race.miles ? `, ${race.miles} miles` : ''}`,
+    ,
+    1,
+  ],
+  ['entry', 'Entries close', race => Rules.fDT(race.entryBy), race => race.entryBy],
+  [
+    'n',
+    'Entered',
+    race => get('public', 'e_' + race.id)?.items.filter(Rules.active).length || (Rules.start(race) < now() ? '' : 0),
+    race => get('public', 'e_' + race.id)?.items.length || 0,
+  ],
+  ['st', 'Status', race => chip(...raceState(race))],
+];
+// What the season costs, under the schedule. Kinds of entry without a fee are left out.
+const feesBand = season => html`
+  <section class="field-band">
+    <div class="wrap fees">
+      <h2>Entry fees</h2>
+      ${
+        season.fees
+          ? html`
+            <dl>
+              ${[
+                ['Coastal race', season.fees.coastal],
+                ['Offshore race', season.fees.offshore],
+                ['Block entry, every race', season.fees.block],
+                ['Sponsor entry, every race', season.fees.sponsor],
+              ]
+                .filter(x => x[1])
+                .map(
+                  ([label, amount]) =>
+                    html`<div><dt>${label}</dt><dd>${Rules.money(amount, season.currency)}</dd></div>`,
+                )}
+            </dl>
+          `
+          : ''
+      }
+      ${
+        !season.fees || !Object.values(season.fees).some(Boolean)
+          ? html`<p>Fees for this season are not listed here.</p>`
+          : ''
+      }
+      ${web(season.norUrl) && html`<p><a href="${web(season.norUrl)}">Notice of Race</a></p>`}
+    </div>
+  </section>
+`;
 // Page #schedule, where visitors arrive: the season board, the list of races and the entry fees.
 VIEW.schedule = () => {
   const season = currentSeason();
@@ -225,74 +292,12 @@ VIEW.schedule = () => {
       <div class="bar">${filter('series', 'Series', [['', 'All series'], ...Object.entries(SERIES)])}</div>
       ${table(
         'sched',
-        [
-          [
-            'code',
-            'Race',
-            race =>
-              html`
-                ${link('race-' + race.id, race.code, 'strong')} <span class="sub">${race.name}</span>
-                ${entered(race) && html` ${chip('ok', 'Entered')}`}
-              `,
-            race => Rules.raceNo(race.code),
-          ],
-          [
-            'date',
-            'Date',
-            race => html`${Rules.fDay(race.date)}${race.time && ' ' + race.time}`,
-            race => race.date + race.time,
-          ],
-          [
-            'route',
-            'Course',
-            race => html`${route(race) || SERIES[race.series]}${race.miles ? `, ${race.miles} miles` : ''}`,
-            ,
-            1,
-          ],
-          ['entry', 'Entries close', race => Rules.fDT(race.entryBy), race => race.entryBy],
-          [
-            'n',
-            'Entered',
-            race =>
-              get('public', 'e_' + race.id)?.items.filter(Rules.active).length || (Rules.start(race) < now() ? '' : 0),
-            race => get('public', 'e_' + race.id)?.items.length || 0,
-          ],
-          ['st', 'Status', race => chip(...raceState(race))],
-        ],
+        scheduleCols,
         rows,
         all.length ? 'No race matches that search.' : 'Races appear here once the race office publishes them.',
       )}
     </section>
-    <section class="field-band">
-      <div class="wrap fees">
-        <h2>Entry fees</h2>
-        ${
-          season.fees
-            ? html`
-              <dl>
-                ${[
-                  ['Coastal race', season.fees.coastal],
-                  ['Offshore race', season.fees.offshore],
-                  ['Block entry, every race', season.fees.block],
-                  ['Sponsor entry, every race', season.fees.sponsor],
-                ]
-                  .filter(x => x[1])
-                  .map(
-                    ([label, amount]) =>
-                      html`<div><dt>${label}</dt><dd>${Rules.money(amount, season.currency)}</dd></div>`,
-                  )}
-              </dl>
-            `
-            : ''
-        }
-        ${
-          !season.fees || !Object.values(season.fees).some(Boolean)
-            ? html`<p>Fees for this season are not listed here.</p>`
-            : ''
-        }
-        ${web(season.norUrl) && html`<p><a href="${web(season.norUrl)}">Notice of Race</a></p>`}
-      </div>
-    </section>
+    ${feesBand(season)}
   `;
 };
 
@@ -339,9 +344,48 @@ const pubCols = [
   ],
 ];
 
-// Page #race-<id>: one race with its deadlines, documents, results and entry list. A signed-in owner sees at the
-// top whether they have entered it already, and otherwise a button to enter while entries are open. mine holds the
-// owner's entries in this race as [id, entry]; more says whether they have another boat that is not in it.
+// What the race's page says at the top to a signed-in owner: which of their boats are in it already, and otherwise a
+// button to enter while entries are open. mine holds their entries in this race as [id, entry]; more says whether they
+// have another boat that is not in it.
+const enterRace = race => {
+  const mine = State.me
+      ? Object.entries(State.mine?.entries || {}).filter(([, entry]) => entry.raceId === race.id && !entry.withdrawn)
+      : [],
+    open = currentSeason()?.status === 'open' && Rules.toMs(race.entryBy) > now(),
+    more = Object.keys(State.mine?.boats || {}).some(boatId => !mine.some(([, entry]) => entry.bid === boatId));
+  const state = id => {
+    const status = State.feedback.entries?.[id]?.status;
+    return status === 'accepted'
+      ? 'entry accepted'
+      : status === 'rejected'
+        ? 'entry declined'
+        : 'entry awaiting acceptance';
+  };
+  return html`
+    ${
+      mine.length > 0 &&
+      html`
+        <p class="entered">
+          <span>
+            <b>Already entered:</b> ${mine.map(
+              ([id, entry], i) => html`
+                ${i > 0 && '; '}
+                ${State.mine.boats?.[entry.bid]?.name || 'your boat'}, ${state(id)}
+              `,
+            )}
+            .
+          </span> ${link('enter', 'Go to my entry', 'cta')}
+        </p>
+      `
+    }
+    ${
+      open &&
+      (!mine.length || more) &&
+      html`<p>${link('enter', mine.length ? 'Enter another boat' : 'Enter this race', mine.length ? '' : 'cta')}</p>`
+    }
+  `;
+};
+// Page #race-<id>: one race with its deadlines, documents, results and entry list.
 VIEW.race = () => {
   const race = site().races.find(x => x.id === State.arg);
   if (!race)
@@ -366,50 +410,7 @@ VIEW.race = () => {
           ${SERIES[race.series]} series${race.weight ? `, points weighting ${race.weight}` : ''}.
         </p>
         ${steps(race)}
-        ${(() => {
-          const mine = State.me
-              ? Object.entries(State.mine?.entries || {}).filter(
-                  ([, entry]) => entry.raceId === race.id && !entry.withdrawn,
-                )
-              : [],
-            open = currentSeason()?.status === 'open' && Rules.toMs(race.entryBy) > now(),
-            more = Object.keys(State.mine?.boats || {}).some(boatId => !mine.some(([, entry]) => entry.bid === boatId));
-          const state = id => {
-            const status = State.feedback.entries?.[id]?.status;
-            return status === 'accepted'
-              ? 'entry accepted'
-              : status === 'rejected'
-                ? 'entry declined'
-                : 'entry awaiting acceptance';
-          };
-          return html`
-            ${
-              mine.length > 0 &&
-              html`
-                <p class="entered">
-                  <span>
-                    <b>Already entered:</b> ${mine.map(
-                      ([id, entry], i) => html`
-                        ${i > 0 && '; '}
-                        ${State.mine.boats?.[entry.bid]?.name || 'your boat'}, ${state(id)}
-                      `,
-                    )}
-                    .
-                  </span> ${link('enter', 'Go to my entry', 'cta')}
-                </p>
-              `
-            }
-            ${
-              open &&
-              (!mine.length || more) &&
-              html`
-                <p>
-                  ${link('enter', mine.length ? 'Enter another boat' : 'Enter this race', mine.length ? '' : 'cta')}
-                </p>
-              `
-            }
-          `;
-        })()}
+        ${enterRace(race)}
       </div>
     </section>
     <section class="wrap sec">
@@ -697,7 +698,6 @@ const listRating = (entry, race, boat, feedback) => {
 // Here pub is the entry as published, feedback the race office's answer, and acc what is due and paid for the boat
 // this season.
 const mustDo = (entry, race, boat) => {
-  // the outstanding items for one entry, in deadline order
   const pub = get('public', 'e_' + race.id)?.items.find(x => x.ref === State.me + '/' + entry.id),
     time = now(),
     feedback = State.feedback.entries?.[entry.id],
@@ -706,6 +706,7 @@ const mustDo = (entry, race, boat) => {
     ratingDeadline = Rules.toMs(race.ratingBy),
     said = pub?.status === 'accepted' ? 'accepted' : feedback?.status;
   const items = [
+    // the race office's answer
     [
       'Entry',
       said === 'accepted'
@@ -715,6 +716,7 @@ const mustDo = (entry, race, boat) => {
           : ['', PLUG.waiting?.(race) || 'With the race office'],
       race.entryBy,
     ],
+    // the rating: from the published lists, or what the owner typed, which is fixed after the deadline
     [
       'Rating',
       Rules.byList
@@ -730,6 +732,7 @@ const mustDo = (entry, race, boat) => {
             : ['bad', 'Add your rating'],
       race.ratingBy,
     ],
+    // which certificate the boat uses. Only a boat with a second one has to say
     [
       'Certificate in use',
       feedback?.lock
@@ -741,6 +744,7 @@ const mustDo = (entry, race, boat) => {
             : ['ok', 'Primary, the only one'],
       race.ratingBy,
     ],
+    // the crew list and race day
     ...(PLUG.need?.(entry, race) || []),
     [
       'Declaration',

@@ -1,0 +1,80 @@
+# Hooks: how the parts are joined
+
+The pages in `app/` know nothing about crew lists, payments or race day. Those are in `host/*.js` and need the server. Each of those files adds what it has to the pages through a **hook**: a function (or a text) it puts in the shared object `PLUG` under an agreed name. A page asks for it at the right place.
+
+```js
+// app/public.js, in the list of what an entry still needs
+...(PLUG.need?.(entry, race) || []),
+
+// host/crew.js, which adds the crew list to it
+PLUG.need = (entry, race) => [['Crew list', state, deadline]];
+```
+
+- Every hook is optional. A page always asks with `PLUG.name?.()` and must work without an answer.
+- To find who calls a hook, search for `PLUG.name`. To find who fills it, search for `PLUG.name =`.
+- **When two files fill the same hook, the later file keeps the earlier one's function and calls it inside its own.** `host/raceday.js` does this with `need`: it takes over what `host/crew.js` put there, adds the race day lines, and leaves the crew list out for a boat that is not starting. So the order of the files matters. It is: `crew`, `pay`, `raceday`, `ratings`, `finder`, `photo`, `papers`, `safety`, `guide`, and in Joomla `joomla.js` last.
+- Files also wrap whole pages and dialogs the same way: they keep `VIEW.x` or `DLG.x` in a variable and put their own function in its place. `DLG.profile` in `host/crew.js` is a short example. The race office's menu (`DESK`) and the columns of its list of entries (`entryCols`) are lists that files insert into.
+
+A **state** below is `[colour, words]`. The colour is `ok`, `warn`, `bad` or empty, and `chip(...state)` draws it. "Something to show" is HTML, or nothing.
+
+## Pages for owners, crew and visitors
+
+Called from `app/public.js` unless it says otherwise.
+
+| Hook | Where it shows, and what it gives | Filled by |
+| --- | --- | --- |
+| `tabs(all)` | The menu: is given the pages and gives them back changed. Called from `app/core.js` | `finder` |
+| `hero()` | Something at the top of the schedule | `finder` |
+| `steps(race)` | More deadlines for a race: `[[label, clock time]]`. Also used by the race office | `crew` |
+| `racePapers(race)` | The documents on a race's page | `papers` |
+| `mine()` | More sections on My entries | `crew`, `pay` |
+| `nowIds()` | The entries shown in the "Your next race" panel, so that they are not shown twice | `raceday` |
+| `crewOnly()` | True for someone who is here as crew, who is then not asked for a boat | `crew` |
+| `need(entry, race)` | What an entry still needs: `[[label, state, deadline]]` | `crew`, `raceday` |
+| `fee(entry, race)` | The state of the entry's fee | `pay` |
+| `waiting(race)` | What an entry says while it waits to be accepted | `pay` |
+| `head(entry, past)` | The state at the top of an entry | `raceday` |
+| `act(entry)` | More buttons on an entry before the race | `crew`, `raceday` |
+| `after(entry)` | The buttons once the race has started | `raceday` |
+| `boat(boat)` | More buttons on one of the owner's boats | `crew` |
+| `boatPhoto(boat)` | The boat's picture | `photo` |
+| `boatForm(boat)`, `boatSafety(boat)` | More fields in the boat dialog, shared with the race office | `photo`, `safety` |
+| `person(person)` | More fields in "Your details" | `crew` |
+| `privacy` | A text added to the privacy line there | `crew` |
+| `payText(season id)` | A line about paying in the "Choose races" dialog | `pay` |
+| `sentEntry(season id, boat id)` | Runs after an entry was sent. Opens the dialog for paying | `pay` |
+
+## Race office pages
+
+| Hook | Where it shows, and what it gives | Called from | Filled by |
+| --- | --- | --- | --- |
+| `todo(season)` | Lines for "To do" on the overview: `[[words, page]]` | `admin.js` | `crew`, `pay`, `raceday`, `ratings` |
+| `officeNeed(entry, race)` | The state of the crew list, or `null` when none is needed | `admin.js`, `crew` | `crew`, `raceday` |
+| `officeTwo(entry)` | Whether the boat sails double-handed | `admin.js`, `raceday` | `crew` |
+| `officePic(entry)` | The name of the Person In Charge | `raceday` | `crew` |
+| `officeDay(entry, race)` | The state of the race day: starting, finished, retired | `admin-entries.js`, `raceday` | `raceday` |
+| `online(season id, boat)` | How much a boat has paid through PayPal | `admin.js` | `pay` |
+| `entryRating(entry, race, boat)` | The rating part of an entry's dialog | `admin-entries.js` | `ratings` |
+| `raceTools(race id)` | Buttons above the list of entries when one race is chosen | `admin-entries.js` | `raceday`, `papers`, `safety` |
+| `inboxNote()`, `inboxFee(item)` | A note on Submissions, and what a boat there still owes | `admin-inbox.js` | `pay` |
+| `lists()` | How the last reading of the rating lists went | `admin-people.js` | `ratings` |
+| `boatRating(boat)` | What the lists say about a boat | `admin-people.js` | `ratings` |
+| `feesTop(season)`, `feesExtra(season)` | The top and the bottom of the Fees page | `admin-fees.js` | `pay` |
+| `onlineList(season id, boat id)` | One boat's PayPal payments | `admin-fees.js` | `pay` |
+| `seasonForm(season)` | More fields in the season dialog | `admin-season.js` | `crew`, `pay` |
+| `seasonSave(values)` | Turns those fields into parts of the season's record | `admin-season.js` | `crew`, `pay` |
+| `raceForm(race, season)` | The crew list deadline in the race dialog | `admin-season.js` | `crew` |
+| `raceDocs(race)` | The documents in the race dialog | `admin-season.js` | `papers` |
+| `raceSaved(was, values)` | Runs after a race was saved. Deletes a document that was replaced | `admin-season.js` | `papers` |
+| `share()` | More on the Website links page: the entries feed | `admin-share.js` | `raceday` |
+| `pages` | More pages that can be linked to from the website: `[[name, page]]` | `admin-share.js` | `finder`, `guide` |
+| `menuHelp` | How to add a page to the website's menu | `admin-share.js` | `joomla` |
+
+## Between the files in `host/`
+
+| Hook | What it gives | Called from | Filled by |
+| --- | --- | --- | --- |
+| `picName(entry id)`, `picOther(entry id)` | The Person In Charge of one of my entries; the second only if it is not the owner | `raceday` | `crew` |
+| `crewDevices(person)` | A crew member's personal locator beacon and AIS device, for the owner | `crew` | `safety` |
+| `guide(name)` | A link to the owners' or crew guide | `finder` | `guide` |
+| `payHelp`, `payLink` | Where an administrator sets up PayPal | `pay` | `joomla` |

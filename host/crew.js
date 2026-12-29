@@ -603,6 +603,46 @@
   ]);
 
   DESK.splice(4, 0, ['crew', 'Crew lists']);
+  // The columns of the crew list table (see table() in app/core.js). An entry's crewList is what listOf gives.
+  const crewCols = race => [
+    [
+      'b',
+      'Boat',
+      entry =>
+        btn(
+          'open',
+          html`<b>${boatName(entry.boatId)}</b> ${get('boats', entry.boatId)?.sail}`,
+          { dialog: 'crewoffice', id: entry.id },
+          'text',
+        ),
+    ],
+    ['s', 'Owner', entry => skipperOf(entry).name],
+    [
+      'st',
+      'Crew list',
+      entry =>
+        html`${chip(...PLUG.officeNeed(entry, race))}${entry.crewList?.two && html` ${chip('', 'Double-handed')}`}`,
+    ],
+    [
+      'w',
+      'Aboard',
+      entry =>
+        entry.crewList
+          ? people(entry.crewList.people)
+          : entry.portal
+            ? ''
+            : 'Entered by the race office. Collect the crew details from the owner.',
+    ],
+    [
+      'at',
+      'Last change',
+      entry =>
+        entry.crewList
+          ? html`${Rules.fDT(entry.crewList.at)} ${wasLate(entry.crewList, race) && chip('warn', 'After the deadline')}`
+          : '',
+      entry => entry.crewList?.at || 0,
+    ],
+  ];
   // Page #admin-crew: the crew lists of one race. It starts on the next race, and stays on a race until two days
   // after its start.
   VIEW['admin-crew'] = () => {
@@ -649,52 +689,7 @@
         </div>
         ${table(
           'crew',
-          [
-            [
-              'b',
-              'Boat',
-              entry =>
-                btn(
-                  'open',
-                  html`<b>${boatName(entry.boatId)}</b> ${get('boats', entry.boatId)?.sail}`,
-                  { dialog: 'crewoffice', id: entry.id },
-                  'text',
-                ),
-            ],
-            ['s', 'Owner', entry => skipperOf(entry).name],
-            [
-              'st',
-              'Crew list',
-              entry =>
-                html`
-                  ${chip(...PLUG.officeNeed(entry, race))}
-                  ${entry.crewList?.two && html` ${chip('', 'Double-handed')}`}
-                `,
-            ],
-            [
-              'w',
-              'Aboard',
-              entry =>
-                entry.crewList
-                  ? people(entry.crewList.people)
-                  : entry.portal
-                    ? ''
-                    : 'Entered by the race office. Collect the crew details from the owner.',
-            ],
-            [
-              'at',
-              'Last change',
-              entry =>
-                entry.crewList
-                  ? html`
-                    ${Rules.fDT(entry.crewList.at)} ${
-                      wasLate(entry.crewList, race) && chip('warn', 'After the deadline')
-                    }
-                  `
-                  : '',
-              entry => entry.crewList?.at || 0,
-            ],
-          ],
+          crewCols(race),
           rows,
           entries.length ? 'No boat matches.' : 'No boats have entered this race yet.',
         )}
@@ -761,6 +756,8 @@
           `
         }
       `,
+      // Asks the server who is in this boat's crew, and fills in the form when it has answered. The office's entry
+      // id is <race>__<boat>, so what follows the race's id is the owner's id of the boat.
       after: async () => {
         try {
           const crew = await Host.api(

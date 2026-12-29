@@ -4,6 +4,57 @@
 // PayPal. The sums come from Admin.account (app/admin.js) and Rules.feeDue (app/lib.js). host/pay.js adds the
 // PayPal parts through hooks.
 
+// The columns of the Fees table (see table() in app/core.js). Each row is a boat's account as Admin.account gives it.
+const feeCols = season => [
+  [
+    'b',
+    'Boat',
+    account =>
+      btn(
+        'open',
+        html`<b>${boatName(account.bid)}</b> ${get('boats', account.bid)?.sail}`,
+        { dialog: 'account', sid: season.id, bid: account.bid },
+        'text',
+      ),
+  ],
+  [
+    'c',
+    'Entry type',
+    account => html`${CAT[account.cat]}${account.capped && html` <span class="sub">capped at the block fee</span>`}`,
+  ],
+  ['r', 'Races', account => account.races.length, account => account.races.length, 1],
+  ['d', 'Due', account => Rules.money(account.due, season.currency), account => account.due],
+  ['p', 'Paid', account => Rules.money(account.paid, season.currency), account => account.paid],
+  [
+    's',
+    'Balance',
+    account =>
+      account.refund
+        ? chip('bad', Rules.money(account.refund, season.currency) + ' refund due')
+        : account.paid >= account.due
+          ? chip(
+              'ok',
+              account.paid > account.due
+                ? Rules.money(account.paid - account.due, season.currency) + ' over'
+                : 'Settled',
+            )
+          : chip('warn', Rules.money(account.due - account.paid, season.currency) + ' due'),
+    account => account.due - account.paid,
+  ],
+];
+// What all boats together owe and have paid.
+const feeTotals = (all, season) => {
+  const sum = key => all.reduce((total, account) => total + account[key], 0);
+  return html`
+    <div class="figs">
+      ${[
+        [Rules.money(sum('due'), season.currency), 'due in all'],
+        [Rules.money(sum('paid'), season.currency), 'received'],
+        [all.filter(account => account.paid < account.due).length, 'boats still to pay'],
+      ].map(([count, label]) => html`<div><b>${count}</b>${label}</div>`)}
+    </div>
+  `;
+};
 // Page #admin-fees. It lists every boat with an entry this season or with an account on file, so that a payment
 // stays visible when the entry is gone. fst is the filter "Payment".
 VIEW['admin-fees'] = () => {
@@ -25,19 +76,12 @@ VIEW['admin-fees'] = () => {
         hit(State.filters.fq, boatName(account.bid), get('boats', account.bid)?.sail) &&
         (!State.filters.fst ||
           (State.filters.fst === 'due' ? account.paid < account.due : account.paid >= account.due)),
-    ),
-    sum = key => all.reduce((total, account) => total + account[key], 0);
+    );
   return desk(
     'Fees',
     html`
       ${PLUG.feesTop?.(season)}
-      <div class="figs">
-        ${[
-          [Rules.money(sum('due'), season.currency), 'due in all'],
-          [Rules.money(sum('paid'), season.currency), 'received'],
-          [all.filter(account => account.paid < account.due).length, 'boats still to pay'],
-        ].map(([count, label]) => html`<div><b>${count}</b>${label}</div>`)}
-      </div>
+      ${feeTotals(all, season)}
       <div class="bar">
         ${search('fq', 'Search boats')}
         ${filter('fst', 'Payment', [
@@ -46,49 +90,7 @@ VIEW['admin-fees'] = () => {
           ['paid', 'Paid'],
         ])}
       </div>
-      ${table(
-        'fees',
-        [
-          [
-            'b',
-            'Boat',
-            account =>
-              btn(
-                'open',
-                html`<b>${boatName(account.bid)}</b> ${get('boats', account.bid)?.sail}`,
-                { dialog: 'account', sid: season.id, bid: account.bid },
-                'text',
-              ),
-          ],
-          [
-            'c',
-            'Entry type',
-            account =>
-              html`${CAT[account.cat]}${account.capped && html` <span class="sub">capped at the block fee</span>`}`,
-          ],
-          ['r', 'Races', account => account.races.length, account => account.races.length, 1],
-          ['d', 'Due', account => Rules.money(account.due, season.currency), account => account.due],
-          ['p', 'Paid', account => Rules.money(account.paid, season.currency), account => account.paid],
-          [
-            's',
-            'Balance',
-            account =>
-              account.refund
-                ? chip('bad', Rules.money(account.refund, season.currency) + ' refund due')
-                : account.paid >= account.due
-                  ? chip(
-                      'ok',
-                      account.paid > account.due
-                        ? Rules.money(account.paid - account.due, season.currency) + ' over'
-                        : 'Settled',
-                    )
-                  : chip('warn', Rules.money(account.due - account.paid, season.currency) + ' due'),
-            account => account.due - account.paid,
-          ],
-        ],
-        rows,
-        'No boats have entered this season yet.',
-      )}
+      ${table('fees', feeCols(season), rows, 'No boats have entered this season yet.')}
       ${PLUG.feesExtra?.(season)}
     `,
   );
@@ -141,6 +143,8 @@ DLG.account = data => {
         ${field('ref', 'Reference')}
       </div>
     `,
+    // A payment is added to those already recorded. asked is what the owner last asked for: it is noted as dealt
+    // with only when the entry type changes here.
     save: async values => {
       const amount = Rules.num(values.amt),
         sentBy = get('boats', data.bid)?.portal,

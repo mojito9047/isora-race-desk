@@ -1,0 +1,200 @@
+# The saved records
+
+Every record ISORA Race Desk keeps, and what each field means. The short field names (`cls`, `tcc`, `bid`) are in people's databases, so they cannot be renamed. The code around them uses whole words.
+
+## How records are kept
+
+A record is one JSON object with a **collection** and an **id**. All of them live in one database table, `racedesk_docs`. In the browser, `get('races', id)` gives one record, `list('races')` gives all of a collection, and `Store.set('races', id, record)` saves one. On the server, `doc('races', $id)`, `all('races')` and `keep(...)` do the same. The id is not inside the saved record. The browser adds it as `id` when it reads one.
+
+Things that hold for all of them:
+
+- **Moments** (`at`, `deadline`, `made`) are numbers: milliseconds since 1970, by the server's clock.
+- **Clock times** (`entryBy`, `date`, `time`) are text such as `2027-04-10T09:00`, `2027-04-10` or `09:00`, always Irish and UK time. `Rules.toMs` in `app/lib.js` turns one into a moment.
+- **Ratings** are numbers such as `1.012`. IRC calls the figure the TCC, which is why the field is `tcc`.
+- `""` or `null` means "not given". A field may also be missing from a record saved by an older version.
+- "Skipper" in a field name means the person now called the **owner** on the pages.
+
+### Who may read and write them
+
+| Collections | Read by | Written by |
+| --- | --- | --- |
+| `seasons` `races` `clubs` `boats` `skippers` `entries` `accounts` `results` `standings` `settings` | the race office | the race office; the server, for ratings and automatic acceptance |
+| `public` | everyone | the race office's pages and the server |
+| `portal/<account>` | that person and the race office | that person, through `App::stamp`, which checks what they sent |
+| `feedback/<account>` | that person and the race office | the race office's pages and the server |
+| `crewlists` `raceday` `payments` | the race office. A page gets its own person's part from the server | the server only |
+| `seekers` `places` `asks` `photos` `files` | nobody directly. The server gives out what each person may see | the server only |
+
+### An entry exists twice
+
+The hardest thing to see from the code is this. What an owner **sends** and what the race office **holds** are separate records:
+
+1. The owner's page writes to `portal/<account>`: their details, boats and entries.
+2. The race office accepts it (or the server does, if the season says so). That makes or updates `boats`, `skippers`, `accounts` and `entries`. Each boat and entry made this way has a `portal` field that points back to what was sent.
+3. The race office's page tells the owner the outcome in `feedback/<account>`.
+4. The entry list anyone may see is written to `public/e_<race>`.
+
+So a boat has two ids. `bid` is always the owner's own id for it, inside their portal record. `boatId` is the race office's. The two are different. Likewise `eid` is the owner's id for an entry, `<race>__<bid>`, and the race office's id for it is `<race>__<boatId>`.
+
+## The race office's records
+
+### `seasons/<year>`
+
+A second season in the same year has a dash and three letters after the year.
+
+| Field | Meaning |
+| --- | --- |
+| `name`, `year`, `currency` | "ISORA 2027", 2027, "EUR" |
+| `status` | `draft` (hidden), `published` (shown), `open` (taking entries), `closed` (results only) |
+| `fees` | `{ coastal, offshore, block, sponsor }`: the fee for one race of each kind, for the whole season, and for a sponsor entry |
+| `hours` | `{ entry, rating, decl }`: how many hours before the start each deadline falls. `decl` is `null` for no cut-off and negative for a time after the start |
+| `bands` | `[1.07, 1.01]`: the ratings at which IRC Class 0 and Class 1 start |
+| `crew` | `{ day, time }`: crew lists are due at that time on the last such weekday before the race (0 is Sunday); or `{ off: true }` when they are not collected here |
+| `auto` | accept entries automatically: `now`, `paid` (once nothing is owed), or empty for never |
+| `payNote` | how to pay, shown to signed-in people only |
+| `declaration`, `declVer` | the wording people sign, and a number that rises each time it changes |
+| `norUrl` | link to the Notice of Race |
+
+### `races/<season>-<code>`
+
+| Field | Meaning |
+| --- | --- |
+| `seasonId`, `code`, `name` | the code is the one used in Sailwave, such as `06O1` |
+| `series` | `O` (offshore), `CI` (Irish coastal) or `CW` (Welsh coastal); `SERIES` in `app/core.js` |
+| `status` | `scheduled`, `postponed` or `cancelled` |
+| `date`, `time` | the day, and the time of the first warning signal |
+| `from`, `to`, `miles`, `weight` | the course, its length and its weight in the points |
+| `fee` | a fee for this race alone, or `null` for the season's |
+| `entryBy`, `ratingBy`, `declBy` | this race's deadlines as clock times. Filled in from the season's `hours` |
+| `crewBy` | this race's own crew list deadline, or empty for the season's |
+| `declClosed` | true once the race office has closed the declarations |
+| `published` | whether competitors see the race |
+| `notes` | notes for competitors |
+| `siUrl` or `siFile` + `siName` | the Sailing Instructions: a link, or an uploaded PDF's id in `files` and its name |
+| `raUrl` or `raFile` + `raName` | the same for the race officer's risk assessment |
+
+### `boats/<id>`
+
+| Field | Meaning |
+| --- | --- |
+| `name`, `sail`, `design`, `club`, `colour`, `age` | as in the boat form |
+| `cls` | the entry class: `IRC`, `IRC Non-Spinnaker` or `YTC`. Old boats may have `IRC 2-Handed` |
+| `skipperId` | the owner, in `skippers` |
+| `ratings` | what the owner or the office typed over time: `[{ p, s, at, src }]`, with primary, secondary, when and from where |
+| `list` | what the published rating list says about the boat now; see below |
+| `portal` | `{ uid, bid }`: the account and the owner's own id of the boat. Missing when the office added the boat |
+| `portalAt` | the moment of the owner's version last taken over. If the one in their portal record is newer, a change is waiting under Submissions |
+| `certDate`, `certDate2` | when the primary and secondary certificates were issued, as typed |
+| `sssn`, `callsign`, `mmsi`, `epirb` | SSS base number, radio call sign, MMSI number and the EPIRB's hex ID |
+| `tracker`, `trackerNo` | which tracker the boat uses, and the number of its own |
+| `photo` | the photo's id in `photos` |
+
+**`list`** is made by `refreshBoats` in `host/inc/ratings.php`:
+
+| Field | Meaning |
+| --- | --- |
+| `k` | which list: `irc` or `ytc` |
+| `st` | `ok` (found), `none` (not there), `check` (no exact match, but similar boats), `many` (more than one match) |
+| `p`, `s` | the primary and secondary certificates: `{ tcc, nsp, no, issued }`, with the rating, the non-spinnaker rating, the certificate number and the issue date. `null` if there is none |
+| `near` | the similar boats, for the race office to look at |
+| `sig` | list, sail number and name together. If this has not changed, and neither has the list, the boat need not be looked up again |
+
+### `skippers/<id>`
+
+The people who own boats: `name`, `email`, `mobile`, `country`, `address`, `club`, the shore contact (`shoreName`, `shoreRel`, `shorePhone`, `shoreEmail`), `age`, `dob`, `plb`, `aisMob`, and `uid`, the account, if the person has one. Someone known only from old results has just a `name`.
+
+### `entries/<race>__<boat>`
+
+One boat in one race. The id makes it impossible to enter a boat twice.
+
+| Field | Meaning |
+| --- | --- |
+| `raceId`, `seasonId`, `boatId`, `skipperId` | the other records it belongs to |
+| `cls` | the boat's entry class when it entered |
+| `status` | `pending`, `accepted`, `rejected` (shown as "Declined") or `withdrawn` |
+| `certs` | the certificate choices made in the race office: `[{ v, at, by }]`, `v` being `primary` or `secondary`. The owner's own choices are in their portal record. The last one before the rating deadline, from either, counts |
+| `decl` | a declaration the office recorded, for instance one on paper: `{ name, at, ver, by, how }`; or `null` |
+| `look` | what the server found in the rating list after the deadline; see below |
+| `lock` | the rating the race uses, once it is fixed; see below |
+| `note` | the race office's note to the owner |
+| `log` | the last thirty things that happened: `[{ at, msg }]` |
+| `portal` | `{ uid, eid }`: the account and the owner's own id of the entry. Missing when the office made the entry |
+| `src` | `results` for an entry worked out from old race results, which is never chased for anything |
+
+`Admin.full(entry)` in `app/admin.js` puts the owner's own choices and declaration together with the office's. Pages use that, not the bare record.
+
+**`lock`** is `{ tcc, cert, at, deadline, by, why }`. `by` says who fixed the rating: `list` (the published list), `office` (the race office, with the reason in `why`), `results` (old results) or `deadline` (what the owner typed, only in a version without the published lists). A `lock` by the office is never replaced by the server.
+
+**`look`** is `{ sig, st, cert, tcc, no, issued, at, near }`. `st` is as in a boat's `list`, plus `nocert` (the boat is there, but without the kind of certificate chosen) and `late` (issued after the deadline). `at` is the time of the copy of the list that was used.
+
+### `accounts/<season>__<boat>`
+
+What one boat owes and has paid in one season. The amount due is not saved. `Rules.feeDue` works it out.
+
+| Field | Meaning |
+| --- | --- |
+| `cat` | how the boat pays: `single` (per race), `block` or `sponsor` |
+| `asked` | the way of paying the owner last asked for that the office has dealt with. If the owner's current wish differs, it is waiting under Submissions |
+| `payments` | payments recorded by hand: `[{ amt, date, method, ref }]`. A refund is a minus figure. PayPal payments are in `payments` instead |
+
+### Results, clubs and settings
+
+- `results/<race>` and `standings/<season>-<series>`: tables read from a Sailwave file. `{ seasonId, raceId or title, provisional, note, source, at, tables }`. Each table is `{ title, caption, cols, rows }`, and each row is `{ c: [the cells] }`.
+- `clubs/<name>`: `{ name, short, place, url }`.
+- `settings/site`: `{ url }`, the race desk's address for links.
+- `settings/ratings`: how the last reading of each list went. For `irc` and `ytc`: `at`, `n` (how many boats), `published`, `used` (the copy boats were last compared with), `error`, `fails`, `tried`.
+- `settings/feedkey`: `{ hash, made }`, the entries feed's key. Only its fingerprint is kept.
+
+## What an owner sends: `portal/<account>`
+
+| Field | Meaning |
+| --- | --- |
+| `profile` | the person's own details, with the fields listed under `skippers`, and `at` |
+| `boats` | by `bid`: the boat form's fields, with the ratings the owner typed in `tcc` and `tcc2`, and `at` |
+| `entries` | by `eid`: `{ raceId, bid, skipper, certs, decl, withdrawn, at }`. `skipper` is the owner's name as typed |
+| `cats` | by `<season>_<bid>`: the way of paying they want: `single`, `block` or `sponsor` |
+
+In an entry, `certs` is `[{ v, at }]` and only ever grows. `decl` is `{ name, at, ver }`, plus `pic`, the account of the Person In Charge if that person signed. `withdrawn` is true only for entries withdrawn before that was abolished.
+
+## What the owner is told: `feedback/<account>`
+
+| Field | Meaning |
+| --- | --- |
+| `entries` | by `eid`: `{ status, note, lock: { tcc, cert, by }, look }`, `look` being only the outcome, such as `ok` or `late` |
+| `boats` | by `bid`: the boat's `list`, without `sig` and `near` |
+| `accounts` | by `<season>_<bid>`: `{ due, paid, cat }` |
+
+## What everyone sees: `public`
+
+- `public/site`: `{ seasons, races, clubs }`, for seasons that are not drafts and races that are published. `clubs` holds only names.
+- `public/e_<race>`: `{ raceId, items }`, a race's entry list. Each item has `id`, `boat`, `sail`, `design`, `club`, `cls`, `skipper` (the owner's name), `rating` and `cert` (the rating used, and from which certificate), `band` ("IRC Class 0", 1 or 2), `decl` (signed or not), `status`, `ref` (`<account>/<eid>`, so owners recognise their own), `two` (sailing double-handed) and `old` (worked out from results).
+- `public/r_<race>` and `public/s_<series>`: a copy of a published result or standings.
+
+The same entry list is written in two places: `Admin.projection` in `app/admin.js` and `publishRaces` in `host/inc/accept.php`. Change both together.
+
+## Kept by the server alone
+
+| Record | Meaning |
+| --- | --- |
+| `crewlists/<account>~<eid>` | who sails in one race: `{ owner, eid, raceId, bid, people: [{ uid, name }], pic, two, confirmed, at, log }`. `pic` is the account of the Person In Charge, `two` is sailing double-handed |
+| `raceday/<account>~<eid>` or `raceday/office~<entry>` | `{ raceId, start: { v, at, by }, finish, retired, log }`. `start.v` is `yes` or `no`. The second form is for an entry the race office made. `retired` is `{ time, note, at, by }` |
+| `payments/<id>` | one PayPal payment: `{ uid, sid, bid, boat, who, amt, refunded, asked, currency, status, mode, ref, at }`. `asked` is what was charged, `amt` what arrived, `mode` is `sandbox` or `live` |
+| `seekers/<account>` | someone looking for a boat: `{ races, note, level, where, ref, at }` |
+| `places/<account>~<bid>` | a boat looking for crew: `{ races, note, n, ref, at }`, with room for `n` people |
+| `asks/<id>` | a request to get in touch: `{ from, to, bid, by, ref, msg, at, state }`. `by` is `skipper` or `crew`; `state` is `asked`, `yes` or `no` |
+| `photos/<id>` | a boat's photo: `{ uid, at, data }`, `data` being the JPEG in base64 |
+| `files/<id>` | an uploaded PDF: `{ name, parts, got, size, uid, at }`. The content is in `files/<id>.0`, `files/<id>.1` and so on, because it is sent in parts |
+
+`finish` is the finish declaration: `{ time, name, note, penalties, at, by, authority }`. `penalties` is `none` or what they were. `authority` is there only if the boat was given instructions: `{ who, what, engineOn, engineOff, conditions, other }`.
+
+## Other tables
+
+| Table | Holds |
+| --- | --- |
+| `racedesk_docs` | all the records above: `col` (collection), `id`, `rev` (the change that wrote it), `gone` (1 once deleted) and `body` (the JSON). Pages ask for everything after the last `rev` they have |
+| `racedesk_crew` | who may sail with whom: one row for each member of a boat's crew. `owner` and `bid` are the boat, `user_id` the member (empty until they join), `hash` and `expires` the invitation |
+| `racedesk_pay` | PayPal payments that were started, whether or not they were finished |
+| `racedesk_lists` | copies of the published rating lists, kept 60 days. `src` points to the copy with the same text, so it is stored once |
+| `racedesk_tries` | how often something was tried, to slow down guessing |
+| `racedesk_meta` | a few numbers, of which `rev`, the latest change, is the important one |
+| `users`, `tokens` | accounts and emailed links, only without Joomla. Under Joomla, accounts are Joomla's, and an account's id here is `j` and its Joomla number |

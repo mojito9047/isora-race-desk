@@ -120,6 +120,7 @@ Rules.byList = true;
       looked = entry.look,
       typedRating = typed(boat)[rating.cert],
       listName = NAME[scheme(entry.cls)];
+    // What the look-up after the deadline gave, in words.
     const found =
       looked?.tcc != null
         ? html`
@@ -130,48 +131,48 @@ Rules.byList = true;
         : looked
           ? Rules.LOOK[looked.st]
           : null;
-    return html`
-      ${
-        entry.lock?.by === 'office'
-          ? html`
-            <p><b>${Rules.tcc(entry.lock.tcc)}</b> (${entry.lock.cert}), set by the race office: ${entry.lock.why}</p>
-            ${found && html`<p>${listName} list at the deadline: ${found}.</p>`}
-          `
-          : entry.lock?.by === 'results'
-            ? html`<p><b>${Rules.tcc(entry.lock.tcc)}</b>, the rating in the race results.</p>`
-            : entry.lock
-              ? html`
-                <p>
-                  <b>${Rules.tcc(entry.lock.tcc)}</b> (${entry.lock.cert}), ${
-                    entry.lock.by === 'list'
-                      ? html`
-                        from the ${listName} list as at the deadline, ${Rules.fDT(race.ratingBy)}.
-                        ${
-                          looked?.no
-                            ? ` Certificate ${looked.no}${looked.issued ? `, issued ${Rules.fFull(looked.issued)}` : ''}.`
-                            : ''
-                        }
-                      `
-                      : 'recorded before ratings were looked up in the list.'
-                  }
-                </p>
-              `
-              : rating.passed
-                ? looked
-                  ? why(looked.st, entry.cls, looked.near)
-                  : html`<p>The deadline has passed. The rating is being looked up.</p>`
-                : html`
-                  <p>
-                    ${
-                      rating.tcc != null
-                        ? html`<b>${Rules.tcc(rating.tcc)}</b> (${rating.cert}) on the ${listName} list today. `
-                        : ''
-                    }
-                    The race's rating is looked up just after the deadline, ${Rules.fDT(race.ratingBy)}.
-                  </p>
-                  ${rating.tcc == null && why(rating.st, entry.cls, boat.list?.near)}
+    // The rating the race uses and where it came from.
+    const used = () => {
+      const lock = entry.lock;
+      if (lock?.by === 'office')
+        return html`
+          <p><b>${Rules.tcc(lock.tcc)}</b> (${lock.cert}), set by the race office: ${lock.why}</p>
+          ${found && html`<p>${listName} list at the deadline: ${found}.</p>`}
+        `;
+      if (lock?.by === 'results') return html`<p><b>${Rules.tcc(lock.tcc)}</b>, the rating in the race results.</p>`;
+      if (lock) {
+        const issued = looked?.issued ? `, issued ${Rules.fFull(looked.issued)}` : '';
+        return html`
+          <p>
+            <b>${Rules.tcc(lock.tcc)}</b> (${lock.cert}), ${
+              lock.by === 'list'
+                ? html`
+                  from the ${listName} list as at the deadline, ${Rules.fDT(race.ratingBy)}.
+                  ${looked?.no ? ` Certificate ${looked.no}${issued}.` : ''}
                 `
+                : 'recorded before ratings were looked up in the list.'
+            }
+          </p>
+        `;
       }
+      if (rating.passed)
+        return looked
+          ? why(looked.st, entry.cls, looked.near)
+          : html`<p>The deadline has passed. The rating is being looked up.</p>`;
+      return html`
+        <p>
+          ${
+            rating.tcc != null
+              ? html`<b>${Rules.tcc(rating.tcc)}</b> (${rating.cert}) on the ${listName} list today. `
+              : ''
+          }
+          The race's rating is looked up just after the deadline, ${Rules.fDT(race.ratingBy)}.
+        </p>
+        ${rating.tcc == null && why(rating.st, entry.cls, boat.list?.near)}
+      `;
+    };
+    return html`
+      ${used()}
       ${
         typedRating != null &&
         Rules.tcc(typedRating) !== Rules.tcc(rating.tcc) &&

@@ -373,6 +373,7 @@ Admin.projection = () => {
     ids = new Set(seasons.map(season => season.id)),
     races = list('races').filter(race => race.published && ids.has(race.seasonId)),
     time = now();
+  // The seasons and races anyone may see. `published` itself is left out, as every race here is.
   pub.site = {
     seasons: seasons.map(
       ({ id, name, year, status, fees, currency, declaration, declVer, norUrl, crew, auto, bands }) => ({
@@ -396,6 +397,7 @@ Admin.projection = () => {
       .sort(),
   };
   for (const race of races) {
+    // One entry list for each race. pubCols in app/public.js says what the fields mean.
     const items = Admin.entries(entry => entry.raceId === race.id)
       .filter(entry => entry.status !== 'rejected')
       .map(entry => {
@@ -611,6 +613,44 @@ const entryCols = [
   ],
 ];
 
+// The next race on the overview: how many boats are ready, and the ones that are not. entries are its boats, bad those
+// with something still to do.
+const raceCheck = (next, entries, bad) => html`
+  <h2>${raceName(next)}, ${Rules.fDay(next.date)}</h2>
+  <div class="figs">
+    ${[
+      [entries.length, 'entered'],
+      [entries.length - bad.length, 'ready to race'],
+      [entries.filter(entry => Admin.need(entry).rating[0] === 'bad').length, 'without a rating'],
+      [entries.filter(entry => Admin.need(entry).cert[0] === 'bad').length, 'certificate not said'],
+      [entries.filter(entry => !entry.decl).length, 'declarations missing'],
+    ].map(([count, label]) => html`<div><b>${count}</b>${label}</div>`)}
+  </div>
+  ${table(
+    'ov',
+    entryCols.filter(col => col[0] !== 'race'),
+    bad.sort((a, b) => Admin.need(b).open - Admin.need(a).open),
+    entries.length ? 'Every boat is ready to race.' : 'No boats have entered yet.',
+  )}
+`;
+// The deadlines ahead on the overview.
+const deadlineList = (due, season, time) =>
+  html`${
+    due.length
+      ? html`
+        <ol class="due">
+          ${due.map(
+            item => html`
+              <li>
+                <b>${Rules.until(item.time, time)}</b>
+                <span>${item.label}, ${item.race.code}<small>${Rules.fDT(item.time)}</small></span>
+              </li>
+            `,
+          )}
+        </ol>
+      `
+      : html`<p class="none">No deadline is ahead in ${season.name}.</p>`
+  }`;
 // Page #admin, the overview: what waits for the race office, the next deadlines, and the next race with the boats
 // that are not ready.
 VIEW.admin = () => {
@@ -703,47 +743,9 @@ VIEW.admin = () => {
               : html`<p class="none">Nothing is waiting on you.</p>`
           }
         </div>
-        <div>
-          <h2>Next deadlines</h2>
-          ${
-            due.length
-              ? html`
-                <ol class="due">
-                  ${due.map(
-                    item => html`
-                      <li>
-                        <b>${Rules.until(item.time, time)}</b>
-                        <span>${item.label}, ${item.race.code}<small>${Rules.fDT(item.time)}</small></span>
-                      </li>
-                    `,
-                  )}
-                </ol>
-              `
-              : html`<p class="none">No deadline is ahead in ${season.name}.</p>`
-          }
-        </div>
+        <div><h2>Next deadlines</h2>${deadlineList(due, season, time)}</div>
       </div>
-      ${
-        next &&
-        html`
-          <h2>${raceName(next)}, ${Rules.fDay(next.date)}</h2>
-          <div class="figs">
-            ${[
-              [entries.length, 'entered'],
-              [entries.length - bad.length, 'ready to race'],
-              [entries.filter(entry => Admin.need(entry).rating[0] === 'bad').length, 'without a rating'],
-              [entries.filter(entry => Admin.need(entry).cert[0] === 'bad').length, 'certificate not said'],
-              [entries.filter(entry => !entry.decl).length, 'declarations missing'],
-            ].map(([count, label]) => html`<div><b>${count}</b>${label}</div>`)}
-          </div>
-          ${table(
-            'ov',
-            entryCols.filter(col => col[0] !== 'race'),
-            bad.sort((a, b) => Admin.need(b).open - Admin.need(a).open),
-            entries.length ? 'Every boat is ready to race.' : 'No boats have entered yet.',
-          )}
-        `
-      }
+      ${next && raceCheck(next, entries, bad)}
     `,
   );
 };

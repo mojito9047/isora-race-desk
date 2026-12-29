@@ -16,19 +16,26 @@ The pages are one small single-page app with no framework and no bundler.
 - `app/lib.js`: pure rules shared by the browser and the tests, such as dates in Irish and UK time, deadlines, rating states and scoring helpers.
 - `app/core.js`: state, the local copy of the data, routing by `#hash`, dialogs and drawing helpers. HTML is built with the `html` tagged template, which escapes every value.
 - `app/public.js`: schedule, entry lists, results, My entries, Register. `entryCard` draws one entry with everything outstanding for it, and is used both under "Your races" and in the panel for the race under way or next.
-- `app/admin.js`: the race office.
+- `app/admin.js`: what the race office's pages share: reading an entry together with what its owner sent, publishing, the menu, the overview and what is waiting to be done. Each page is a file of its own:
+  - `app/admin-inbox.js`: Submissions, accepting and declining
+  - `app/admin-entries.js`: the list of entries and the dialog for one entry
+  - `app/admin-season.js`: seasons and races, and importing a calendar
+  - `app/admin-people.js`: boats, owners and clubs
+  - `app/admin-fees.js`: what each boat owes and has paid
+  - `app/admin-results.js`: reading Sailwave results and publishing them
+  - `app/admin-share.js`: links, website menu, embedding and exports
 - `host/*.js`: parts that need the server. Each adds itself through hooks rather than editing the pages.
 
 Words: the screens say "owner" for the account that manages a boat's entries. The code, the data (`skippers`, `skipperId`) and some addresses (`#guide-skipper`) were written when that was called "skipper" and keep the old word, so that saved data and links keep working.
 
-Four registries hold the app together (race office pages are ordinary `VIEW` entries named `admin-...`, listed for the race office's menu in `DESK` in `app/admin.js`):
+Four registries hold the app together (race office pages are ordinary `VIEW` entries named `admin-...`, listed for the race office's menu in `DESK` in `app/admin.js`, to which other files add theirs):
 
 | Name | Holds |
 | --- | --- |
 | `VIEW` | A function per page, by its `#hash` name |
 | `DLG` | A function per dialog |
 | `ACT` | A function per button action (`data-act="name"`) |
-| `PLUG` | Optional hooks the pages call if present, for example `PLUG.boatForm` adds the photo section to the boat form |
+| `PLUG` | Optional hooks the pages call if present, for example `PLUG.boatForm` adds the photo section to the boat form. [HOOKS.md](HOOKS.md) lists them all |
 
 A later script may wrap a function an earlier one registered: `host/raceday.js` wraps `VIEW.schedule` and `VIEW.enter` to put the "your race" panel on top. The order of the script list in `host/build.sh` and `joomla/build.py` therefore matters.
 
@@ -36,7 +43,7 @@ In Joomla the app draws inside a shadow root on `#racedesk`, so the site templat
 
 ## Data
 
-Almost everything is a JSON document in one table, `racedesk_docs`:
+[RECORDS.md](RECORDS.md) describes every record and what each field means. Almost everything is a JSON document in one table, `racedesk_docs`:
 
 | Column | Meaning |
 | --- | --- |

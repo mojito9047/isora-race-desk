@@ -43,11 +43,7 @@
         );
       if (page)
         anchor.href =
-          (options.base || '') +
-          '/index.php?option=com_users&view=' +
-          (page[1] || page[2]) +
-          '&Itemid=' +
-          options.item;
+          (options.base || '') + '/index.php?option=com_users&view=' + (page[1] || page[2]) + '&Itemid=' + options.item;
     }
   // On a phone people expect to stay signed in, so Joomla's "Remember me" starts ticked there. They can still
   // untick it, and Sign out ends it.

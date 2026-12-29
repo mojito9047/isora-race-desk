@@ -221,6 +221,54 @@
       return [];
     }
   };
+  // One boat this person is in charge of: what is still to be said about it, and the buttons to say it.
+  const chargeCard = duty => {
+    const race = duty.race,
+      past = begun(race),
+      day = duty.day,
+      sign = !duty.signed && Rules.declOpen(race, now()),
+      to = { eid: duty.eid, owner: duty.owner };
+    return html`
+      <article>
+        <div>
+          <small>You are Person In Charge</small>
+          <h2>${link('race-' + race.id, raceName(race))}</h2>
+          <p>
+            ${duty.boat} ${duty.sail}, for ${duty.ownerName}. ${
+              past ? 'Started ' + Rules.fDT(race.date + 'T' + (race.time || '00:00')) : Rules.fFull(race.date)
+            }
+          </p>
+          ${
+            past
+              ? chip('warn', 'Finish not declared')
+              : html`
+                ${chip(...(duty.signed ? ['ok', 'Declaration signed'] : ['warn', 'Declaration not signed']))} ${chip(
+                  ...intent(day, race),
+                )}
+              `
+          }
+        </div>
+        <div class="act">
+          ${
+            past
+              ? html`
+                ${btn('open', 'Declare finish', { dialog: 'dayfinish', ...to }, 'primary')}
+                ${btn('open', 'We have retired', { dialog: 'dayretire', ...to })}
+              `
+              : html`
+                ${sign && btn('open', 'Sign declaration', { dialog: 'picsign', ...to }, 'primary')}
+                ${btn(
+                  'open',
+                  day?.start ? 'Change start' : 'Going to start?',
+                  { dialog: 'daystart', ...to },
+                  !sign && !day?.start ? 'primary' : '',
+                )}
+              `
+          }
+        </div>
+      </article>
+    `;
+  };
   // The races in which an owner named this person as Person In Charge. From here they can sign the declaration, say
   // whether the boat starts, and declare the finish or a retirement, and nothing else.
   const chargeCards = () =>
@@ -239,53 +287,7 @@
       )
       .sort((x, y) => Rules.start(x.race) - Rules.start(y.race))
       .slice(0, 4)
-      .map(duty => {
-        const race = duty.race,
-          past = begun(race),
-          day = duty.day,
-          sign = !duty.signed && Rules.declOpen(race, now()),
-          to = { eid: duty.eid, owner: duty.owner };
-        return html`
-          <article>
-            <div>
-              <small>You are Person In Charge</small>
-              <h2>${link('race-' + race.id, raceName(race))}</h2>
-              <p>
-                ${duty.boat} ${duty.sail}, for ${duty.ownerName}. ${
-                  past ? 'Started ' + Rules.fDT(race.date + 'T' + (race.time || '00:00')) : Rules.fFull(race.date)
-                }
-              </p>
-              ${
-                past
-                  ? chip('warn', 'Finish not declared')
-                  : html`
-                    ${chip(...(duty.signed ? ['ok', 'Declaration signed'] : ['warn', 'Declaration not signed']))} ${chip(
-                      ...intent(day, race),
-                    )}
-                  `
-              }
-            </div>
-            <div class="act">
-              ${
-                past
-                  ? html`
-                    ${btn('open', 'Declare finish', { dialog: 'dayfinish', ...to }, 'primary')}
-                    ${btn('open', 'We have retired', { dialog: 'dayretire', ...to })}
-                  `
-                  : html`
-                    ${sign && btn('open', 'Sign declaration', { dialog: 'picsign', ...to }, 'primary')}
-                    ${btn(
-                      'open',
-                      day?.start ? 'Change start' : 'Going to start?',
-                      { dialog: 'daystart', ...to },
-                      !sign && !day?.start ? 'primary' : '',
-                    )}
-                  `
-              }
-            </div>
-          </article>
-        `;
-      });
+      .map(chargeCard);
   // The entry declaration, signed by a Person In Charge who is not the owner. The owner signs in DLG.sign
   // (app/public.js); this goes through the server, because it changes another person's entry.
   DLG.picsign = args => {
@@ -686,6 +688,33 @@
     const race = get('races', rid);
     return race && fleetLink(race);
   };
+  // The columns of the race day table (see table() in app/core.js).
+  const dayCols = race => [
+    [
+      'b',
+      'Boat',
+      entry =>
+        btn(
+          'open',
+          html`<b>${boatName(entry.boatId)}</b> ${get('boats', entry.boatId)?.sail}`,
+          { dialog: 'dayoffice', id: entry.id },
+          'text',
+        ),
+    ],
+    ['s', 'Owner', entry => html`${skipperOf(entry).name} <span class="sub">${skipperOf(entry).mobile}</span>`],
+    [
+      'p',
+      'Person In Charge',
+      entry => {
+        const picName = PLUG.officePic?.(entry);
+        return picName && picName !== skipperOf(entry).name ? picName : '';
+      },
+    ],
+    ['i', 'Going to start', entry => chip(...intent(entry.day, race))],
+    ['f', 'Finish declaration', entry => (begun(race) || entry.day?.finish ? chip(...after(entry.day, race)) : '')],
+    ['n', 'Note', entry => entry.day?.retired?.note || entry.day?.finish?.note],
+    ['d', 'Declared by', entry => entry.day?.finish?.name],
+  ];
   // Page #admin-day: every boat in one race and what was said about it. Missing declarations are marked, and the
   // race office decides what they mean.
   VIEW['admin-day'] = () => {
@@ -731,36 +760,7 @@
         </div>
         ${table(
           'day',
-          [
-            [
-              'b',
-              'Boat',
-              entry =>
-                btn(
-                  'open',
-                  html`<b>${boatName(entry.boatId)}</b> ${get('boats', entry.boatId)?.sail}`,
-                  { dialog: 'dayoffice', id: entry.id },
-                  'text',
-                ),
-            ],
-            ['s', 'Owner', entry => html`${skipperOf(entry).name} <span class="sub">${skipperOf(entry).mobile}</span>`],
-            [
-              'p',
-              'Person In Charge',
-              entry => {
-                const picName = PLUG.officePic?.(entry);
-                return picName && picName !== skipperOf(entry).name ? picName : '';
-              },
-            ],
-            ['i', 'Going to start', entry => chip(...intent(entry.day, race))],
-            [
-              'f',
-              'Finish declaration',
-              entry => (begun(race) || entry.day?.finish ? chip(...after(entry.day, race)) : ''),
-            ],
-            ['n', 'Note', entry => entry.day?.retired?.note || entry.day?.finish?.note],
-            ['d', 'Declared by', entry => entry.day?.finish?.name],
-          ],
+          dayCols(race),
           rows,
           entries.length ? 'No boat matches.' : 'No boats have entered this race yet.',
         )}

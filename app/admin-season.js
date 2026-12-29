@@ -13,6 +13,74 @@ const SSTAT = [
   ['open', 'Open for entry'],
   ['closed', 'Closed, results only'],
 ];
+// The columns of the race table (see table() in app/core.js).
+const raceCols = [
+  [
+    'code',
+    'Race',
+    race => btn('open', html`<b>${race.code}</b> ${race.name}`, { dialog: 'race', id: race.id }, 'text'),
+    race => Rules.raceNo(race.code),
+  ],
+  ['date', 'Start', race => `${Rules.fDay(race.date)} ${race.time || ''}`, race => race.date + race.time],
+  ['course', 'Course', race => `${route(race) || SERIES[race.series]}${race.miles ? `, ${race.miles} mi` : ''}`, , 1],
+  ['w', 'Weight', race => race.weight ?? '', race => race.weight || 0, 1],
+  ['e', 'Entries close', race => Rules.fDT(race.entryBy), race => race.entryBy],
+  ['ra', 'Rating deadline', race => Rules.fDT(race.ratingBy), race => race.ratingBy],
+  ['d', 'Declaration', race => Rules.declText(race), race => race.declBy, 1],
+  [
+    'n',
+    'Entries',
+    race => list('entries').filter(entry => entry.raceId === race.id).length,
+    race => list('entries').filter(entry => entry.raceId === race.id).length,
+  ],
+  [
+    'p',
+    'Status',
+    race =>
+      race.status !== 'scheduled'
+        ? chip(race.status === 'cancelled' ? 'bad' : 'warn', race.status[0].toUpperCase() + race.status.slice(1))
+        : race.published
+          ? chip('ok', 'Published')
+          : chip('', 'Hidden'),
+  ],
+];
+// The season in short: its state, fees and usual deadlines, and the buttons to change it. hours.decl is null when
+// declarations stay open, and below zero when they close after the start.
+const seasonFacts = season => html`
+  <div class="facts">
+    <div>
+      <b>${season.name}</b> ${chip(
+        season.status === 'open' ? 'ok' : season.status === 'draft' ? 'warn' : '',
+        SSTAT.find(x => x[0] === season.status)[1],
+      )}
+      <p>
+        Coastal ${Rules.money(season.fees.coastal, season.currency)}, offshore ${Rules.money(
+          season.fees.offshore,
+          season.currency,
+        )}
+        , block ${Rules.money(season.fees.block, season.currency)}, sponsor ${Rules.money(
+          season.fees.sponsor,
+          season.currency,
+        )}
+        . Default deadlines before the start: entry ${span(season.hours.entry)}, rating and certificate ${span(
+          season.hours.rating,
+        )}
+        , declarations ${
+          season.hours.decl == null
+            ? 'stay open after the start until you close them'
+            : season.hours.decl < 0
+              ? `close ${span(-season.hours.decl)} after it`
+              : `close ${span(season.hours.decl)} before it`
+        }
+        .
+      </p>
+    </div>
+    <div>
+      ${btn('open', 'Edit season', { dialog: 'season', id: season.id })}
+      ${btn('open', 'New season', { dialog: 'season' })}
+    </div>
+  </div>
+`;
 // Page #admin-season.
 VIEW['admin-season'] = () => {
   const season = currentSeason();
@@ -26,39 +94,7 @@ VIEW['admin-season'] = () => {
   return desk(
     'Season and races',
     html`
-      <div class="facts">
-        <div>
-          <b>${season.name}</b> ${chip(
-            season.status === 'open' ? 'ok' : season.status === 'draft' ? 'warn' : '',
-            SSTAT.find(x => x[0] === season.status)[1],
-          )}
-          <p>
-            Coastal ${Rules.money(season.fees.coastal, season.currency)}, offshore ${Rules.money(
-              season.fees.offshore,
-              season.currency,
-            )}
-            , block ${Rules.money(season.fees.block, season.currency)}, sponsor ${Rules.money(
-              season.fees.sponsor,
-              season.currency,
-            )}
-            . Default deadlines before the start: entry ${span(season.hours.entry)}, rating and certificate ${span(
-              season.hours.rating,
-            )}
-            , declarations ${
-              season.hours.decl == null
-                ? 'stay open after the start until you close them'
-                : season.hours.decl < 0
-                  ? `close ${span(-season.hours.decl)} after it`
-                  : `close ${span(season.hours.decl)} before it`
-            }
-            .
-          </p>
-        </div>
-        <div>
-          ${btn('open', 'Edit season', { dialog: 'season', id: season.id })}
-          ${btn('open', 'New season', { dialog: 'season' })}
-        </div>
-      </div>
+      ${seasonFacts(season)}
       <div class="bar">
         ${search('arq', 'Search races')}
         ${filter('aseries', 'Series', [['', 'All series'], ...Object.entries(SERIES)])}
@@ -73,45 +109,7 @@ VIEW['admin-season'] = () => {
       </div>
       ${table(
         'ar',
-        [
-          [
-            'code',
-            'Race',
-            race => btn('open', html`<b>${race.code}</b> ${race.name}`, { dialog: 'race', id: race.id }, 'text'),
-            race => Rules.raceNo(race.code),
-          ],
-          ['date', 'Start', race => `${Rules.fDay(race.date)} ${race.time || ''}`, race => race.date + race.time],
-          [
-            'course',
-            'Course',
-            race => `${route(race) || SERIES[race.series]}${race.miles ? `, ${race.miles} mi` : ''}`,
-            ,
-            1,
-          ],
-          ['w', 'Weight', race => race.weight ?? '', race => race.weight || 0, 1],
-          ['e', 'Entries close', race => Rules.fDT(race.entryBy), race => race.entryBy],
-          ['ra', 'Rating deadline', race => Rules.fDT(race.ratingBy), race => race.ratingBy],
-          ['d', 'Declaration', race => Rules.declText(race), race => race.declBy, 1],
-          [
-            'n',
-            'Entries',
-            race => list('entries').filter(entry => entry.raceId === race.id).length,
-            race => list('entries').filter(entry => entry.raceId === race.id).length,
-          ],
-          [
-            'p',
-            'Status',
-            race =>
-              race.status !== 'scheduled'
-                ? chip(
-                    race.status === 'cancelled' ? 'bad' : 'warn',
-                    race.status[0].toUpperCase() + race.status.slice(1),
-                  )
-                : race.published
-                  ? chip('ok', 'Published')
-                  : chip('', 'Hidden'),
-          ],
-        ],
+        raceCols,
         rows,
         races.length
           ? 'No race matches that search.'
@@ -212,6 +210,8 @@ DLG.season = args => {
   };
   return {
     title: args.id ? 'Edit season' : 'New season',
+    // Everything here is saved with the season. PLUG.seasonForm adds what the files in host/ need: crew lists and
+    // accepting entries.
     body: html`
       <div class="grid">
         ${field('name', 'Name', season.name, { req: 1 })}
@@ -272,6 +272,7 @@ DLG.season = args => {
         })}
       </div>
     `,
+    // Checks the form and saves the season, then moves the deadlines of races that follow it.
     save: async values => {
       if (values.declMode !== 'open' && values.decl === '') return 'Give the time for closing declarations.';
       const bands = [Rules.num(values.band0), Rules.num(values.band1)];
@@ -308,7 +309,6 @@ DLG.season = args => {
       const moved = [];
       if (args.id)
         for (const race of aRaces(id)) {
-          // races still on the old default follow the new one
           if (Rules.start(race) <= now()) continue;
           const old = deadlines(race, season.hours),
             fresh = deadlines(race, hours),

@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.11.1. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.11.4. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -32,7 +32,7 @@ The examples use an invented boat, *Kittiwake* (IRL 1234), owned by Alex Example
 | Crew list | 12:00 on the Thursday before the race | After this a list is shown as late. It can still be changed until the start |
 
 - Changing a season's default moves every coming race that still used the old default. A race with its own deadline, or whose ratings are already fixed, stays as it is.
-- Code: `deadlines` in `app/admin.js`; `Rules.crewBy`, `Rules.declOpen` in `app/lib.js`.
+- Code: `deadlines` in `app/admin-season.js`; `Rules.crewBy`, `Rules.declOpen` in `app/lib.js`.
 
 ## Entering
 

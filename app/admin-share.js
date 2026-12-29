@@ -101,6 +101,7 @@ ACT.snip = data => {
       ),
       'Schedule',
     );
+  // The next race's entry list, from the published copy, so without contact details.
   if (data.key === 'entries')
     return copy(
       `<h3>${esc(raceName(next))}</h3>` +
@@ -121,6 +122,7 @@ ACT.snip = data => {
         ),
       'Entry list',
     );
+  // Whatever else was asked for is the standings: every series table that is published.
   const standings = list('public').filter(doc => doc.id.startsWith('s_') && doc.seasonId === season.id);
   if (!standings.length) return toast('No standings are published in this season', true);
   return copy(

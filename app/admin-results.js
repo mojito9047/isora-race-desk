@@ -114,6 +114,55 @@ Admin.warnings = imported => {
   return warnings;
 };
 // ---------- Pages ----------
+// The columns of the list of result sets (see table() in app/core.js). For a row, see VIEW['admin-results'].
+const setCols = [
+  ['n', 'Set', x => html`<b>${x.name}</b>`],
+  ['d', 'Race date', row => row.date && Rules.fDay(row.date), row => row.date],
+  [
+    'b',
+    'Boats',
+    x => x.doc.tables.reduce((sum, table) => sum + table.rows.length, 0),
+    x => x.doc.tables.reduce((sum, table) => sum + table.rows.length, 0),
+  ],
+  ['i', 'Imported', x => html`${Rules.fDT(x.doc.at)} <span class="sub">${x.doc.source}</span>`, x => x.doc.at],
+  [
+    'k',
+    'Standing',
+    row =>
+      btn(
+        'provis',
+        row.doc.provisional ? 'Provisional' : 'Final',
+        { collection: row.collection, id: row.doc.id },
+        'text',
+      ),
+  ],
+  [
+    'p',
+    'Status',
+    row =>
+      Admin.isPublished(row.pid, row.doc)
+        ? chip('ok', 'Published')
+        : get('public', row.pid)
+          ? chip('warn', 'Changed since publishing')
+          : chip('warn', 'Draft'),
+  ],
+  [
+    'a',
+    '',
+    row =>
+      html`
+        ${
+          !Admin.isPublished(row.pid, row.doc) &&
+          btn('pubset', 'Publish', { collection: row.collection, id: row.doc.id, pid: row.pid }, 'primary')
+        }
+        ${
+          get('public', row.pid)
+            ? btn('unpub', 'Take down', { pid: row.pid })
+            : btn('delset', 'Delete', { collection: row.collection, id: row.doc.id })
+        }
+      `,
+  ],
+];
 // Page #admin-results: the drafts and published results of the season or, while a file is being checked, review().
 // Each row of the list has doc, the record; collection, where it is saved; and pid, the id of its public copy.
 VIEW['admin-results'] = () => {
@@ -160,63 +209,71 @@ VIEW['admin-results'] = () => {
         </div>
       </div>
       <h2>Result sets for ${season.name}</h2>
-      ${table(
-        'sets',
-        [
-          ['n', 'Set', x => html`<b>${x.name}</b>`],
-          ['d', 'Race date', row => row.date && Rules.fDay(row.date), row => row.date],
-          [
-            'b',
-            'Boats',
-            x => x.doc.tables.reduce((sum, table) => sum + table.rows.length, 0),
-            x => x.doc.tables.reduce((sum, table) => sum + table.rows.length, 0),
-          ],
-          ['i', 'Imported', x => html`${Rules.fDT(x.doc.at)} <span class="sub">${x.doc.source}</span>`, x => x.doc.at],
-          [
-            'k',
-            'Standing',
-            row =>
-              btn(
-                'provis',
-                row.doc.provisional ? 'Provisional' : 'Final',
-                { collection: row.collection, id: row.doc.id },
-                'text',
-              ),
-          ],
-          [
-            'p',
-            'Status',
-            row =>
-              Admin.isPublished(row.pid, row.doc)
-                ? chip('ok', 'Published')
-                : get('public', row.pid)
-                  ? chip('warn', 'Changed since publishing')
-                  : chip('warn', 'Draft'),
-          ],
-          [
-            'a',
-            '',
-            row =>
-              html`
-                ${
-                  !Admin.isPublished(row.pid, row.doc) &&
-                  btn('pubset', 'Publish', { collection: row.collection, id: row.doc.id, pid: row.pid }, 'primary')
-                }
-                ${
-                  get('public', row.pid)
-                    ? btn('unpub', 'Take down', { pid: row.pid })
-                    : btn('delset', 'Delete', { collection: row.collection, id: row.doc.id })
-                }
-              `,
-          ],
-        ],
-        sets,
-        'No results have been imported for this season.',
-      )}
+      ${table('sets', setCols, sets, 'No results have been imported for this season.')}
     `,
     sets.some(row => !Admin.isPublished(row.pid, row.doc)) && btn('puball', 'Publish all drafts', {}, 'primary'),
   );
 };
+// The races in a file, each with the race it goes to here.
+const importRaceCols = (imported, races) => [
+  [
+    'l',
+    'In Sailwave',
+    race => html`<b>${race.label}</b>${race.date && html` <span class="sub">${Rules.fDay(race.date)}</span>`}`,
+  ],
+  ['t', 'Classes', race => race.tables.map(table => `${table.title} (${table.rows.length})`).join(', ')],
+  [
+    'to',
+    'Goes to',
+    race =>
+      html`
+        <select id="imp-r-${imported.races.indexOf(race)}" aria-label="Race for ${race.label}" data-act-change="imprace" data-index="${imported.races.indexOf(
+          race,
+        )}">
+          ${opts([['', 'Choose a race'], ['skip', 'Leave out'], ...races.map(x => [x.id, raceName(x)])], race.raceId)}
+        </select>
+      `,
+  ],
+];
+// The boats in a file, each with the boat on file it was matched to by sail number.
+const importBoatCols = [
+  ['b', 'Boat', boat => html`<b>${boat.name || boat.sail}</b> <span class="sub">${boat.sail}</span>`],
+  ['d', 'Design', boat => boat.design],
+  ['s', 'Owner', boat => boat.skipper],
+  ['r', 'Rating', boat => Rules.tcc(boat.rating), boat => boat.rating || 0],
+  [
+    'to',
+    'On file as',
+    found =>
+      html`
+        <select id="imp-b-${found.key}" aria-label="Match for ${found.name || found.sail}" data-act-change="impboat" data-key="${found.key}">
+          ${opts(
+            [
+              ['new', 'Add as a new boat'],
+              ['skip', 'Do not add'],
+              ...list('boats')
+                .sort((x, y) => x.name.localeCompare(y.name))
+                .map(boat => [boat.id, `${boat.name} ${boat.sail}`]),
+            ],
+            found.to,
+          )}
+        </select>
+      `,
+  ],
+];
+// What Admin.warnings found in a file, at most forty lines of it.
+const importWarnings = warn =>
+  html`${
+    warn.length
+      ? html`
+        <div class="note">
+          <b>${warn.length} ${warn.length === 1 ? 'thing' : 'things'} to check</b>
+          <ul>${warn.slice(0, 40).map(([title, detail]) => html`<li><b>${title}</b> ${detail}</li>`)}</ul>
+          ${warn.length > 40 && html`<p>And ${warn.length - 40} more.</p>`}
+        </div>
+      `
+      : html`<p>${chip('ok', 'No problems found')}</p>`
+  }`;
 // Checking a file before it is saved. Every choice changes State.importing and the page is drawn again, so that the
 // warnings follow.
 const review = imported => {
@@ -239,17 +296,7 @@ const review = imported => {
           .join(', ')}
         , going into <b>${season.name}</b>.
       </p>
-      ${
-        warn.length
-          ? html`
-            <div class="note">
-              <b>${warn.length} ${warn.length === 1 ? 'thing' : 'things'} to check</b>
-              <ul>${warn.slice(0, 40).map(([title, detail]) => html`<li><b>${title}</b> ${detail}</li>`)}</ul>
-              ${warn.length > 40 && html`<p>And ${warn.length - 40} more.</p>`}
-            </div>
-          `
-          : html`<p>${chip('ok', 'No problems found')}</p>`
-      }
+      ${importWarnings(warn)}
       ${
         imported.standings.length > 0 &&
         html`
@@ -263,38 +310,7 @@ const review = imported => {
       }
       ${
         imported.races.length > 0 &&
-        html`
-          <h2>Races</h2>
-          ${table(
-            'impr',
-            [
-              [
-                'l',
-                'In Sailwave',
-                race =>
-                  html`<b>${race.label}</b>${race.date && html` <span class="sub">${Rules.fDay(race.date)}</span>`}`,
-              ],
-              ['t', 'Classes', race => race.tables.map(table => `${table.title} (${table.rows.length})`).join(', ')],
-              [
-                'to',
-                'Goes to',
-                race =>
-                  html`
-                    <select id="imp-r-${imported.races.indexOf(race)}" aria-label="Race for ${race.label}" data-act-change="imprace" data-index="${imported.races.indexOf(
-                      race,
-                    )}">
-                      ${opts(
-                        [['', 'Choose a race'], ['skip', 'Leave out'], ...races.map(x => [x.id, raceName(x)])],
-                        race.raceId,
-                      )}
-                    </select>
-                  `,
-              ],
-            ],
-            imported.races,
-            '',
-          )}
-        `
+        html`<h2>Races</h2>${table('impr', importRaceCols(imported, races), imported.races, '')}`
       }
       <h2>Boats</h2>
       <p>
@@ -307,31 +323,7 @@ const review = imported => {
       </p>
       ${table(
         'impb',
-        [
-          ['b', 'Boat', boat => html`<b>${boat.name || boat.sail}</b> <span class="sub">${boat.sail}</span>`],
-          ['d', 'Design', boat => boat.design],
-          ['s', 'Owner', boat => boat.skipper],
-          ['r', 'Rating', boat => Rules.tcc(boat.rating), boat => boat.rating || 0],
-          [
-            'to',
-            'On file as',
-            found =>
-              html`
-                <select id="imp-b-${found.key}" aria-label="Match for ${found.name || found.sail}" data-act-change="impboat" data-key="${found.key}">
-                  ${opts(
-                    [
-                      ['new', 'Add as a new boat'],
-                      ['skip', 'Do not add'],
-                      ...list('boats')
-                        .sort((x, y) => x.name.localeCompare(y.name))
-                        .map(boat => [boat.id, `${boat.name} ${boat.sail}`]),
-                    ],
-                    found.to,
-                  )}
-                </select>
-              `,
-          ],
-        ],
+        importBoatCols,
         imported.kind === 'boats'
           ? imported.boats
           : fresh.concat(imported.boats.filter(boat => boat.touched && boat.to !== 'new')),

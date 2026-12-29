@@ -489,6 +489,7 @@
             `
         }
       `,
+      // The server checks it all again: details complete, 18 or over, and which races can be named.
       save: (values, formData) =>
         sent({ do: 'seek', ...values, races: formData.getAll('races') }, 'Owners can now see your listing'),
     };

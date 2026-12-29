@@ -14,11 +14,16 @@ Conventions:
 - Layout: run `sh tools/format.sh` after changing JavaScript. It runs Prettier (settings in `.prettierrc.json`) for the code and `tools/layout-templates.js` for the HTML inside `html` templates, in turn, until neither changes anything.
 - Write templates over as many lines as you like. The `html` tag drops each line break and the indentation after it, so they never add a space to the page. Where a space has to show, keep both sides of it on one line.
 - PHP follows PSR-12 at 120 columns. Prettier's PHP plugin (`@prettier/plugin-php`, four spaces, single quotes, `per-cs` braces) laid it out.
-- Every page, dialog, button action and hook has a one-line comment above it saying what it is. Say why, not what, in any comment you add inside.
+- Comments are written for someone who knows sailing and some programming but has never seen this code:
+  - Every file starts with what it is for, how it fits with the others and the main data it works with.
+  - Every function, page, dialog and button action has a comment saying what it does, what it is given and what it gives back when that is not plain from its name.
+  - Inside a longer function, a comment stands before each step, and says which ISORA rule it follows and why. The rules themselves are in [RULES.md](RULES.md).
+  - The shape of a saved record is described once, in [RECORDS.md](RECORDS.md), and every hook in [HOOKS.md](HOOKS.md). Keep both current.
+  - Say why, and what is not obvious. Do not repeat the line of code in words.
 - A change to what a published entry list holds needs `LISTS_FORMAT` in `host/inc/accept.php` raised by one, so that installed sites rewrite their lists after the update.
 - Use whole words for names. The shared ones: `State` is what the page knows (signed-in person, data, filters), `Rules` the shared rules in `lib.js`, `Store` reads and saves, `ROUTE` and `VIEW` the pages, `DLG` the dialogs, `ACT` the button actions, `PLUG` the hooks. A `race`, `entry`, `boat`, `season` or `owner` is one saved record; `values` is a submitted form, `args` what a dialog was opened with, `data` a button's `data-` values. `$('#id')` finds an element, `x` is one item in a short test such as `find(x => x.id === id)`, and `a, b` are the two sides of a sort.
 - Saved records keep the short field names they have always had, because sites hold data in them: `bid`, `eid`, `sid` and `uid` are the ids of a boat, entry, season and account; `cls` a class, `tcc` a rating, `decl` a declaration, `cat` how an entry is paid; in lists `v` is a value, `at` and `by` when and who, `st` a state. Do not rename them without an update that rewrites the data. The entries feed and the web addresses are fixed too.
-- When a template or function grows past a screen or two, move a part into a named function with a one-line comment, as `submissionRow` in `app/admin.js` does.
+- When a template or function grows past a screen or two, move a part into a named function with a comment of its own, as `submissionRow` in `app/admin-inbox.js` does. A comment cannot stand inside a template, so this is also how a long page is explained.
 - Build HTML only with the `html` tagged template, so values are escaped.
 - Decide who may see or change something in PHP. The page only reflects it.
 - Add page features through `PLUG` hooks in a `host/*.js` file rather than editing `app/` for server-only features.
