@@ -5,7 +5,7 @@
 // - admin-inbox.js: Submissions, where entries and boats sent by competitors are accepted;
 // - admin-season.js: seasons and races;
 // - admin-entries.js: entries;
-// - admin-race.js: one race, with every boat and what it still has to do;
+// - admin-day.js: one race, with every boat, what it still has to do, and how the race went;
 // - admin-fees.js: what each boat owes and has paid;
 // - admin-people.js: boats, owners and clubs;
 // - admin-results.js: bringing in results from Sailwave;
@@ -551,7 +551,7 @@ const DESK = [
   ['', 'Overview'],
   ['inbox', 'Submissions'],
   ['season', 'Season and races'],
-  ['race', 'Race status'],
+  ['day', 'Race day'],
   ['entries', 'Entries'],
   ['fees', 'Fees'],
   ['boats', 'Boats'],
@@ -651,7 +651,7 @@ const entryCols = [
 // with something still to do.
 const raceCheck = (next, entries, bad) => html`
   <h2>${raceName(next)}, ${Rules.fDay(next.date)}</h2>
-  <p>${link('admin-race-' + next.id, 'See every boat in this race')}</p>
+  <p>${link('admin-day-' + next.id, 'See every boat in this race')}</p>
   <div class="figs">
     ${[
       [entries.length, 'entered'],

@@ -136,14 +136,14 @@ Certificate choices and declarations on accepted entries need no approval.
 
 ## See what each boat still has to do
 
-**Race status** shows every boat in one race, including entries still waiting under **Submissions**.
+**Race day** shows every boat in one race, from the first entry to the last finish, including entries still waiting under **Submissions**.
 
-1. Open **Race status** and choose the race. You can also get there from **Overview**, or by pressing the number of entries under **Season and races**.
+1. Open **Race day** and choose the race. It starts on the next one. You can also get there from **Overview**, or by pressing the number of entries under **Season and races**.
 2. Look at the totals above the table, such as “2 of 4 Declaration”. The first number is the boats that have done it. Each shows when it is due.
 3. To chase one thing, choose it under **Show**. You then see only the boats that still have to do it.
 4. Contact those owners. Their mobiles are in the table.
 
-Each boat shows how many things it has left to do, or “Ready”. The columns are race entry, certificate, rating, crew list, going to start, declaration and fee. After the start, the finish takes the place of going to start.
+Each boat shows how many things it has left to do, or “Ready”. The columns are race entry, certificate, rating, crew list, going to start, declaration and fee. After the start, the finish takes the place of going to start: see “Follow race day” below.
 
 If a boat is not starting, or the race is cancelled, everything but the fee says “Not needed”.
 
@@ -269,11 +269,11 @@ Accepting an entry also applies the entry type sent with it. If a competitor onl
 
 Owners say beforehand whether they will start. After the start, they declare a finish or a retirement.
 
-1. Open **Race day** and choose the race. The totals show who is starting, not starting, finished and retired.
-2. After the due time, contact owners who have not said whether they will start.
-3. After the start, watch **not accounted for**. It counts boats that have not declared a finish or retirement. Each owner’s mobile is in the table, and the name of the Person In Charge when it is someone else.
-4. If the owner or the Person In Charge tells you directly, open the boat and press **Going to start**, **Finish** or **Retirement** to record it. **Clear finish** removes a finish or retirement recorded by mistake.
-5. Look for boats marked “penalty taken” or “authority instructions”. Open the boat to read its finish declaration, with the penalties, the instructions and any engine use, before you score the race.
+1. Open **Race day** and choose the race. The line at the top counts who is starting and not starting, and after the start who has finished and retired.
+2. After the due time, set **Show** to **Going to start to do** and contact those owners.
+3. After the start, watch **not accounted for**. It counts boats that have not declared a finish or retirement. Set **Show** to **Finish to do** to see them. Each owner’s mobile is in the table, and the name of the Person In Charge when it is someone else.
+4. If the owner or the Person In Charge tells you directly, press **Record** in the boat’s row, then **Going to start**, **Finish** or **Retirement**. **Clear finish** removes a finish or retirement recorded by mistake.
+5. Look for boats marked “penalty taken” or “authority instructions”. Press **Record** to read the finish declaration, with the penalties, the instructions and any engine use, before you score the race.
 6. Press **Export finish times** for a CSV file with each boat’s sail number, finish time and any RET or DNS code. DNS means the boat did not start. Enter it in Sailwave yourself. It also gives any penalties taken and any authority instructions, and says each boat’s IRC class and which boats are double-handed.
 
 These are the boats’ own reports. They do not replace the radio or phone calls your sailing instructions ask for. A missing report is only marked, so you decide what it means for the result.

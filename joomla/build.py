@@ -19,7 +19,7 @@ SCRIPTS = [
     "app/admin-inbox.js",
     "app/admin-season.js",
     "app/admin-entries.js",
-    "app/admin-race.js",
+    "app/admin-day.js",
     "app/admin-fees.js",
     "app/admin-people.js",
     "app/admin-results.js",

@@ -502,6 +502,10 @@ td button + button {
   background: var(--panel);
   color: var(--ink);
 }
+/* Race day has many columns, so long states wrap there. */
+#t-race .chip {
+  white-space: normal;
+}
 .chip.ok {
   background: var(--okbg);
   color: var(--ok);

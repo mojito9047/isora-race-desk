@@ -19,7 +19,7 @@ The pages are one small single-page app with no framework and no bundler.
 - `app/admin.js`: what the race office's pages share: reading an entry together with what its owner sent, publishing, the menu, the overview and what is waiting to be done. Each page is a file of its own:
   - `app/admin-inbox.js`: Submissions, accepting and declining
   - `app/admin-entries.js`: the list of entries and the dialog for one entry
-  - `app/admin-race.js`: one race, with every boat in it and what each still has to do
+  - `app/admin-day.js`: Race day, one race with every boat in it, what each still has to do and how the race went
   - `app/admin-season.js`: seasons and races, and importing a calendar
   - `app/admin-people.js`: boats, owners and clubs
   - `app/admin-fees.js`: what each boat owes and has paid

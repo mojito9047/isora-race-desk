@@ -160,7 +160,7 @@
       !data
         ? html`<p class="none">Loading the list.</p>`
         : html`
-          <p>${link('admin-day', 'Race day')}</p>
+          <p>${link('admin-day-' + rid, 'Race day')}</p>
           <h2>${title(data)}</h2>
           <p>
             ${data.boats.length} ${data.boats.length === 1 ? 'boat' : 'boats'}, ${data.boats.reduce(

@@ -1,5 +1,5 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-// The race office's page "Race status" on the self-hosted version: every boat in a race, and what each still has to do.
+// The race office's page "Race day" on the self-hosted version: every boat in a race, what each still has to do, and how it ended.
 // Needs the same test database as t3.js.
 const { chromium } = require('/opt/node-tools/node_modules/playwright-core'),
   { spawn, execSync } = require('child_process'),
@@ -174,7 +174,7 @@ Lists.start({ irc: Lists.SEABHAC });
         ]),
       ),
     );
-  await office.click('#desk >> text=Race status');
+  await office.click('#desk >> text=Race day');
   await wait(office);
   let boats = await read(office);
   console.log(boats);
@@ -182,9 +182,11 @@ Lists.start({ irc: Lists.SEABHAC });
   const seabhac = boats['Séabhac'];
   assert.equal(seabhac.Status, '1 to do');
   assert(/due/.test(seabhac.Fee) && seabhac.Declaration === 'Signed' && seabhac['Crew list'] === 'Confirmed');
-  assert(seabhac['Going to start'] === 'Starting' && /^\d\.\d{3}/.test(seabhac.Rating));
+  assert(/^Starting\s+Record$/.test(seabhac['Going to start']) && /^\d\.\d{3}/.test(seabhac.Rating));
   assert(/Ann Owner\s+\+353 555 0199/.test(seabhac.Owner));
-  assert.equal(boats.Borealis['Going to start'], 'Not said');
+  assert(/^Not said/.test(boats.Borealis['Going to start']));
+  assert(!/Record/.test(boats['Celtic Mist']['Going to start']), 'nothing to record before the entry is accepted');
+  assert(/1 starting, 1 not starting\./.test(await office.innerText('main')));
   assert.equal(boats.Borealis.Declaration, 'Due');
   ok('every boat in the race, with what is done and what is still to do');
   assert.equal(boats['Celtic Mist']['Race entry'], 'To accept');
@@ -209,19 +211,28 @@ Lists.start({ irc: Lists.SEABHAC });
   await office.click('#t-race >> text=To accept');
   await wait(office);
   assert(office.url().endsWith('#admin-inbox'));
-  await goTo(office, 'admin-race-r1');
+  await goTo(office, 'admin-day-r1');
   await office.click('#t-race >> text=Borealis');
   assert(/Borealis/.test(await office.innerText('#dlg')));
   await office.keyboard.press('Escape');
   // another race goes into the address, and a race without boats says so
-  await office.selectOption('#racestatus', 'r2');
+  await office.selectOption('#drace', 'r2');
   await wait(office);
-  assert(office.url().endsWith('#admin-race-r2'));
+  assert(office.url().endsWith('#admin-day-r2'));
   assert(/No boats have entered this race yet/.test(await office.innerText('main')));
   await goTo(office, 'admin-season');
-  await office.click('a[href="#admin-race-r1"]');
+  await office.click('a[href="#admin-day-r1"]');
   await wait(office);
   assert.equal(Object.keys(await read(office)).length, 4);
+  // the address of the page this one took over from, and the race stays chosen when coming back from the menu
+  await goTo(office, 'admin-race-r2');
+  assert(office.url().endsWith('#admin-day-r2'));
+  assert.equal(await office.locator('#desk a[aria-current]').innerText(), 'Race day');
+  await goTo(office, 'admin-fees');
+  await office.click('#desk >> text=Race day');
+  await wait(office);
+  assert.equal(await office.inputValue('#drace'), 'r2');
+  await goTo(office, 'admin-day-r1');
   ok('reached from Season and races, one address for each race');
 
   // when everything is done the boat is ready; the page follows by itself
@@ -243,8 +254,25 @@ Lists.start({ irc: Lists.SEABHAC });
   await race('r1', -1, { declBy: '' });
   await poke(office);
   boats = await read(office);
-  assert.equal(boats['Séabhac'].Finish, 'Not declared');
-  assert.equal(boats.Dawn.Finish, 'Did not start');
+  assert(/^Not declared\s+Said it would start\s+Record$/.test(boats['Séabhac'].Finish), boats['Séabhac'].Finish);
+  assert(/^Did not start/.test(boats.Dawn.Finish));
+  assert(
+    /1 starting, 1 not starting, 0 finished, 0 retired\.\s+2 not accounted for/.test(await office.innerText('main')),
+  );
+  assert.equal(await office.locator('[data-act=daycsv]').count(), 0);
+  // what a boat says by radio is recorded from its row
+  await office.click('#t-race tr:has-text("Borealis") >> text=Record');
+  await office.click('#dlg [data-dialog=dayretire]');
+  await office.fill('#d-note', 'Torn sail, going to Pwllheli');
+  await office.click('#dlg-save');
+  await wait(office, 1500);
+  boats = await read(office);
+  assert(/^Retired .*\s+Torn sail, going to Pwllheli/.test(boats.Borealis.Finish), boats.Borealis.Finish);
+  assert(/1 retired\.\s+1 not accounted for/.test(await office.innerText('main')));
+  assert.equal(await office.locator('[data-act=daycsv]').count(), 1);
+  await office.keyboard.press('Escape');
+  await wait(office, 300);
+  await office.screenshot({ path: '/tmp/r3.png', fullPage: true });
   await race('r1', 12, { status: 'cancelled' });
   await poke(office);
   boats = await read(office);
@@ -254,7 +282,7 @@ Lists.start({ irc: Lists.SEABHAC });
   ok('after the start, and when the race is cancelled');
 
   const phone = await tab(390);
-  await goTo(phone, 'admin-race-r1');
+  await goTo(phone, 'admin-day-r1');
   await phone.screenshot({ path: '/tmp/r2.png', fullPage: true });
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
   // the number of things to do is not covered by another label

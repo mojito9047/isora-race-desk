@@ -641,7 +641,7 @@
       state = after(day, race);
     return begun(race) ? state : intent(day, race);
   };
-  // By when owners say whether they will start, and whether a boat is not going to start, for the page "Race status".
+  // By when owners say whether they will start, and whether a boat is not going to start, for the page "Race day".
   PLUG.officeDayBy = race => due(race);
   PLUG.officeOut = entry => dayOf(entry)?.start?.v === 'no';
   // To do: boats that retired, boats that have not said whether they start, and boats not accounted for. From two
@@ -662,15 +662,15 @@
               ? entries.filter(entry => !dayOf(entry)?.start).length
               : 0;
         return [
-          gone && [`${race.code}: ${gone} ${gone === 1 ? 'boat has' : 'boats have'} retired`, 'admin-day'],
+          gone && [`${race.code}: ${gone} ${gone === 1 ? 'boat has' : 'boats have'} retired`, 'admin-day-' + race.id],
           open && [
             `${race.code}: ${open} ${open === 1 ? 'boat has' : 'boats have'} not ${begun(race) ? 'declared a finish or retirement' : 'said if they will start'}`,
-            'admin-day',
+            'admin-day-' + race.id,
           ],
         ];
       }),
   ];
-  // A column for the list of entries, before the last two (fee and state), and a place in the menu after Crew lists.
+  // A column for the list of entries, before the last two (fee and state).
   entryCols.splice(-2, 0, [
     'day',
     'Race day',
@@ -679,7 +679,6 @@
       return race && chip(...PLUG.officeDay(entry, race));
     },
   ]);
-  DESK.splice(6, 0, ['day', 'Race day']);
   // The boats in a race, each with its day.
   const dayRows = race =>
     Admin.entries(entry => entry.raceId === race.id)
@@ -692,97 +691,56 @@
         YB fleet sheet
       </a>
     `;
-  // The fleet sheet button on the Entries page.
+  // The fleet sheet button on the pages Entries and Race day.
   PLUG.raceTools = rid => {
     const race = get('races', rid);
     return race && fleetLink(race);
   };
-  // The columns of the race day table (see table() in app/core.js).
-  const dayCols = race => [
-    [
-      'b',
-      'Boat',
-      entry =>
-        btn(
-          'open',
-          html`<b>${boatName(entry.boatId)}</b> ${get('boats', entry.boatId)?.sail}`,
-          { dialog: 'dayoffice', id: entry.id },
-          'text',
-        ),
-    ],
-    ['s', 'Owner', entry => html`${skipperOf(entry).name} <span class="sub">${skipperOf(entry).mobile}</span>`],
-    [
-      'p',
-      'Person In Charge',
-      entry => {
-        const picName = PLUG.officePic?.(entry);
-        return picName && picName !== skipperOf(entry).name ? picName : '';
-      },
-    ],
-    ['i', 'Going to start', entry => chip(...intent(entry.day, race))],
-    ['f', 'Finish declaration', entry => (begun(race) || entry.day?.finish ? chip(...after(entry.day, race)) : '')],
-    ['n', 'Note', entry => entry.day?.retired?.note || entry.day?.finish?.note],
-    ['d', 'Declared by', entry => entry.day?.finish?.name],
-  ];
-  // Page #admin-day: every boat in one race and what was said about it. Missing declarations are marked, and the
-  // race office decides what they mean.
-  VIEW['admin-day'] = () => {
-    const season = currentSeason();
-    if (!season) return desk('Race day', noSeason());
-    const races = aRaces(season.id),
-      race =
-        races.find(x => x.id === State.filters.drace) ||
-        races.find(x => x.status !== 'cancelled' && Rules.start(x) + 1728e5 > now()) ||
-        races.at(-1);
-    if (!race) return desk('Race day', html`<p class="none">${season.name} has no races yet.</p>`);
-    State.filters.drace = race.id;
-    const entries = dayRows(race),
-      rows = entries.filter(entry =>
-        hit(State.filters.dq, boatName(entry.boatId), get('boats', entry.boatId)?.sail, skipperOf(entry).name),
-      ),
-      count = test => entries.filter(test).length;
-    return desk(
-      'Race day',
-      html`
-        <p>
-          What owners have said about ${raceName(race)}. ${
-            due(race) ? `They say whether they will start by ${Rules.fDT(due(race))}. ` : ''
-          }
-          A missing declaration is only marked here: you decide what it means for the result.
-        </p>
-        <div class="bar">
-          ${filter(
-            'drace',
-            'Race',
-            races.map(race => [race.id, `${race.code} ${Rules.fDay(race.date)}`]),
-          )}
-          ${search('dq', 'Search boat or owner')}
-        </div>
-        <div class="figs">
-          ${[
-            [count(entry => entry.day?.start?.v === 'yes'), 'starting'],
-            [count(entry => entry.day?.start?.v === 'no'), 'not starting'],
-            [count(entry => entry.day?.finish), 'finished'],
-            [count(entry => entry.day?.retired), 'retired'],
-            ...(begun(race) ? [[count(entry => after(entry.day, race)[0] === 'warn'), 'not accounted for']] : []),
-          ].map(([amount, label]) => html`<div><b>${amount}</b>${label}</div>`)}
-        </div>
-        ${table(
-          'day',
-          dayCols(race),
-          rows,
-          entries.length ? 'No boat matches.' : 'No boats have entered this race yet.',
-        )}
-      `,
-      html`
-        ${fleetLink(race)}
-        ${entries.some(entry => entry.day?.finish || entry.day?.retired) && btn('daycsv', 'Export finish times')}
-      `,
-    );
+
+  // What the page "Race day" (app/admin-day.js) shows of all this. entries are the race's accepted entries.
+  //
+  // Under a boat's state: what was said besides it, and the button to record something the race office was told.
+  PLUG.officeDayMore = entry => {
+    const race = get('races', entry.raceId),
+      day = dayOf(entry),
+      note = day?.retired?.note || day?.finish?.note;
+    return html`
+      ${
+        begun(race) &&
+        !day?.finish &&
+        !day?.retired &&
+        day?.start?.v === 'yes' &&
+        html`<br><small>Said it would start</small>`
+      }
+      ${day?.finish?.name && html`<br><small>Declared by ${day.finish.name}</small>`}
+      ${note && html`<br><small>${note}</small>`}
+      <br>
+      ${btn('open', 'Record', { dialog: 'dayoffice', id: entry.id }, 'text')}
+    `;
   };
+  // How many boats are starting, and once the race has begun how it ended for them. A missing declaration is only
+  // counted: the race office decides what it means.
+  PLUG.officeDayCounts = (race, entries) => {
+    const count = test => entries.filter(entry => test(dayOf(entry))).length,
+      missing = count(day => after(day, race)[0] === 'warn'),
+      starting = `${count(day => day?.start?.v === 'yes')} starting, ${count(day => day?.start?.v === 'no')} not starting`;
+    if (!begun(race)) return html`<p>${starting}.</p>`;
+    return html`
+      <p>
+        ${starting}, ${count(day => day?.finish)} finished, ${count(day => day?.retired)} retired. ${
+          missing > 0 && chip('warn', `${missing} not accounted for`)
+        }
+      </p>
+      <p class="sub">A missing finish declaration is only marked here: you decide what it means for the result.</p>
+    `;
+  };
+  // The export button, once there is a finish or retirement to export.
+  PLUG.officeDayExport = (race, entries) =>
+    entries.some(entry => dayOf(entry)?.finish || dayOf(entry)?.retired) &&
+    btn('daycsv', 'Export finish times', { race: race.id });
   // Saves the finish times as a file for the scorer. RET is retired and DNS did not start, as in Sailwave.
-  ACT.daycsv = () => {
-    const race = get('races', State.filters.drace);
+  ACT.daycsv = data => {
+    const race = get('races', data.race);
     return save(
       `isora-${Rules.slug(race.code)}-finishes.csv`,
       Rules.csv([

@@ -1,14 +1,15 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
 
-// Race office page "Race status": every boat entered in one race, and what is done and still to do for each. The owner
-// sees the same things for their own boat on My entries (mustDo in app/public.js).
+// Race office page "Race day": every boat entered in one race, from the first entry to the last finish. For each it
+// shows what is done and still to do. The owner sees the same things for their own boat on My entries (mustDo in
+// app/public.js). Starts, finishes and retirements come from host/raceday.js, through the officeDay... hooks.
 //
 // The boats are the accepted entries, and the entries that still wait under Submissions. The second kind has no record
 // of the race office's own yet, so sentTo makes one from what the owner sent.
 //
 // A thing to do is { key, label, by, state }: by is its deadline as a clock time, or '' for none, and state(row) says
 // how it stands for a boat, as [colour, words]. Amber and red mean that it is still to do. There is one column and
-// one total for each. Crew lists and race day are there only when host/ provides them.
+// one total for each. Crew lists, starts and finishes are there only when host/ provides them.
 {
   // Whether a state still needs something done.
   const isOpen = ([colour]) => colour === 'warn' || colour === 'bad';
@@ -108,13 +109,24 @@
       },
       row => openCount(row, things),
     ],
-    ['s', 'Owner', row => html`${row.owner.name} <span class="sub">${row.owner.mobile}</span>`],
+    [
+      's',
+      'Owner',
+      row => {
+        const pic = !row.entry.sent && PLUG.officePic?.(row.entry);
+        return html`
+          ${row.owner.name} <span class="sub">${row.owner.mobile}</span>
+          ${pic && pic !== row.owner.name && html`<br><small>Person In Charge: ${pic}</small>`}
+        `;
+      },
+    ],
     ...things.map(thing => [
       thing.key,
       thing.label,
       row => {
         const state = chip(...thing.state(row));
-        return thing.key === 'entry' && row.entry.sent ? link('admin-inbox', state) : state;
+        if (row.entry.sent) return thing.key === 'entry' ? link('admin-inbox', state) : state;
+        return html`${state}${thing.key === 'day' && PLUG.officeDayMore(row.entry)}`;
       },
     ]),
   ];
@@ -132,21 +144,35 @@
       )}
     </div>
   `;
-  // The race the page is about: the one in its address, or else the next one, or the last when all have been sailed. It
-  // stays on a race until two days after its start.
+  // The race the page is about: the one in its address, or the one looked at last (State.filters.drace), or else the
+  // next one, or the last when all have been sailed. It stays on a race until two days after its start.
   const raceShown = races =>
     races.find(race => race.id === State.arg) ||
+    races.find(race => race.id === State.filters.drace) ||
     races.find(race => race.status !== 'cancelled' && Rules.start(race) + 1728e5 > now()) ||
     races.at(-1);
 
-  // Page #admin-race-<race id>. State.filters.rneed is what to show: a thing's key for the boats that still have it to
+  // The names of the entries that were withdrawn or declined, below the table.
+  const goneList = gone =>
+    gone.length > 0 &&
+    html`
+      <p class="sub">
+        Not in the race any more: ${gone
+          .map(entry => `${boatName(entry.boatId)} (${Rules.entryStatus[entry.status].toLowerCase()})`)
+          .join(', ')}
+        .
+      </p>
+    `;
+
+  // Page #admin-day-<race id>. State.filters.rneed is what to show: a thing's key for the boats that still have it to
   // do, 'any' for those with anything to do, 'none' for those that are ready. State.filters.rsq is the search.
-  VIEW['admin-race'] = () => {
+  VIEW['admin-day'] = () => {
     const season = currentSeason();
-    if (!season) return desk('Race status', noSeason());
+    if (!season) return desk('Race day', noSeason());
     const races = aRaces(season.id),
       race = raceShown(races);
-    if (!race) return desk('Race status', html`<p class="none">${season.name} has no races yet.</p>`);
+    if (!race) return desk('Race day', html`<p class="none">${season.name} has no races yet.</p>`);
+    State.filters.drace = race.id;
     const things = thingsFor(race),
       entered = Admin.entries(entry => entry.raceId === race.id),
       boats = [...entered.filter(Rules.active), ...sentTo(race)]
@@ -158,14 +184,15 @@
       matches = row => (thing ? isOpen(thing.state(row)) : !wanted || (wanted === 'none') === !openCount(row, things));
     const rows = boats.filter(row => matches(row) && hit(State.filters.rsq, row.name, row.sail, row.owner.name));
     return desk(
-      'Race status',
+      'Race day',
       html`
         <h2>${raceName(race)}, ${Rules.fDay(race.date)} ${race.time}</h2>
         ${race.status === 'cancelled' && html`<p class="note">This race is cancelled. Fees are still due.</p>`}
+        ${PLUG.officeDayCounts?.(race, entered.filter(Rules.active))}
         <div class="bar">
           <label class="f">
             <span>Race</span>
-            <select id="racestatus" data-act-change="racestatus">
+            <select id="drace" data-act-change="dayrace">
               ${opts(
                 races.map(x => [x.id, `${x.code} ${Rules.fDay(x.date)}`]),
                 race.id,
@@ -187,23 +214,19 @@
           rows,
           boats.length ? 'No boat matches.' : 'No boats have entered this race yet.',
         )}
-        ${
-          gone.length > 0 &&
-          html`
-            <p class="sub">
-              Not in the race any more: ${gone
-                .map(entry => `${boatName(entry.boatId)} (${Rules.entryStatus[entry.status].toLowerCase()})`)
-                .join(', ')}
-              .
-            </p>
-          `
-        }
+        ${goneList(gone)}
       `,
-      PLUG.raceTools?.(race.id),
+      html`${PLUG.raceTools?.(race.id)}${PLUG.officeDayExport?.(race, entered.filter(Rules.active))}`,
     );
   };
   // Another race was chosen. It goes into the address, so that the page can be bookmarked or sent to a colleague.
-  ACT.racestatus = data => {
-    location.hash = 'admin-race-' + data.value;
+  ACT.dayrace = data => {
+    location.hash = 'admin-day-' + data.value;
+  };
+  // The page's address for a while in December 2026, when it was called Race status.
+  VIEW['admin-race'] = () => {
+    history.replaceState(null, '', '#admin-day' + (State.arg && '-' + State.arg));
+    State.route = 'admin-day';
+    return VIEW['admin-day']();
   };
 }
