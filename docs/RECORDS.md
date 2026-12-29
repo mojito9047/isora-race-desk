@@ -113,7 +113,7 @@ One boat in one race. The id makes it impossible to enter a boat twice.
 | `raceId`, `seasonId`, `boatId`, `skipperId` | the other records it belongs to |
 | `cls` | the boat's entry class when it entered |
 | `status` | `accepted`, `rejected` (shown as "Declined") or `withdrawn`. The race office can also set `pending` ("Awaiting review") by hand. An entry that waits under Submissions has no record here yet: it exists only in the owner's portal record |
-| `certs` | the certificate choices made in the race office: `[{ v, at, by }]`, `v` being `primary` or `secondary`. The owner's own choices are in their portal record. The last one before the rating deadline, from either, counts |
+| `certs` | the certificate choices made in the race office: `[{ v, at, by }]`, `v` being `primary` or `secondary`. The owner's own choices are in their portal record. The last one before the rating deadline, from either, counts. When the owner's account is deleted, their choices are copied here with `by` as `portal` |
 | `decl` | a declaration the office recorded, for instance one on paper: `{ name, at, ver, by, how }`; or `null`. When the owner's account is deleted, the one they signed is copied here with `by` as `portal` and no `how` |
 | `look` | what the server found in the rating list after the deadline; see below |
 | `lock` | the rating the race uses, once it is fixed; see below |
@@ -124,7 +124,7 @@ One boat in one race. The id makes it impossible to enter a boat twice.
 
 `Admin.full(entry)` in `app/admin.js` puts the owner's own choices and declaration together with the office's. Pages use that, not the bare record.
 
-**`lock`** is `{ tcc, cert, at, deadline, by, why }`. `by` says who fixed the rating: `list` (the published list), `office` (the race office, with the reason in `why`), `results` (old results) or `deadline` (what the owner typed, only in a version without the published lists). A `lock` by the office is never replaced by the server.
+**`lock`** is `{ tcc, cert, at, deadline, by, why }`. `by` says who fixed the rating: `list` (the published list), `office` (the race office, with the reason in `why`), `results` (old results, without a `cert`) or `deadline` (what the owner typed, only in a version without the published lists). A `lock` by the office is never replaced by the server.
 
 **`look`** is `{ sig, st, cert, tcc, no, issued, at, near }`. `st` is as in a boat's `list`, plus `nocert` (the boat is there, but without the kind of certificate chosen) and `late` (issued after the deadline). `at` is the time of the copy of the list that was used.
 
@@ -168,7 +168,7 @@ In an entry, `certs` is `[{ v, at }]` and only ever grows. `decl` is `{ name, at
 ## What everyone sees: `public`
 
 - `public/site`: `{ seasons, races, clubs }`, for seasons that are not drafts and races that are published. `clubs` holds only names.
-- `public/e_<race>`: `{ raceId, items }`, a race's entry list. Each item has `id`, `boat`, `sail`, `design`, `club`, `cls`, `skipper` (the owner's name), `rating` and `cert` (the rating used, and from which certificate), `band` ("IRC Class 0", 1 or 2), `decl` (signed or not), `status`, `ref` (`<account>/<eid>`, so owners recognise their own), `two` (sailing double-handed) and `old` (worked out from results).
+- `public/e_<race>`: `{ raceId, items }`, a race's entry list. Each item has `id`, `boat`, `sail`, `design`, `club`, `cls`, `skipper` (the owner's name), `rating` and `cert` (the rating used, and from which certificate; no `cert` when old results do not say), `band` ("IRC Class 0", 1 or 2), `decl` (signed or not), `status`, `ref` (`<account>/<eid>`, so owners recognise their own), `two` (sailing double-handed) and `old` (worked out from results).
 - `public/r_<race>` and `public/s_<standings id>`: a copy of a published result or standings.
 
 The same entry list is written in two places: `Admin.projection` in `app/admin.js` and `publishRaces` in `host/inc/accept.php`. Change both together. The server writes it after an owner's save, a payment or a rating look-up. After a change by the race office, the race office's own browser does.

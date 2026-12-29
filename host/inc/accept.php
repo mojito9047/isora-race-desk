@@ -333,9 +333,10 @@ trait Accept
 
     /**
      * Raise this when the published entry lists gain or change a field, so that every site rewrites them after the
-     * update. Version 3 is for clearOfficeCopies, which runs in the same go.
+     * update. Version 3 is for clearOfficeCopies, which runs in the same go. Version 4 leaves out a
+     * certificate that nobody recorded.
      */
-    private const LISTS_FORMAT = 3;
+    private const LISTS_FORMAT = 4;
 
     /**
      * Rewrites every published entry list once after an update that changed what a list holds, so nobody has to open
@@ -404,7 +405,7 @@ trait Accept
                     ? $portals[$entry->portal->uid]->entries->{$entry->portal->eid} ?? null
                     : null;
                 $rate = $this->raceRating($entry, $boat, $race, $sent, $now);
-                $items[] =
+                $item =
                     [
                         'id' => (string) $id,
                         'boat' => $boat->name ?? '',
@@ -426,6 +427,12 @@ trait Accept
                     ] +
                     ($this->twoUp($entry) ? ['two' => true] : []) +
                     (($entry->src ?? '') === 'results' ? ['old' => true] : []); // old: worked out from past results, so nothing is chased
+                // Old results say what rating was used, but not from which certificate. The race office's page leaves
+                // the field out as well, and the two must match or they keep replacing each other's list.
+                if (isset($entry->lock) && !isset($entry->lock->cert)) {
+                    unset($item['cert']);
+                }
+                $items[] = $item;
             }
             usort($items, fn($a, $b) => strcasecmp($a['boat'], $b['boat']));
             $doc = ['raceId' => $rid, 'items' => $items];

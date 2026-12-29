@@ -440,7 +440,7 @@ Admin.projection = () => {
           cls: entry.cls,
           skipper: skipperOf(entry).name || '',
           rating: rating.tcc,
-          cert: rating.cert,
+          cert: rating.cert || undefined, // left out when a rating from old results has none
           band: Rules.ircClass(get('seasons', race.seasonId), entry.cls, rating.tcc),
           decl: !!entry.decl,
           status: entry.status,

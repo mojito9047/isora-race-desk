@@ -622,16 +622,24 @@ Lists.start({ irc: Lists.SEABHAC });
     entryOf = id => JSON.parse(sql(`SELECT body FROM racedesk_docs WHERE col='entries' AND id='${id}__x'`)),
     signedBefore = JSON.parse(sql(`SELECT body FROM racedesk_docs WHERE col='portal' AND id='${skid}'`)).entries,
     paper = { name: 'Alex Test', at: 5, ver: 1, by: 'office', how: 'on paper' };
+  // the owner chose the secondary certificate for one race. The first choice is the race office's
+  const chosen = { v: 'secondary', at: 7 },
+    officeChoice = { v: 'primary', at: 3, by: 'office' };
+  sql(
+    `UPDATE racedesk_docs SET body=JSON_SET(body, '$.entries.r0__b1.certs', JSON_EXTRACT('${JSON.stringify([chosen])}', '$')) WHERE col='portal' AND id='${skid}'`,
+  );
   assert(signedBefore.r0__b1.decl.pic && signedBefore.r2__b1.decl && signedBefore.r1__b1.decl);
-  await fileEntry('r0', {});
+  await fileEntry('r0', { certs: [officeChoice] });
   await fileEntry('r1', { status: 'rejected' });
   await fileEntry('r2', { decl: paper });
   assert.equal((await adm('manage', { id: skid, do: 'delete' })).s, 200);
   const { name, at, ver } = signedBefore.r0__b1.decl;
   assert.deepEqual(entryOf('r0').decl, { name, at, ver, by: 'portal' });
+  assert.deepEqual(entryOf('r0').certs, [officeChoice, { ...chosen, by: 'portal' }]);
   assert.equal(entryOf('r1').decl, null);
   assert.deepEqual(entryOf('r2').decl, paper);
   ok('the declaration somebody signed stays with the entry when their account is deleted: name, time and wording only');
+  ok('so do their certificate choices');
   assert.deepEqual(officeCopy('s1'), { name: 'Alex Test' });
   assert.equal(officeCopy('s3').mobile, details.mobile);
   const kept = sql("SELECT col, id FROM racedesk_docs WHERE body LIKE '%0101%' OR body LIKE '%0102%'").trim();

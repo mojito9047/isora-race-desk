@@ -946,14 +946,14 @@ class App
     /**
      * Everything that has to go once an account is deleted: crew places, crew lists, race day records, crew finder
      * listings and photos (see crewForget), the person's own record and what they were told, and the contact details
-     * in the race office's copy. What stays: accepted entries with their boat and signed declaration, payments, and
-     * names on past lists.
+     * in the race office's copy. What stays: accepted entries with their boat, certificate choices and signed
+     * declaration, payments, and names on past lists.
      */
     protected function forgetPerson(string $uid): void
     {
         $this->crewForget($uid);
         $this->change(function (int $rev) use ($uid) {
-            $this->keepDeclarations($rev, $uid); // first, because they are in the record that goes next
+            $this->keepWithEntries($rev, $uid); // first, because what it copies is in the record that goes next
             $this->store($rev, 'portal', $uid, null);
             $this->store($rev, 'feedback', $uid, null);
             $this->clearOfficeCopies($rev);
@@ -961,27 +961,37 @@ class App
     }
 
     /**
-     * A declaration an owner signs is kept in the owner's own record. Before that goes, this copies each one to the
-     * race office's record of the entry, so that ISORA can still show who signed, when, and which wording: nothing
-     * else about the person. A declined entry needs none, and one the race office recorded itself is left alone.
+     * An owner's certificate choices and signed declaration are kept in the owner's own record. Before that goes, this
+     * copies them to the race office's record of each entry: the choices, so that the race still uses the certificate
+     * the owner chose, and the declaration, so that ISORA can show who signed, when, and which wording. Nothing else
+     * about the person is copied. A declined entry needs neither, and a declaration the race office recorded itself is
+     * left alone.
      */
-    private function keepDeclarations(int $rev, string $uid): void
+    private function keepWithEntries(int $rev, string $uid): void
     {
         $sent = $this->doc('portal', $uid)->entries ?? null;
         foreach ($this->all('entries') as $id => $entry) {
-            if (($entry->portal->uid ?? '') !== $uid || isset($entry->decl) || $entry->status === 'rejected') {
+            if (($entry->portal->uid ?? '') !== $uid || $entry->status === 'rejected') {
                 continue;
             }
-            $signed = $sent->{$entry->portal->eid}->decl ?? null;
-            if ($signed instanceof stdClass) {
+            $own = $sent->{$entry->portal->eid} ?? null;
+            $choices = $own->certs ?? [];
+            $signed = isset($entry->decl) ? null : $own->decl ?? null;
+            if (!$choices && !$signed) {
+                continue;
+            }
+            foreach ($choices as $choice) {
+                $entry->certs[] = ['v' => $choice->v, 'at' => $choice->at, 'by' => 'portal'];
+            }
+            if ($signed) {
                 $entry->decl = [
                     'name' => $signed->name,
                     'at' => $signed->at,
                     'ver' => $signed->ver ?? null,
                     'by' => 'portal',
                 ];
-                $this->keep($rev, 'entries', (string) $id, (array) $entry);
             }
+            $this->keep($rev, 'entries', (string) $id, (array) $entry);
         }
     }
 

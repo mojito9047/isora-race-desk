@@ -185,8 +185,24 @@ Lists.start({ irc: Lists.SEABHAC });
     `UPDATE racedesk_docs SET body = REPLACE(body, '"band":"IRC Class 1",', '') WHERE col='public' AND id='e_r1'; UPDATE racedesk_meta SET v=1 WHERE k='listsfmt'`,
   );
   assert.equal((await anonList('r1'))[0].band, 'IRC Class 1');
-  assert.equal(+sql("SELECT v FROM racedesk_meta WHERE k='listsfmt'"), 3);
+  assert.equal(+sql("SELECT v FROM racedesk_meta WHERE k='listsfmt'"), 4);
   console.log('ok published lists are rewritten once after an update');
+  // a rating taken from old results, with no certificate on record: the server says nothing about it
+  const [oldId] = (await anonList('r1')).map(item => item.id),
+    recorded = sql(`SELECT body FROM racedesk_docs WHERE col='entries' AND id='${oldId}'`).trim();
+  const setEntry = body =>
+    sql(
+      `UPDATE racedesk_docs SET body='${body.replace(/\\/g, '\\\\').replace(/'/g, "''")}' WHERE col='entries' AND id='${oldId}'`,
+    );
+  setEntry(JSON.stringify({ ...JSON.parse(recorded), lock: { tcc: 1.012, by: 'results' } }));
+  sql("UPDATE racedesk_meta SET v=3 WHERE k='listsfmt'");
+  const [oldItem] = await anonList('r1');
+  assert.equal(oldItem.rating, 1.012);
+  assert(!('cert' in oldItem));
+  setEntry(recorded);
+  sql("UPDATE racedesk_meta SET v=3 WHERE k='listsfmt'");
+  assert.equal((await anonList('r1'))[0].cert, 'primary');
+  console.log('ok no certificate is published where none was recorded');
   assert.equal(
     (await ownerApi('sync&since=0')).j.docs.find(doc => doc[0] === 'feedback')[2].entries.r1__b1.status,
     'accepted',
