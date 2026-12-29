@@ -319,8 +319,8 @@ const wait = (page, ms = 1300) => page.waitForTimeout(ms);
     const next = await (await fetch(taken.url())).text();
     assert(/jform\[username\]/.test(next) && !/alex New|alex@example/.test(next));
   }
-  // a wrong sign-in says so too, and that the username is wanted
-  await taken.goto(await taken.evaluate(() => location.origin + '/rd-enter'));
+  // a wrong sign-in says so too, and that the username is wanted, also from another of the race desk's menu items
+  await taken.goto(BASE + '/rd-races');
   await wait(taken);
   await taken.locator('#racedesk #acct a').tap();
   await wait(taken);
@@ -330,6 +330,12 @@ const wait = (page, ms = 1300) => page.waitForTimeout(ms);
   await wait(taken, 2200);
   assert(/do not match[\s\S]*not your email address/.test(await taken.innerText('[role=alert]')));
   await taken.screenshot({ path: '/tmp/j10.png' });
+  await taken.fill('#username', 'alex');
+  await taken.fill('#password', PASSWORD);
+  await taken.locator('.com-users-login__form button[type=submit]').tap();
+  await wait(taken, 2200);
+  assert(taken.url().includes('/rd-races#'), taken.url());
+  assert.equal((await api(taken, 'me')).j.role, 'competitor');
   await taken.context().clearCookies();
   ok('a refused registration says why, and the page cache does not show it to the next visitor');
   const lee = await register(inv2.slice(BASE.length), 'lee');

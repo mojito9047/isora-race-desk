@@ -270,6 +270,20 @@ class JoomlaApp extends App
         return $best;
     }
 
+    /** Whether an address on this website is the race desk's, under any of its menu items. */
+    public static function isDesk(string $address): bool
+    {
+        foreach (Factory::getApplication()->getMenu('site')->getItems('component', 'com_racedesk') ?: [] as $item) {
+            $desk = Route::link('site', 'index.php?Itemid=' . $item->id, false, Route::TLS_IGNORE, true);
+
+            if ($address === $desk || str_starts_with($address, $desk . '#') || str_starts_with($address, $desk . '?')) {
+                return true;
+            }
+        }
+
+        return $address !== '' && str_starts_with($address, self::address('enter'));
+    }
+
     /**
      * The address of one of the app's pages, through its menu item so that the website shows it in the right place.
      */

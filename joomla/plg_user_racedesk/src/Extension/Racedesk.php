@@ -102,8 +102,8 @@ final class Racedesk extends CMSPlugin implements SubscriberInterface
             $desk = JoomlaApp::address('enter');
             $ours =
                 ($active && $active->component === 'com_racedesk') ||
-                ($back !== '' &&
-                    (str_starts_with($back, $desk) || str_starts_with((string) base64_decode($back, true), $desk)));
+                JoomlaApp::isDesk($back) ||
+                JoomlaApp::isDesk((string) base64_decode($back, true));
 
             if (!$ours || !($doc instanceof HtmlDocument)) {
                 return;
