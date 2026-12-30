@@ -98,9 +98,13 @@ Admin.warnings = imported => {
         if (here.has(sailKey)) warnings.push([race.code, `${cells[columns.sail]} appears twice in ${table.title}.`]);
         here.add(sailKey);
         if (!entries.length) continue;
-        seen.add(bid);
-        const entry = entries.find(x => x.boatId === bid),
+        // After a sale two owners have a boat with this sail number, and the file does not say whose it is. The one
+        // who entered this race is meant.
+        const entry =
+            entries.find(x => x.boatId === bid) ||
+            (get('boats', bid) && entries.find(x => Rules.normSail(get('boats', x.boatId)?.sail) === sailKey)),
           amount = columns.rating != null ? Rules.num(cells[columns.rating]) : null;
+        if (entry) seen.add(entry.boatId);
         if (!entry) {
           // A boat that did not come to the start (DNC) needs no entry.
           if (!/DNC/.test(cells.join(' ')))

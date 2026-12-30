@@ -30,6 +30,16 @@ const sentBeforeLock = item =>
   list('entries').some(
     entry => entry.boatId === item.cur.id && entry.lock?.by === 'deadline' && item.at <= entry.lock.deadline,
   );
+// A line for a new boat, or a changed sail number, when another account has a boat with that number. Accepting it is
+// fine after a sale: each account keeps its own boat, entries and fees.
+const sameSailNote = item => {
+  const isNewNumber = !item.cur?.portal || item.diff.includes('sail'),
+    other = isNewNumber && Admin.sameSail(item.uid, item.boat.sail);
+  if (!other) return '';
+  const whose = [other.name, other.owner].filter(Boolean).join(', '),
+    question = other.hidden ? 'That owner has hidden it. Has it been sold?' : 'Has it been sold?';
+  return html`<p><b>Same sail number as a boat in another account:</b> ${whose}. ${question}</p>`;
+};
 // One row under Submissions: a change of entry type.
 const typeRow = item => {
   const season = get('seasons', item.sid),
@@ -63,6 +73,7 @@ const submissionRow = item => {
       <div>
         <b>${what}: ${item.boat.name} ${item.boat.sail}</b>
         <p>${about}</p>
+        ${!isEntry && sameSailNote(item)}
         <small>From ${item.who || 'a competitor'}, ${Rules.fDT(item.at)}</small> ${
           isEntry && PLUG.inboxFee && chip(...PLUG.inboxFee(item))
         } ${late && chip('warn', 'After entries closed')}

@@ -1,6 +1,6 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
 // Taking a boat out of an owner's account on the self-hosted version: removing one that was never entered, and hiding
-// one that was. Needs the same test database as t3.js.
+// one that was. Then a boat is sold, and its new owner enters it from their own account. Needs the same test database as t3.js.
 const { chromium } = require('/opt/node-tools/node_modules/playwright-core'),
   { spawn, execSync } = require('child_process'),
   fs = require('fs'),
@@ -277,6 +277,93 @@ Lists.start({ irc: Lists.SEABHAC });
   assert.match(await boats.innerText(), /Hidden[^]*Gannet/);
   ok('and is offered to hide a boat that the race office has results for');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+
+  // ---------- Sold ----------
+  // Alex sells Kittiwake, which raced in r1 and r2 on a block entry, and Kim enters her in r3. The season accepts entries by itself.
+  const kim = client(),
+    kimId = await join(kim, 'Kim New', 'kim@example.com'),
+    feeOf = async (client, bid) => Object.values((await client('fees')).j.fees).find(fee => fee.bid === bid),
+    entriesOf = async uid =>
+      (await docs(adm)).filter(doc => doc[0] === 'entries' && doc[2].portal?.uid === uid).map(doc => doc[2].raceId);
+  await send({
+    ...sent,
+    boats: { ...sent.boats, b5: boat('Gannet', 'IRL 5678') },
+    cats: { ...sent.cats, '2027_b1': 'block' },
+  });
+  await race('r3', 10);
+  await race('r4', 15);
+  await setSeason({ auto: 'now', fees: { coastal: 25, offshore: 50, block: 200, sponsor: 0 } });
+  assert.equal((await boatDo(alex, 'hide', 'b1')).s, 200);
+  const before = [await feeOf(alex, 'b1'), await entriesOf(alexId)];
+  assert.equal(before[0].due, 200);
+  const kims = {
+    profile: { ...profile, name: 'Kim New', email: 'kim@example.com' },
+    boats: { k1: boat('Kittiwake', 'irl1234') },
+    entries: { r3__k1: { ...entry('r3', 'k1'), skipper: 'Kim New' } },
+    cats: { '2027_k1': 'single' },
+  };
+  await kim('write', { path: 'portal/' + kimId, data: kims });
+  assert.deepEqual(await entriesOf(kimId), []);
+  ok('the first entry of a boat with a sail number from another account waits');
+  const officeContext = await browser.newContext({ viewport: { width: 390, height: 850 } }),
+    office = await officeContext.newPage();
+  office.on('pageerror', error => errs.push(error.message));
+  await office.goto(BASE + '/#enter');
+  await wait(office);
+  if (!(await office.locator('.sign[data-mode=login]').count())) await office.click('text=I already have an account');
+  await office.fill('#d-email', 'office@example.org');
+  await office.fill('#d-pass', PASSWORD);
+  await office.click('.sign .primary');
+  await wait(office, 1500);
+  await office.goto(BASE + '/#admin-inbox');
+  await wait(office);
+  const row = office.locator('.inbox li', { hasText: 'New boat: Kittiwake' });
+  assert.match(
+    await row.innerText(),
+    /Same sail number as a boat in another account: Kittiwake, Alex Test\. That owner has hidden it\. Has it been sold\?/,
+  );
+  assert.equal(await office.locator('text=Same sail number').count(), 1);
+  assert.equal(await office.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  await row.screenshot({ path: '/tmp/boat-sold.png' });
+  ok('the race office sees whose boat has the same sail number');
+  await row.locator('text=Accept').click();
+  await wait(office, 1500);
+  await office.locator('.inbox li', { hasText: 'Owner Kim New' }).locator('text=Accept').click();
+  await wait(office, 1500);
+  assert.deepEqual(await entriesOf(kimId), ['r3']);
+  assert.deepEqual([await feeOf(alex, 'b1'), await entriesOf(alexId)], before);
+  assert.equal((await feeOf(kim, 'k1')).due, 50);
+  assert.equal((await onFile()).filter(name => name === 'Kittiwake').length, 2);
+  assert(!JSON.stringify(await docs(kim)).includes('alex@example.com'));
+  assert.equal((await kim('fees')).j.fees && Object.keys((await kim('fees')).j.fees).length, 1);
+  ok('the entries and fees stay with the old owner, and the new one starts with their own');
+  kims.entries.r4__k1 = { ...entry('r4', 'k1'), skipper: 'Kim New' };
+  await kim('write', { path: 'portal/' + kimId, data: kims });
+  assert.deepEqual((await entriesOf(kimId)).sort(), ['r3', 'r4']);
+  ok('the next entry is accepted by itself');
+  // The results name a boat by sail number only: in r3 it is Kim's, in r1 it was Alex's.
+  await wait(office, 1500);
+  const warned = await office.evaluate(() => {
+    const table = { title: 'IRC', cols: ['Boat', 'SailNo', 'Place'], rows: [{ c: ['Kittiwake', 'IRL1234', '1'] }] };
+    return ['r1', 'r3'].map(raceId =>
+      Admin.warnings({
+        boats: [{ key: 'IRL1234', sail: 'IRL1234', to: Admin.findBoat('IRL1234').id }],
+        races: [{ raceId, label: raceId, tables: [table] }],
+      }).map(warning => warning.join(' ')),
+    );
+  });
+  assert.deepEqual(warned, [[], []]);
+  ok('results of either owner are not taken for a boat without an entry');
+  await office.goto(BASE + '/#admin-boats');
+  await wait(office);
+  for (const index of [0, 1]) {
+    await office.locator('#t-boats button', { hasText: 'Kittiwake' }).nth(index).click();
+    await office.fill('#d-colour', 'Blue');
+    await office.click('#dlg-save');
+    await wait(office, 1500);
+    assert.equal(await office.locator('#dlg[open]').count(), 0);
+  }
+  ok('and the race office can still change both boats');
   console.log(
     'page errors',
     errs,

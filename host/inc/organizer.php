@@ -130,6 +130,15 @@ Certificate choices and start declarations on accepted entries need no approval.
 
 “After entries closed” beside an entry means it came in late.
 
+### When a boat has been sold
+
+A new boat can say **Same sail number as a boat in another account**, with that boat’s name and owner. Usually it has been sold. If you are not sure, ask both owners before you accept it.
+
+- The series entry, results and any block entry stay with the owner who sold the boat. The new owner starts afresh and pays their own fees, even in the same season.
+- Both boats are then under **Boats**, one for each owner. Leave both there.
+- If the old owner still has races ahead, ask them to say the boat is not starting. The race office can also record it on **Race day**. The fee is still due.
+- In Sailwave, keep the two owners as separate competitors, so that their series results do not run together.
+
 ## Add an entry yourself
 
 1. Under **Entries**, press **Add entries**.

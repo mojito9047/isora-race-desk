@@ -58,8 +58,11 @@ VIEW['admin-boats'] = () => {
     btn('open', 'Add boat', { dialog: 'boat' }, 'primary'),
   );
 };
-// Adds or changes a boat. A sail number can be on file only once. Typed ratings are added to the boat's history,
-// never replaced.
+// Whether two boats on file belong to different accounts. After a sale both the old and the new owner have the boat.
+const inOtherAccounts = (one, other) => !!one.portal && !!other.portal && one.portal.uid !== other.portal.uid;
+
+// Adds or changes a boat. A sail number can be on file only once, apart from boats in different accounts. Typed ratings
+// are added to the boat's history, never replaced.
 DLG.boat = args => {
   const boat = get('boats', args.id) || {},
     used = args.id && list('entries').some(entry => entry.boatId === args.id);
@@ -105,7 +108,10 @@ DLG.boat = args => {
     save: async values => {
       const { tcc, tcc2, ...boatBody } = readBoat(values),
         dup = list('boats').find(
-          other => other.id !== args.id && Rules.normSail(other.sail) === Rules.normSail(values.sail),
+          other =>
+            other.id !== args.id &&
+            Rules.normSail(other.sail) === Rules.normSail(values.sail) &&
+            !inOtherAccounts(boat, other),
         );
       if (dup) return `${dup.name} already has that sail number.`;
       await Store.set('boats', args.id || Rules.uid(), {

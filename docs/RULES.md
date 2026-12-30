@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.19.0. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.20.0. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -71,7 +71,15 @@ An entry the race office has dealt with is accepted, declined or withdrawn. The 
 - **Hide** a boat that was entered. It and its races go from My entries, it cannot be entered in more races, and its crew manager no longer sees it. Its entries, results, signed declarations and payments stay, and so does a fee that is due. The race office sees everything as before. A boat with a race that has not started cannot be hidden, unless the race is cancelled, the boat is not starting, or the race office declined the entry or took it out.
 - The owner can show a hidden boat again at any time.
 
-*Peter agreed to both, December 2026. What stops a boat from being hidden is a Race Desk choice.* Code: `host/inc/boats.php`, `host/boats.js`.
+*Peter agreed to removing and hiding, December 2026. What stops a boat from being hidden is a Race Desk choice.* Code: `host/inc/boats.php`, `host/boats.js`.
+
+**When a boat is sold.** Its entries, results and block entry stay with the owner who made them. The new owner adds the boat to their own account and starts afresh: they pay their own fees, also in the same season, and see nothing of the old owner's account. Nothing passes to the old owner's next boat either.
+
+- The race office then has two boats with the same sail number, one for each account. It has to accept the new owner's first entry, because the sail number is on file already. Submissions names the other account's boat and asks whether it has been sold.
+- An old owner with races ahead says the boat is not starting in them, and can then hide it. Those entries still count in the fee.
+- Scoring is done in Sailwave, so the scorer keeps the two owners there as two competitors in a series. The race desk does not check this.
+
+*Peter's decision, December 2026: the series entry and results stay with the owner. That nothing passes to the next boat follows from it.* Code: `Admin.sameSail` in `app/admin.js`, `sameSailNote` in `app/admin-inbox.js`.
 
 A race page tells a signed-in owner "Already entered" and the schedule ticks the races they are in.
 

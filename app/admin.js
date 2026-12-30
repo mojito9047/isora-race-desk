@@ -223,6 +223,22 @@ const KEY_LABEL = {
 Admin.boatFor = (uid, bid, sail) =>
   list('boats').find(boat => boat.portal?.uid === uid && boat.portal.bid === bid) ||
   list('boats').find(boat => !boat.portal && Rules.normSail(boat.sail) === Rules.normSail(sail));
+// Another account's boat with this sail number, for a boat that the owner uid sent: { name, owner, hidden }, where hidden
+// says that its owner has hidden it. Usually the boat was sold. Null when there is none.
+Admin.sameSail = (uid, sail) => {
+  const wanted = Rules.normSail(sail),
+    isWanted = text => Rules.normSail(text) === wanted;
+  if (!wanted) return null;
+  for (const portal of list('portal')) {
+    if (portal.id === uid) continue;
+    for (const [bid, boat] of Object.entries(portal.boats || {})) {
+      // The race office may have corrected the number that the owner typed.
+      if (isWanted(boat.sail) || isWanted(Admin.boatFor(portal.id, bid, boat.sail)?.sail))
+        return { name: boat.name, owner: portal.profile?.name || '', hidden: !!portal.hidden?.[bid] };
+    }
+  }
+  return null;
+};
 // The name of a submission, for the buttons beside it. The moment it was sent is part of it, so that a button on a page
 // that has not caught up yet cannot accept something the race office has not seen.
 const inboxKey = (kind, uid, id, at) => [kind, uid, id, at].join('~');
