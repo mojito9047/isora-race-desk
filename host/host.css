@@ -119,6 +119,27 @@
   font-size: 18px;
 }
 
+/* The boats an owner has hidden, in small print below the others. On a phone the button keeps its height (app.css), so
+   that it is still easy to press. */
+.stowed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin: 10px 0 0;
+  color: var(--soft);
+  font-size: 13px;
+}
+.stowed span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
+.stowed button.text {
+  font-size: 13px;
+}
+
 /* The version, at the bottom of every page. The two builds put it there. */
 .version {
   margin: 32px 0 16px;

@@ -54,21 +54,23 @@
       return error && (error.text || why(error));
     },
   });
-  // The hidden boats, below the others.
+  // The hidden boats in one small line, below the others.
   PLUG.hiddenBoats = () => {
     const hidden = Object.keys(State.mine.hidden || {}).filter(bid => State.mine.boats?.[bid]);
     return (
       hidden.length > 0 &&
       html`
-        <h3>Hidden</h3>
-        ${hidden.map(
-          bid => html`
-            <p>
-              ${State.mine.boats[bid].name} ${State.mine.boats[bid].sail}
-              ${btn('showboat', 'Show again', { bid }, 'text')}
-            </p>
-          `,
-        )}
+        <p class="stowed">
+          Hidden:
+          ${hidden.map(
+            bid => html`
+              <span>
+                ${State.mine.boats[bid].name} ${State.mine.boats[bid].sail}
+                ${btn('showboat', 'Show again', { bid }, 'text')}
+              </span>
+            `,
+          )}
+        </p>
       `
     );
   };

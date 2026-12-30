@@ -253,6 +253,11 @@ Lists.start({ irc: Lists.SEABHAC });
   await takeAway('Kittiwake', 'Hide boat');
   assert.match(await boats.innerText(), /Hidden[^]*Kittiwake IRL 1234/);
   assert.equal(await page.locator('.cards article:nth-of-type(2) .act', { hasText: 'Edit boat' }).count(), 1);
+  const line = await page.locator('.stowed').evaluate(element => ({
+    letters: parseFloat(getComputedStyle(element).fontSize),
+    button: element.querySelector('button').getBoundingClientRect().height,
+  }));
+  assert(line.letters <= 13 && line.button >= 40, 'small print, with a button that can be pressed');
   await page.screenshot({ path: '/tmp/boat-hidden.png', fullPage: true });
   await page.click('text=Show again');
   await wait(page, 1500);
