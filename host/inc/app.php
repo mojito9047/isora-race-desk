@@ -27,6 +27,7 @@ require_once __DIR__ . '/photo.php';
 require_once __DIR__ . '/papers.php';
 require_once __DIR__ . '/safety.php';
 require_once __DIR__ . '/details.php';
+require_once __DIR__ . '/entrymail.php';
 
 /**
  * A refusal the person is told about, such as a race that has closed. Anything else that goes wrong is a fault: it
@@ -83,6 +84,7 @@ class App
     use Papers;
     use Safety;
     use Details;
+    use EntryMail;
 
     /**
      * The largest record that can be saved, in bytes. A whole request may be hardly larger (body()), so
@@ -314,6 +316,7 @@ class App
             }
             $this->follow($rev, array_map(fn($write) => $write->path, $list));
         });
+        $this->mailEntered();
     }
 
     /**
@@ -340,6 +343,7 @@ class App
             ])->fetchColumn();
             $was = $was ? json_decode($was) : new stdClass();
             $doc = self::stamp($was, $doc, $this->now());
+            $this->noteEntered($id, $was, $doc);
             // a declaration signed just now, for a race whose declarations have closed
             foreach ($doc->entries as $eid => $entry) {
                 if (isset($entry->decl) && !isset($was->entries->$eid->decl)) {

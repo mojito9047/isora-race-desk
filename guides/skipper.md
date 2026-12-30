@@ -31,7 +31,7 @@ To stay signed in, leave **Remember me** ticked when you sign in. It lasts for 1
 - **Start declaration:** Normally stays open after the start, until the race office closes it.
 - **Finish declaration, or retirement:** After the start, as soon as you can.
 
-A race can have its own deadlines, so check its page under **Schedule**. Times are Irish and UK time. The site does not send reminders.
+A race can have its own deadlines, so check its page under **Schedule**. Times are Irish and UK time. The site does not send reminders of deadlines.
 
 ## Enter a race
 
@@ -74,7 +74,7 @@ In IRC, that rating also decides your class for the race: IRC Class 0, 1 or 2. T
 4. Tick every race you want to enter. A block or sponsor entry does not tick them for you.
 5. Check the total and press **Send entry**. The fee is due from then on, even if you do not race.
 
-The race office then accepts or declines your entry. For some seasons entries are accepted automatically, either straight away or once the fees are paid. Late entries always wait for the race office. You will not get an email, so look at **My entries** for the answer.
+The race office then accepts or declines your entry. For some seasons entries are accepted automatically, either straight away or once the fees are paid. Late entries always wait for the race office. You get an email with the races, the deadlines and the fee, which says how each entry stands. If an entry is still waiting, look at **My entries** later for the answer, because no second email follows.
 
 On **Schedule**, a race you have entered has a green tick and says Entered. Open it and press **Go to my entry** to see your entry. If you have a second boat, press **Enter another boat** there while entries are open.
 
@@ -224,7 +224,7 @@ They can then:
 - Say whether the boat will start.
 - Enter the boat in more races.
 
-**You owe the fee for any race they enter,** so agree first which races they may enter. Before they send an entry, they see what you will owe and have to tick that you know the fee is due. The entry then says “Entered by”, with their name.
+**You owe the fee for any race they enter,** so agree first which races they may enter. Before they send an entry, they see what you will owe and have to tick that you know the fee is due. The entry then says “Entered by”, with their name, and you get an email about it.
 
 You still pay, choose the entry type and look after the boat’s details. Only you or the Person In Charge can sign the start declaration and declare a finish. Your crew manager does not see your contact details or payments.
 

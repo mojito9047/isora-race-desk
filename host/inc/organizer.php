@@ -19,7 +19,7 @@ The Race Desk runs an ISORA season in one place: the schedule, entries, ratings,
 - **Crew member** (website account): Find a boat, join its crew, keep their own contact details, say they are not sailing.
 - **Race office** (website account with permission): Everything in this guide, from the **Race office** tab.
 
-The app does not score races, which you still do in Sailwave. The only emails it sends are crew invitations and crew finder messages, so you need to tell competitors about deadlines and decisions yourself.
+The app does not score races, which you still do in Sailwave. Its only emails are confirmations of entries to owners, crew invitations, crew finder messages and, if you switch them on, yearly reminders to check details. So you need to tell competitors about deadlines and decisions yourself.
 
 The rules it applies to entries, classes, ratings, fees, crew lists and declarations are set out in one page, [The rules the race desk applies](https://github.com/mojito9047/isora-race-desk/blob/main/docs/RULES.md).
 
@@ -111,6 +111,8 @@ New boats, changed boat details, new entries and changes of entry type wait for 
 3. To tell a competitor why, open the entry under **Entries** and fill in **Note to the competitor**. They see it on My entries.
 
 **Accept all** saves everything together. If it fails, nothing has been accepted, so press it again.
+
+**To let volunteers know about new entries:** below the list, press **Send copies** and give their email addresses, one on each line. Each time a boat is entered, by its owner or crew manager, they get a copy of the owner’s confirmation. It gives the boat, the owner’s name, the races and the fee, but no contact details. Remove an address when that person no longer helps.
 
 **If the season accepts entries automatically,** these still wait for you:
 

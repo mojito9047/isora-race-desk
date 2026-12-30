@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.17.0. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.18.0. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -58,6 +58,8 @@ The examples use an invented boat, *Kittiwake* (IRL 1234), owned by Alex Example
 Two things always wait for the race office, even when a season accepts by itself: an entry the race office deletes, which comes back under Submissions, and a change to a boat's details.
 
 An entry the race office has dealt with is accepted, declined or withdrawn. The race office can also set one back to "Awaiting review" by hand. *Race Desk.* Code: `host/inc/accept.php`.
+
+**The owner gets an email** after sending an entry: one for everything sent in one go, with each race, its deadlines and whether the entry is accepted or waiting, and the season's fee so far. Also when the crew manager entered the boat; then it says who did. No email follows when a waiting entry is accepted later. The race office can list up to ten addresses that get a copy of each, for volunteers who follow the entries. The email holds no phone numbers, addresses or shore contacts. *Peter asked for the confirmation and the copies, December 2026.* Code: `host/inc/entrymail.php`, `host/entrymail.js`.
 
 **An owner cannot withdraw.** The owner says the boat is not starting instead (see Starting and finishing). The server ignores a withdrawal sent from an owner's page. Only the race office can mark an entry withdrawn, for an entry made by mistake. *Peter's decision, December 2026.* Code: `App::stamp` in `host/inc/app.php`.
 

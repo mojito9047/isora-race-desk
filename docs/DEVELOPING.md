@@ -74,7 +74,7 @@ What they share: `harness.js` (pages on an in-memory store, for `t1.js`, `t2.js`
 | `t6.js` | Payments (against `fakepaypal.php`), the fee cap, race day, the "your race" panel and the entries feed |
 | `t7.js` | The Joomla extension on a fresh Joomla site |
 | `t8.js` | Behaviour under a host that limits requests. Run it straight after `t7.js` on a fresh site |
-| `t9.js` | Entries accepted automatically with no race office page open, and paying without PayPal |
+| `t9.js` | Entries accepted automatically with no race office page open, paying without PayPal, and the email that confirms an entry |
 | `t10.js` | Rating look-up, with `lists.js` standing in for the published lists |
 | `t11.js` | Register, crew finder, guides, fleet sheet and IRC classes, photos, race documents, safety list |
 | `t12.js` | The crew manager: what they can do for an owner, and what they cannot |

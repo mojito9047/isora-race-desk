@@ -28,6 +28,7 @@ SCRIPTS = [
     "joomla/js/joomla.js",
     "host/crew.js",
     "host/details.js",
+    "host/entrymail.js",
     "host/pay.js",
     "host/raceday.js",
     "host/manager.js",

@@ -94,6 +94,7 @@ Crew, payments and the rating lists have tables of their own (`racedesk_crew`, `
 | `papers.php` | Race documents: sailing instructions and risk assessment as uploaded PDFs |
 | `safety.php` | EPIRB, PLB and AIS MOB device numbers, and the race office's safety list |
 | `details.php` | People's own details, confirmed once a year: who has to be asked, reminders, and deleting what nobody confirmed |
+| `entrymail.php` | The email that confirms an entry to the owner |
 | `fleetsheet.php` | The YB Tracking fleet sheet |
 | `rows.php` | Database rows read through Joomla, made to work like PHP's own |
 

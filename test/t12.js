@@ -330,6 +330,12 @@ Lists.start({ irc: Lists.SEABHAC });
   await alex('write', { path: 'portal/' + alexId, data: behind });
   assert.equal((await mine()).entries.r3__b1.by, 'Sam Crew');
   assert.equal((await mine()).entries.r2__b1.by, 'Sam Crew');
+  // the owner is told by email, and the crew manager is not
+  const confirmations = fs
+    .readFileSync(MAIL, 'utf8')
+    .split(/^To: /m)
+    .filter(mail => mail.includes('This is what we have for') && mail.includes('Sam Crew entered the boat for you'));
+  assert(confirmations.length > 0 && confirmations.every(mail => mail.startsWith('alex@example.com')));
   ok('an owner’s save does not lose or rename what the crew manager entered');
 
   // ---------- The race office ----------

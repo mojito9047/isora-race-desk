@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 OUT=dist/racedesk
 
 # The page parts that need the server, in the order they have to load. docs/HOOKS.md says why the order matters.
-SCRIPTS="sync host crew details pay raceday manager ratings finder photo papers safety guides-data guide privacy"
+SCRIPTS="sync host crew details entrymail pay raceday manager ratings finder photo papers safety guides-data guide privacy"
 
 rm -rf $OUT
 mkdir -p $OUT/inc

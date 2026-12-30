@@ -575,7 +575,7 @@ trait Crew
                 $this->limit("mail {$member['email']}", 5, 3600);
                 $by = preg_replace('/\s+/u', ' ', $this->personName($user['id']));
                 $boat = preg_replace('/\s+/u', ' ', $boat);
-                $this->mail(
+                $can = $this->mail(
                     $member['email'],
                     'Invitation to join a crew for ISORA racing',
                     "Hello {$member['name']},\n\n$by has invited you to join the crew of $boat.\n\nOpen this link to accept. You sign in with your own account, or create one, and keep your own contact details there.\n\n$url\n\nIf you do not know this person, ignore this email.\n",

@@ -120,7 +120,8 @@ trait Manager
         if (($input->agree ?? false) !== true) {
             throw new Refused('invalid_argument', 400, 'Tick to say that the owner knows the fee is due.');
         }
-        return $this->change(function (int $rev) use ($user, $owner, $bid, $raceIds) {
+        $this->change(function (int $rev) use ($user, $owner, $bid, $raceIds) {
+            $before = $this->doc('portal', $owner);
             $portal = $this->doc('portal', $owner);
             $portal->entries = self::obj($portal->entries ?? null);
             foreach ($raceIds as $raceId) {
@@ -148,8 +149,10 @@ trait Manager
                 ];
             }
             $this->saveForOwner($rev, $owner, $portal);
-            return [];
+            $this->noteEntered($owner, $before, $portal);
         });
+        $this->mailEntered();
+        return [];
     }
 
     /** Whether owners can enter this race now: it is shown, its season is open, and entries have not closed. */

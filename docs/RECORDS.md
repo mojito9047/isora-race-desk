@@ -146,6 +146,7 @@ What one boat owes and has paid in one season. The amount due is not saved. `Rul
 - `settings/ratings`: how the last reading of each list went. For `irc` and `ytc`: `at`, `n` (how many boats), `published`, `used` (the copy boats were last compared with), `error`, `fails`, `tried`.
 - `settings/paynotice`: `{ app, id, url, at }`, once PayPal sends notices to this website. `app` is a fingerprint of the PayPal app they were switched on for, `id` PayPal's own id for them, `url` where they go.
 - `settings/details`: `{ mode, remind, by, failed }`, what happens to people who do not confirm their details. `mode` is `ask`, `remind` or `delete`, and missing means `ask`. `remind` is the day of the first email and `by` the day to confirm by, as `11-01` and `10-31`. `failed` is since when emails cannot be sent.
+- `settings/entrymail`: `{ to: [address, ...] }`, who gets a copy of the email that confirms an entry. Empty or missing for nobody.
 - `settings/feedkey`: `{ hash, made }`, the entries feed's key. Only its fingerprint is kept.
 
 ## What an owner sends: `portal/<account>`

@@ -159,13 +159,37 @@ Lists.start({ irc: Lists.SEABHAC });
         .join(),
     anonList = async id => (await client()('sync&since=0')).j.docs.find(doc => doc[1] === 'e_' + id)?.[2].items;
 
+  // The confirmations of entries emailed so far to one address, the newest last.
+  const confirmations = to =>
+    fs
+      .readFileSync(MAIL, 'utf8')
+      .split(/^To: /m)
+      .filter(mail => mail.startsWith(to) && mail.includes('This is what we have for'));
   await send('sk', { name: 'Séabhac', sail: 'IRL 9999' }, ['r1']);
   assert.equal(await mineOf('sk'), '');
+  const [first] = confirmations('alex@example.com');
+  for (const words of [
+    'Hello Alex Test',
+    'Séabhac (IRL 9999, J/109, IRC) in ISORA 2027',
+    '01O1 TEST RACE',
+    'first warning signal 08:00',
+    'Entry: waiting for the race office to accept it',
+    'Certificate: primary, unless',
+    'Entry type: per race',
+    'Fee for all races entered: €75',
+    'To pay: €75',
+  ])
+    assert(first.includes(words), words + ' is not in ' + first);
   ok('off by default: waits');
   await season({ auto: 'now' });
   assert.equal(await mineOf('sk'), 'r1 accepted');
   await send('sk', { name: 'Séabhac', sail: 'IRL 9999' }, ['r1', 'r2', 'late']);
   assert.equal(await mineOf('sk'), 'r1 accepted,r2 accepted');
+  const [, second, ...more] = confirmations('alex@example.com');
+  assert.equal(more.length, 0);
+  assert(!second.includes('01O1') && /02O2 TEST RACE[^]*Entry: accepted[^]*04O4 TEST RACE[^]*waiting/.test(second));
+  assert(second.includes('Fee for all races entered: €225'));
+  ok('the owner gets one email for each time they enter, with the new races, how each stands and the fee');
   await eve('ratings', {});
   assert.deepEqual((({ id, ref, ...x }) => x)((await anonList('r1'))[0]), {
     boat: 'Séabhac',
@@ -214,7 +238,8 @@ Lists.start({ irc: Lists.SEABHAC });
   assert.equal((await anonList('r2')).length, 1);
   await send('sk', { name: 'Séabhac', sail: 'IRL 9999' }, ['r1']);
   assert.equal((await anonList('r1'))[0].status, 'accepted');
-  ok('a withdrawal sent by a skipper is ignored: the entry stands');
+  assert.equal(confirmations('alex@example.com').length, 2);
+  ok('a withdrawal sent by a skipper is ignored: the entry stands, and saving it again sends no email');
 
   await send('eve', { name: 'Old Friend', sail: 'irl-1234' }, ['r1']);
   assert.equal(await mineOf('eve'), '');
@@ -238,10 +263,26 @@ Lists.start({ irc: Lists.SEABHAC });
   assert.equal(await mineOf('eve'), eveEntries[0][1].raceId + ' rejected');
   ok('declined or deleted by the office: never accepted again by itself');
 
+  // copies for volunteers, each on its own
+  await write('settings/entrymail', { to: ['helper@example.org', 'not an address', 'second@example.org'] });
   // once paid, without and then with PayPal
   await season({ auto: 'paid', payNote: 'Bank transfer to ISORA.\nReference: your sail number.' });
   await send('kim', { name: 'Kestrel', sail: 'GBR 88' }, ['r1']);
   assert.equal(await mineOf('kim'), '');
+  const oncePaid = confirmations('kim@example.com')[0];
+  assert(
+    /waiting for the entry fee[^]*How to pay: Bank transfer to ISORA\.\s+Reference: your sail/.test(oncePaid),
+    oncePaid,
+  );
+  const [copy] = confirmations('helper@example.org');
+  assert(
+    /^Subject: Copy: ISORA entry: Kestrel, 01O1/m.test(copy) &&
+      copy.includes('This is a copy') &&
+      copy.includes('To pay: €75'),
+  );
+  assert.equal(confirmations('second@example.org').length, 1);
+  for (const secret of ['kim@example.com', 'second@', '555 010', 'Pat']) assert(!copy.includes(secret), secret);
+  ok('volunteers get a copy of their own, with no contact details in it');
   let fees = (await kim('fees')).j;
   assert.equal(fees.mode, '');
   assert.equal(fees.fees['2027_b1'].due, 75);
@@ -300,6 +341,16 @@ Lists.start({ irc: Lists.SEABHAC });
   assert(/Ask the treasurer/.test(await txt(office)));
   await goTo(office, '#admin-inbox');
   assert(/accepts entries automatically once they are paid/.test(await txt(office)));
+  await office.click('text=Change who gets a copy');
+  await office.fill('#d-to', 'helper@example.org, nonsense');
+  await office.click('#dlg-save');
+  assert(/Check this address: nonsense/.test(await office.innerText('#dlg-err')));
+  await office.fill('#d-to', 'helper@example.org\nthird@example.org');
+  await office.click('#dlg-save');
+  await wait(office, 1200);
+  assert(/A copy goes to helper@example.org, third@example.org/.test(await txt(office)));
+  assert.deepEqual((await docs(adm, 'settings')).entrymail.to, ['helper@example.org', 'third@example.org']);
+  assert(!JSON.stringify((await kim('sync&since=0')).j).includes('helper@example.org'));
   await office.screenshot({ path: '/tmp/a4.png', fullPage: true });
   await goTo(office, '#admin-season');
   await office.click('text=Edit season');
