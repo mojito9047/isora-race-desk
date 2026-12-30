@@ -67,7 +67,7 @@ Each boat’s IRC class for a race comes from the rating used for that race. You
 
 Changing these figures changes every race in the season straight away, including past ones. You cannot set different figures for one race.
 
-A boat’s class can change until the rating deadline, because its rating can. It also changes if you set the rating yourself. A boat with no rating yet says “class not known yet” on the public entry list. YTC boats have no IRC class.
+A boat’s class can change until the rating deadline, because its rating can. It also changes if you set the rating yourself. A boat with no rating yet says “class not known yet” on the race’s public entry list. YTC boats have no IRC class.
 
 ## Add and publish races
 
@@ -402,7 +402,7 @@ Making a new key stops the old one. **Switch off** ends access.
 
 ## What the public can see
 
-Each race’s page shows its details and race documents. Entry lists show boat, sail number, design, class, club, owner, rating, certificate in use, entry status, whether the boat is sailing double-handed and whether the start declaration is signed. Crew names, phone numbers, emails, addresses, dates of birth, shore contacts and safety device numbers are never public. Owners, and any crew manager they name, see their crew’s names, whether each person’s details are complete, and any PLB or AIS MOB number they have given.
+Each race’s page shows its details and race documents. The Entry lists page starts with every boat entered in the season, and how many races of each series it is in. Choose a race to see its own list, which shows boat, sail number, design, class, club, owner, rating, certificate in use, entry status, whether the boat is sailing double-handed and whether the start declaration is signed. Crew names, phone numbers, emails, addresses, dates of birth, shore contacts and safety device numbers are never public. Owners, and any crew manager they name, see their crew’s names, whether each person’s details are complete, and any PLB or AIS MOB number they have given.
 
 © 2026 ISORA
 RACEDESKGUIDE;

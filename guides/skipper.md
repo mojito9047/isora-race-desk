@@ -64,7 +64,7 @@ Once a year, from 1 November, a gold panel shows your details and asks whether t
 
 Your boat is kept for later races. Each race uses your rating on the published IRC or YTC list, looked up just after the race’s rating deadline. The name and sail number both have to match the list. Once the race office has accepted your boat, My entries shows what the list says.
 
-In IRC, that rating also decides your class for the race: IRC Class 0, 1 or 2. The entry list shows it. It can change until the rating deadline. YTC boats have no IRC class.
+In IRC, that rating also decides your class for the race: IRC Class 0, 1 or 2. To see it, open Entry lists and choose the race. It can change until the rating deadline. YTC boats have no IRC class.
 
 ### 4. Choose your races
 
