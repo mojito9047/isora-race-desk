@@ -673,18 +673,20 @@ let dlg = null;
 //   button;
 // - cta: the main button's text, "Save" if left out;
 // - extra: another button beside it;
+// - back: [name, args] of the dialog that this one was opened from. Cancel and a finished save go back to it, where they
+//   would otherwise close the dialog;
 // - after(): runs once the dialog is on the screen.
 function openDlg(name, args = {}) {
   const dialog = DLG[name](args);
   if (!dialog) return;
-  dlg = { save: dialog.save };
+  dlg = { save: dialog.save, back: dialog.back };
   $('#dlg-title').textContent = dialog.title;
   $('#dlg-body').innerHTML = esc(dialog.body);
   $('#dlg-foot').innerHTML = esc(
     html`
       ${dialog.extra}
       <span class="gap"></span>
-      <button type="button" data-act="close">${dialog.save ? 'Cancel' : 'Close'}</button>
+      <button type="button" data-act="${dialog.back ? 'back' : 'close'}">${dialog.save ? 'Cancel' : 'Close'}</button>
       ${dialog.save && html`<button class="primary" id="dlg-save">${dialog.cta || 'Save'}</button>`}
     `,
   );
@@ -697,6 +699,8 @@ function openDlg(name, args = {}) {
 ACT.close = () => {
   $('#dlg').close();
 };
+// Goes back to the dialog that the open one came from.
+ACT.back = () => openDlg(...dlg.back);
 // Opens a dialog from a button: btn('open', 'Edit', { dialog: 'boat', id }).
 ACT.open = data => openDlg(data.dialog, { ...data });
 // Asks for a second press before anything is removed. The first press changes the button's text to the question for
@@ -877,7 +881,8 @@ addEventListener('DOMContentLoaded', () => {
   $('#dlg-form').addEventListener('submit', async event => {
     event.preventDefault();
     if (!dlg?.save) return;
-    const saveButton = $('#dlg-save'),
+    const { back } = dlg,
+      saveButton = $('#dlg-save'),
       formData = new FormData(event.target),
       values = Object.fromEntries(
         [...formData.keys()].map(name => [
@@ -895,6 +900,7 @@ addEventListener('DOMContentLoaded', () => {
     try {
       const err = await dlg.save(values, formData);
       if (err) $('#dlg-err').textContent = err;
+      else if (back) openDlg(...back);
       else $('#dlg').close();
     } catch (error) {
       console.error(error);

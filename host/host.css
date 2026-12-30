@@ -79,11 +79,16 @@
 .crew li {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: 8px 16px;
   justify-content: space-between;
   align-items: center;
-  padding: 6px 0;
+  padding: 10px 0;
   border-bottom: 1px solid var(--line);
+}
+.crew .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .sheet {
   border-top: 2px solid var(--ink);

@@ -219,6 +219,7 @@ One person in your crew can look after the crew and enter races for you, from th
 
 1. On **My entries**, press **Crew** beside your boat.
 2. Press **Make crew manager** beside someone who has joined your crew.
+3. Read what they will be able to do, then press **Make crew manager** again.
 
 They can then:
 

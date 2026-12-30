@@ -212,11 +212,24 @@ Lists.start({ irc: Lists.SEABHAC });
   await wait(office, 1500);
   const owner = await tab(390, 'alex@example.com');
   await owner.click('.cards [data-dialog=crew]');
-  assert(/enter it in more races, for which you pay/.test(await owner.innerText('#dlg-body')));
+  assert(!/for which you pay/.test(await owner.innerText('#dlg-body')));
   const samRow = owner.locator('.crew li', { hasText: 'Sam Crew' });
-  assert.equal(await owner.locator('[data-act=crewmanager]').count(), 2);
-  await samRow.locator('[data-act=crewmanager]').click();
-  await samRow.locator('text=Press again to confirm').click();
+  const nameManager = samRow.locator('text=Make crew manager');
+  assert.equal(await owner.locator('[data-dialog=crewmanager]').count(), 2);
+  await owner.screenshot({ path: '/tmp/m0.png' });
+  await owner.setViewportSize({ width: 1000, height: 850 });
+  await owner.screenshot({ path: '/tmp/m0w.png' });
+  await owner.setViewportSize({ width: 390, height: 844 });
+  await nameManager.click();
+  assert.match(
+    await owner.innerText('#dlg'),
+    /Make Sam Crew crew manager\?[^]*enter it in more races, for which you pay/,
+  );
+  await owner.screenshot({ path: '/tmp/m0b.png' });
+  await owner.click('#dlg-foot >> text=Cancel');
+  assert.equal(managers(), '', 'nothing happened yet, and the crew is there again');
+  await nameManager.click();
+  await owner.click('#dlg-save');
   await wait(owner);
   assert(/Crew manager/.test(await samRow.innerText()) && /End crew manager/.test(await samRow.innerText()));
   await owner.screenshot({ path: '/tmp/m1.png' });
@@ -289,7 +302,7 @@ Lists.start({ irc: Lists.SEABHAC });
   );
   ok('says whether the boat starts, confirms the crew list, names the Person In Charge and chooses the certificate');
   await page.click('.entry [data-dialog=crew]');
-  assert.equal(await page.locator('[data-act=crewmanager], [data-act=nomanager]').count(), 0);
+  assert.equal(await page.locator('[data-dialog=crewmanager], [data-act=nomanager]').count(), 0);
   assert.equal(await page.locator('#dlg .crew li', { hasText: 'Sam Crew' }).locator('[data-act=crewdrop]').count(), 0);
   await page.fill('#d-cname', 'Robin');
   await page.click('[data-act=crewinvite]');

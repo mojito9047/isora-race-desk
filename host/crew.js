@@ -300,26 +300,17 @@
     const to = { id: person.id, bid: args.bid, ...whose(args) };
     if (args.owner && person.manager) return '';
     return html`
-      ${!person.joined && btn('crewlink', 'New link', { ...to, who: person.name }, 'text')}
+      ${!person.joined && btn('crewlink', 'New link', { ...to, who: person.name })}
       ${
         !args.owner &&
         person.joined &&
         (person.manager
-          ? btn('nomanager', 'End crew manager', to, 'text')
-          : btn('crewmanager', 'Make crew manager', to, 'text'))
+          ? btn('nomanager', 'End crew manager', to)
+          : btn('open', 'Make crew manager', { ...to, dialog: 'crewmanager' }))
       }
-      ${btn('crewdrop', 'Remove', to, 'text bad')}
+      ${btn('crewdrop', 'Remove', to, 'bad')}
     `;
   };
-  // What a crew manager is, for an owner whose crew somebody has joined.
-  const managerHelp = crew =>
-    crew.some(person => person.joined) &&
-    html`
-      <p class="note">
-        You can make one of your crew the <b>crew manager</b> of this boat. From their own account they can then invite and remove crew, confirm crew lists, name the Person In Charge, choose the certificate, say whether the boat will start, and <b>enter it in more races, for which you pay</b>
-        . They cannot change the boat's details or sign for you, and they do not see your contact details or payments. You can end it at any time.
-      </p>
-    `;
   // A boat's crew: who is in it, and inviting more. After an invitation the dialog opens again with args.link, the
   // link to send, and args.mailed when an email has gone too.
   DLG.crew = args => {
@@ -364,7 +355,7 @@
                         ${person.manager && chip('', 'Crew manager')}
                         ${PLUG.crewDevices?.(person)}
                       </span>
-                      <span>${personButtons(person, args)}</span>
+                      <span class="buttons">${personButtons(person, args)}</span>
                     </li>
                   `,
                 )}
@@ -372,7 +363,6 @@
             `
             : html`<p class="none">No crew yet.</p>`
         }
-        ${!args.owner && managerHelp(crew)}
         <h3>Invite someone</h3>
         <div class="grid">
           ${field('cname', 'Name', '')}
@@ -431,15 +421,37 @@
       say(error);
     }
   };
-  // The owner makes somebody crew manager, in place of the one before if there was one.
-  ACT.crewmanager = async (data, element) => {
-    if (!twice(element, 'Press again to confirm')) return;
-    try {
-      await act({ do: 'manager', id: data.id }, 'Crew manager named');
-      openDlg('crew', { bid: data.bid });
-    } catch (error) {
-      say(error);
-    }
+  // Says what a crew manager may do, before the owner makes somebody one. They take the place of the one before, if there
+  // is one.
+  DLG.crewmanager = args => {
+    const { boat, crew } = crewOf(args),
+      chosen = crew.find(person => person.id === args.id),
+      before = crew.find(person => person.manager);
+    return {
+      title: `Make ${chosen.name} crew manager?`,
+      cta: 'Make crew manager',
+      back: ['crew', { bid: args.bid }],
+      body: html`
+        <p>From their own account, ${chosen.name} can then do this for ${boat}:</p>
+        <ul>
+          <li>invite and remove crew;</li>
+          <li>confirm crew lists and name the Person In Charge;</li>
+          <li>choose the certificate, and say whether the boat will start;</li>
+          <li><b>enter it in more races, for which you pay.</b></li>
+        </ul>
+        <p>
+          They cannot change the boat's details or sign for you, and they do not see your contact details or payments. You can end it at any time.
+        </p>
+        ${before && html`<p>${before.name} is crew manager now, and will not be any more.</p>`}
+      `,
+      save: async () => {
+        try {
+          await act({ do: 'manager', id: args.id }, 'Crew manager named');
+        } catch (error) {
+          return error.text || why(error);
+        }
+      },
+    };
   };
   // The owner takes it away. The person stays in the crew.
   ACT.nomanager = async (data, element) => {
