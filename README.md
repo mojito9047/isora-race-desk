@@ -61,7 +61,18 @@ Status: under test on a copy of the ISORA website. It has not been installed on 
 | `seed.json` | Starting data: clubs, the 2026 season with its published results, and a draft 2027 season |
 | `test/` | Automated checks that drive a real browser, most of them against a real database |
 | `tools/` | `guides.py` turns the guides into what the pages load; `format.sh` lays out the JavaScript, the CSS and, with `layout-templates.js`, the HTML templates |
-| `docs/` | `RULES.md` (what the system does and why), `ARCHITECTURE.md` (how the code is put together), `RECORDS.md` (every saved record and field), `HOOKS.md` (how the parts are joined), `DEVELOPING.md` and a PDF summary |
+| `docs/` | `RULES.md` (what the system does and why), `ARCHITECTURE.md` (how the code is put together), `RECORDS.md` (every saved record and field), `HOOKS.md` (how the parts are joined), `DEVELOPING.md`, a PDF summary, and in `guides/` the PDFs listed below |
+
+PDFs to read or print:
+
+- [Guide for owners](docs/guides/isora-guide-for-owners.pdf)
+- [Guide for crew](docs/guides/isora-guide-for-crew.pdf)
+- [Running a season](docs/guides/isora-season-handbook.pdf), a handbook for race organizers
+- [For experienced race organizers](docs/guides/isora-for-experienced-organizers.pdf)
+- [Manual for the website administrator](docs/guides/isora-manual-for-website-administrator.pdf)
+- [Summary of what the race desk does](docs/isora-race-desk-summary.pdf)
+
+They are not made from this repository, so they can be a version behind.
 
 The rules it applies to entries, classes, ratings, fees, crew lists and declarations are set out in plain words in [docs/RULES.md](docs/RULES.md). How the code is put together is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
