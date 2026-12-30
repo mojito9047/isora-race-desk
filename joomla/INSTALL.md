@@ -22,7 +22,7 @@ You do not need to build anything. The race desk comes as one file, `pkg_racedes
 
 ## 3. Set it up
 
-1. **Add the pages to a menu.** Open **Menus** and choose the menu to add to. Press **New**, then for Menu Item Type choose **ISORA Race Desk**, **Race desk**. Give it a title and choose the page it opens. Save, and repeat for each page you want:
+1. **Add the pages to a menu.** Open **Menus** and choose the menu to add to. Press **New**, then for Menu Item Type choose **ISORA Race Desk**, **Race desk**. Give it a title, choose the page it opens on the **Options** tab, and save. Repeat this for each page you want:
 
    | Page | Who it is for | Suggested access |
    |---|---|---|
@@ -94,13 +94,47 @@ In Joomla: Users, Manage, Options, User Options.
 | Allow User Registration | Yes |
 | New User Registration Group | Registered. It gives no race office access. |
 | Send Password | No |
-| New User Account Activation | Self. The person clicks a link in an email, so the website must be able to send email. On a test site that sends none, use None. |
+| New User Account Activation | Self. (Joomla itself starts with Administrator, where somebody has to approve each account.) The person clicks a link in an email, so the website must be able to send email. See "Sending email" below. On a test site that sends none, use None. |
 | Captcha | A captcha plugin, set up first under System, Plugins. Without one, expect spam accounts. |
 | Password Options, Minimum Length | 12 |
 
 "Create an account" then appears on the race desk's sign-in page and brings people back there once they sign in. An invited crew member keeps their invitation if they use one browser throughout; otherwise they open the invitation link again.
 
 After registering, Joomla shows the website's first published Login menu item, with that item's title. If it is meant for administrators, rename it or give members one of their own.
+
+## Sending email
+
+The race desk sends its emails with Joomla's own mail settings: crew invitations, crew finder messages, the owner's confirmation after entering races, and yearly reminders if they are switched on. Joomla uses the same settings for new accounts and lost passwords. If the website already sends email that arrives, change nothing and only do steps 3 to 5.
+
+1. At your web host, make a mailbox just for the website, on the website's own domain. Note its address, its password, and the outgoing (SMTP) mail server with its port and security.
+2. In the administrator area open **System**, **Global Configuration**, the **Server** tab, and find **Mail**:
+
+   | Setting | Value |
+   |---|---|
+   | Send Mail | Yes |
+   | From Email | The mailbox's address |
+   | From Name | The name people should see, such as the association's |
+   | Reply To Email | An address somebody reads, if that is not the mailbox |
+   | Mailer | SMTP |
+   | SMTP Host | The outgoing mail server, from your web host |
+   | SMTP Security and SMTP Port | Usually SSL/TLS with 465, or STARTTLS with 587 |
+   | SMTP Authentication | Yes |
+   | SMTP Username | Usually the mailbox's whole address |
+   | SMTP Password | The mailbox's password. Type it here only, never in an email or a chat. |
+
+3. Press **Save**, then **Send Test Mail**. The message should say the email went using SMTP. If it says "PHP Mail as fallback", the mailbox settings are wrong. Joomla sends the test to the From Email address, so look for it in that mailbox. This does not show whether other mail providers accept your email.
+4. Send a real one to an outside address too: invite yourself as crew with a Gmail or Outlook address. Look in the junk folder as well.
+5. If volunteers want to know about new entries, open **Submissions** in the race office and put their addresses under **Copies of entry emails**.
+
+If the emails do not arrive:
+
+- **"Test mail could not be sent":** check the server, port, security, username and password with your web host.
+- **They land in junk, or are refused:** ask whoever manages the domain whether its SPF record covers the mail server. A server on an ordinary broadband line is often refused when it sends by itself, so use a mailbox.
+- **AcyMailing** has a plugin, "Override Joomla emails". While it is on, AcyMailing sends the emails with its own settings.
+
+While Send Mail is off, owners get a link to copy when they invite crew, and nobody gets a confirmation of their entry.
+
+**On a test copy of the website, keep Send Mail off** unless you have made sure that real members cannot be emailed. The copy holds their accounts.
 
 ## PayPal
 

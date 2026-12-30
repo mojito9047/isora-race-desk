@@ -168,6 +168,8 @@ class JoomlaApp extends App
                 }
             }
 
+            // The scheduled task may have run before there were any boats, and then waits a day. Look again now.
+            $this->q("UPDATE {meta} SET v = 0 WHERE k = 'ratenext'");
             $this->q("INSERT INTO {meta} (k, v) VALUES ('seeded', 1)");
         });
     }

@@ -72,6 +72,8 @@ class Pkg_RacedeskInstallerScript
 
         if ($type === 'install') {
             $this->switchOn('user');
+            // also when the scheduled task is still there from before the race desk was uninstalled
+            $this->switchOn('task');
         }
 
         if (!$this->hadSignIn) {
