@@ -12,7 +12,7 @@ PLUG.need = (entry, race) => [['Crew list', state, deadline]];
 
 - For the pages in `app/` every hook is optional: a page always asks with `PLUG.name?.()` and must work without an answer. The files in `host/` are always loaded together, in the order below, and may rely on the ones before them.
 - To find who calls a hook, search for `PLUG.name`. To find who fills it, search for `PLUG.name =`.
-- **When two files fill the same hook, the later file keeps the earlier one's function and calls it inside its own.** `host/raceday.js` does this with `need`: it takes over what `host/crew.js` put there, adds the race day lines, and leaves the crew list out for a boat that is not starting. So the order of the files matters. It is: `crew`, `pay`, `raceday`, `manager`, `ratings`, `finder`, `photo`, `papers`, `safety`, `guide`. Before all of them come `sync`, which makes the shared object `Host`, and then `host.js` or, in Joomla, `joomla/js/joomla.js`.
+- **When two files fill the same hook, the later file keeps the earlier one's function and calls it inside its own.** `host/raceday.js` does this with `need`: it takes over what `host/crew.js` put there, adds the race day lines, and leaves the crew list out for a boat that is not starting. So the order of the files matters. It is: `crew`, `details`, `pay`, `raceday`, `manager`, `ratings`, `finder`, `photo`, `papers`, `safety`, `guide`, `privacy`. Before all of them come `sync`, which makes the shared object `Host`, and then `host.js` or, in Joomla, `joomla/js/joomla.js`.
 - Files also wrap whole pages and dialogs the same way: they keep `VIEW.x` or `DLG.x` in a variable and put their own function in its place. `DLG.profile` in `host/crew.js` is a short example. The race office's menu (`DESK`) and the columns of its list of entries (`entryCols`) are lists that files insert into.
 
 A **state** below is `[colour, words]`. The colour is `ok`, `warn`, `bad` or empty, and `chip(...state)` draws it. "Something to show" is HTML, or nothing.
@@ -42,6 +42,7 @@ Called from `app/public.js` unless it says otherwise.
 | `boatForm(boat)`, `boatSafety(boat)` | More fields in the boat dialog, shared with the race office | `photo`, `safety` |
 | `person(person)` | More fields in "Your details" | `crew` |
 | `privacy` | A text added to the privacy line there | `crew` |
+| `notice()` | A link to the privacy notice, or nothing while there is none. Called from `app/public.js` ("Your details" and the start declaration) and `finder` | `privacy` |
 | `payText(season id)` | A line about paying in the "Choose races" dialog | `pay` |
 | `sentEntry(season id, boat id)` | Runs after an entry was sent. Opens the dialog for paying | `pay` |
 
@@ -75,7 +76,7 @@ Called from `app/public.js` unless it says otherwise.
 | `raceDocs(race)` | The documents in the race dialog | `admin-season.js` | `papers` |
 | `raceSaved(was, values)` | Runs after a race was saved. Deletes a document that was replaced | `admin-season.js` | `papers` |
 | `share()` | More on the Website links page: the entries feed | `admin-share.js` | `raceday` |
-| `pages` | More pages that can be linked to from the website: `[[name, page]]` | `admin-share.js` | `finder`, `guide` |
+| `pages` | More pages that can be linked to from the website: `[[name, page]]` | `admin-share.js` | `finder`, `guide`, `privacy` |
 | `menuHelp` | How to add a page to the website's menu | `admin-share.js` | `joomla` |
 
 ## Between the files in `host/`
@@ -88,4 +89,6 @@ Called from `app/public.js` unless it says otherwise.
 | `officeManager(entry)` | The name of the boat's crew manager, for the race office | `crew` | `manager` |
 | `crewDevices(person)` | A crew member's personal locator beacon and AIS device, for the owner | `crew` | `safety` |
 | `guide(name)` | A link to the owners' or crew guide | `finder` | `guide` |
+| `written(text)` | Draws a text written in the guides' simple Markdown | `privacy` | `guide` |
+| `noticeOffice()` | The privacy notice's part of the page Yearly check | `details` | `privacy` |
 | `payHelp`, `payLink` | Where an administrator sets up PayPal | `pay` | `joomla` |

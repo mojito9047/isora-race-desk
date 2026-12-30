@@ -119,6 +119,7 @@
                 : html`One account covers everything, as boat owner, as crew or both. Registered already? ${signin()}.`
             }
           </p>
+          ${PLUG.notice && html`<p>${PLUG.notice()}</p>`}
         </div>
       </section>
       <section class="wrap sec">

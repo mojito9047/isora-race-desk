@@ -49,6 +49,8 @@ The race office sees these details so that it can reach your shore contact in an
 
 To change them later, press **Edit** under **Your details**.
 
+Once a year, from 1 November, a gold panel shows your details and asks whether they are still right. Press **These are still right**, or **Change them**. You do not have to type them again.
+
 ## Find a boat
 
 **Crew finder** is in the menu once you are signed in. Fill in your details first. It is for people of 18 and over.

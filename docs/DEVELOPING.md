@@ -80,6 +80,7 @@ What they share: `harness.js` (pages on an in-memory store, for `t1.js`, `t2.js`
 | `t12.js` | The crew manager: what they can do for an owner, and what they cannot |
 | `t13.js` | Race day: every boat in a race, what it still has to do, and recording what the office was told |
 | `t14.js` | PayPal's notices (against `fakepaypal.php`): payments settled without the payer coming back, two answers at once, false notices |
+| `t15.js` | Details confirmed once a year: the question, reminders, what is deleted and what never is, and the privacy notice |
 | `site.js` | Signed-in checks on an installed test website: race office, owner and crew on an invented race, then clean-up. Never for a live site |
 | `width.js` | On the Joomla site: nothing in any page or dialog wider than its box, at 320, 360, 820 and 1300 px |
 | `phone.js` | Every screen as a phone shows it |

@@ -23,7 +23,7 @@ Things that hold for all of them:
 | `portal/<account>` | that person and the race office | that person, through `App::stamp`, which checks what they sent. Two exceptions: a Person In Charge's signature is added by `signForOwner` in `host/inc/raceday.php`, and a crew manager's entries and certificate choices by `saveForOwner` in `host/inc/manager.php` |
 | `feedback/<account>` | that person and the race office | the race office's pages and the server |
 | `crewlists` `raceday` `payments` `managers` | the race office. A page gets its own person's part from the server | the server only |
-| `seekers` `places` `asks` `photos` `files` | nobody directly. The server gives out what each person may see | the server only |
+| `seekers` `places` `asks` `photos` `files` `reminders` | nobody directly. The server gives out what each person may see | the server only |
 
 ### An entry exists twice
 
@@ -145,13 +145,15 @@ What one boat owes and has paid in one season. The amount due is not saved. `Rul
 - `settings/site`: `{ url }`, the race desk's address for links.
 - `settings/ratings`: how the last reading of each list went. For `irc` and `ytc`: `at`, `n` (how many boats), `published`, `used` (the copy boats were last compared with), `error`, `fails`, `tried`.
 - `settings/paynotice`: `{ app, id, url, at }`, once PayPal sends notices to this website. `app` is a fingerprint of the PayPal app they were switched on for, `id` PayPal's own id for them, `url` where they go.
+- `settings/details`: `{ mode, remind, by, failed }`, what happens to people who do not confirm their details. `mode` is `ask`, `remind` or `delete`, and missing means `ask`. `remind` is the day of the first email and `by` the day to confirm by, as `11-01` and `10-31`. `failed` is since when emails cannot be sent.
 - `settings/feedkey`: `{ hash, made }`, the entries feed's key. Only its fingerprint is kept.
 
 ## What an owner sends: `portal/<account>`
 
 | Field | Meaning |
 | --- | --- |
-| `profile` | the person's own details, with the fields listed under `skippers`, and `at` |
+| `profile` | the person's own details, with the fields listed under `skippers`, `at` (last saved) and `ok` (last confirmed by the person; see `host/inc/details.php`). Records from before 0.17.0 have no `ok`, and `at` is used |
+| `cleared` | when the details were deleted because the person did not confirm them. Gone once they give new ones |
 | `boats` | by `bid`: the boat form's fields, with the ratings the owner typed in `tcc` and `tcc2`, and `at` |
 | `entries` | by `eid`: `{ raceId, bid, skipper, certs, decl, withdrawn, at, by }`. `skipper` is the owner's name as typed. `by` is the name of the crew manager who made the entry, and missing when the owner did. A certificate choice by a crew manager has `by` as `manager` |
 | `cats` | by `<season>_<bid>`: the way of paying they want: `single`, `block` or `sponsor` |
@@ -170,6 +172,7 @@ In an entry, `certs` is `[{ v, at }]` and only ever grows. `decl` is `{ name, at
 
 - `public/site`: `{ seasons, races, clubs }`, for seasons that are not drafts and races that are published. `clubs` holds only names.
 - `public/e_<race>`: `{ raceId, items }`, a race's entry list. Each item has `id`, `boat`, `sail`, `design`, `club`, `cls`, `skipper` (the owner's name), `rating` and `cert` (the rating used, and from which certificate; no `cert` when old results do not say), `band` ("IRC Class 0", 1 or 2), `decl` (signed or not), `status`, `ref` (`<account>/<eid>`, so owners recognise their own), `two` (sailing double-handed) and `old` (worked out from results).
+- `public/privacy`: `{ text, at }`, the privacy notice, written like the guides. Missing until the race office adds one.
 - `public/r_<race>` and `public/s_<standings id>`: a copy of a published result or standings.
 
 The same entry list is written in two places: `Admin.projection` in `app/admin.js` and `publishRaces` in `host/inc/accept.php`. Change both together. The server writes it after an owner's save, a payment or a rating look-up. After a change by the race office, the race office's own browser does.
@@ -185,6 +188,7 @@ The same entry list is written in two places: `Admin.projection` in `app/admin.j
 | `seekers/<account>` | someone looking for a boat: `{ races, note, level, where, ref, at }` |
 | `places/<account>~<bid>` | a boat looking for crew: `{ races, note, n, ref, at }`, with room for `n` people |
 | `asks/<id>` | a request to get in touch: `{ from, to, bid, by, ref, msg, at, state }`. `by` is `skipper` or `crew`; `state` is `asked`, `yes` or `no` |
+| `reminders/<account>` | the emails somebody got about their details in one year: `{ year, sent: [{ at, until }] }`. `until` is the day the email said the details would be deleted, or 0 when it did not |
 | `photos/<id>` | a boat's photo: `{ uid, at, data }`, `data` being the JPEG in base64 |
 | `files/<id>` | an uploaded PDF: `{ name, parts, got, size, uid, at }`. The content is in `files/<id>.0`, `files/<id>.1` and so on, because it is sent in parts |
 

@@ -52,6 +52,8 @@ Have your rating certificates to hand, and the name and phone number of a shore 
 
 The shore contact must be someone who is not sailing and can be reached during the race. Contact details go to the race office and are never on the public pages. Nobody else sees them, unless you agree to share your mobile and email with someone in the crew finder.
 
+Once a year, from 1 November, a gold panel shows your details and asks whether they are still right. Press **These are still right**, or **Change them**. You do not have to type them again.
+
 ### 3. Add your boat
 
 1. Press **Add your boat**.
@@ -103,7 +105,7 @@ The same button is in the gold panel for your next race. You can change your cho
 
 1. On **My entries**, find the race and press **Sign start declaration**.
 2. Read it in full. It covers insurance, safety rules, risk and what you must tell your crew.
-3. Tick both statements. You can also tick the box to sign for all your other unsigned races this season.
+3. Tick both statements. If the second one links to ISORA’s privacy notice, the link opens in a new tab. You can also tick the box to sign for all your other unsigned races this season.
 4. Type your full name and press **Sign**.
 
 Where the start declaration says skipper, it means the Person In Charge, who should sign it personally. If that is not you, name them on the crew list first. They can then sign it from their own account. Signing cannot be undone on the site.

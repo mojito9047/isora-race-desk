@@ -63,8 +63,12 @@ trait Accept
             if (in_array($collection, ['boats', 'entries', 'races'], true)) {
                 $this->ratingsSoon();
             }
+            if ($path === 'settings/details') {
+                $this->detailsSoon();
+            }
             if ($collection === 'portal') {
                 $uids[$id] = true;
+                $this->renewOfficeCopy($rev, $id);
             } elseif (in_array($collection, ['seasons', 'races', 'accounts'], true)) {
                 // may let waiting entries in
                 foreach ($this->all('seasons') as $season) {

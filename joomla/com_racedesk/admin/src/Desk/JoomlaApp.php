@@ -223,7 +223,7 @@ class JoomlaApp extends App
     }
 
     /** Sends through Joomla's mailer, so the site's own mail settings (and its off switch) apply. */
-    protected function mail(string $to, string $subject, string $text): void
+    protected function mail(string $to, string $subject, string $text): bool
     {
         try {
             $mailer = Factory::getContainer()->get(MailerFactoryInterface::class)->createMailer();
@@ -238,6 +238,7 @@ class JoomlaApp extends App
         if (!$sent) {
             error_log('ISORA Race Desk: an email could not be sent. Check the mail settings in Joomla.');
         }
+        return $sent;
     }
 
     /** The public address of a boat photo on this site, for the YB fleet sheet. */

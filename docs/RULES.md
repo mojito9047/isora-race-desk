@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.16.7. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.17.0. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -137,7 +137,7 @@ The Person In Charge named for a race can do four things for that boat in that r
 
 ## Declarations
 
-- **Start declaration.** The owner or the Person In Charge reads the season's declaration text, ticks two statements and types their full name. The text's version is kept with the signature, and the race desk keeps the text of every version, so changing the wording later does not change what was signed. It can be signed until the race office closes the race, or until a cut-off if one is set. *Peter chose to keep it open after the start for now. The wording and the time limit will follow the 2027 Notice of Race once it is published. Open.*
+- **Start declaration.** The owner or the Person In Charge reads the season's declaration text, ticks two statements and types their full name. The first says they agree to be bound by it. The second says they consent to ISORA holding their details, until the race office publishes a privacy notice; from then on it says they have read that notice, with a link to it (*Peter's decision, December 2026*). The text's version is kept with the signature, and the race desk keeps the text of every version, so changing the wording later does not change what was signed. It can be signed until the race office closes the race, or until a cut-off if one is set. *Peter chose to keep it open after the start for now. The wording and the time limit will follow the 2027 Notice of Race once it is published. Open.*
 - **Finish declaration.** With the finish time the boat says whether it took any penalties and what they were, and whether it was given instructions by the Coastguard, a harbour authority or similar, including any use of the engine. *ISORA.*
 - A missing declaration is only flagged to the race office. The race desk never removes a result by itself. *What a missing declaration costs is for ISORA to decide. Open.*
 - Code: `host/inc/raceday.php`, `host/raceday.js`.
@@ -160,9 +160,28 @@ The Person In Charge named for a race can do four things for that boat in that r
 - Race office only: every competitor's contact details, shore contacts, dates of birth and fees, the safety list for a race, and the organizers' guide.
 - Shared more narrowly: an owner, and the crew manager if they named one, sees of the crew who joined the boat their names, whether their details are complete, and their PLB and AIS MOB device numbers, not their contact details. Two people in the crew finder see each other's mobile and email only after one asks and the other says yes.
 - When an account is deleted, the person's own record goes: contact details, shore contact, date of birth and beacon numbers, also in the race office's copy. So do their crew places, their boats' crew lists, race day records and crew finder listings. What stays: accepted entries with the boat (including its MMSI and EPIRB numbers), the owner's name, their certificate choices and the signed start declaration (who signed, when, and which wording; *Peter's decision, December 2026*), payments, names on other boats' past crew lists, and the name of a crew manager on the entries they made. It takes effect at once, also during a race. Code: `forgetPerson` in `host/inc/app.php`.
+- The privacy notice, once the race office has published one, is a page anyone can read, linked from "Your details", the Register page and the start declaration. Until then no link is shown. Code: `host/privacy.js`.
 - The entries feed for another race office's software needs a key and carries no contact or crew details. See `host/ENTRIES-FEED.md`.
 
+## Confirming details once a year
+
+ISORA is responsible for the personal details in the race desk. People keep them for the next year instead of typing them again, and confirm them once a year. Details are deleted only if somebody does not confirm. *Peter's decisions, December 2026: the yearly question, the dates, and both emails in November, around ISORA's annual general meeting. The committee has yet to agree to deleting, which is switched off until then. The other steps are Race Desk choices.*
+
+- A year here runs from 1 November to 31 October and is named after the season in it. Details saved or confirmed since 1 November count.
+- Owners and crew whose details are older are asked on the schedule and on **My entries**, from 1 November until they answer. One press confirms. If something required is missing, they have to complete it instead.
+- What happens to people who do not confirm is set on the race office's page **Yearly check**:
+  - **Ask on the website only.** The default: no emails, and nothing is deleted.
+  - **Reminders.** Two emails as well, the first on 1 November and the second two weeks later. The race office can set another day for the first. If that day has passed when reminders are switched on, the first goes out within a day.
+  - **Reminders, then delete.** The emails name the day, 31 October of the next year unless the race office sets another, and after it the details are deleted.
+- Deleting always needs two emails that said so and could be sent, the second at least two weeks before. If the emails start late, the day moves back for that person. Nobody's details are deleted while they are on an entry or a crew list for a race that is still ahead or started in the last two weeks. If that holds past the day, they go two weeks after the race, without new emails.
+- Deleted: contact details, shore contact, date of birth and beacon numbers, also in the race office's copy, where the name stays. Invitations to a crew that nobody accepted go too, two weeks after they ran out. Kept: the account, boats, entries, crew lists (they hold only names), signed start declarations, payments and results.
+- When someone corrects or confirms their details, the race office's copy changes at once. The name on file there does not, because entries and results go by it.
+- Owners whom the race office added itself have no account, so nobody can confirm their details. **Yearly check** says how many there are, for the race office to deal with.
+- Code: `host/inc/details.php`, `host/details.js`.
+
 ## Not yet decided
+
+- Whether deleting details that nobody confirmed is switched on, and how long everything else is kept (crew lists, race day records, signed declarations, payments).
 
 - The final 2027 Notice of Race: the start declaration's wording, when it must be signed, and the penalty for a missing finish declaration.
 - Whether the race desk becomes ISORA's way of collecting crew details.

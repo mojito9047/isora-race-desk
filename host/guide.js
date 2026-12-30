@@ -121,6 +121,8 @@
       ${back}
     `;
   };
+  // Draws a text written in the same way as the guides, for host/privacy.js.
+  PLUG.written = text => page(parse(text));
   // Page #guide-skipper or #guide-crew. #guide alone lists the guides.
   VIEW.guide = () => {
     const text = Object.hasOwn(GUIDES, State.arg) ? GUIDES[State.arg] : null;

@@ -234,7 +234,7 @@ const Host = {}; // for the other scripts of these versions
   // Takes what a link brought out of the address, so that a reload or a copied address does not repeat it.
   Host.clean = (to = 'enter') => {
     const url = new URL(location.href);
-    for (const param of ['verify', 'reset', 'invite', 'paid', 'token', 'PayerID', 'finder'])
+    for (const param of ['verify', 'reset', 'invite', 'paid', 'token', 'PayerID', 'finder', 'details'])
       url.searchParams.delete(param);
     url.hash = to;
     history.replaceState(null, '', url);
@@ -260,6 +260,7 @@ const Host = {}; // for the other scripts of these versions
         Host.clean();
       }
       if (params.has('finder')) Host.clean('finder');
+      if (params.has('details')) Host.clean();
       me = await sync();
       Host.known(me);
       if (!State.off) await Host.start?.(Host.sign);

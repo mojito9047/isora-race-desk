@@ -27,6 +27,7 @@ SCRIPTS = [
     "host/sync.js",
     "joomla/js/joomla.js",
     "host/crew.js",
+    "host/details.js",
     "host/pay.js",
     "host/raceday.js",
     "host/manager.js",
@@ -37,6 +38,7 @@ SCRIPTS = [
     "host/safety.js",
     "host/guides-data.js",
     "host/guide.js",
+    "host/privacy.js",
 ]
 
 

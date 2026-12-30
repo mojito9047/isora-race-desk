@@ -332,6 +332,24 @@ Each has its own page with search and an **Add** button. A boat’s page shows i
 
 **The club list** comes from **Clubs**. Owners choose their club from it. If theirs is missing, they choose “Not listed” and type the name. Add that club under **Clubs** so that others can choose it.
 
+## Have details confirmed each year
+
+ISORA is responsible for the personal details in the race desk. Each year from 1 November, owners and crew are asked on **Schedule** and **My entries** whether their details are still right. One press confirms them. Details saved or confirmed since 1 November count for the season that follows.
+
+Open **Yearly check** to see who has confirmed. Set **Show** to **Everyone** to see all, with the date.
+
+**To choose what happens to people who do not confirm:** press **Change this**.
+
+- **Ask on the website only:** no emails go out and nothing is deleted. This is how it starts.
+- **Also send two reminders by email:** the first goes out on 1 November and the second two weeks later. You can set another day for the first, for example to suit the AGM. If that day has passed when you switch reminders on, the first goes out within a day. The website must be able to send email.
+- **Also send two reminders, then delete the details:** after the day under **Confirm by**, 31 October unless you change it, contact details, shore contact, date of birth and beacon numbers are deleted for good. The account, name on past records, boats, entries, signed start declarations and payments stay. Agree this and the date with the committee first.
+
+Nobody’s details are deleted unless both emails could be sent, the second at least two weeks before. Nor are they deleted while the person is in a race still ahead, or within two weeks after one. If emails cannot be sent, the page says so.
+
+Owners you added yourself have no account, so nobody is asked about their details. The page says how many there are. Check them under **Owners**.
+
+**To publish ISORA’s privacy notice:** on the same page, press **Add the notice**, paste the text and press **Publish**. It is then linked from **Your details**, the **Register** page and the start declaration, where people say they have read it. Everyone can read it, so publish only the final text.
+
 ## Manage accounts
 
 Owners and crew create their own website accounts from the **Register** page, which visitors see until they sign in. New accounts have no race office access. An administrator looks after accounts in Joomla.

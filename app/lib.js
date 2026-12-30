@@ -105,6 +105,8 @@ const Rules = {};
     const ms = Rules.toMs(value);
     return isNaN(ms) ? 'Date to be set' : FORMAT.full.format(ms).replace(',', '');
   };
+  // The day of a moment as "Sat 10 Apr 2027".
+  Rules.fOn = ms => Rules.fFull(Rules.toLocal(ms).slice(0, 10));
   // A date and time as "Sat 10 Apr 09:00". Takes a saved clock time or a moment.
   Rules.fDT = value => {
     const ms = typeof value === 'number' ? value : Rules.toMs(value);

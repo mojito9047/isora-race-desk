@@ -120,6 +120,7 @@ const srv = spawn('php', ['-S', 'localhost:8097', '-t', '/tmp/jsite', '/tmp/jrou
       '-fees',
       '-boats',
       '-skippers',
+      '-details',
       '-clubs',
       '-results',
       '-share',

@@ -296,10 +296,7 @@
         </p>
         <div class="terms" tabindex="0">${(season?.declaration || '').split(/\n+/).map(x => html`<p>${x}</p>`)}</div>
         ${check('agree', 'I have read, understood and agree to be bound by this declaration.')}
-        ${check(
-          'privacy',
-          'I consent to ISORA holding these details for race administration and safety, and publishing entry lists and results.',
-        )}
+        ${privacyTick()}
         ${field('signed', 'Type your full name to sign', '', { req: 1 })}
       `,
       save: values => {

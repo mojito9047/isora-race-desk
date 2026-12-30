@@ -9,6 +9,7 @@ namespace Isora\Plugin\Task\Racedesk\Extension;
 \defined('_JEXEC') or die();
 
 use Isora\Component\Racedesk\Administrator\Desk\JoomlaApp;
+use Joomla\CMS\Factory;
 use Joomla\CMS\Plugin\CMSPlugin;
 use Joomla\Component\Scheduler\Administrator\Event\ExecuteTaskEvent;
 use Joomla\Component\Scheduler\Administrator\Task\Status;
@@ -49,7 +50,13 @@ final class Racedesk extends CMSPlugin implements SubscriberInterface
             return Status::KNOCKOUT;
         }
 
-        $done = (new JoomlaApp())->ratingsRun();
+        $app = new JoomlaApp();
+        // The emails link to the website, and only a request to the website itself is sure of its address. From the command
+        // line they are left for the next page that somebody opens.
+        if (Factory::getApplication()->isClient('site')) {
+            $app->detailsQuietly();
+        }
+        $done = $app->ratingsRun();
 
         if (isset($done['wrong'])) {
             $this->logTask('A rating list could not be read, and is tried again later. ' . $done['wrong'], 'warning');

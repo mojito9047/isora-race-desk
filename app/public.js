@@ -1016,10 +1016,12 @@ DLG.profile = () => {
         ${field('shorePhone', 'Phone', person.shorePhone, { req: 1, type: 'tel' })}
         ${field('shoreEmail', 'Email', person.shoreEmail, { type: 'email' })}
       </div>
-      <p class="sub">Contact details go to the race office only. They are never on the public pages.${PLUG.privacy}</p>
+      <p class="sub">
+        Contact details go to the race office only. They are never on the public pages.${PLUG.privacy} ${PLUG.notice?.()}
+      </p>
     `,
     save: values =>
-      Store.setMine({ profile: { ...values, at: now() } }).then(() => {
+      Store.setMine({ profile: { ...values, ok: true } }).then(() => {
         toast('Details saved');
       }),
   };
@@ -1200,6 +1202,16 @@ DLG.mycert = args => {
           }),
   };
 };
+// The second tick under a start declaration, for the owner here and for the Person In Charge in host/raceday.js. Once
+// ISORA's privacy notice is published (host/privacy.js), people say that they have read it. The link opens in a tab of
+// its own, so that nothing filled in is lost.
+const privacyTick = () =>
+  check(
+    'privacy',
+    PLUG.notice?.()
+      ? html`I have read the <a href="#privacy" target="_blank" rel="noopener">privacy notice</a>.`
+      : 'I consent to ISORA holding these details for race administration and safety, and publishing entry lists and results.',
+  );
 // Signs the start declaration, for this race and, if ticked, for the boat's other unsigned races this season, leaving
 // out those it is not starting in (otherUnsigned). What is kept is the name typed, the moment, and the version of the
 // wording that was on the screen.
@@ -1232,10 +1244,7 @@ DLG.sign = args => {
       <p><b>${boat.name}</b>, ${raceName(race)}, ${Rules.fFull(race.date)}</p>
       <div class="terms" tabindex="0">${(season.declaration || '').split(/\n+/).map(x => html`<p>${x}</p>`)}</div>
       ${check('agree', 'I have read, understood and agree to be bound by this declaration.')}
-      ${check(
-        'privacy',
-        'I consent to ISORA holding these details for race administration and safety, and publishing entry lists and results.',
-      )}
+      ${privacyTick()}
       ${
         otherUnsigned.length > 0 &&
         check(

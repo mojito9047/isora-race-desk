@@ -26,6 +26,7 @@ require_once __DIR__ . '/fleetsheet.php';
 require_once __DIR__ . '/photo.php';
 require_once __DIR__ . '/papers.php';
 require_once __DIR__ . '/safety.php';
+require_once __DIR__ . '/details.php';
 
 /**
  * A refusal the person is told about, such as a race that has closed. Anything else that goes wrong is a fault: it
@@ -81,6 +82,7 @@ class App
     use Photo;
     use Papers;
     use Safety;
+    use Details;
 
     /**
      * The largest record that can be saved, in bytes. A whole request may be hardly larger (body()), so
@@ -143,8 +145,9 @@ class App
      * - tokens: links sent by email. Only a fingerprint of each token is kept;
      * - tries: when somebody tried something that is limited, see limit();
      * - meta: single numbers. rev is the newest revision. ratenext is when ratings have to be looked at next
-     *   (ratings.php). listsfmt is the LISTS_FORMAT the published entry lists were last written in (accept.php). crew
-     *   and pay say that those tables were made, and seeded, in Joomla only, that the starting data was loaded.
+     *   (ratings.php), and detailsnext when people may have to be reminded of their details (details.php). listsfmt is
+     *   the LISTS_FORMAT the published entry lists were last written in (accept.php). crew and pay say that those
+     *   tables were made, and seeded, in Joomla only, that the starting data was loaded.
      * Crew, payments and rating lists add their own tables the first time they are needed.
      */
     public function install(): void
@@ -379,6 +382,8 @@ class App
     /**
      * Makes an owner's record from what is on file ($was) and what their browser sent ($new). A browser can send
      * anything, so:
+     * - `profile.ok`, when the details were last confirmed, is set only when the page asks for it with `true`; details
+     *   that were deleted (see details.php) are not brought back by a page that still had them;
      * - every time is set by this server's clock. Certificate choices and declarations count by when they were
      *   made;
      * - a certificate choice can be added, never changed or taken away. The rating deadline decides which one
@@ -392,13 +397,16 @@ class App
     {
         $out = new stdClass();
         // their own contact details
-        $out->profile = $was->profile ?? null;
-        if (($new->profile ?? null) instanceof stdClass) {
-            $out->profile = $new->profile;
+        $sent = ($new->profile ?? null) instanceof stdClass ? $new->profile : null;
+        $confirmed = ($sent->ok ?? null) === true;
+        if ($sent && ($confirmed || !isset($was->cleared))) {
+            $out->profile = $sent;
             $out->profile->at = $now;
-        }
-        if ($out->profile === null) {
-            unset($out->profile);
+            $out->profile->ok = !$confirmed && isset($was->profile) ? self::confirmedAt($was->profile) : $now;
+        } elseif (isset($was->profile)) {
+            $out->profile = $was->profile;
+        } elseif (isset($was->cleared)) {
+            $out->cleared = $was->cleared;
         }
         // the kind of entry for each boat and season: pay per race, block entry or sponsor
         $out->cats = new stdClass();
@@ -503,7 +511,10 @@ class App
         // What this person may read, as part of the query. Crew finder messages are private, so the race office
         // does not get them here. Photos and files have addresses of their own.
         [$who, $args] = match (true) {
-            ($user['role'] ?? '') === 'admin' => ["col NOT IN ('asks', 'seekers', 'places', 'photos', 'files')", []],
+            ($user['role'] ?? '') === 'admin' => [
+                "col NOT IN ('asks', 'seekers', 'places', 'photos', 'files', 'reminders')",
+                [],
+            ],
             $user !== null => ["(col = 'public' OR (col IN ('portal', 'feedback') AND id = ?))", [$user['id']]],
             default => ["col = 'public'", []],
         };
@@ -594,10 +605,11 @@ class App
                 'day' => $this->dayView($user),
                 'managed' => $this->managerView($user),
                 'finder' => $this->finderView($user),
+                'details' => $this->detailsView($user),
             ];
         }
-        if ($this->ratingsDue()) {
-            $out['due'] = $this->now(); // the page then asks for the look-up, so nobody waits for it here
+        if ($this->ratingsDue() || $this->detailsDue()) {
+            $out['due'] = $this->now(); // the page then asks for the work to be done, so nobody waits for it here
         }
         return substr(json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 0, -1) .
             ',"sync":' .
@@ -654,6 +666,7 @@ class App
         }
         if ($action === 'ratings') {
             // from any page that is open when something is due
+            $this->detailsQuietly();
             return $this->ratingsRun($office && ($input->now ?? false) === true) + ['ok' => true];
         }
         if (!$user) {
@@ -966,6 +979,7 @@ class App
             $this->keepWithEntries($rev, $uid); // first, because what it copies is in the record that goes next
             $this->store($rev, 'portal', $uid, null);
             $this->store($rev, 'feedback', $uid, null);
+            $this->store($rev, 'reminders', $uid, null);
             $this->clearOfficeCopies($rev);
         });
     }
@@ -1024,9 +1038,9 @@ class App
 
     /**
      * Sends one plain-text email. The Joomla version replaces this with Joomla's mailer. The tests catch these emails
-     * with PHP's sendmail_path setting.
+     * with PHP's sendmail_path setting. Gives whether the email could be handed over; most callers need not know.
      */
-    protected function mail(string $to, string $subject, string $text): void
+    protected function mail(string $to, string $subject, string $text): bool
     {
         $from = filter_var($this->config['mail_from'] ?? '', FILTER_VALIDATE_EMAIL);
         $sent =
@@ -1041,5 +1055,6 @@ class App
         if (!$sent) {
             error_log('ISORA Race Desk: an email could not be sent. Check mail_from and the hosting mail settings.');
         }
+        return $sent;
     }
 }
