@@ -19,6 +19,10 @@
 // - Host.api(action, body): one request to the server;
 // - Host.part(name, handler): gives a file its own part of the server's answers, such as 'crew' or 'fees';
 // - Host.me(): who is signed in: { id, name, email, role };
+// - Host.sync(): asks for news now, and gives who is signed in;
+// - Host.url(action): the address of one request, for a link or a picture;
+// - Host.clean(page): takes what a link brought out of the address, and goes to a page;
+// - Host.feed: the address of the entries feed, where it is not the usual one (joomla/js/joomla.js sets it);
 // - Host.start(sign): runs once before the first drawing. Files add to it by keeping the earlier one and calling
 //   it.
 const Host = {}; // for the other scripts of these versions
@@ -164,7 +168,7 @@ const Host = {}; // for the other scripts of these versions
       }
     })());
   // Saves, and says so when the person has been signed out in the meantime.
-  const save = async body => {
+  const saveChange = async body => {
     try {
       await api('write', body);
     } catch (error) {
@@ -175,14 +179,14 @@ const Host = {}; // for the other scripts of these versions
     }
   };
   // Saves or deletes one record.
-  const write = (path, write) => save({ path, ...write });
+  const write = (path, change) => saveChange({ path, ...change });
   // Saves several records at once. list holds [path, data], or [path] to delete. They go in as few requests as
   // fit under the server's limit for one request (MAX_DOC in host/inc/app.php), with room to spare.
   const many = async list => {
     let part = [],
       size = 0;
     const flush = async () => {
-      if (part.length) await save({ many: part });
+      if (part.length) await saveChange({ many: part });
       part = [];
       size = 0;
     };

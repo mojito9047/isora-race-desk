@@ -14,29 +14,36 @@
 // PayPal also tells the server about payments directly, once the race office has switched that on (ACT.paytell), so
 // a payment is collected even if the owner closes the page at step 2, and one that was held shows as paid by itself.
 //
-// What the server sends is kept in `pay`: told (for the race office: whether PayPal does that), mode ('' when PayPal is not set up, 'sandbox' for tests, 'live'), fees
-// (by "<season id>_<owner's boat id>": boat, season, cat, due, paid, waiting, capped, currency), how (how to pay,
-// by season) and unsure.
+// What the server sends is kept in `pay`:
+// - mode: '' when PayPal is not set up, 'sandbox' for tests, 'live';
+// - told: for the race office only, whether PayPal tells the server about payments;
+// - fees: what each boat owes, by "<season id>_<owner's boat id>": { boat, sid, bid, season, cat, due, paid, waiting,
+//   capped, currency };
+// - how: how to pay, in the race office's words, by season id;
+// - unsure: the orders whose end the server is not sure of.
 {
   let pay = { mode: '', fees: {}, unsure: [] };
   State.all.payments = new Map();
-  const KEY = 'rd-paid',
-    test = () => pay.mode === 'sandbox',
-    left = fee => Math.round((fee.due - fee.paid) * 100) / 100;
+  const KEY = 'rd-paid';
+  // Whether PayPal is in test mode, where no real money moves.
+  const test = () => pay.mode === 'sandbox';
+  // What is still due, to the cent. Below zero when too much was paid.
+  const left = fee => Math.round((fee.due - fee.paid) * 100) / 100;
   Host.part('fees', update => {
     pay = update;
     changed();
   });
   // Asks the server to check an order with PayPal and record what was paid.
   const settle = order => Host.api('paid', { order });
-  // What earlier files put in these places.
-  const start = Host.start,
-    mine = PLUG.mine;
+  // What earlier files put in these places. The versions below call them and add to them.
+  const earlierStart = Host.start,
+    earlierMine = PLUG.mine,
+    earlierTodo = PLUG.todo;
 
   // When the race desk opens: finish a payment the owner has just come back from. The race office also listens to
   // all payments.
   Host.start = async sign => {
-    await start(sign);
+    await earlierStart(sign);
     if (!Host.me().id) {
       if (localStorage.getItem(KEY)) sign('login', 'Sign in again to finish your payment.');
       return;
@@ -81,6 +88,7 @@
           ? chip('warn', Rules.money(left(fee), fee.currency) + ' due')
           : chip('ok', 'Paid')
     }`;
+  // The ways of paying, in the words of a sentence.
   const TYPE = { single: 'per race', block: 'block entry', sponsor: 'sponsor entry' };
   // The Pay button, if there is something to pay and PayPal is set up.
   const button = fee =>
@@ -88,6 +96,7 @@
     !fee.waiting &&
     left(fee) > 0 &&
     btn('pay', `Pay ${Rules.money(left(fee), fee.currency)}`, { sid: fee.sid, bid: fee.bid }, 'primary');
+  // A season by its id, from the public records or, for the race office, its own.
   const seasonBy = id => pubSeasons().find(season => season.id === id) || get('seasons', id);
   // How to pay, in the race office's words: the only way when PayPal is not set up, otherwise the other way.
   const howTo = sid => {
@@ -112,6 +121,7 @@
     paid: 'Yes, once the fees are paid',
     now: 'Yes, as soon as they are sent',
   };
+  // What an owner is told about paying: that PayPal is only being tested, how PayPal works, and how else to pay.
   const notes = sid =>
     html`
       ${test() ? html`<p class="note">PayPal is in test mode. No real money is taken.</p>` : ''}
@@ -165,7 +175,7 @@
           ${[...new Set(fees.map(fee => fee.sid))].map(notes)}
         `
       }
-      ${mine()}
+      ${earlierMine()}
     `;
   };
   // The fee line in what an entry still needs.
@@ -260,7 +270,7 @@
     return `Waiting: ${CLEARING[payment.why] || (payment.why === 'OTHER' ? other : `${other} (${payment.why})`)}.`;
   };
   // How a payment stands.
-  const STATE = payment =>
+  const paymentChip = payment =>
     payment.status === 'pending'
       ? html`${chip('warn', 'Clearing')}<br><small>${clearingWhy(payment)}</small>`
       : payment.status === 'denied'
@@ -270,8 +280,8 @@
           : payment.refunded
             ? chip('', Rules.money(payment.refunded, payment.currency) + ' refunded')
             : chip('ok', 'Paid');
-  // A table of payments.
-  const rows = (id, payments) =>
+  // A table of payments. id is the table's own name (see table() in app/core.js).
+  const paymentTable = (id, payments) =>
     table(
       id,
       [
@@ -279,7 +289,7 @@
         ['b', 'Boat', payment => payment.boat],
         ['w', 'Paid by', payment => payment.who, , 1],
         ['a', 'Amount', payment => Rules.money(payment.amt || payment.asked, payment.currency), payment => payment.amt],
-        ['s', 'Status', STATE],
+        ['s', 'Status', paymentChip],
         ['r', 'PayPal reference', payment => html`${payment.ref}${payment.mode === 'sandbox' ? ' (test)' : ''}`],
         ['c', '', payment => counts(payment) && btn('paycheck', 'Check with PayPal', { id: payment.id })],
       ],
@@ -290,7 +300,7 @@
   PLUG.onlineList = (sid, bid) => {
     const boat = get('boats', bid),
       payments = boat?.portal ? online(sid, boat.portal.uid, boat.portal.bid) : [];
-    return payments.length > 0 && html`<h3>Paid through PayPal</h3>${rows('payone', payments)}`;
+    return payments.length > 0 && html`<h3>Paid through PayPal</h3>${paymentTable('payone', payments)}`;
   };
   // The top of the Fees page: whether PayPal is set up, and what owners are told about paying.
   PLUG.feesTop = season =>
@@ -337,8 +347,6 @@
         }),
     };
   };
-  // What host/crew.js put in this place.
-  const todo = PLUG.todo;
   // Accepting entries automatically, in the season dialog.
   PLUG.seasonForm = season =>
     html`
@@ -376,7 +384,7 @@
   // To do: nobody told the owners how to pay, or PayPal does not tell the race desk about payments.
   PLUG.todo = season =>
     [
-      ...todo(season),
+      ...earlierTodo(season),
       !pay.mode &&
         !season.payNote &&
         season.status === 'open' && ['PayPal is not set up, and owners are not told how to pay', 'admin-fees'],
@@ -422,7 +430,7 @@
                   pay.told ? 'They show here by themselves.' : 'Then press "Check with PayPal" to record them here.'
                 }
               </p>
-              ${rows('payall', payments)}
+              ${paymentTable('payall', payments)}
             `
             : pay.mode && html`<p class="none">No payments yet.</p>`
         }
@@ -459,10 +467,8 @@
     for (const entry of Object.values(portal.entries))
       if (entry.bid === bid && get('races', entry.raceId)?.seasonId === sid)
         statuses[entry.raceId] = entry.withdrawn ? 'withdrawn' : statuses[entry.raceId] || 'pending';
-    // How the boat pays: what the owner asks for, unless the race office has dealt with that and decided something.
     const account = linked && get('accounts', sid + '__' + linked.id),
-      wants = portal.cats?.[sid + '_' + bid],
-      cat = account && (!wants || (account.asked || account.cat) === wants) ? account.cat : wants || 'single',
+      cat = Admin.paysAs(account, portal.cats?.[sid + '_' + bid]),
       on = Object.keys(statuses).filter(key => Rules.active({ status: statuses[key] }));
     const due = Rules.feeDue(season, cat, on.map(raceId => get('races', raceId)).filter(Boolean)),
       paid =

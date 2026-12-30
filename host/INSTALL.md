@@ -4,7 +4,7 @@ It runs beside Joomla, in its own folder, and does not change Joomla. Allow abou
 
 ## What you need
 
-- PHP 8.2 or newer with the PDO MySQL extension
+- PHP 8.2 or newer with the PDO MySQL extension, and the zip and xml (DOM) extensions for the YB fleet sheet
 - MySQL 5.7+ or MariaDB 10.3+
 - An https address
 - Hosting that lets PHP send email
@@ -13,7 +13,7 @@ It runs beside Joomla, in its own folder, and does not change Joomla. Allow abou
 
 1. **Database.** In the hosting control panel, create an empty database and a user that can use it. Joomla's own database also works, because every table starts with `racedesk_`.
 2. **Upload.** Put the whole `racedesk` folder in the website's top folder, so it answers at `https://isora.org/racedesk/`. Check that the hidden file `inc/.htaccess` went with it.
-3. **Settings.** Copy `inc/config.sample.php` to `inc/config.php` and fill in the database details, the address, the sending email address and a long set-up phrase.
+3. **Settings.** Copy `inc/config.sample.php` to `inc/config.php` and fill in the database details, the address, the sending email address and a set-up phrase of at least 12 characters.
 4. **First account.** Open the address. It asks for the set-up phrase, then creates your race office account and loads the starting data: clubs, the 2026 races, boats and results, and the hidden 2027 season.
 5. **Close the door.** Set-up works only until the first race office account exists. Afterwards, change `setup_key` back to an empty string.
 6. **Check the private folder.** Open `https://isora.org/racedesk/inc/seed.json`. It must be refused. If the file appears, the server ignores `.htaccess` (nginx does): block `/racedesk/inc/` in the server settings and delete `inc/seed.json`.
@@ -27,7 +27,9 @@ Add menu items of type URL. Race office, "Website links" lists every address:
 - `https://isora.org/racedesk/#schedule`
 - `https://isora.org/racedesk/#entries`
 - `https://isora.org/racedesk/#results`
+- `https://isora.org/racedesk/#register`
 - `https://isora.org/racedesk/#enter`
+- `https://isora.org/racedesk/#finder`
 
 To show a page inside the Joomla template, use an Iframe Wrapper menu item with the same address. It must be on the same domain.
 
@@ -69,9 +71,11 @@ A look-up that is due is set off by any open page of the race desk and by the en
 - **Accepting entries automatically.** Off to begin with; set for each season. The server does it, with no page open. Late or declined entries, and a boat or owner already on file, wait for the race office.
 - **Keep a race office page open now and then.** What competitors send and the ratings looked up reach the public entry lists by themselves. Changes to seasons and races reach the public pages while a race office page is open.
 - **Crew.** Crew have their own accounts. An owner invites them under My entries, "Crew", by email or with a copied link, then confirms who is sailing in each race. Set when the lists are due, or switch them off, under Season and races, "Edit season". Emergency sheets hold personal details, so destroy printed copies after the race.
-- **Race day.** Skippers say whether they will start, then declare a finish or a retirement. The Race day page shows who is not accounted for. It never changes a result, and it does not replace radio or phone safety calls.
+- **Race day.** Owners say whether they will start, then declare a finish or a retirement. The Race day page shows who is not accounted for. It never changes a result, and it does not replace radio or phone safety calls.
 - **Backups.** Include the `racedesk_` tables in the hosting backup. They hold names, phone numbers, addresses, some dates of birth and shore contacts, so treat a backup as personal data.
-- **Personal data.** Deleting an account removes the sign-in, what that person sent, their boats' crew lists and their contact details. Their name stays on other boats' lists for past races. Entries, skippers and boats already accepted stay in the race office records until you delete them there.
+- **Personal data.** Deleting an account removes the sign-in, what that person sent, their boats' crew lists and their contact details. Their name stays on other boats' lists for past races. Accepted entries and boats stay in the race office records until you delete them there, with the owner's name, their certificate choices and their signed start declarations but no contact details. Payments stay too.
 - **Updating.** Replace every file except `inc/config.php`. The data is in the database.
+
+The guides were written for the Joomla website. In this build there is no "Remember me": people are signed out when they close the browser.
 
 If something fails, the reason is in the hosting account's PHP error log, on a line that starts "ISORA Race Desk".

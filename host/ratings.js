@@ -48,16 +48,19 @@ Rules.byList = true;
       `The boat is on the ${listName} list, but without this certificate, or without a rating for this class.`,
     late: listName => `The only certificate on the ${listName} list was issued after the rating deadline.`,
   };
-  const near = rows => rows?.length > 0 && html`<ul class="near">${rows.map(row => html`<li>${one(row)}</li>`)}</ul>`;
-  const why = (state, cls, rows) =>
-    state && REASON[state] && html`<p class="note">${REASON[state](NAME[scheme(cls)])}</p>${near(rows)}`;
+  // The rows of the list that nearly matched.
+  const nearRows = rows =>
+    rows?.length > 0 && html`<ul class="near">${rows.map(row => html`<li>${one(row)}</li>`)}</ul>`;
+  // The reason as a note, with those rows. state is a key of Rules.LOOK; for 'ok' there is nothing to say.
+  const whyNoRating = (state, cls, rows) =>
+    state && REASON[state] && html`<p class="note">${REASON[state](NAME[scheme(cls)])}</p>${nearRows(rows)}`;
 
   // What today's list says about a boat, beside what its owner typed.
   const says = boat => {
     const listed = boat.list,
       typedRating = typed(boat);
     if (!listed) return html`<p>Not looked up yet.</p>`;
-    if (listed.st !== 'ok') return why(listed.st, boat.cls, listed.near);
+    if (listed.st !== 'ok') return whyNoRating(listed.st, boat.cls, listed.near);
     return html`
       <dl class="need">
         ${[
@@ -132,7 +135,7 @@ Rules.byList = true;
           ? Rules.LOOK[looked.st]
           : null;
     // The rating the race uses and where it came from.
-    const used = () => {
+    const ratingUsed = () => {
       const lock = entry.lock;
       if (lock?.by === 'office')
         return html`
@@ -157,7 +160,7 @@ Rules.byList = true;
       }
       if (rating.passed)
         return looked
-          ? why(looked.st, entry.cls, looked.near)
+          ? whyNoRating(looked.st, entry.cls, looked.near)
           : html`<p>The deadline has passed. The rating is being looked up.</p>`;
       return html`
         <p>
@@ -168,11 +171,11 @@ Rules.byList = true;
           }
           The race's rating is looked up just after the deadline, ${Rules.fDT(race.ratingBy)}.
         </p>
-        ${rating.tcc == null && why(rating.st, entry.cls, boat.list?.near)}
+        ${rating.tcc == null && whyNoRating(rating.st, entry.cls, boat.list?.near)}
       `;
     };
     return html`
-      ${used()}
+      ${ratingUsed()}
       ${
         typedRating != null &&
         Rules.tcc(typedRating) !== Rules.tcc(rating.tcc) &&
@@ -181,15 +184,16 @@ Rules.byList = true;
     `;
   };
 
-  // How the last reading of each list went (settings/ratings), and which lists the boats on file need.
-  const state = () => get('settings', 'ratings') || {},
-    used = () => [...new Set(list('boats').map(boat => scheme(boat.cls)))];
+  // How the last reading of each list went (settings/ratings).
+  const state = () => get('settings', 'ratings') || {};
+  // Which lists the boats on file need.
+  const listsUsed = () => [...new Set(list('boats').map(boat => scheme(boat.cls)))];
   // The state of the lists, on the Boats page.
   PLUG.lists = () =>
     html`
       <div class="facts lists">
         <div>
-          ${used().map(scheme => {
+          ${listsUsed().map(scheme => {
             const listState = state()[scheme];
             return html`
               <p>
@@ -233,7 +237,7 @@ Rules.byList = true;
     $('#dlg').close();
     toast('The rating is looked up again');
   };
-  const todo = PLUG.todo;
+  const earlierTodo = PLUG.todo;
   // To do: boats without a rating for a race ahead, and a list that failed to be read three times or more.
   PLUG.todo = season => {
     const time = now(),
@@ -244,14 +248,14 @@ Rules.byList = true;
           race &&
           race.status !== 'cancelled' &&
           Rules.start(race) > time &&
-          ['bad'].includes(Admin.need(entry).rating[0])
+          Admin.need(entry).rating[0] === 'bad'
         );
       }),
       count = new Set(open.map(entry => entry.boatId)).size;
     return [
-      ...(todo?.(season) || []),
+      ...(earlierTodo?.(season) || []),
       count && [`${count} ${count === 1 ? 'boat has' : 'boats have'} no rating from the list`, 'admin-boats'],
-      ...used()
+      ...listsUsed()
         .filter(scheme => state()[scheme]?.fails > 2)
         .map(scheme => [`The ${NAME[scheme]} list could not be read: ${state()[scheme].error}`, 'admin-boats']),
     ];

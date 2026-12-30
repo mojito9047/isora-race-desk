@@ -22,6 +22,7 @@ trait Papers
 {
     private const PAPER_PART = 180000; // base64 characters in one part
     private const PAPER_PARTS = 80; // about 10 MB
+    /** What the id of a document looks like: 32 hexadecimal digits, too long to guess. */
     private const PAPER_ID = '/^[0-9a-f]{32}$/';
 
     /**

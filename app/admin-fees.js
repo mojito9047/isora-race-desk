@@ -140,11 +140,11 @@ VIEW['admin-fees'] = () => {
 // One boat's fees: how it pays, the payments recorded by hand, and adding one. A minus amount is a refund. When the
 // race office changes how the boat pays, the owner's last request is marked as dealt with (asked), so that it does
 // not come back under Submissions.
-DLG.account = data => {
-  const season = get('seasons', data.sid),
-    account = Admin.account(data.sid, data.bid);
+DLG.account = args => {
+  const season = get('seasons', args.sid),
+    account = Admin.account(args.sid, args.bid);
   return {
-    title: `${boatName(data.bid)}, ${season.name} fees`,
+    title: `${boatName(args.bid)}, ${season.name} fees`,
     body: html`
       <div class="grid">
         ${field('cat', 'Entry type', account.cat, {
@@ -177,7 +177,7 @@ DLG.account = data => {
           </ul>
         `
       }
-      ${PLUG.onlineList?.(data.sid, data.bid)}
+      ${PLUG.onlineList?.(args.sid, args.bid)}
       <h3>Record a payment</h3>
       <div class="grid">
         ${field('amt', 'Amount', '', { type: 'number', step: '0.01', hint: 'Use a minus figure for a refund' })}
@@ -190,8 +190,8 @@ DLG.account = data => {
     // with only when the entry type changes here.
     save: async values => {
       const amount = Rules.num(values.amt),
-        sentBy = get('boats', data.bid)?.portal,
-        asked = sentBy && get('portal', sentBy.uid)?.cats?.[data.sid + '_' + sentBy.bid];
+        sentBy = get('boats', args.bid)?.portal,
+        asked = sentBy && get('portal', sentBy.uid)?.cats?.[args.sid + '_' + sentBy.bid];
       await Store.set('accounts', account.id, {
         cat: values.cat,
         ...(values.cat !== account.cat && asked ? { asked } : account.asked && { asked: account.asked }),

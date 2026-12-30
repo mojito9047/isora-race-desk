@@ -259,11 +259,3 @@ ACT.del = async (data, element) => {
   $('#dlg').close();
   toast('Deleted');
 };
-// A club's full name from the full or the short one, as Sailwave may show "CHPSC". Text that matches no club is
-// kept as it is.
-const clubName = clubText =>
-  list('clubs').find(
-    club => Rules.sameName(club.name, clubText) || (club.short && Rules.sameName(club.short, clubText)),
-  )?.name ||
-  clubText ||
-  '';

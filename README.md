@@ -29,16 +29,18 @@ Status: under test on a copy of the ISORA website. It has not been installed on 
 
 **For crew**
 
-- An account of their own with contact and emergency details, shared with a boat only when they join it.
+- An account of their own with contact and emergency details, which only they and the race office can see.
 - A crew finder: people looking for a boat, and boats looking for crew. Contact details are shown only after both sides agree.
 
 **For the race office**
 
 - Seasons, races, series, fees and deadlines. Deadlines are set as a number of days or hours before each race and can be changed per race.
 - IRC Class 0, 1 and 2 worked out from each boat's rating for the race, using rating bands set for the season.
+- An overview with a list of things to do and a summary of the next race.
 - Submissions arrive for checking, or are accepted automatically when a season allows it.
+- A Fees page: what each boat owes and has paid through PayPal, which tells the website about each payment, and payments recorded by hand.
 - Ratings are looked up on the published IRC and YTC lists just after each race's rating deadline. The race office can override a rating, with a reason.
-- Race day view: who is going to start, crew lists, retirements, finish times and missing start or finish declarations.
+- Race day: every boat in one race with what it still has to do, from the entry and the fee to the crew list, the start declaration and the finish declaration.
 - Results imported from Sailwave, published per race, with season standings.
 - Sailing instructions and the race officer's risk assessment for each race, as an uploaded PDF or a link, shown on the race's page.
 - A fleet sheet for YB Tracking as an Excel download for each race.
@@ -57,8 +59,8 @@ Status: under test on a copy of the ISORA website. It has not been installed on 
 | `joomla/` | The Joomla package: a component, a user plugin, a sign-in plugin and a scheduled task plugin. They wrap the same `app/` and `host/inc/` files |
 | `guides/` | The text of the owner (`skipper.md`), crew and organizers' guides, in Markdown |
 | `seed.json` | Starting data: clubs, the 2026 season with its published results, and a draft 2027 season |
-| `test/` | Automated checks that drive a real browser against a real database |
-| `tools/` | `guides.py` turns the guides into what the pages load; `format.sh` lays out the JavaScript and the HTML templates in it |
+| `test/` | Automated checks that drive a real browser, most of them against a real database |
+| `tools/` | `guides.py` turns the guides into what the pages load; `format.sh` lays out the JavaScript, the CSS and, with `layout-templates.js`, the HTML templates |
 | `docs/` | `RULES.md` (what the system does and why), `ARCHITECTURE.md` (how the code is put together), `RECORDS.md` (every saved record and field), `HOOKS.md` (how the parts are joined), `DEVELOPING.md` and a PDF summary |
 
 The rules it applies to entries, classes, ratings, fees, crew lists and declarations are set out in plain words in [docs/RULES.md](docs/RULES.md). How the code is put together is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -84,7 +86,7 @@ sh host/build.sh            # makes dist/racedesk, the build without Joomla
 ```
 
 - The Joomla package is then `dist/pkg_racedesk.zip`. Install it as above.
-- Without Joomla: follow [INSTALL.md](INSTALL.md), which goes into that build.
+- Without Joomla: follow [host/INSTALL.md](host/INSTALL.md), which goes into that build.
 - The YB fleet sheet fills in YB Tracking's own workbook, which is theirs and not under this project's licence. See [THIRD-PARTY.md](THIRD-PARTY.md).
 
 How to run the tests and make a change is in [docs/DEVELOPING.md](docs/DEVELOPING.md).
@@ -95,7 +97,8 @@ The system holds names, contact details, emergency contacts, dates of birth and 
 
 - Never commit a filled-in `config.php`, a database dump or a backup. `config.php` holds the database password and is in `.gitignore`.
 - PayPal keys go in the extension's Options in Joomla, or in `inc/config.php`. They never go in the repository.
-- The public pages show boat, sail number, owner's name, club, class and rating, as ISORA's published entry lists and results do. Contact details are shown only to the person, the boats they have joined and the race office.
+- The public pages show boat, sail number, design, owner's name, club, class, rating, certificate in use, entry status, and whether the boat sails double-handed and has signed its start declaration.
+- Contact details are shown only to the person and the race office. A boat's owner and crew manager see of each crew member only the name, whether their details are complete, and their PLB and AIS MOB numbers. Two people in the crew finder see each other's mobile and email once one asks and the other agrees.
 - The entries feed carries no contact or crew details.
 - The data in `seed.json` comes from ISORA's published 2026 schedule and results. It has no contact details.
 

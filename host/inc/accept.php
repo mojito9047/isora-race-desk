@@ -13,8 +13,8 @@ use stdClass;
  * Two things the server does by itself, so that no race office page has to be open:
  *
  * 1. Accepting entries, when a season asks for it. Its `auto` is 'now', or 'paid' for once nothing is owed.
- * 2. Keeping the published entry lists (public/e_<race>) up to date after an owner's save, a payment, a rating
- *    look-up or an update of the race desk. What the race office itself changes is published by its own browser
+ * 2. Keeping the published entry lists (public/e_<race>) up to date after an owner's or crew manager's save, a payment,
+ *    a rating look-up or an update of the race desk. What the race office itself changes is published by its own browser
  *    (Admin.background in app/admin.js), which also takes down a list that has become empty.
  *
  * Anybody can make an account, so whatever would touch a record the race office already has is left to the race
@@ -126,9 +126,7 @@ trait Accept
             }
             // Sent in time, and complete in time: anything later is for the race office. With no deadline the
             // race's start counts.
-            $shut = empty($race->entryBy)
-                ? $this->startOf($race) ?? $this->irish("{$race->date} 00:00")
-                : $this->irish($race->entryBy);
+            $shut = empty($race->entryBy) ? $this->startOrMidnight($race) : $this->irish($race->entryBy);
             $fee = $fees["{$race->seasonId}_{$entry->bid}"] ?? null;
             if (
                 $entry->at > $shut ||
@@ -235,7 +233,7 @@ trait Accept
 
     /**
      * The race office's record of a person, in the collection that is still called skippers: the one on file, or a
-     * new one. For the account's own person it is null when somebody of the same name is on file without this
+     * new one. '' when there is no name. For the account's own person it is null when somebody of the same name is on file without this
      * account, because it may be somebody else.
      */
     private function autoSkipper(int $rev, string $name, string $uid, stdClass $profile): ?string
@@ -285,8 +283,8 @@ trait Accept
         return $slug($one) === $slug($other);
     }
 
-    /** Stores a record given as an array, encoded in the one way every part of the system expects. */
-    private function keep(int $rev, string $col, string $id, array $doc): void
+    /** Stores a record, encoded in the one way every part of the system expects. */
+    private function keep(int $rev, string $col, string $id, array|stdClass $doc): void
     {
         $this->store(
             $rev,
@@ -327,7 +325,7 @@ trait Accept
             foreach ($this->feesOf($uid) as $key => $fee) {
                 $feedback->accounts->$key = ['due' => $fee['due'], 'paid' => $fee['paid'], 'cat' => $fee['cat']];
             }
-            $this->keep($rev, 'feedback', $uid, (array) $feedback);
+            $this->keep($rev, 'feedback', $uid, $feedback);
         }
     }
 
@@ -340,8 +338,8 @@ trait Accept
 
     /**
      * Rewrites every published entry list once after an update that changed what a list holds, so nobody has to open
-     * the race office first. In the same go it clears the race office's copies of people whose account is gone. Costs
-     * one small query on every other request.
+     * the race office first. In the same go it clears the race office's copies of people whose account is gone. Once
+     * that is done, it costs one small query each time it is called.
      */
     public function republish(): void
     {
@@ -401,9 +399,7 @@ trait Accept
                     continue;
                 }
                 $boat = $boats[$entry->boatId] ?? new stdClass();
-                $sent = isset($entry->portal->uid)
-                    ? $portals[$entry->portal->uid]->entries->{$entry->portal->eid} ?? null
-                    : null;
+                $sent = self::sentEntry($entry, $portals);
                 $rate = $this->raceRating($entry, $boat, $race, $sent, $now);
                 $item =
                     [
@@ -425,7 +421,7 @@ trait Accept
                         'status' => $sent->withdrawn ?? false ? 'withdrawn' : $entry->status,
                         'ref' => isset($entry->portal->uid) ? "{$entry->portal->uid}/{$entry->portal->eid}" : '',
                     ] +
-                    ($this->twoUp($entry) ? ['two' => true] : []) +
+                    ($this->isDoubleHanded($entry) ? ['two' => true] : []) +
                     (($entry->src ?? '') === 'results' ? ['old' => true] : []); // old: worked out from past results, so nothing is chased
                 // Old results say what rating was used, but not from which certificate. The race office's page leaves
                 // the field out as well, and the two must match or they keep replacing each other's list.

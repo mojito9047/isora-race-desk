@@ -14,7 +14,7 @@
 //   admin-crewsheet).
 // The server (host/inc/crew.php) decides who may do what; everything here goes to it through act().
 //
-// What the server sends a signed-in person is kept in `mine`:
+// What the server sends a signed-in person is kept in `crewData`:
 // - ready: whether their own details are complete;
 // - boats: the crew of each of their boats, by the owner's boat id. A person is { id, name, joined, ready, expired,
 //   plb, mob, manager };
@@ -24,19 +24,19 @@
 // - invites: invitations waiting for their answer.
 // The race office reads the lists as saved, from State.all.crewlists, where people are named by account id (uid).
 //
-// `asked` is the invitation whose link was just opened. The link's secret is kept in the browser (KEY) until it is
+// `openedInvite` is the invitation whose link was just opened. The link's secret is kept in the browser (KEY) until it is
 // accepted, because registering leads through other pages in between.
 {
   const KEY = 'rd-invite';
   const NONE = { ready: true, boats: {}, lists: {}, aboard: [], invites: [] };
-  let mine = NONE,
-    asked = null;
+  let crewData = NONE,
+    openedInvite = null;
   State.all.crewlists = new Map();
   // Names in one line.
   const people = (persons, sep = ', ') => persons.map(person => person.name).join(sep);
   // The server's part for this file has arrived (see Host.part in host/sync.js).
   Host.part('crew', update => {
-    mine = { ...NONE, ...update };
+    crewData = { ...NONE, ...update };
     changed();
   });
   // Asks the server to do something with crews: body.do says what (see crewDo in host/inc/crew.php). said is shown
@@ -62,7 +62,7 @@
   Host.start = async sign => {
     if (token()) {
       try {
-        asked = await Host.api('invited', { token: token() });
+        openedInvite = await Host.api('invited', { token: token() });
       } catch (error) {
         if (error.code === 'link') {
           localStorage.removeItem(KEY);
@@ -70,21 +70,19 @@
           else sign('login', error.text);
         }
       }
-      if (asked && !Host.me().id)
+      if (openedInvite && !Host.me().id)
         sign(
           'register',
-          `${asked.skipper} has invited you to join the crew of ${asked.boat}. Create an account, or sign in if you have one, then accept.`,
+          `${openedInvite.skipper} has invited you to join the crew of ${openedInvite.boat}. Create an account, or sign in if you have one, then accept.`,
         );
     }
     // The race office also gets every crew list.
-    if (State.me || Host.me().role === 'admin')
-      claude.use('db').then(
-        db =>
-          Host.me().role === 'admin' &&
-          db.collection('crewlists').onSnapshot(snapshot => {
-            State.all.crewlists = new Map(snapshot.docs.map(doc => [doc.id, { ...doc.data(), id: doc.id }]));
-            changed();
-          }),
+    if (Host.me().role === 'admin')
+      claude.use('db').then(db =>
+        db.collection('crewlists').onSnapshot(snapshot => {
+          State.all.crewlists = new Map(snapshot.docs.map(doc => [doc.id, { ...doc.data(), id: doc.id }]));
+          changed();
+        }),
       );
   };
 
@@ -93,6 +91,8 @@
   // When a race's crew list is due, and whether its season collects crew lists at all.
   const due = race => Rules.crewBy(seasonOf(race), race);
   const off = race => !!seasonOf(race)?.crew?.off;
+  // The race office's pages ask when a race's crew lists are due, and whether this file is there at all.
+  PLUG.crewDue = due;
   // Adds "Crew lists due" to a race's deadlines.
   PLUG.steps = race => (due(race) ? [['Crew lists due', due(race)]] : []);
   // Added to the privacy line under "Your details".
@@ -129,7 +129,7 @@
     };
   };
   // Whether this person is here as crew, so that My entries does not ask them for a boat.
-  PLUG.crewOnly = () => mine.aboard.length || mine.invites.length || !!asked;
+  PLUG.crewOnly = () => crewData.aboard.length || crewData.invites.length || !!openedInvite;
 
   // How a crew list stands, as [colour, words]. crewList is null when there is none; each of its people has ready.
   // A confirmed list is still amber while somebody's details are missing. The server takes the confirmation away
@@ -146,7 +146,7 @@
         : ['warn', 'Not confirmed'];
   };
   // The crew list line in what an entry still needs.
-  PLUG.need = (entry, race) => PLUG.crewNeed(mine.lists[entry.id], race);
+  PLUG.need = (entry, race) => PLUG.crewNeed(crewData.lists[entry.id], race);
   // The same for any crew list. Nothing when the season does not collect them.
   PLUG.crewNeed = (crewList, race) => {
     if (off(race)) return [];
@@ -157,7 +157,7 @@
   PLUG.act = entry => !off(entry.race) && btn('open', 'Crew list', { dialog: 'crewlist', eid: entry.id });
   // The "Crew" button on one of my boats, and who its crew manager is.
   PLUG.boat = boat => {
-    const manager = mine.boats[boat.id]?.find(person => person.manager);
+    const manager = crewData.boats[boat.id]?.find(person => person.manager);
     return html`
       ${btn('open', 'Crew', { dialog: 'crew', bid: boat.id })}
       ${manager && html`<span class="sub">Crew manager: ${manager.name}</span>`}
@@ -165,12 +165,12 @@
   };
   // The Person In Charge's name on one of my entries. pic is a person's id on that list, or 'me'.
   PLUG.picName = eid => {
-    const crewList = mine.lists[eid];
+    const crewList = crewData.lists[eid];
     return crewList?.people.find(person => person.id === crewList.pic)?.name;
   };
   // The same, but only when it is somebody other than the owner.
   PLUG.picOther = eid => {
-    const crewList = mine.lists[eid];
+    const crewList = crewData.lists[eid];
     return crewList?.pic && crewList.pic !== 'me'
       ? crewList.people.find(person => person.id === crewList.pic)?.name
       : '';
@@ -180,15 +180,17 @@
   // person's email address by its id.
   PLUG.mine = () => {
     const inv = [
-        ...(asked && !mine.invites.some(invitation => invitation.id === asked.id) ? [{ ...asked, token: 1 }] : []),
-        ...mine.invites,
+        ...(openedInvite && !crewData.invites.some(invitation => invitation.id === openedInvite.id)
+          ? [{ ...openedInvite, token: 1 }]
+          : []),
+        ...crewData.invites,
       ],
       races = site().races;
-    if (!inv.length && !mine.aboard.length) return '';
+    if (!inv.length && !crewData.aboard.length) return '';
     return html`
       <h2>Sailing as crew</h2>
       ${
-        !mine.ready &&
+        !crewData.ready &&
         html`
           <p class="note">
             Your own details are not complete, so owners see them as missing. ${btn(
@@ -214,7 +216,7 @@
           </article>
         `,
       )}
-      ${mine.aboard.map(boat => {
+      ${crewData.aboard.map(boat => {
         const ahead = boat.races
             .map(x => ({ ...x, race: races.find(race => race.id === x.raceId) }))
             .filter(x => x.race)
@@ -265,15 +267,15 @@
       await act({ do: 'join', ...(data.id ? { id: data.id } : { token: token() }) }, 'You have joined the crew');
       if (!data.id) {
         localStorage.removeItem(KEY);
-        asked = null;
+        openedInvite = null;
       }
       render();
-      if (!mine.ready) openDlg('profile');
+      if (!crewData.ready) openDlg('profile');
     });
   // The link was meant for somebody else: forget it.
   ACT.crewnot = () => {
     localStorage.removeItem(KEY);
-    asked = null;
+    openedInvite = null;
     render();
   };
   // Leaves a boat's crew.
@@ -289,7 +291,7 @@
   const whose = args => (args.owner ? { owner: args.owner } : {});
   // The boat's name and crew for the dialogs below. For a crew manager they come from host/manager.js.
   const crewOf = args => {
-    if (!args.owner) return { boat: State.mine.boats[args.bid].name, crew: mine.boats[args.bid] || [] };
+    if (!args.owner) return { boat: State.mine.boats[args.bid].name, crew: crewData.boats[args.bid] || [] };
     return PLUG.managedBoat(args.owner, args.bid);
   };
   // The buttons beside one person of the crew. Only the owner names the crew manager. A crew manager is not offered
@@ -506,10 +508,10 @@
     const entry = State.mine.entries[args.eid];
     return {
       raceId: entry.raceId,
-      crewList: mine.lists[args.eid],
+      crewList: crewData.lists[args.eid],
       bid: entry.bid,
       ...crewOf({ bid: entry.bid }),
-      owner: { id: 'me', me: 1, name: State.mine.profile?.name || 'You', ready: mine.ready },
+      owner: { id: 'me', me: 1, name: State.mine.profile?.name || 'You', ready: crewData.ready },
     };
   };
   // The crew list for one race. The owner is on it to begin with. From the start of the race it can only be read,
@@ -631,9 +633,9 @@
     off(race) ? null : entry.portal ? listState(listOf(entry), race, now()) : ['', 'Not collected here'];
   // To do: races whose crew lists are overdue, until a day after the start.
   PLUG.todo = season =>
-    aRaces(season.id)
+    seasonRaces(season.id)
       .filter(
-        race => race.status !== 'cancelled' && Rules.toMs(due(race)) <= now() && now() < Rules.start(race) + 864e5,
+        race => race.status !== 'cancelled' && Rules.toMs(due(race)) <= now() && now() < Rules.start(race) + Rules.DAY,
       )
       .map(race => {
         const count = Admin.entries(entry => entry.raceId === race.id).filter(
@@ -715,10 +717,10 @@
         'Crew lists',
         html`<p class="none">Crew lists are not collected here for ${season.name}. To change that, edit the season.</p>`,
       );
-    const races = aRaces(season.id),
+    const races = seasonRaces(season.id),
       race =
         races.find(x => x.id === State.filters.crace) ||
-        races.find(x => x.status !== 'cancelled' && Rules.start(x) + 1728e5 > now()) ||
+        races.find(x => x.status !== 'cancelled' && Rules.start(x) + 2 * Rules.DAY > now()) ||
         races.at(-1);
     if (!race) return desk('Crew lists', html`<p class="none">${season.name} has no races yet.</p>`);
     State.filters.crace = race.id;

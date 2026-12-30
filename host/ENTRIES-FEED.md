@@ -22,11 +22,15 @@ In the Joomla extension, each address starts `https://WEBSITE/index.php?option=c
 
 In the version that runs outside Joomla, they are `api.php?a=races`, `api.php?a=races&entries=1` and `api.php?a=race&id=RACE_ID`.
 
+A list of races is `{ "generated": …, "races": [ … ] }`; with `entries=1` each race also has `entries`. One race is `{ "generated": …, "race": { … }, "entries": [ … ] }`. `generated` is the time of the answer.
+
 Answers are JSON in UTF-8. Times are UTC, such as `2027-05-08T07:00:00Z`. A race's `date` is its local date.
 
 ## A race
 
 `id`, `code` (as in Sailwave), `name`, `date`, `start` (null until a time is set), `status`, `from`, `to`, `miles`, `rating_deadline` (null if none).
+
+`status` is `scheduled`, `postponed` or `cancelled`. Cancelled races are sent too.
 
 ## An entry
 
@@ -46,9 +50,9 @@ Only accepted entries are sent. Withdrawn and declined boats drop out, so replac
 | `certificate_number` | Its number on the published list. Null if the rating was set by the race office |
 | `secondary_available` | Whether the boat has a secondary certificate on the list |
 | `irc_class` | `IRC Class 0`, `IRC Class 1` or `IRC Class 2`, from the season's rating bands and the rating above; null while there is no rating, or for a boat not rated under IRC |
-| `double_handed` | true when the owner's crew list for this race says the boat sails double-handed |
-| `starting` | `yes`, `no`, or null if the owner has not said |
-| `retired_at`, `finished_at` | As the owner declared them. Null if they have not |
+| `double_handed` | true when the owner's crew list for this race says the boat sails double-handed, and for a boat entered in the old class IRC 2-Handed |
+| `starting` | `yes`, `no`, or null if nobody has said. It comes from the owner, their crew manager, the Person In Charge or the race office |
+| `retired_at`, `finished_at` | As declared by the owner or the Person In Charge, or recorded by the race office. Null if nobody has |
 
 The rating and certificate can still change after `rating_final` is true if the ISORA race office corrects them, so read the feed again before working out results.
 

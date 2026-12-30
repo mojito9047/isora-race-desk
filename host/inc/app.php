@@ -63,8 +63,9 @@ final class Refused extends Exception
  * check every change.
  *
  * The rest of the server's work is in the traits, one file each in this folder. Small helpers that several of
- * them use stand in the trait that needed them first: doc(), word() and started() in crew.php, all() in pay.php,
- * keep() in accept.php, irish(), startOf() and latest() in raceday.php. Times are in milliseconds since 1970, and
+ * them use stand in the trait that needed them first: doc(), word(), started() in crew.php, all() in pay.php,
+ * keep() in accept.php, irish(), startOf(), latest(),
+ * raceDayKey() and sentEntry() in raceday.php. Times are in milliseconds since 1970, and
  * a time as typed on a page is Irish time.
  */
 class App
@@ -101,10 +102,13 @@ class App
         'settings',
     ];
 
+    /** How every table is made. utf8mb4_bin tells capitals and accents apart, so ids have to agree exactly. */
+    private const TABLE_OPTIONS = ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin';
+
+    /** Not set under Joomla, whose version of this class opens no connection of its own. Use q() and change(). */
     public PDO $db;
+    /** What the names of this site's tables start with. */
     private string $prefix;
-    /** @var callable|null the automated tests put a function here, to catch emails instead of sending them */
-    public $mailer = null;
 
     /** Opens the database named in the settings. The table prefix lets several sites share one database. */
     public function __construct(public array $config)
@@ -138,15 +142,13 @@ class App
      * - users: accounts. epoch goes up when the password or role changes, which ends older sign-ins;
      * - tokens: links sent by email. Only a fingerprint of each token is kept;
      * - tries: when somebody tried something that is limited, see limit();
-     * - meta: single numbers. rev is the newest revision. The others say that a table was made, or when something
-     *   was last done.
+     * - meta: single numbers. rev is the newest revision. ratenext is when ratings have to be looked at next
+     *   (ratings.php). listsfmt is the LISTS_FORMAT the published entry lists were last written in (accept.php). crew
+     *   and pay say that those tables were made, and seeded, in Joomla only, that the starting data was loaded.
      * Crew, payments and rating lists add their own tables the first time they are needed.
      */
     public function install(): void
     {
-        $table = str_starts_with($this->config['dsn'], 'mysql')
-            ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin'
-            : '';
         $this->q(
             "CREATE TABLE IF NOT EXISTS {docs} (
                 col VARCHAR(20) NOT NULL,
@@ -155,7 +157,7 @@ class App
                 gone SMALLINT NOT NULL DEFAULT 0,
                 body MEDIUMTEXT,
                 PRIMARY KEY (col, id)
-            )$table",
+            )" . App::TABLE_OPTIONS,
         );
         $this->q(
             "CREATE TABLE IF NOT EXISTS {users} (
@@ -168,7 +170,7 @@ class App
                 epoch INT NOT NULL DEFAULT 1,
                 created BIGINT NOT NULL,
                 seen BIGINT NOT NULL DEFAULT 0
-            )$table",
+            )" . App::TABLE_OPTIONS,
         );
         $this->q(
             "CREATE TABLE IF NOT EXISTS {tokens} (
@@ -176,10 +178,13 @@ class App
                 user_id VARCHAR(24) NOT NULL,
                 kind VARCHAR(8) NOT NULL,
                 expires BIGINT NOT NULL
-            )$table",
+            )" . App::TABLE_OPTIONS,
         );
-        $this->q("CREATE TABLE IF NOT EXISTS {tries} (k CHAR(64) NOT NULL, at BIGINT NOT NULL)$table");
-        $this->q("CREATE TABLE IF NOT EXISTS {meta} (k VARCHAR(20) NOT NULL PRIMARY KEY, v BIGINT NOT NULL)$table");
+        $this->q('CREATE TABLE IF NOT EXISTS {tries} (k CHAR(64) NOT NULL, at BIGINT NOT NULL)' . App::TABLE_OPTIONS);
+        $this->q(
+            'CREATE TABLE IF NOT EXISTS {meta} (k VARCHAR(20) NOT NULL PRIMARY KEY, v BIGINT NOT NULL)' .
+                App::TABLE_OPTIONS,
+        );
         if (!$this->q("SELECT v FROM {meta} WHERE k = 'rev'")->fetch()) {
             $this->q("INSERT INTO {meta} (k, v) VALUES ('rev', 0)");
         }
@@ -253,16 +258,15 @@ class App
      */
     protected function change(callable $work): mixed
     {
-        $lite = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite';
-        $lite ? $this->db->exec('BEGIN IMMEDIATE') : $this->db->beginTransaction();
+        $this->db->beginTransaction();
         try {
             $this->q("UPDATE {meta} SET v = v + 1 WHERE k = 'rev'");
             $rev = (int) $this->q("SELECT v FROM {meta} WHERE k = 'rev'")->fetchColumn();
             $out = $work($rev);
-            $lite ? $this->db->exec('COMMIT') : $this->db->commit();
+            $this->db->commit();
             return $out;
         } catch (Throwable $error) {
-            $lite ? $this->db->exec('ROLLBACK') : $this->db->rollBack();
+            $this->db->rollBack();
             throw $error;
         }
     }
@@ -452,7 +456,7 @@ class App
             if (isset($old->by)) {
                 $entry->by = $old->by;
             }
-            // An entry stands once made, and so does its fee: a skipper who will not race says so as "not
+            // An entry stands once made, and so does its fee: an owner who will not race says so as "not
             // starting". Only an old withdrawal is kept.
             $entry->withdrawn = (bool) ($entry->withdrawn ?? false) && (bool) ($old->withdrawn ?? false);
             $entry->at =
@@ -465,14 +469,12 @@ class App
     }
 
     /**
-     * Everything this person may read that has changed after revision $since, as JSON text: { rev, since, now,
-     * docs: [[collection, id, body or null]] }. The bodies go out as they are stored, without decoding them,
-     * because this is by far the most frequent request.
+     * An update of the race desk may have changed what a published entry list holds, so the lists are rewritten when
+     * somebody next asks for data. If that fails, the fault goes in the error log and the person still gets an answer.
      */
-    public function changes(?array $user, int $since): string
+    private function republishQuietly(): void
     {
         try {
-            // an update of the race desk may have changed what a published entry list holds
             $this->republish();
         } catch (\Throwable $error) {
             error_log(
@@ -484,6 +486,16 @@ class App
                     $error->getLine(),
             );
         }
+    }
+
+    /**
+     * Everything this person may read that has changed after revision $since, as JSON text: { rev, since, now,
+     * docs: [[collection, id, body or null]] }. The bodies go out as they are stored, without decoding them,
+     * because this is by far the most frequent request.
+     */
+    public function changes(?array $user, int $since): string
+    {
+        $this->republishQuietly();
         $top = (int) $this->q("SELECT v FROM {meta} WHERE k = 'rev'")->fetchColumn();
         if ($since > $top) {
             $since = 0; // the database was restored from an older copy
@@ -491,10 +503,7 @@ class App
         // What this person may read, as part of the query. Crew finder messages are private, so the race office
         // does not get them here. Photos and files have addresses of their own.
         [$who, $args] = match (true) {
-            ($user['role'] ?? '') === 'admin' => [
-                "col NOT IN ('asks', 'seekers', 'places', 'photos', 'files')",
-                [],
-            ], // crew finder messages are private
+            ($user['role'] ?? '') === 'admin' => ["col NOT IN ('asks', 'seekers', 'places', 'photos', 'files')", []],
             $user !== null => ["(col = 'public' OR (col IN ('portal', 'feedback') AND id = ?))", [$user['id']]],
             default => ["col = 'public'", []],
         };
@@ -569,18 +578,7 @@ class App
      */
     public function everything(?array $user, int $since): string
     {
-        try {
-            $this->republish();
-        } catch (\Throwable $error) {
-            error_log(
-                'ISORA Race Desk: the entry lists could not be rewritten: ' .
-                    $error->getMessage() .
-                    ' at ' .
-                    basename($error->getFile()) .
-                    ':' .
-                    $error->getLine(),
-            );
-        }
+        $this->republishQuietly();
         $out = [
             'me' => [
                 'id' => $user['id'] ?? null,
@@ -828,6 +826,7 @@ class App
             return;
         }
         $id = 'u' . bin2hex(random_bytes(8));
+        // unlike addUser(), which the race office uses, a long name is cut and not refused
         $name = mb_substr(trim($name), 0, 120);
         if ($name === '') {
             throw new Refused('name', 400, 'Give your full name.');
@@ -1023,13 +1022,12 @@ class App
         }
     }
 
-    /** Sends one plain-text email. The Joomla version replaces this with Joomla's mailer. */
+    /**
+     * Sends one plain-text email. The Joomla version replaces this with Joomla's mailer. The tests catch these emails
+     * with PHP's sendmail_path setting.
+     */
     protected function mail(string $to, string $subject, string $text): void
     {
-        if ($this->mailer) {
-            ($this->mailer)($to, $subject, $text);
-            return;
-        }
         $from = filter_var($this->config['mail_from'] ?? '', FILTER_VALIDATE_EMAIL);
         $sent =
             $from &&

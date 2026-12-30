@@ -6,12 +6,12 @@
 2. If you changed `guides/`, run `python3 tools/guides.py`.
 3. Build: `python3 joomla/build.py` and `sh host/build.sh`.
 4. Run the tests that cover what you changed, then the rest.
-5. For a release, raise the version in the four manifests under `joomla/` and add an empty update file named after the version in `joomla/com_racedesk/admin/sql/updates/mysql/`, unless the tables changed.
+5. For a release, raise the version in the five manifests under `joomla/` (`grep -rl '<version>' joomla --include=*.xml`; the build stops if they differ) and add an update file named after the version, holding only a comment like the earlier ones, in `joomla/com_racedesk/admin/sql/updates/mysql/`, unless the tables changed.
 
 Conventions:
 
 - No framework and no bundler. Keep it that way unless there is a strong reason.
-- Layout: run `sh tools/format.sh` after changing JavaScript. It runs Prettier (settings in `.prettierrc.json`) for the code and `tools/layout-templates.js` for the HTML inside `html` templates, in turn, until neither changes anything.
+- Layout: run `sh tools/format.sh` after changing JavaScript or CSS. It needs `npm install -g prettier typescript`. It runs Prettier (settings in `.prettierrc.json`) for the code and `tools/layout-templates.js` for the HTML inside `html` templates, in turn, until neither changes anything. PHP is laid out with Prettier's PHP plugin (`npm install @prettier/plugin-php`): `prettier --write --plugin @prettier/plugin-php --tab-width 4 --print-width 120 --single-quote --brace-style per-cs --trailing-comma-php <files>`.
 - Write templates over as many lines as you like. The `html` tag drops each line break and the indentation after it, so they never add a space to the page. Where a space has to show, keep both sides of it on one line.
 - PHP follows PSR-12 at 120 columns. Prettier's PHP plugin (`@prettier/plugin-php`, four spaces, single quotes, `per-cs` braces) laid it out.
 - Comments are written for someone who knows sailing and some programming but has never seen this code:
@@ -30,13 +30,39 @@ Conventions:
 - Every screen has to work on a phone. `test/width.js` and `test/phone.js` check that nothing scrolls sideways.
 - Text is written for sailors, not developers: plain words and full sentences.
 
+## Adding a file
+
+The files are listed by name, in the order the browser loads them, because a later file builds on the earlier ones.
+
+- **A page script, `app/*.js`:** add it to `app/index.html` and to `SCRIPTS` in `joomla/build.py`. `host/build.sh` reads its list from `app/index.html`.
+- **A script that needs the server, `host/*.js`:** add it to `SCRIPTS` in `host/build.sh` and in `joomla/build.py`, at the same place in both. If it replaces hooks that another file fills too, it has to come after that file and call the earlier version, as `host/raceday.js` does.
+- **Server code, `host/inc/*.php`:** a new trait needs a `require` and a `use` in `host/inc/app.php`. Both builds copy the whole folder.
+- Add the file to the tables in [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## Tests
 
-The tests drive Chromium with Playwright against a real MariaDB and PHP's built-in server. They use Linux paths under `/tmp` and are meant for a Linux machine or container.
+The tests drive Chromium with Playwright against a real MariaDB and PHP's built-in server. They keep everything under `/tmp` and are meant for a Linux machine or container, not for one that does other work.
+
+You need:
+
+- Node.js, with `playwright-core` in `/opt/node-tools/node_modules` and Chrome or Chromium at `/usr/bin/google-chrome`;
+- PHP 8.2 or newer with pdo_mysql, mysqli, zip and dom;
+- MariaDB, and `mariadb-install-db` with it;
+- Python 3 with openpyxl and Pillow;
+- for `t7.js`, `t8.js` and `width.js`: the full package of Joomla 5, saved as `/tmp/jdl/j.zip`;
+- for `t1.js` and `t2.js`: a Sailwave results page of ISORA's 2026 season, saved from its website as `/tmp/real/339.html`. `t3.js` uses it too, but skips that step without it.
+
+```sh
+sh test/setup.sh          # once: the database, and pictures and documents to upload
+sh test/run.sh            # builds both versions and runs every test, about 15 minutes
+sh test/run.sh t3 t13     # builds, and runs only these
+```
+
+`run.sh` runs them one at a time, and they have to be: they share the database `rd` and the ports 8096 to 8099. `t2.js` works on what `t1.js` brought in, and `t8.js` and `width.js` on the Joomla site as `t7.js` leaves it. Do not build while a test runs, and do not start `t6.js` shortly before midnight UTC: it works with today's date.
 
 Each test is one story told in order: every step works on what the steps before it left. It stops at the first `assert` that fails, and each `ok ...` line it prints says what has been shown by then, so the last one printed tells you where to look. The tests with a server first write `dist/racedesk/inc/config.php`, make an empty database and start PHP; `client()` is a person without a browser, and `mailLink()` reads the emails, which are written to a file.
 
-You need Node.js with Playwright, PHP 8.2 or newer with pdo_mysql, zip and dom, MariaDB, and Python 3 with openpyxl and Pillow for the fleet sheet and photo checks. The Joomla tests need a Joomla 5 full package zip, which `test/joomla-site.sh` unpacks into a fresh site.
+What they share: `harness.js` (pages on an in-memory store, for `t1.js`, `t2.js` and `t4.js`), `seed.js` (made-up starting data), `lists.js` (stands in for the published rating lists), `fakepaypal.php` (stands in for PayPal) and `joomla-site.sh` (a fresh Joomla site). The opening of each test with a server is repeated in each file.
 
 | Test | Covers |
 | --- | --- |
@@ -55,15 +81,16 @@ You need Node.js with Playwright, PHP 8.2 or newer with pdo_mysql, zip and dom, 
 | `t13.js` | Race day: every boat in a race, what it still has to do, and recording what the office was told |
 | `t14.js` | PayPal's notices (against `fakepaypal.php`): payments settled without the payer coming back, two answers at once, false notices |
 | `site.js` | Signed-in checks on an installed test website: race office, owner and crew on an invented race, then clean-up. Never for a live site |
-| `phone.js`, `width.js` | Every screen at phone and tablet widths |
+| `width.js` | On the Joomla site: nothing in any page or dialog wider than its box, at 320, 360, 820 and 1300 px |
+| `phone.js` | Every screen as a phone shows it |
 
-`t3.js`, `t5.js`, `t11.js` and `t12.js` share a database and a port, so run them one at a time. Do not point the tests at the real rating lists more than about once a day.
+Do not point the tests at the real rating lists more than about once a day.
 
 The addresses, names and phone numbers in the tests are made up (`example.com`, `+353 555 ...`).
 
 ## Tools
 
-- `tools/format.sh`: lays out all the JavaScript.
+- `tools/format.sh`: lays out all the JavaScript and CSS.
 - `tools/layout-templates.js`: the part of it that lays long HTML templates out over several lines without changing what the page shows.
 - `tools/guides.py`: builds `host/guides-data.js` (owner and crew guides, loaded by every browser) and `host/inc/organizer.php` (organizers' guide, served only to the race office).
 - `joomla/tools/add-missing-entries.php`: adds starting data that a site is missing, without changing what is there. Run it dry first.

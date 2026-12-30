@@ -1,5 +1,5 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-// Every crew and skipper screen at phone size: sideways overflow and small tap targets. Pictures go to /tmp/ph-*.png. Needs the same test database as t3.js.
+// Every crew and owner screen at phone size: sideways overflow and small tap targets. Pictures go to /tmp/ph-*.png. Needs the same test database as t3.js.
 const { chromium } = require('/opt/node-tools/node_modules/playwright-core'),
   { spawn, execSync } = require('child_process'),
   fs = require('fs'),

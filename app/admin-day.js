@@ -61,7 +61,7 @@
   // with the entry, whether a boat will start is due with its crew list, and declarations close last. The columns, the
   // totals and the choices under Show all follow it.
   const thingsFor = race => {
-    const crewDue = PLUG.steps?.(race)[0]?.[1],
+    const crewDue = PLUG.crewDue?.(race),
       begun = Rules.start(race) <= now();
     // Something a boat that is not racing need not do.
     const racing = state => row => (row.out ? NOT_NEEDED : state(row));
@@ -133,7 +133,9 @@
       row => {
         const pic = !row.entry.sent && PLUG.officePic?.(row.entry);
         return html`
-          ${row.owner.name}<br><span class="sub">${row.owner.mobile}</span>
+          ${row.owner.name}
+          <br>
+          <span class="sub">${row.owner.mobile}</span>
           ${pic && pic !== row.owner.name && html`<br><small>Person In Charge: ${pic}</small>`}
         `;
       },
@@ -163,7 +165,7 @@
     </div>
   `;
   // Whether a race is still ahead or being sailed. It counts as that until two days after its start.
-  const isCurrent = race => race.status !== 'cancelled' && Rules.start(race) + 1728e5 > now();
+  const isCurrent = race => race.status !== 'cancelled' && Rules.start(race) + 2 * Rules.DAY > now();
   // The race the page is about: the one in its address, or the one looked at last (State.filters.drace), or else the
   // next one, or the last when all have been sailed.
   const raceShown = races =>
@@ -193,7 +195,7 @@
   // Irish coastal race on the same weekend. A race that is over is left out. races are in the order of their dates.
   Admin.racesNow = races => {
     const current = races.filter(race => isCurrent(race) && !isOver(race));
-    return current.filter(race => Rules.start(race) <= Rules.start(current[0]) + 3 * 864e5);
+    return current.filter(race => Rules.start(race) <= Rules.start(current[0]) + 3 * Rules.DAY);
   };
   // One race in short, with the same numbers as its own page.
   Admin.raceSummary = race => {
@@ -209,7 +211,10 @@
             ? html`
               <p>
                 ${boats.length} ${boats.length === 1 ? 'boat' : 'boats'}, ${boats.length - busy} with nothing left to do.
-                ${busy > 0 && html` ${btn('daybusy', `See the ${busy} with something to do`, { race: race.id }, 'text')}`}
+                ${
+                  busy > 0 &&
+                  html` ${btn('daybusy', `See the ${busy} with something to do`, { race: race.id }, 'text')}`
+                }
               </p>
               ${PLUG.officeDayCounts?.(race, entered.filter(Rules.active))}
               ${totals(boats, inTotals(things))}
@@ -257,7 +262,7 @@
   VIEW['admin-day'] = () => {
     const season = currentSeason();
     if (!season) return desk('Race day', noSeason());
-    const races = aRaces(season.id),
+    const races = seasonRaces(season.id),
       race = raceShown(races);
     if (!race) return desk('Race day', html`<p class="none">${season.name} has no races yet.</p>`);
     State.filters.drace = race.id;
@@ -282,7 +287,9 @@
           PLUG.officeFinish &&
           Rules.start(race) <= now() &&
           html`
-            <p class="sub">A missing finish declaration is only marked here: you decide what it means for the result.</p>
+            <p class="sub">
+              A missing finish declaration is only marked here: you decide what it means for the result.
+            </p>
           `
         }
         <div class="bar">

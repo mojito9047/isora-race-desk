@@ -74,7 +74,7 @@ const seasonFacts = season => html`
               ? `close ${span(-season.hours.decl)} after it`
               : `close ${span(season.hours.decl)} before it`
         }
-        ${PLUG.steps && `, crew lists ${crewDueText(season.crew)}`}.
+        ${PLUG.crewDue && `, crew lists ${crewDueText(season.crew)}`}.
       </p>
     </div>
     <div>
@@ -87,7 +87,7 @@ const seasonFacts = season => html`
 VIEW['admin-season'] = () => {
   const season = currentSeason();
   if (!season) return desk('Season and races', noSeason());
-  const races = aRaces(season.id),
+  const races = seasonRaces(season.id),
     rows = races.filter(
       race =>
         hit(State.filters.arq, race.code, race.name, race.from, race.to, SERIES[race.series]) &&
@@ -103,7 +103,7 @@ VIEW['admin-season'] = () => {
         <div class="tools">
           ${btn('open', 'Add race', { dialog: 'race', sid: season.id }, 'primary')}
           ${
-            list('seasons').some(x => x.id !== season.id && aRaces(x.id).length) &&
+            list('seasons').some(x => x.id !== season.id && seasonRaces(x.id).length) &&
             btn('open', 'Copy races from another season', { dialog: 'copyraces', sid: season.id })
           }
           ${races.some(race => !race.published) && btn('pubraces', 'Publish all races', { sid: season.id })}
@@ -124,7 +124,7 @@ VIEW['admin-season'] = () => {
 ACT.pubraces = async (data, element) => {
   element.disabled = true;
   await Store.many(
-    aRaces(data.sid)
+    seasonRaces(data.sid)
       .filter(race => !race.published)
       .map(race => ['races', race.id, { ...race, published: true }]),
   );
@@ -163,7 +163,7 @@ const leadHours = (values, key) => +values[key] * +values[key + 'Unit'];
 // 0) or after it (below 0).
 const declLead = hours => html`
   <h3>Start declarations</h3>
-  <div class="grid due">
+  <div class="grid due-fields">
     ${field('declMode', 'Close', hours == null ? 'open' : hours < 0 ? 'after' : 'before', {
       options: [
         ['open', 'When the race office closes them'],
@@ -180,7 +180,7 @@ const declLead = hours => html`
 const crewLead = (crew = Rules.CREW_DUE) => html`
   <h3>Crew lists</h3>
   <p class="sub">Owners also say by this time whether they will start.</p>
-  <div class="grid due">
+  <div class="grid due-fields">
     ${field('crewMode', 'Due', crew.off ? 'off' : crew.hours != null ? 'before' : 'weekday', {
       options: [
         ['before', 'At a set time before the start'],
@@ -206,15 +206,6 @@ const crewDueText = (crew = Rules.CREW_DUE) => {
   if (crew.off) return 'not collected here';
   if (crew.hours != null) return `due ${span(crew.hours)} before it`;
   return `due at ${crew.time} on the ${WEEKDAYS[crew.day]} before`;
-};
-// The IRC class an entry is in for its race now, from the season's limits and the rating the race uses. null for
-// an IRC boat that has no rating yet, '' for a YTC boat or when the race was deleted.
-const bandOf = entry => {
-  try {
-    return Rules.ircClass(get('seasons', entry.seasonId), entry.cls, Rules.num(Admin.need(entry).rate.tcc));
-  } catch {
-    return '';
-  }
 };
 // ---------- Dialogs ----------
 // What a season's record says about its declaration, once text is saved as the wording: the text, its version number,
@@ -244,7 +235,7 @@ DLG.season = args => {
   };
   return {
     title: args.id ? 'Edit season' : 'New season',
-    // Everything here is saved with the season. PLUG.steps is there when host/crew.js is, which collects
+    // Everything here is saved with the season. PLUG.crewDue is there when host/crew.js is, which collects
     // the crew lists. PLUG.seasonForm adds accepting entries.
     body: html`
       <div class="grid">
@@ -268,7 +259,7 @@ DLG.season = args => {
         ${lead('rating', 'Rating and certificate', season.hours.rating, { req: 1 })}
       </div>
       ${declLead(season.hours.decl)}
-      ${PLUG.steps && crewLead(season.crew)}
+      ${PLUG.crewDue && crewLead(season.crew)}
       ${
         args.id &&
         html`
@@ -343,7 +334,7 @@ DLG.season = args => {
       // race with its own deadline stays, and so does a rating deadline at which ratings have already been fixed.
       const moved = [];
       if (args.id)
-        for (const race of aRaces(id)) {
+        for (const race of seasonRaces(id)) {
           if (Rules.start(race) <= now()) continue;
           const old = deadlines(race, season.hours),
             fresh = deadlines(race, hours),
@@ -401,7 +392,7 @@ const DEADLINES = {
 // - passed: it has passed, and would have passed at its new time too, so it can stay as it is;
 // - ask: it has passed, and moving it would open again what is closed.
 const deadlineMoves = (race, to) => {
-  const hours = (Date.parse(Rules.raceStart(to) + ':00Z') - Date.parse(Rules.raceStart(race) + ':00Z')) / 36e5;
+  const hours = (Date.parse(Rules.raceStart(to) + ':00Z') - Date.parse(Rules.raceStart(race) + ':00Z')) / Rules.HOUR;
   // no change, or a date that is still being typed
   if (!hours) return [];
   return Object.keys(DEADLINES)
@@ -468,7 +459,10 @@ const movesBox = (lines, declClosed) =>
   html`
     <div class="note">
       <b>The deadlines move with the race.</b> You can change them below before you save.
-      <ul>${lines}${declClosed && html`<li>Start declarations stay closed until you take away the tick below.</li>`}</ul>
+      <ul>
+        ${lines}
+        ${declClosed && html`<li>Start declarations stay closed until you take away the tick below.</li>`}
+      </ul>
     </div>
   `;
 // Keeps the deadlines in the race's dialog in step with its date and time while they are being changed, and says in the
@@ -606,7 +600,7 @@ ACT.delrace = async (data, element) => {
 DLG.copyraces = args => {
   const to = get('seasons', args.sid),
     from = list('seasons')
-      .filter(x => x.id !== args.sid && aRaces(x.id).length)
+      .filter(x => x.id !== args.sid && seasonRaces(x.id).length)
       .sort((x, y) => y.year - x.year);
   return {
     title: 'Copy races',
@@ -621,9 +615,9 @@ DLG.copyraces = args => {
     `,
     save: async values => {
       const from = get('seasons', values.from),
-        days = Math.round((Date.UTC(to.year, 0, 1) - Date.UTC(from.year, 0, 1)) / 864e5 / 7) * 7;
+        days = Math.round((Date.UTC(to.year, 0, 1) - Date.UTC(from.year, 0, 1)) / Rules.DAY / 7) * 7;
       const made = [];
-      for (const race of aRaces(values.from)) {
+      for (const race of seasonRaces(values.from)) {
         const id = args.sid + '-' + Rules.slug(Rules.raceKey(race.code) || race.code);
         if (get('races', id)) continue;
         const raceBody = {

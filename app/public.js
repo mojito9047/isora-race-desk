@@ -139,17 +139,17 @@ function boardLine(races, size, next) {
 // passed.
 const steps = race => {
   const time = now(),
-    steps = [
+    deadlines = [
       ['Entries close', race.entryBy],
       ['Rating and certificate deadline', race.ratingBy],
       ['Start', race.date + 'T' + (race.time || '00:00')],
       ['Start declarations close', race.declBy],
       ...(PLUG.steps?.(race) || []),
     ].sort((a, b) => (Rules.toMs(a[1]) || Infinity) - (Rules.toMs(b[1]) || Infinity));
-  const cur = steps.findIndex(step => Rules.toMs(step[1]) > time);
+  const cur = deadlines.findIndex(step => Rules.toMs(step[1]) > time);
   return html`
-    <ol class="steps" style="--n:${steps.length}">
-      ${steps.map(
+    <ol class="steps" style="--n:${deadlines.length}">
+      ${deadlines.map(
         ([label, when], i) => html`
           <li class="${i === cur ? 'now' : cur < 0 || i < cur ? 'done' : ''}">
             <b>${label}</b>
@@ -255,11 +255,7 @@ VIEW.schedule = () => {
   const all = pubRaces(season.id),
     next = nextRace(all),
     done = all.filter(race => Rules.start(race) < now()).length;
-  const rows = all.filter(
-    race =>
-      (!State.filters.series || race.series === State.filters.series) &&
-      hit(State.filters.sq, race.code, race.name, route(race), SERIES[race.series], Rules.fDay(race.date)),
-  );
+  const rows = all.filter(race => !State.filters.series || race.series === State.filters.series);
   return html`
     <section class="band hero">
       <div class="wrap">
@@ -294,7 +290,7 @@ VIEW.schedule = () => {
         'sched',
         scheduleCols,
         rows,
-        all.length ? 'No race matches that search.' : 'Races appear here once the race office publishes them.',
+        all.length ? 'No races in this series.' : 'Races appear here once the race office publishes them.',
       )}
     </section>
     ${feesBand(season)}
@@ -669,11 +665,12 @@ const onList = (boat, cert = 'primary', listed = State.feedback.boats?.[boat?.id
 // Whether the boat has a secondary certificate, so that there is a choice to make.
 const has2 = (boat, listed = State.feedback.boats?.[boat?.id]) =>
   Rules.byList && listed?.st === 'ok' ? !!listed.s : boat?.tcc2 != null;
-const LIST_NAME = boat => (Rules.isYtc(boat?.cls) ? 'YTC' : 'IRC');
+// Which published list a boat's rating is on, by its name.
+const listName = boat => (Rules.isYtc(boat?.cls) ? 'YTC' : 'IRC');
 // The rating line of one entry, as [colour, words]. In this order: the fixed rating; after the deadline and not
 // fixed, whether the look-up failed or is still to come; before it, what today's list says.
 const listRating = (entry, race, boat, feedback, listed) => {
-  const listName = LIST_NAME(boat),
+  const ratingList = listName(boat),
     passed = now() >= Rules.toMs(race.ratingBy),
     rating = onList(boat, Rules.latest(entry.certs, now())?.v, listed);
   if (feedback?.lock)
@@ -683,9 +680,9 @@ const listRating = (entry, race, boat, feedback, listed) => {
     ];
   if (passed) return feedback?.look ? ['bad', 'Not found, contact the race office'] : ['', 'Being looked up'];
   return rating != null
-    ? ['ok', `${Rules.tcc(rating)} on the ${listName} list`]
+    ? ['ok', `${Rules.tcc(rating)} on the ${ratingList} list`]
     : listed
-      ? ['bad', `No match on the ${listName} list`]
+      ? ['bad', `No match on the ${ratingList} list`]
       : ['', 'To be looked up'];
 };
 // The two lines about an entry's rating and certificate, in the form mustDo gives its items. feedback is the race
@@ -797,13 +794,13 @@ const boatRating = boat => {
   const listed = State.feedback.boats?.[boat.id],
     primary = onList(boat),
     secondary = onList(boat, 'secondary'),
-    listName = LIST_NAME(boat);
-  if (!listed) return `rating looked up on the ${listName} list once the boat is accepted`;
+    ratingList = listName(boat);
+  if (!listed) return `rating looked up on the ${ratingList} list once the boat is accepted`;
   if (primary == null && secondary == null)
-    return html`no match on the ${listName} list. Check that the name and sail number are as on the certificate`;
+    return html`no match on the ${ratingList} list. Check that the name and sail number are as on the certificate`;
   return html`
     ${Rules.tcc(primary) || 'no primary certificate'}
-    ${secondary != null ? `, secondary ${Rules.tcc(secondary)}` : ''} on the ${listName} list
+    ${secondary != null ? `, secondary ${Rules.tcc(secondary)}` : ''} on the ${ratingList} list
     ${boat.tcc != null && Rules.tcc(boat.tcc) !== Rules.tcc(primary) ? ` (you gave ${Rules.tcc(boat.tcc)})` : ''}
   `;
 };
@@ -1176,14 +1173,14 @@ DLG.mycert = args => {
           }),
   };
 };
-// Signs the entry declaration, for this race and, if ticked, for all the boat's other unsigned races this season
-// (same). What is kept is the name typed, the moment, and the version of the wording that was on the screen.
+// Signs the start declaration, for this race and, if ticked, for all the boat's other unsigned races this season
+// (otherUnsigned). What is kept is the name typed, the moment, and the version of the wording that was on the screen.
 DLG.sign = args => {
   const entry = State.mine.entries[args.eid],
     race = site().races.find(x => x.id === entry.raceId),
     season = pubSeasons().find(x => x.id === race.seasonId),
     boat = State.mine.boats[entry.bid];
-  const same = Object.entries(State.mine.entries)
+  const otherUnsigned = Object.entries(State.mine.entries)
     .filter(
       ([key, otherEntry]) =>
         key !== args.eid &&
@@ -1207,10 +1204,10 @@ DLG.sign = args => {
         'I consent to ISORA holding these details for race administration and safety, and publishing entry lists and results.',
       )}
       ${
-        same.length > 0 &&
+        otherUnsigned.length > 0 &&
         check(
           'all',
-          `Also sign for my other ${same.length} unsigned ${same.length === 1 ? 'race' : 'races'} this season`,
+          `Also sign for my other ${otherUnsigned.length} unsigned ${otherUnsigned.length === 1 ? 'race' : 'races'} this season`,
         )
       }
       ${field('signed', 'Type your full name to sign', '', { req: 1 })}
@@ -1227,7 +1224,7 @@ DLG.sign = args => {
       if (!season.declaration) return 'The race office has not published the start declaration yet.';
       const declaration = { name: values.signed, at: now(), ver: season.declVer || 1 },
         entries = { ...State.mine.entries };
-      for (const entryId of [args.eid, ...(values.all ? same : [])])
+      for (const entryId of [args.eid, ...(values.all ? otherUnsigned : [])])
         entries[entryId] = { ...entries[entryId], decl: declaration };
       return Store.setMine({ entries }).then(() => {
         toast('Start declaration signed');

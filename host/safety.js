@@ -58,7 +58,6 @@
         ${field('plb', 'PLB hex ID', person.plb, { hint: 'On the beacon label, 15 characters' })}
         ${field('aisMob', 'AIS MOB device number', person.aisMob, {
           hint: 'Nine digits, starting 972',
-          mode: 'numeric',
         })}
       </div>
     `;
@@ -74,11 +73,11 @@
     `;
 
   // ---------- The race office's safety list for one race ----------
-  // data: the list as the server sent it (safetyList in host/inc/safety.php), and asked: the race it was asked for.
+  // data: the list as the server sent it (safetyList in host/inc/safety.php), and askedFor: the race it was asked for.
   let data = null,
-    asked = '';
+    askedFor = '';
   const formerTools = PLUG.raceTools;
-  // The "Safety list" button on the Entries page.
+  // The "Safety list" button on the pages Entries and Race day.
   PLUG.raceTools = rid => html`${formerTools?.(rid)}${link('admin-safety-' + rid, 'Safety list', 'cta ghost')}`;
   const LIST = { confirmed: 'Crew list confirmed', draft: 'Crew list not confirmed', none: 'No crew list' };
   // The list as a table, one row for each person. The boat's own cells span the rows of its people. who(i) gives
@@ -140,12 +139,12 @@
   // up to date by itself: it says when it was made.
   VIEW['admin-safety'] = () => {
     const rid = State.arg;
-    if (State.admin && asked !== rid) {
-      asked = rid;
+    if (State.admin && askedFor !== rid) {
+      askedFor = rid;
       data = null;
       Host.api('safety&race=' + encodeURIComponent(rid)).then(
         reply => {
-          if (asked === rid) {
+          if (askedFor === rid) {
             data = reply;
             render();
           }
@@ -180,7 +179,7 @@
   };
   // Asks for the list again.
   ACT.safetyagain = () => {
-    asked = '';
+    askedFor = '';
     render();
   };
   // How the printed list looks: small type, ruled table, A4 landscape.

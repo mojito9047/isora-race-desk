@@ -28,7 +28,7 @@ trait Safety
         return preg_match('/^972\d{6}$/', $digits) ? $digits : '';
     }
 
-    /** What a skipper or the race office sees of one person's devices. */
+    /** What an owner or the race office sees of one person's devices. */
     private function devices(string $uid): array
     {
         $profile = $this->profile($uid);
@@ -42,7 +42,6 @@ trait Safety
      */
     public function safetyList(string $raceId): array
     {
-        $this->crewTable();
         $race = $this->doc('races', $raceId) ?? throw new Refused('race', 404, 'That race is not on file.');
         $boats = $this->all('boats');
         $skippers = $this->all('skippers');
@@ -53,17 +52,17 @@ trait Safety
             $boat = $boats[$entry->boatId] ?? null;
             $uid = is_string($entry->portal->uid ?? null) ? $entry->portal->uid : '';
             $eid = is_string($entry->portal->eid ?? null) ? $entry->portal->eid : '';
-            $mine = $uid !== '' ? $portals[$uid]->entries->$eid ?? null : null;
+            $sent = self::sentEntry($entry, $portals);
             if (
                 $entry->raceId !== $raceId ||
                 !$boat ||
                 !in_array($entry->status, ['accepted', 'pending'], true) ||
-                ($mine->withdrawn ?? false)
+                ($sent->withdrawn ?? false)
             ) {
                 continue;
             }
             // who is aboard, with their numbers as they are in their own details today
-            $list = $uid !== '' ? $this->lists($uid)["$uid~$eid"] ?? null : null;
+            $list = $uid !== '' ? $this->doc('crewlists', "$uid~$eid") : null;
             $people = [];
             foreach ($list->people ?? [] as $person) {
                 $details = $portals[$person->uid]->profile ?? null;
@@ -89,7 +88,7 @@ trait Safety
                 'list' => $list ? ($list->confirmed ?? false ? 'confirmed' : 'draft') : 'none',
                 'people' => $people,
                 'two' => (bool) ($list->two ?? false),
-                'starting' => ($days[$uid !== '' ? "$uid~$eid" : "office~$key"]->start->v ?? '') === 'no' ? 'no' : '',
+                'starting' => ($days[self::raceDayKey($entry, (string) $key)]->start->v ?? '') === 'no' ? 'no' : '',
             ];
         }
         usort($rows, fn($a, $b) => strcasecmp($a['boat'], $b['boat']) ?: strcasecmp($a['sail'], $b['sail']));

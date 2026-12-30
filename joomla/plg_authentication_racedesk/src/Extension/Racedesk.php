@@ -94,6 +94,8 @@ final class Racedesk extends CMSPlugin implements SubscriberInterface
         }
 
         $response = $event->getArgument('subject');
+        // the kind of sign-in, not the name of this plugin: a password checked against Joomla's own accounts, as Joomla's
+        // plugin for usernames says
         $response->type = 'Joomla';
         $response->username = $user->username;
         $response->email = $user->email;

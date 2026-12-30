@@ -268,7 +268,7 @@ Owners say beforehand whether they will start. After the start, they declare a f
 3. After the start, watch **not accounted for**. It counts boats that have not declared a finish or retirement. Set **Show** to **Finish declaration to do** to see them. Each owner’s mobile is in the table, and the name of the Person In Charge when it is someone else.
 4. If the owner or the Person In Charge tells you directly, press **Edit** in the boat’s row, then **Going to start**, **Finish** or **Retirement**. **Clear finish** or **Clear retirement** removes one recorded by mistake.
 5. Press **Submitted** or **Retired** to read what the boat declared: the time, who declared it, any penalties, instructions from an authority and engine use. You can correct it there too. The line at the top names the boats that declared penalties or instructions. Read those before you score the race.
-6. Press **Export finish times** for a CSV file with each boat’s sail number, finish time and any RET or DNS code. DNS means the boat did not start. Enter it in Sailwave yourself. It also gives any penalties taken and any authority instructions, and says each boat’s IRC class and which boats are double-handed.
+6. Press **Export finish times**, which is there once a boat has finished or retired, for a CSV file with each boat’s sail number, finish time and any RET or DNS code. DNS means the boat did not start. Enter it in Sailwave yourself. It also gives any penalties taken and any authority instructions, and says each boat’s IRC class and which boats are double-handed.
 
 These are the boats’ own reports. They do not replace the radio or phone calls your sailing instructions ask for. A missing report is only marked, so you decide what it means for the result.
 
@@ -276,11 +276,11 @@ These are the boats’ own reports. They do not replace the radio or phone calls
 
 The start declaration covers insurance, rules and risk. The owner or the Person In Charge signs it. Where its text says skipper, it means the Person In Charge. It is separate from the finish declaration on **Race day**.
 
-1. After the start, open **Entries** and set **Outstanding** to Start declaration.
+1. After the start, press the line about start declarations under **To do** on **Overview**. Or open **Race day**, choose the race and set **Show** to **Start declaration to do**.
 2. Contact those owners. They can still sign on My entries.
 3. To stop further signing, open the race and tick **Start declarations closed**. After that, or after a cut-off you set, neither the owner nor the Person In Charge can sign. The start alone does not close signing.
 
-**To do** on **Overview** says for each race that has started how many boats have not signed. Press the line to see them. Boats that are not starting are not counted.
+**To do** on **Overview** says for each race that has started how many boats have not signed. Boats that are not starting are not counted. The line goes once start declarations close.
 
 ## Send entries to Sailwave
 
@@ -302,7 +302,7 @@ The sheet lists every entry that is accepted or still waiting, by boat name. Boa
 - **Skipper and owner:** the skipper column gives the Person In Charge, and the owner column gives the owner.
 - **IRC classes:** each IRC boat with a rating is put in the group for its class.
 - **Double-handed boats:** an IRC boat whose crew list says it is sailing double-handed is also put in the group IRC 2-Handed. So is a boat already saved in the class IRC 2-Handed.
-- **Country/Flag:** filled in only for Ireland, the UK and Wales, from the owner’s country.
+- **Country/Flag:** filled in only for Ireland, Northern Ireland, England, Wales and the UK, from the owner’s country.
 - **Image:** the web address of the boat’s photo, or empty if there is none. It uses the photo under **Boats**. An owner’s new photo gets there once the change is accepted under **Submissions**.
 
 ## Publish results

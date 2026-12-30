@@ -80,30 +80,35 @@ function treeOf(tokens) {
   return root.children;
 }
 
+// A node as it was, on one line.
 const flat = node => (node.open ? node.open + node.children.map(flat).join('') + node.close : node.string);
-const lastLine = string => string.length - (string.lastIndexOf('\n') + 1);
+// How long the last line of a text is.
+const lastLineLength = string => string.length - (string.lastIndexOf('\n') + 1);
+// Whether a text stays within the width when it starts after so many spaces.
 const fits = (string, indent) => !string.includes('\n') && indent + string.length <= WIDTH;
 
 // Lines for a list of siblings, each at the same indentation. Neighbours that a space joins stay on one line.
 function lay(nodes, indent) {
-  const lines = [];
-  let glue = true; // nothing before the first node, so it starts a line
   const pad = '\n' + ' '.repeat(indent);
   let out = '';
   nodes.forEach((node, index) => {
     const string = fits(flat(node), indent) || !node.open ? flat(node) : element(node, indent);
     const before = nodes[index - 1];
+    // A space that shows stands between the two, so no line break may go there.
     const joined = before && (/\s$/.test(flat(before)) || /^\s/.test(string));
-    const run =
+    // Two short neighbours of which one is text read better on one line.
+    const sameLine =
       before &&
       fits(flat(before), indent) &&
       (before.kind === 'text' || node.kind === 'text') &&
-      lastLine(out) + string.length <= WIDTH;
-    out += (index === 0 ? '' : joined || run ? '' : pad) + string;
+      lastLineLength(out) + string.length <= WIDTH;
+    out += (index === 0 ? '' : joined || sameLine ? '' : pad) + string;
   });
   return out;
 }
 
+// Lines for one element that does not fit on one: its tags on lines of their own, and what it holds two spaces further in.
+// No break goes where the content begins or ends with a space that shows.
 function element(node, indent) {
   if (!node.children.length) return node.open + node.close;
   const first = flat(node.children[0]);
@@ -134,15 +139,14 @@ function layoutFile(file) {
         const nodes = treeOf(tokens);
         const whole = nodes.map(flat).join('');
         let body = whole;
+        // Too long for one line: a template of nothing but text stays as it is, any other is laid out.
         if (whole.includes('\n') || start - lineStart + whole.length + 2 > WIDTH) {
-          const joins = /^\s/.test(whole) || /\s$/.test(whole);
           body =
             nodes.length === 1 && !nodes[0].open
               ? whole
               : (/^\s/.test(whole) ? '' : '\n' + ' '.repeat(indent + 2)) +
                 lay(nodes, indent + 2) +
                 (/\s$/.test(whole) ? '' : '\n' + ' '.repeat(indent));
-          void joins;
         }
         if (body !== text.slice(start + 1, template.getEnd() - 1)) {
           edits.push([start + 1, template.getEnd() - 1, body]);

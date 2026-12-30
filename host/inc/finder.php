@@ -27,6 +27,7 @@ use stdClass;
  */
 trait Finder
 {
+    /** How much sailing somebody has done, least first. host/finder.js has the words for them. */
     private const FINDER_LEVELS = ['new', 'some', 'regular', 'offshore'];
     private const FINDER_DAYS = 90; // how long a listing with no race ticked stays up
 
@@ -49,7 +50,7 @@ trait Finder
         );
     }
 
-    /** The boats of one skipper that have been accepted for a race in an open season: the boat's id => ids of its races. */
+    /** The boats of one owner that have been accepted for a race in an open season: the boat's id => ids of its races. */
     private function finderBoats(string $uid): array
     {
         $open = array_filter($this->all('seasons'), fn($season) => ($season->status ?? '') === 'open');
@@ -99,7 +100,7 @@ trait Finder
 
     /**
      * A boat's offer as others may see it, or null if it should not show. Only races the boat still has an accepted
-     * entry for count.
+     * entry for count. $listing itself is not changed.
      */
     private function finderPlace(string $id, stdClass $listing, array $races): ?array
     {
@@ -109,6 +110,7 @@ trait Finder
             return null;
         }
         $boat = $this->doc('portal', $uid)->boats->$bid;
+        $listing = clone $listing;
         $listing->races = array_values(array_intersect($listing->races ?? [], $entered));
         $shown = $listing->races ? $this->finderShow($listing, $races) : null;
         return $shown
@@ -164,7 +166,7 @@ trait Finder
                         'races' => $listing->races,
                         'n' => $listing->n,
                         'note' => $listing->note,
-                        'live' => (bool) $this->finderPlace("$myId~$bid", clone $listing, $races),
+                        'live' => (bool) $this->finderPlace("$myId~$bid", $listing, $races),
                     ]
                     : null,
             ];
@@ -186,35 +188,35 @@ trait Finder
         foreach ($this->all('places') as $id => $listing) {
             if (
                 !str_starts_with((string) $id, "$myId~") &&
-                ($seeker = $this->finderPlace((string) $id, $listing, $races))
+                ($place = $this->finderPlace((string) $id, $listing, $races))
             ) {
-                $out['places'][] = $seeker;
+                $out['places'][] = $place;
             }
         }
         // requests to me and from me. After a yes they hold how to reach the other person
-        foreach ($this->all('asks') as $id => $listing) {
-            if ($listing->from !== $myId && $listing->to !== $myId) {
+        foreach ($this->all('asks') as $id => $ask) {
+            if ($ask->from !== $myId && $ask->to !== $myId) {
                 continue;
             }
-            $other = $listing->from === $myId ? $listing->to : $listing->from;
-            $skipper = $listing->by === 'skipper' ? $listing->from : $listing->to;
+            $other = $ask->from === $myId ? $ask->to : $ask->from;
+            $owner = $ask->by === 'skipper' ? $ask->from : $ask->to;
             $out['asks'][] =
                 [
                     'id' => (string) $id,
-                    'mine' => $listing->from === $myId,
-                    'skipper' => $skipper === $myId,
+                    'mine' => $ask->from === $myId,
+                    'skipper' => $owner === $myId,
                     'name' => $this->personName($other),
-                    'boat' => $this->doc('portal', $skipper)->boats->{$listing->bid}->name ?? '',
-                    'bid' => $skipper === $myId ? $listing->bid : '',
-                    'msg' => $listing->msg,
-                    'at' => $listing->at,
-                    'state' => $listing->state,
-                    'ref' => $listing->ref,
+                    'boat' => $this->doc('portal', $owner)->boats->{$ask->bid}->name ?? '',
+                    'bid' => $owner === $myId ? $ask->bid : '',
+                    'msg' => $ask->msg,
+                    'at' => $ask->at,
+                    'state' => $ask->state,
+                    'ref' => $ask->ref,
                 ] +
-                ($listing->state === 'yes'
+                ($ask->state === 'yes'
                     ? [
                         'contact' => $this->finderContact($other),
-                        'aboard' => $skipper === $myId && $this->finderAboard($myId, $listing->bid, $other),
+                        'aboard' => $owner === $myId && $this->finderAboard($myId, $ask->bid, $other),
                     ]
                     : []);
         }

@@ -35,7 +35,7 @@ class JoomlaApp extends App
     private DatabaseInterface $joomla;
 
     /**
-     * Accounts looked up during this request: id => person, or null for one that does not exist.
+     * Accounts looked up during this request: id => person, or null for one that does not exist or is blocked.
      *
      * @var array<string, ?array>
      */

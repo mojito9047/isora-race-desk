@@ -16,7 +16,8 @@ use ZipArchive;
 
 /**
  * The YB Tracking fleet information sheet for one race: an Excel file with a row for each boat, which YB needs to
- * set up its trackers. Laid out as the ISORA Race Office extension made it.
+ * set up its trackers. Laid out as the ISORA Race Office extension (com_isorairc, an earlier Joomla extension, not in this repository)
+ * made it.
  *
  * The workbook is YB's own sheet with the boat rows emptied (yb-fleetsheet-template.xlsx). An .xlsx file is a zip
  * of XML files, so only the one with the boat rows is rewritten, and the rest of YB's sheet stays exactly as it
@@ -25,12 +26,10 @@ use ZipArchive;
  */
 trait Fleet
 {
+    /** YB's own word for the size and kind of boat. The same for every boat, as in the sheets ISORA sent before. */
     private const FLEET_TYPE = 'MEDIUM MONOHULL';
-    /**
-     * The headings of the IRC classes. Which class a boat is in comes from the season's rating bands (ircClass in
-     * ratings.php); the numbers here are only the usual ones.
-     */
-    private const FLEET_BANDS = [['IRC Class 0', 1.07], ['IRC Class 1', 1.01], ['IRC Class 2', 0.0]];
+    /** The headings of the IRC classes, as ircClass() in ratings.php names them. */
+    private const FLEET_CLASSES = ['IRC Class 0', 'IRC Class 1', 'IRC Class 2'];
     /** Country as people type it, in lower case, and the flag code YB uses. Any other country is left empty. */
     private const FLEET_FLAGS = [
         'ireland' => 'IE',
@@ -77,7 +76,7 @@ trait Fleet
         foreach ($this->all('entries') as $eid => $entry) {
             $boat = $boats[$entry->boatId] ?? null;
             $portal = isset($entry->portal->uid) ? $portals[$entry->portal->uid] ?? null : null;
-            $sent = $portal->entries->{$entry->portal->eid ?? ''} ?? null;
+            $sent = self::sentEntry($entry, $portals);
             if (
                 $entry->raceId !== $raceId ||
                 !$boat ||
@@ -86,10 +85,7 @@ trait Fleet
             ) {
                 continue;
             }
-            $day =
-                $days[
-                    isset($entry->portal->uid) ? "{$entry->portal->uid}~" . ($entry->portal->eid ?? '') : "office~$eid"
-                ] ?? null;
+            $day = $days[self::raceDayKey($entry, (string) $eid)] ?? null;
             if (($day->start->v ?? '') === 'no') {
                 // said they are not starting: no tracker to set up; back on the sheet if they change their mind
                 continue;
@@ -107,7 +103,7 @@ trait Fleet
                 }
                 if (
                     preg_match('/2[\s-]*hand|two[\s-]*hand|double[\s-]*hand/i', (string) $entry->cls) ||
-                    $this->twoUp($entry)
+                    $this->isDoubleHanded($entry)
                 ) {
                     $groups[] = 'IRC 2-Handed';
                 }
@@ -211,7 +207,7 @@ trait Fleet
             throw new RuntimeException('The fleet sheet template does not have the expected rows.');
         }
         // The leaderboard columns, from column R on.
-        $groups = ['Line Honours', 'IRC Overall', ...array_column(self::FLEET_BANDS, 0), 'IRC 2-Handed'];
+        $groups = ['Line Honours', 'IRC Overall', ...self::FLEET_CLASSES, 'IRC 2-Handed'];
         $last = self::FLEET_GROUP + count($groups) - 1;
         // The style of each cell of a row of the template, by column number, so that new cells can look the same.
         $styles = function (DOMElement $row) use ($xpath): array {
@@ -267,19 +263,19 @@ trait Fleet
             if ($i === 0 && $proto->hasAttribute('thickTop')) {
                 $row->setAttribute('thickTop', $proto->getAttribute('thickTop'));
             }
-            // what goes in which column; a sheet with no boats gets one empty row
+            // What goes in which column, with YB's own headings. A, Serial, is for whoever hands out the trackers. A sheet with no boats gets one empty row
             $values = $data
                 ? [
-                    2 => $data['tracker'],
-                    3 => $data['name'],
-                    4 => $data['handicap'],
-                    7 => $data['owner'],
-                    8 => $data['skipper'],
-                    9 => $data['type'],
-                    10 => $data['model'],
-                    11 => $data['flag'],
-                    12 => $data['sail'],
-                    13 => $data['image'],
+                    2 => $data['tracker'], // B, Tracker ID
+                    3 => $data['name'], // C, Yacht Name
+                    4 => $data['handicap'], // D, Handicap (TCF 1). E and F, for more ratings, stay empty
+                    7 => $data['owner'], // G, Owner
+                    8 => $data['skipper'], // H, Skipper
+                    9 => $data['type'], // I, Type
+                    10 => $data['model'], // J, Model
+                    11 => $data['flag'], // K, Country/Flag
+                    12 => $data['sail'], // L, Sail Number
+                    13 => $data['image'], // M, Image
                 ]
                 : [];
             foreach ($groups as $offset => $label) {
@@ -301,7 +297,9 @@ trait Fleet
         if ($dimension instanceof DOMElement) {
             $dimension->setAttribute(
                 'ref',
-                'A1:' . self::fleetLetters(max($last, 25)) . (self::FLEET_FIRST + $count - 1),
+                'A1:' .
+                    self::fleetLetters(max($last, 25) /* column Y, as far as YB's own sheet goes */) .
+                    (self::FLEET_FIRST + $count - 1),
             );
         }
         return (string) $dom->saveXML();

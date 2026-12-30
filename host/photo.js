@@ -26,6 +26,7 @@
       drawing.fillRect(0, 0, canvas.width, canvas.height);
       drawing.drawImage(img, 0, 0, canvas.width, canvas.height);
       const data = canvas.toDataURL('image/jpeg', quality).split(',')[1];
+      // 240,000 characters are about 180 kB of picture. The server takes a little more (PHOTO_MAX in host/inc/photo.php).
       if (data.length < 240000) return data;
     }
     throw { text: 'That picture is too detailed to send. Try another photo.' };

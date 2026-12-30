@@ -153,17 +153,21 @@ The quickest way is the gold panel at the top of **Schedule** and **My entries**
 Each race on **My entries** says **Ready to race** when nothing is outstanding and the race office has accepted your entry. Until they accept it, it says Awaiting acceptance. Otherwise, look for these:
 
 - **Entry: With the race office:** Nothing. They have not decided yet.
+- **Entry: Declined:** You are not in this race. Read the note under the race, or contact the race office.
 - **Entry fee: an amount due:** Press **Pay** under **Entry fees**, or follow the note there about how to pay.
 - **Entry fee: Payment clearing:** Nothing. PayPal is still clearing it, so do not pay again.
 - **Rating: No match on the IRC list, or the YTC list:** Press **Edit boat** and make the name and sail number the same as on your certificate. If they already are, contact the race office.
 - **Rating: Not found, contact the race office:** The deadline has passed and no rating was found for the certificate you chose. The race office can set it.
 - **Certificate in use: Say which one:** Press **Certificate in use**.
+- **Certificate in use: Primary applies:** Nothing. The rating deadline has passed and you had not chosen, so the primary certificate is used.
 - **Start declaration: Not signed:** Press **Sign start declaration**.
+- **Start declaration: Closed, contact the race office:** You can no longer sign here.
 - **Crew list: Not confirmed, or Overdue:** Press **Crew list** and confirm it. You can still do this after the due time, up to the start.
 - **Crew list: Some details missing:** Press **Crew** beside your boat to see who, and ask them to complete their details.
 - **Crew list: Changed, confirm again:** Someone has dropped out. Press **Crew list**, check it and confirm it again.
 - **Going to start: Not said, or Overdue:** Press **Going to start?**
 - **Finish declaration: Due after the race:** Nothing until you have finished or retired. See “Finish or retire” below.
+- **Finish declaration: Not declared:** The race has started. Press **Declare finish** or **We have retired**.
 
 Any note from the race office appears under the race.
 

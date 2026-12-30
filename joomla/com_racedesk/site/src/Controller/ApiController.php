@@ -19,6 +19,7 @@ use Joomla\CMS\MVC\Controller\BaseController;
  * then:
  *
  * - &task=api.call&a=<action>: the app itself, for the person who is signed in to Joomla;
+ * - &task=api.call&a=paypal: PayPal's notices about payments, which come from PayPal's servers and not from a page;
  * - &task=api.races: every published race (add &entries=1 for the boats);
  * - &task=api.entries&race=<id>: one race and its boats.
  *

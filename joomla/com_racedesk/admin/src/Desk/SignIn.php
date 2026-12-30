@@ -70,6 +70,7 @@ final class SignIn
      */
     public static function newUsername(string $email): string
     {
+        // Joomla keeps at most 150 characters: 140 leaves room for a number
         $wanted = substr(preg_replace(self::NOT_IN_USERNAMES, '-', self::asKept($email)), 0, 140);
         $username = $wanted;
 

@@ -90,14 +90,15 @@
         body.append(part);
       }
       document.body.append(frame);
-      /* a selected empty box shows its warning when left, which moves the links below as they are pressed */ frame.tabIndex =
-        -1;
+      // An empty box that is selected shows its warning as soon as it is left, and that moves the links below it just as
+      // somebody presses one. So nothing is selected at first.
+      frame.tabIndex = -1;
       frame.style.outline = 'none';
-      const calm = () => frame.focus({ preventScroll: true });
-      calm();
+      const takeFocus = () => frame.focus({ preventScroll: true });
+      takeFocus();
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
-          if (box.contains(document.activeElement) && !document.activeElement.value) calm();
+          if (box.contains(document.activeElement) && !document.activeElement.value) takeFocus();
         }),
       );
     }

@@ -29,7 +29,7 @@
 // ---------- How an entry stands ----------
 const Admin = {};
 // A season's races in date order, also those not published yet.
-const aRaces = sid =>
+const seasonRaces = sid =>
   list('races')
     .filter(race => race.seasonId === sid)
     .sort(byDate);
@@ -71,6 +71,11 @@ Admin.sentRaces = (uid, bid, sid, boatId) => {
     .map(([eid, entry]) => get('races', entry.raceId))
     .filter(race => race?.seasonId === sid);
 };
+// The way of paying that counts for a boat: the one saved in its account or, when the owner has asked for another since
+// the race office last dealt with that, the one asked for. account is what is on file, if anything; wants is what the
+// owner's own record says, if anything.
+Admin.paysAs = (account, wants) =>
+  account && (!wants || (account.asked || account.cat) === wants) ? account.cat : wants || 'single';
 // What a boat owes and has paid for a season. Here bid is the race office's boat id.
 // The fee is due once an entry is sent, so entries that wait under Submissions count as well. The server works out the
 // same for the owner in feesOf (host/inc/pay.php).
@@ -85,8 +90,8 @@ Admin.account = (sid, bid) => {
     owner = boat?.portal,
     sent = owner ? Admin.sentRaces(owner.uid, owner.bid, sid, bid) : [],
     // Accepting what was sent also brings the way of paying the owner asked for, so that is what counts then.
-    wants = sent.length && get('portal', owner.uid).cats?.[sid + '_' + owner.bid],
-    pays = wants && wants !== (account.asked || get('accounts', id)?.cat) ? wants : account.cat;
+    wants = sent.length ? get('portal', owner.uid).cats?.[sid + '_' + owner.bid] : '',
+    pays = Admin.paysAs(get('accounts', id), wants);
   const races = [
     ...Admin.entries(entry => entry.seasonId === sid && entry.boatId === bid)
       .filter(Rules.active)
@@ -139,7 +144,7 @@ Admin.need = entry => {
       : ['ok', Rules.tcc(rate.tcc) + (rate.locked ? ' captured' : rate.passed ? ' at deadline' : '')];
   // An entry worked out from a finished season's results has no certificate or declaration on record, and nobody
   // should be chased for them.
-  const past = entry.src === 'results'; // filled in from a finished season's results: nothing to chase
+  const past = entry.src === 'results';
   const cert = past
     ? ['', 'Not recorded']
     : !certState.needed
@@ -469,78 +474,90 @@ Admin.background = async () => {
   if (Admin.busy || State.importing?.saving) return;
   Admin.busy = true;
   try {
-    const time = now(),
-      // Boats with a change waiting for a decision. Their rating is not fixed until that is decided, because the
-      // change may be the right rating, sent in time.
-      waiting = new Set(
-        Admin.inbox()
-          .filter(item => item.kind === 'boat' && item.cur)
-          .map(item => item.cur.id),
-      );
-    const locks = [],
-      out = [],
-      told = {};
-    for (const saved of list('entries')) {
-      const entry = Admin.full(saved),
-        race = get('races', entry.raceId),
-        boat = get('boats', entry.boatId);
-      if (entry.lock || !Rules.active(entry) || !race || !boat || waiting.has(boat.id)) continue;
-      const rating = Rules.ratingState(entry, boat, race, time);
-      if (!Rules.byList && rating.passed && rating.tcc != null)
-        locks.push([
-          'entries',
-          entry.id,
-          {
-            ...saved,
-            lock: { tcc: rating.tcc, cert: rating.cert, at: time, deadline: rating.deadline, by: 'deadline' },
-            log: note(saved, `Rating ${Rules.tcc(rating.tcc)} (${rating.cert}) captured as at the deadline`),
-          },
-        ]);
-    }
-    await Store.many(locks);
-    const want = Admin.projection();
-    for (const [id, doc] of Object.entries(want)) {
-      const { id: ignoredId, ...cur } = get('public', id) || {};
-      if (Rules.canon(cur) !== Rules.canon(doc)) out.push(['public', id, doc]);
-    }
-    for (const id of State.all.public.keys()) if (id.startsWith('e_') && !want[id]) out.push(['public', id]);
-    for (const portal of State.all.portal.values()) {
-      const feedback = { entries: {}, accounts: {} };
-      for (const entry of list('entries').filter(entry => entry.portal?.uid === portal.id)) {
-        feedback.entries[entry.portal.eid] = {
-          status: entry.status,
-          note: entry.note || '',
-          ...(entry.lock ? { lock: { tcc: entry.lock.tcc, cert: entry.lock.cert, by: entry.lock.by } } : {}),
-          ...(entry.look ? { look: entry.look.st } : {}),
-        };
-        const account = Admin.account(entry.seasonId, entry.boatId);
-        feedback.accounts[entry.seasonId + '_' + entry.portal.eid.split('__').pop()] = {
-          due: account.due,
-          paid: account.paid,
-          cat: account.cat,
-        };
-      }
-      // What the rating lists say about each of this owner's boats, by the owner's own boat id.
-      const seen = list('boats').filter(boat => boat.list && boat.portal?.uid === portal.id);
-      if (seen.length)
-        feedback.boats = Object.fromEntries(
-          seen.map(({ portal, list: { k: scheme, st: status, p: primary, s: secondary } }) => [
-            portal.bid,
-            { k: scheme, st: status, p: primary, s: secondary },
-          ]),
-        );
-      if (Rules.canon(Admin.sent?.[portal.id]) !== Rules.canon(feedback)) {
-        out.push(['feedback', portal.id, feedback]);
-        told[portal.id] = feedback;
-      }
-    }
-    await Store.many(out);
-    Admin.sent = { ...Admin.sent, ...told };
+    if (!Rules.byList) await Store.many(ratingLocks());
+    const feedback = changedFeedback();
+    await Store.many([
+      ...publicChanges(),
+      ...Object.entries(feedback).map(([uid, answers]) => ['feedback', uid, answers]),
+    ]);
+    Admin.sent = { ...Admin.sent, ...feedback };
   } catch (error) {
     console.error(error);
     toast('The public pages could not be updated. ' + why(error), true);
   }
   Admin.busy = false;
+};
+// The three parts of Admin.background, in its order. Each only works out what to save, as the lists that Store.many
+// takes: [collection, id, record], or without a record to delete.
+//
+// Entries whose rating deadline has passed, with the rating on file fixed in them. Only where ratings are typed and not
+// looked up (Rules.byList).
+const ratingLocks = () => {
+  const time = now(),
+    locks = [];
+  // Boats with a change waiting for a decision. Their rating is not fixed until that is decided, because the change
+  // may be the right rating, sent in time.
+  const undecided = new Set(
+    Admin.inbox()
+      .filter(item => item.kind === 'boat' && item.cur)
+      .map(item => item.cur.id),
+  );
+  for (const saved of list('entries')) {
+    const entry = Admin.full(saved),
+      race = get('races', entry.raceId),
+      boat = get('boats', entry.boatId);
+    if (entry.lock || !Rules.active(entry) || !race || !boat || undecided.has(boat.id)) continue;
+    const rating = Rules.ratingState(entry, boat, race, time);
+    if (!rating.passed || rating.tcc == null) continue;
+    const lock = { tcc: rating.tcc, cert: rating.cert, at: time, deadline: rating.deadline, by: 'deadline' },
+      log = note(saved, `Rating ${Rules.tcc(rating.tcc)} (${rating.cert}) captured as at the deadline`);
+    locks.push(['entries', entry.id, { ...saved, lock, log }]);
+  }
+  return locks;
+};
+// The public records that differ from what they should be, and entry lists that are no longer needed.
+const publicChanges = () => {
+  const wanted = Admin.projection(),
+    changes = [];
+  for (const [id, doc] of Object.entries(wanted)) {
+    const { id: ignoredId, ...current } = get('public', id) || {};
+    if (Rules.canon(current) !== Rules.canon(doc)) changes.push(['public', id, doc]);
+  }
+  for (const id of State.all.public.keys()) if (id.startsWith('e_') && !wanted[id]) changes.push(['public', id]);
+  return changes;
+};
+// What one owner is told (the record feedback/<account id>, see docs/RECORDS.md): the decision on each entry and its
+// rating, by the owner's entry id; what each boat owes and has paid, by <season id>_<the owner's boat id>; and what the
+// rating lists say about each boat.
+const feedbackFor = uid => {
+  const feedback = { entries: {}, accounts: {} };
+  for (const entry of list('entries').filter(entry => entry.portal?.uid === uid)) {
+    const { lock, look } = entry,
+      account = Admin.account(entry.seasonId, entry.boatId),
+      bid = entry.portal.eid.split('__').pop();
+    feedback.entries[entry.portal.eid] = {
+      status: entry.status,
+      note: entry.note || '',
+      ...(lock ? { lock: { tcc: lock.tcc, cert: lock.cert, by: lock.by } } : {}),
+      ...(look ? { look: look.st } : {}),
+    };
+    feedback.accounts[entry.seasonId + '_' + bid] = { due: account.due, paid: account.paid, cat: account.cat };
+  }
+  const listed = list('boats').filter(boat => boat.list && boat.portal?.uid === uid);
+  if (listed.length)
+    feedback.boats = Object.fromEntries(
+      listed.map(({ portal, list: { k, st, p, s } }) => [portal.bid, { k, st, p, s }]),
+    );
+  return feedback;
+};
+// What has changed for owners since this browser last told them, by account id.
+const changedFeedback = () => {
+  const changed = {};
+  for (const { id: uid } of State.all.portal.values()) {
+    const feedback = feedbackFor(uid);
+    if (Rules.canon(Admin.sent?.[uid]) !== Rules.canon(feedback)) changed[uid] = feedback;
+  }
+  return changed;
 };
 
 // ---------- The race office's pages ----------
@@ -616,7 +633,16 @@ const noSeason = () =>
     <p class="none">No season has been set up yet.</p>
     <p>${btn('open', 'Set up a season', { dialog: 'season' }, 'primary')}</p>
   `;
-// The columns of a list of entries, used here and on the Entries page. host/crew.js and host/raceday.js add theirs.
+// The IRC class an entry is in for its race now, from the season's limits and the rating the race uses. null for
+// an IRC boat that has no rating yet, '' for a YTC boat or when the race was deleted.
+const bandOf = entry => {
+  try {
+    return Rules.ircClass(get('seasons', entry.seasonId), entry.cls, Rules.num(Admin.need(entry).rate.tcc));
+  } catch {
+    return '';
+  }
+};
+// The columns of a list of entries, used on the page Entries. host/crew.js and host/raceday.js add theirs.
 const entryCols = [
   [
     'boat',
@@ -677,7 +703,7 @@ ACT.alldue = () => {
 VIEW.admin = () => {
   const season = currentSeason();
   if (!season) return desk('Overview', noSeason());
-  const races = aRaces(season.id),
+  const races = seasonRaces(season.id),
     time = now(),
     up = races.filter(race => Rules.start(race) > time && race.status !== 'cancelled'),
     inbox = Admin.inbox();
@@ -694,7 +720,7 @@ VIEW.admin = () => {
     .filter(x => x.time > time)
     .sort((a, b) => a.time - b.time);
   // Results brought in but not published, or changed since.
-  const draft = races.filter(race => {
+  const unpublished = races.filter(race => {
     const results = get('results', race.id);
     return results && !Admin.isPublished('r_' + race.id, results);
   });
@@ -723,8 +749,8 @@ VIEW.admin = () => {
         'admin-season',
       ],
     ...Admin.unsignedTodo(races),
-    draft.length && [
-      `${draft.length} result ${draft.length === 1 ? 'set is' : 'sets are'} waiting to be published`,
+    unpublished.length && [
+      `${unpublished.length} result ${unpublished.length === 1 ? 'set is' : 'sets are'} waiting to be published`,
       'admin-results',
     ],
     races.some(race => race.ratingBy > race.date + 'T' + (race.time || '23:59')) && [
@@ -743,7 +769,13 @@ VIEW.admin = () => {
           <h2>To do</h2>
           ${
             todo.length
-              ? html`<ul class="todo">${todo.map(([label, to]) => html`<li>${to.race ? btn('daybusy', label, to, 'text') : link(to, label)}</li>`)}</ul>`
+              ? html`
+                <ul class="todo">
+                  ${todo.map(
+                    ([label, to]) => html`<li>${to.race ? btn('daybusy', label, to, 'text') : link(to, label)}</li>`,
+                  )}
+                </ul>
+              `
               : html`<p class="none">Nothing is waiting on you.</p>`
           }
         </div>

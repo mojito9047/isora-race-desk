@@ -201,8 +201,8 @@ body > header .wrap {
   overflow-x: auto;
 }
 
-/* The season calendar for a wide screen: a column for each weekend and three rows for the series. --n is the
-   number of columns. On a phone .months, further down, takes its place. */
+/* The season calendar for a wide screen: a column for each race and a row for each of the three series, under a line with
+   the months. --n is the number of columns. On a narrow screen .months, further down, takes its place. */
 .board + .board {
   margin-top: 16px;
 }
@@ -431,12 +431,19 @@ button.bad {
 .filebtn {
   position: relative;
   display: inline-block;
+  cursor: pointer;
 }
 .filebtn input {
   position: absolute;
   inset: 0;
-  opacity: 0;
+  width: 100%;
   height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.filebtn:focus-within {
+  outline: 3px solid var(--focus, #ffbf47);
+  outline-offset: 2px;
 }
 .filebtn input:focus-visible + span {
   outline: 3px solid var(--gold);
@@ -918,8 +925,8 @@ dialog::backdrop {
 }
 /* When declarations close and crew lists are due, in the season's form: only the fields that go with the choice made.
    A browser that does not know :has shows them all, which works too. */
-.due:not(:has(option:is([value='before'], [value='after']):checked)) .lead,
-.due:not(:has(option[value='weekday']:checked)) .field:has(#d-crewDay, #d-crewTime) {
+.due-fields:not(:has(option:is([value='before'], [value='after']):checked)) .lead,
+.due-fields:not(:has(option[value='weekday']:checked)) .field:has(#d-crewDay, #d-crewTime) {
   display: none;
 }
 .check {
@@ -1094,7 +1101,8 @@ legend {
   grid-column: 1/-1;
 }
 
-/* Result tables: .tight lets their text wrap, and races that do not fit are hidden behind a button. */
+/* Result tables: .tight lets their text wrap. If a table is still too wide, fit() in app/core.js hides columns, and pressing
+   a boat's name shows its whole row below it (.more). */
 .res.measure {
   width: auto;
 }
@@ -1232,6 +1240,8 @@ details summary {
     flex-wrap: wrap;
   }
 }
+
+/* Small corrections: the space beside a picture in a button, and long codes in a table. */
 button {
   column-gap: 0.3em;
 }
@@ -1379,22 +1389,6 @@ button {
   vertical-align: middle;
   margin-right: 8px;
 }
-.filebtn {
-  position: relative;
-  cursor: pointer;
-}
-.filebtn input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-.filebtn:focus-within {
-  outline: 3px solid var(--focus, #ffbf47);
-  outline-offset: 2px;
-}
 
 /* Race documents, the safety list, and what a boat declared at the finish. */
 .paper {
@@ -1418,9 +1412,6 @@ table.safety td {
 }
 table.safety tr.first td {
   border-top: 2px solid var(--ink);
-}
-.scroll {
-  overflow-x: auto;
 }
 dl.said {
   margin: 0 0 12px;
@@ -1494,10 +1485,8 @@ dl.said dd {
 
 /* Races the signed-in person has entered are ticked in the calendar. */
 .board a.in {
-  box-shadow: inset 0 -5px 0 #5fd08a;
-}
-.board a.in {
   position: relative;
+  box-shadow: inset 0 -5px 0 #5fd08a;
 }
 .board a.in::after {
   content: '✓';

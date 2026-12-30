@@ -34,7 +34,7 @@
         : html`<a href="${RACEDESK.login}">Sign in</a>`,
     );
   };
-  // On the race office's Share page: how to link to a page from the website's menu.
+  // On the race office's page Website links: how to link to a page from the website's menu.
   PLUG.menuHelp =
     'In Joomla, add a menu item of type ISORA Race Desk, Race desk, and choose the page it opens. The addresses below are for links from articles and emails.';
   // Where the PayPal keys go, for the race office while online payment is off, and a link to that place.

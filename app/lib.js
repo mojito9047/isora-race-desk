@@ -29,6 +29,10 @@
 const Rules = {};
 {
   const TIME_ZONE = 'Europe/Dublin';
+  // Lengths of time in ms, the unit in which moments are compared.
+  Rules.HOUR = 60 * 60 * 1000;
+  Rules.DAY = 24 * Rules.HOUR;
+  const MINUTE = 60 * 1000;
 
   // ---------- Time ----------
   // A deadline is saved as the clock time somebody typed ("2027-04-10T09:00") and always means Irish/UK time,
@@ -75,7 +79,7 @@ const Rules = {};
   // real time, so "168 hours before a 09:00 start" is 09:00 a week earlier even when the clocks changed in between.
   Rules.shiftHours = (local, hoursBy) => {
     const moment = new Date(local + ':00Z');
-    return isNaN(moment) ? '' : new Date(+moment + hoursBy * 36e5).toISOString().slice(0, 16);
+    return isNaN(moment) ? '' : new Date(+moment + hoursBy * Rules.HOUR).toISOString().slice(0, 16);
   };
   // A date ("2027-04-10") so many days later or earlier.
   Rules.shiftDays = (date, days) => {
@@ -109,14 +113,13 @@ const Rules = {};
   // How far off a moment is, in words: "in 3 days", "in 5 h", "20 min ago". Days from two days upwards, hours from
   // one hour, otherwise minutes.
   Rules.until = (ms, now) => {
-    const duration = Math.abs(ms - now),
-      day = 864e5;
+    const duration = Math.abs(ms - now);
     const amount =
-      duration >= 2 * day
-        ? Math.round(duration / day) + ' days'
-        : duration >= 36e5
-          ? Math.max(1, Math.round(duration / 36e5)) + ' h'
-          : Math.max(1, Math.round(duration / 6e4)) + ' min';
+      duration >= 2 * Rules.DAY
+        ? Math.round(duration / Rules.DAY) + ' days'
+        : duration >= Rules.HOUR
+          ? Math.max(1, Math.round(duration / Rules.HOUR)) + ' h'
+          : Math.max(1, Math.round(duration / MINUTE)) + ' min';
     return ms > now ? 'in ' + amount : amount + ' ago';
   };
 
@@ -288,7 +291,7 @@ const Rules = {};
       late = (entry.certs || []).some(choice => choice.at > deadline);
     return { v: said?.v || null, needed: has2, done: !!said || !has2, passed: now >= deadline, late };
   };
-  // Whether the entry declaration can still be signed. It stays open, also after the start, until the race office
+  // Whether the start declaration can still be signed. It stays open, also after the start, until the race office
   // closes it or the race's own cut-off (declBy) passes. With no cut-off toMs gives NaN, and NaN <= now is false,
   // so the declaration stays open.
   Rules.declOpen = (race, now) => !race.declClosed && !(Rules.toMs(race.declBy) <= now);
@@ -331,20 +334,20 @@ const Rules = {};
   };
   // Whether an entry still counts: not withdrawn and not declined.
   Rules.active = entry => entry.status === 'accepted' || entry.status === 'pending';
+  // What the races cost when each is paid for on its own. A race's own fee (race.fee) comes before the season's fee for
+  // its series.
+  const raceFees = (season, races) =>
+    races.reduce(
+      (total, race) =>
+        total + ((race.fee ?? (race.series === 'O' ? season?.fees?.offshore : season?.fees?.coastal)) || 0),
+      0,
+    );
   // Whether paying race by race has reached the price of a block entry, so that further races cost nothing more.
   // cat is how the boat pays ('block', 'sponsor', or anything else for per race) and races are the ones the boat is
-  // entered in that season. A race's own fee (race.fee) comes before the season's fee for its series.
+  // entered in that season.
   Rules.feeCapped = (season, cat, races) => {
-    const fees = season?.fees || {};
-    return (
-      cat !== 'block' &&
-      cat !== 'sponsor' &&
-      fees.block > 0 &&
-      races.reduce(
-        (total, race) => total + ((race.fee ?? (race.series === 'O' ? fees.offshore : fees.coastal)) || 0),
-        0,
-      ) >= fees.block
-    );
+    const blockFee = season?.fees?.block;
+    return cat !== 'block' && cat !== 'sponsor' && blockFee > 0 && raceFees(season, races) >= blockFee;
   };
   // What a boat owes for a season, before anything it has paid. A block or sponsor entry is one price for every
   // race. Otherwise the races are added up and never come to more than the block entry.
@@ -353,10 +356,7 @@ const Rules = {};
     if (cat === 'block') return fees.block || 0;
     if (cat === 'sponsor') return fees.sponsor || 0;
     // A cancelled race is still charged: the fee is due once entered.
-    const sum = races.reduce(
-      (total, race) => total + ((race.fee ?? (race.series === 'O' ? fees.offshore : fees.coastal)) || 0),
-      0,
-    );
+    const sum = raceFees(season, races);
     return fees.block > 0 ? Math.min(sum, fees.block) : sum;
   };
   // An amount with its currency: "€75", or "€75.50" when there are cents.

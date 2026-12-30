@@ -44,8 +44,8 @@
     const end = () => {
       list = para = null;
     };
-    for (const raw of text.split(/\r?\n/)) {
-      const line = raw.trim(),
+    for (const rawLine of text.split(/\r?\n/)) {
+      const line = rawLine.trim(),
         heading = /^(#{1,3})\s+(.*)$/.exec(line),
         listItem = /^(\d+\.|[-*])\s+(.*)$/.exec(line);
       if (!line) end();
@@ -61,7 +61,7 @@
         }
         list.items.push(listItem[2]);
         para = null;
-      } else if (list && /^\s{2,}/.test(raw))
+      } else if (list && /^\s{2,}/.test(rawLine))
         list.items[list.items.length - 1] += ' ' + line; // the item goes on, on an indented line
       else if (para) para.text += ' ' + line;
       else {

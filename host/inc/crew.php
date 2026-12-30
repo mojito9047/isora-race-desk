@@ -7,8 +7,6 @@ declare(strict_types=1);
 
 namespace Isora\RaceDesk;
 
-use DateTimeImmutable;
-use DateTimeZone;
 use PDOException;
 use stdClass;
 
@@ -28,6 +26,7 @@ use stdClass;
  */
 trait Crew
 {
+    /** How long an invitation can be accepted. */
     private const INVITE_DAYS = 60;
 
     /**
@@ -39,9 +38,6 @@ trait Crew
         if ($this->q("SELECT v FROM {meta} WHERE k = 'crew'")->fetch()) {
             return;
         }
-        $table = str_starts_with($this->config['dsn'], 'mysql')
-            ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin'
-            : '';
         $this->q(
             "CREATE TABLE IF NOT EXISTS {crew} (
                 id VARCHAR(24) NOT NULL PRIMARY KEY,
@@ -53,7 +49,7 @@ trait Crew
                 hash CHAR(64) NOT NULL DEFAULT '',
                 expires BIGINT NOT NULL DEFAULT 0,
                 joined BIGINT NOT NULL DEFAULT 0
-            )$table",
+            )" . App::TABLE_OPTIONS,
         );
         try {
             $this->q("INSERT INTO {meta} (k, v) VALUES ('crew', 1)");
@@ -115,16 +111,15 @@ trait Crew
 
     /**
      * Whether a race has started. From then on only the race office may change its crew lists. A race with no start
-     * time stays open all day.
+     * time stays open all day. One that is not on file, or has no proper date, counts as started, so that nothing can
+     * be changed.
      */
     private function started(?stdClass $race): bool
     {
         if (!$race || !preg_match('/^\d{4}-\d\d-\d\d$/', (string) ($race->date ?? ''))) {
             return true;
         }
-        $time = preg_match('/^\d\d:\d\d$/', (string) ($race->time ?? '')) ? $race->time : '23:59';
-        return $this->now() >=
-            (new DateTimeImmutable("{$race->date} $time", new DateTimeZone('Europe/Dublin')))->getTimestamp() * 1000;
+        return $this->now() >= $this->startOrDayEnd($race);
     }
 
     /** One row of a boat's crew, or a refusal if it has gone. */
@@ -158,12 +153,7 @@ trait Crew
             [...$crewList->log ?? [], (object) ['at' => $crewList->at, 'who' => $who, 'msg' => $msg]],
             -60,
         );
-        $this->store(
-            $rev,
-            'crewlists',
-            $id,
-            json_encode($crewList, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
-        );
+        $this->keep($rev, 'crewlists', $id, $crewList);
     }
 
     /**
@@ -362,7 +352,10 @@ trait Crew
         return $this->inviteText($this->byToken($token));
     }
 
-    /** The people a list can be made from, for the race office. */
+    /**
+     * Who can be on a boat's crew list: the owner ('me') and everyone who has joined its crew, with their account
+     * ids. putList() uses it for everybody. Only the race office's page gets it, because of the account ids.
+     */
     public function crewOf(string $owner, string $bid): array
     {
         $this->crewTable();
@@ -595,7 +588,7 @@ trait Crew
     }
 
     /** Whether a boat's crew list for one race says it sails double-handed. */
-    protected function twoUp(?stdClass $entry): bool
+    protected function isDoubleHanded(?stdClass $entry): bool
     {
         return isset($entry->portal->uid) &&
             ($this->doc('crewlists', "{$entry->portal->uid}~" . ($entry->portal->eid ?? ''))->two ?? false) === true;
@@ -682,25 +675,11 @@ trait Crew
             $diff[] = $two ? 'Sailing double-handed' : 'No longer double-handed';
         }
         $crewList->two = $two;
-        // One person aboard is in charge for the race. In this order: the one the page names; the one named
-        // before, if still aboard; the owner, if aboard; the only person aboard. Otherwise the page has to say.
-        $picUid =
-            $pic !== ''
-                ? $known[$pic]['uid'] ?? ''
-                : (isset($people[$crewList->pic ?? ''])
-                    ? $crewList->pic
-                    : (isset($people[$owner])
-                        ? $owner
-                        : (count($people) === 1
-                            ? array_key_first($people)
-                            : '')));
-        if ($picUid === '' || !isset($people[$picUid])) {
-            throw new Refused('pic', 400, 'Choose the Person In Charge from the people on the list.');
-        }
+        $picUid = $this->choosePic($pic !== '' ? $known[$pic]['uid'] ?? '' : null, $crewList, $people, $owner);
         if (($crewList->pic ?? $owner) !== $picUid) {
             $diff[] = 'Person In Charge: ' . $people[$picUid]->name;
         }
-        $crewList->pic = (string) $picUid;
+        $crewList->pic = $picUid;
         $this->saveList(
             $rev,
             $key,
@@ -709,6 +688,27 @@ trait Crew
             $diff ? ucfirst(implode('; ', $diff)) : 'Confirmed again, no change',
         );
         return [];
+    }
+
+    /**
+     * The account of the one person aboard who is in charge for the race. In this order: the one the page named
+     * ($named, null when it named nobody); the one named before, if still aboard; the owner, if aboard; the only person
+     * aboard. Otherwise the page has to say. $people are those aboard, by account.
+     */
+    private function choosePic(?string $named, stdClass $crewList, array $people, string $owner): string
+    {
+        $before = $crewList->pic ?? '';
+        $pic = match (true) {
+            $named !== null => $named,
+            isset($people[$before]) => $before,
+            isset($people[$owner]) => $owner,
+            count($people) === 1 => (string) array_key_first($people),
+            default => '',
+        };
+        if ($pic === '' || !isset($people[$pic])) {
+            throw new Refused('pic', 400, 'Choose the Person In Charge from the people on the list.');
+        }
+        return $pic;
     }
 
     /**

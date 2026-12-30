@@ -5,7 +5,7 @@
 The pages (`app/`) and the rules (`host/inc/`) are written once. Two thin wrappers put them on a server:
 
 - **Joomla** (`joomla/`): the component `com_racedesk` serves the pages inside the site's template and answers the pages' requests through `ApiController`. People sign in with their Joomla accounts. `JoomlaApp` extends the shared `App` class and replaces only what Joomla does differently: the database connection, who the user is, sending mail, and where the pages live. The user plugin tidies up when an account is deleted. The authentication plugin signs people in on the website with their email address, beside Joomla's own plugin for usernames. The task plugin reads the rating lists on Joomla's scheduler.
-- **Without Joomla** (`host/api.php`, `host/index.php`, `host/host.js`): the same `App` class with its own accounts, sign-in by email link or password, and its own settings file.
+- **Without Joomla** (`host/api.php`, `host/index.php`, `host/host.js`): the same `App` class with its own accounts, sign-in by email address and password (emailed links only confirm an address or reset a password), and its own settings file.
 
 A change to `app/` or `host/inc/` therefore reaches both builds. Rebuild both after such a change.
 
@@ -26,7 +26,9 @@ The pages are one small single-page app with no framework and no bundler.
   - `app/admin-results.js`: reading Sailwave results and publishing them
   - `app/admin-share.js`: links, website menu, embedding and exports
 - `app/app.css` and `host/host.css`: the look of the pages. `joomla/css/` holds what only Joomla needs, and `joomla/build.py` joins them.
-- `host/*.js`: parts that need the server. Each adds itself through hooks rather than editing the pages.
+- `host/*.js`: parts that need the server. Each adds itself through hooks rather than editing the pages. Two objects join them:
+  - `PLUG`, the hooks the pages ask for something (see the table below).
+  - `Host`, how these files reach the server: `Host.api` sends a request, `Host.part` keeps a file's own data up to date, `Host.me` is the signed-in person. It is made in `host/sync.js`, which describes all of it, and which loads first. After it comes `joomla/js/joomla.js` in Joomla, or `host/host.js` without it.
 
 Words: the screens say "owner" for the account that manages a boat's entries. The code, the data (`skippers`, `skipperId`) and some addresses (`#guide-skipper`) were written when that was called "skipper" and keep the old word, so that saved data and links keep working.
 
@@ -69,7 +71,7 @@ Who can read what is decided on the server, never in the page:
 Records worth knowing by name:
 
 - `portal/<user id>`: the owner's own record: `profile`, `boats`, `entries` (keyed `raceId__boatId`) and `cats` (how they pay). The owner's browser writes it; `App::stamp` decides which fields the owner may set.
-- `crewlists/<owner>~<entry id>`: who is aboard for one race, `pic` (the Person In Charge, when not the owner) and `two` (sailing double-handed).
+- `crewlists/<owner>~<entry id>`: who is aboard for one race, `pic` (the account of the Person In Charge, the owner's own if it is them) and `two` (sailing double-handed).
 - `managers/<owner>~<boat id>`: the boat's crew manager.
 - `raceday/<owner>~<entry id>`: going to start, retirement, finish and finish declaration, with a log of who said what.
 
@@ -81,7 +83,7 @@ Crew, payments and the rating lists have tables of their own (`racedesk_crew`, `
 
 | File | Subject |
 | --- | --- |
-| `accept.php` | Checking what competitors send, and accepting it automatically when the season allows |
+| `accept.php` | Accepting entries automatically when the season allows, and writing the public entry lists. (What an owner may send is decided in `App::stamp`, in `app.php`) |
 | `crew.php` | Crew accounts, invitations, crew lists |
 | `pay.php` | Entry fees and PayPal |
 | `manager.php` | The crew manager: naming one, and what they may do for an owner |
@@ -94,7 +96,9 @@ Crew, payments and the rating lists have tables of their own (`racedesk_crew`, `
 | `fleetsheet.php` | The YB Tracking fleet sheet |
 | `rows.php` | Database rows read through Joomla, made to work like PHP's own |
 
-Every request about records goes through `App::serve`. Signing in, photos, documents, the fleet sheet and the entries feed are answered before it, in `host/api.php` and Joomla's `ApiController.php`. A GET reads; a POST changes something and must carry the header `X-Race-Desk: 1`, which another website cannot send, so a forged request from elsewhere is refused. Changes are made inside `App::change`, which takes the next revision number under a lock.
+Beside them: `organizer.php` is made from `guides/office/organizer.md` by `tools/guides.py`, so never edit it by hand; `config.sample.php` is the settings file for the build without Joomla; `yb-fleetsheet-template.xlsx` is YB Tracking's own workbook.
+
+Every request about records goes through `App::serve`. Answered before it, in `host/api.php` and Joomla's `ApiController.php`, are signing in, sending out photos and documents, the fleet sheet, the entries feed, PayPal's notices (`a=paypal`) and, only without Joomla, the public data as JSON (`a=feed`). A GET reads; a POST changes something and must carry the header `X-Race-Desk: 1`, which another website cannot send, so a forged request from elsewhere is refused. PayPal's notices are the one exception: nothing in them is believed, they only say which order the server should ask PayPal about (`payNotice` in `pay.php`). Changes are made inside `App::change`, which takes the next revision number under a lock.
 
 ## Rules worth knowing
 

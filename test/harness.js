@@ -5,7 +5,6 @@
 //
 // start() gives open(user, options), which opens a page as somebody; store, all the records by path; refused, the
 // saves that were turned down; writes(), how many were made; and stop().
-// In-memory stand-in for the hosted store, enforcing the same access rules the page declares.
 const { chromium } = require('/opt/node-tools/node_modules/playwright-core');
 const http = require('http'),
   fs = require('fs'),

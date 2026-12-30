@@ -7,8 +7,8 @@ declare(strict_types=1);
 
 // Every request of the version without Joomla: api.php?a=<action>. In Joomla, ApiController.php does this instead.
 //
-// This file deals with what belongs to this version alone, which is accounts and the session cookie, and with
-// answers that are files. Everything else goes to App::serve() in inc/app.php. The answer is JSON, and a refusal is
+// This file deals with what belongs to this version alone, which is accounts and the session cookie, with answers
+// that are files, with the two public feeds, and with PayPal's notices. Everything else goes to App::serve() in inc/app.php. The answer is JSON, and a refusal is
 // { error, text } with its HTTP status.
 
 use Isora\RaceDesk\{App, Refused};

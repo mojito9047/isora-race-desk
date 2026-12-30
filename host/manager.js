@@ -23,11 +23,11 @@
     changed();
   });
   // What earlier files put in these places.
-  const start = Host.start,
-    mine = PLUG.mine;
+  const earlierStart = Host.start,
+    earlierMine = PLUG.mine;
   // The race office also gets who manages which boat.
   Host.start = async sign => {
-    await start(sign);
+    await earlierStart(sign);
     if (Host.me().role === 'admin')
       claude.use('db').then(db =>
         db.collection('managers').onSnapshot(snapshot => {
@@ -69,6 +69,7 @@
   };
   // Whether the race office has declined the entry or taken it out. Nothing is left to do for it then.
   const isOut = entry => ['rejected', 'withdrawn'].includes(entry.status);
+  // What the race office decided about an entry, or that it still has to, as [colour, words].
   const entryState = (entry, race) =>
     entry.status === 'accepted'
       ? ['ok', 'Accepted']
@@ -152,7 +153,7 @@
   // "Boats you manage" comes before fees and "Sailing as crew" on My entries.
   PLUG.mine = () => html`
     ${managed.length > 0 && html`<h2>${managed.length > 1 ? 'Boats' : 'Boat'} you manage</h2>${managed.map(boatCard)}`}
-    ${mine()}
+    ${earlierMine()}
   `;
   // The crew manager gives it up.
   ACT.managerstop = async (data, element) => {
@@ -170,16 +171,17 @@
       kind = boat.kinds[season.id] || 'single',
       money = amount => Rules.money(amount, season.currency);
     // The races that count towards the fee already.
-    const paidFor = Object.values(boat.entries)
+    const alreadyEntered = Object.values(boat.entries)
       .filter(entry => !isOut(entry))
       .map(raceOf)
       .filter(race => race?.seasonId === season.id);
-    const before = paidFor.length ? Rules.feeDue(season, kind, paidFor) : 0;
+    // A block or sponsor entry costs the same from the first race on, so without any race nothing is due yet.
+    const before = alreadyEntered.length ? Rules.feeDue(season, kind, alreadyEntered) : 0;
     // Shows the fee with the ticks as they are now. The server works out the real amount by the same rule.
     const total = () => {
       const ids = [...ROOT.querySelectorAll('#dlg-form [name=races]:checked')].map(tick => tick.value),
         after = ids.length
-          ? Rules.feeDue(season, kind, [...paidFor, ...races.filter(race => ids.includes(race.id))])
+          ? Rules.feeDue(season, kind, [...alreadyEntered, ...races.filter(race => ids.includes(race.id))])
           : before;
       $('#d-total').textContent = `${money(after - before)} more, ${money(after)} for the season`;
     };

@@ -46,7 +46,7 @@ trait Photo
                 $this->store($rev, 'photos', $was, null);
             }
             $this->keep($rev, 'photos', $id, [
-                'uid' => $user['id'],
+                'uid' => $user['id'], // has to stay first: photoForget() finds a person's photos by how the text begins
                 'at' => $this->now(),
                 'data' => base64_encode($jpeg),
             ]);
@@ -95,6 +95,7 @@ trait Photo
         foreach ($this->all('boats') as $boat) {
             $kept[$boat->photo ?? ''] = true;
         }
+        // Their photos: the saved text starts with uid, see photoPut().
         foreach (
             $this->q("SELECT id FROM {docs} WHERE col = 'photos' AND gone = 0 AND body LIKE ?", [
                 '{"uid":"' . $uid . '"%',

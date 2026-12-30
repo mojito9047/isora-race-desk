@@ -11,14 +11,14 @@
 
 // ---------- Reading and checking ----------
 // A result as competitors get it: without its id, the name of the file and when it was brought in.
-Admin.pubDoc = published => {
-  const { id, source, at, ...doc } = published;
+Admin.pubDoc = draft => {
+  const { id, source, at, ...doc } = draft;
   return doc;
 };
 // Whether the public copy is the same as this draft. pid is the public record's id.
-Admin.isPublished = (pid, published) => {
+Admin.isPublished = (pid, draft) => {
   const { id, ...current } = get('public', pid) || {};
-  return Rules.canon(current) === Rules.canon(Admin.pubDoc(published));
+  return Rules.canon(current) === Rules.canon(Admin.pubDoc(draft));
 };
 // The boat on file with a sail number. Sailwave files sometimes leave out the country letters, so if nothing
 // matches exactly, "1234" also finds "IRL 1234", but only when that fits one boat and no more.
@@ -31,6 +31,14 @@ Admin.findBoat = sail => {
     near = all.filter(boat => tail(boat.sail) === tail(sailKey));
   return near.length === 1 ? near[0] : null;
 };
+// A club's full name from the full or the short one, as Sailwave may show "CHPSC". Text that matches no club is
+// kept as it is.
+const clubName = clubText =>
+  list('clubs').find(
+    club => Rules.sameName(club.name, clubText) || (club.short && Rules.sameName(club.short, clubText)),
+  )?.name ||
+  clubText ||
+  '';
 // Reads a file and works out what belongs where. Gives what Rules.parseSailwave gives, with these added:
 // - source, the file's name; provisional, unless the file says "final";
 // - each race's raceId: the race in the season with the same code or, failing that and only in a CSV file, the
@@ -40,7 +48,7 @@ Admin.findBoat = sail => {
 Admin.read = (text, name) => {
   const imported = Rules.parseSailwave(text, name),
     season = currentSeason(),
-    races = aRaces(season.id);
+    races = seasonRaces(season.id);
   if (!imported.kind || (imported.kind === 'page' && !imported.races.length && !imported.standings.length)) return null;
   imported.source = name;
   imported.provisional = !/final/i.test(imported.note);
@@ -170,14 +178,14 @@ VIEW['admin-results'] = () => {
   if (!season) return desk('Sailwave results', noSeason());
   const imported = State.importing;
   if (imported) return review(imported);
-  const races = aRaces(season.id),
+  const races = seasonRaces(season.id),
     standings = list('standings').filter(x => x.seasonId === season.id),
     sets = [
-      ...standings.map(published => ({
-        doc: published,
-        pid: 's_' + published.id,
+      ...standings.map(draft => ({
+        doc: draft,
+        pid: 's_' + draft.id,
         collection: 'standings',
-        name: published.title,
+        name: draft.title,
         date: '',
       })),
       ...races
@@ -278,7 +286,7 @@ const importWarnings = warn =>
 // warnings follow.
 const review = imported => {
   const season = currentSeason(),
-    races = aRaces(season.id),
+    races = seasonRaces(season.id),
     warn = Admin.warnings(imported),
     fresh = imported.boats.filter(boat => boat.to === 'new');
   return desk(

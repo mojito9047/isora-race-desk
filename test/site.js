@@ -1,12 +1,12 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-// Signed-in checks on an installed test website: a race office user, a skipper and a crew member work through an
+// Signed-in checks on an installed test website: a race office user, an owner and a crew member work through an
 // invented race in a real browser, then everything the test made is removed.  Never run it against a live site.
 //
 //   SITE=https://test.example.org ACCOUNTS=/safe/place/accounts.json node test/site.js register|run|clean
 //
 // register  creates three ordinary accounts through the site's own registration page, with random passwords kept only
 //           in the ACCOUNTS file. Someone then gives the first one race office access in Joomla.
-// run       the checks. clean  removes the race, boat, skipper record and entries made by run (also done after a failure).
+// run       the checks. clean  removes the race, boat, owner's record and entries made by run (also done after a failure).
 // Afterwards delete the three accounts in Joomla. Menu addresses: OFFICE, ENTER and RACES (defaults suit the ISORA test site).
 const { chromium, devices } = require(process.env.PLAYWRIGHT || '/opt/node-tools/node_modules/playwright-core'),
   fs = require('fs'),

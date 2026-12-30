@@ -10,9 +10,9 @@ The pages in `app/` know nothing about crew lists, payments or race day. Those a
 PLUG.need = (entry, race) => [['Crew list', state, deadline]];
 ```
 
-- Every hook is optional. A page always asks with `PLUG.name?.()` and must work without an answer.
+- For the pages in `app/` every hook is optional: a page always asks with `PLUG.name?.()` and must work without an answer. The files in `host/` are always loaded together, in the order below, and may rely on the ones before them.
 - To find who calls a hook, search for `PLUG.name`. To find who fills it, search for `PLUG.name =`.
-- **When two files fill the same hook, the later file keeps the earlier one's function and calls it inside its own.** `host/raceday.js` does this with `need`: it takes over what `host/crew.js` put there, adds the race day lines, and leaves the crew list out for a boat that is not starting. So the order of the files matters. It is: `crew`, `pay`, `raceday`, `manager`, `ratings`, `finder`, `photo`, `papers`, `safety`, `guide`. In Joomla, `joomla/js/joomla.js` comes before all of them.
+- **When two files fill the same hook, the later file keeps the earlier one's function and calls it inside its own.** `host/raceday.js` does this with `need`: it takes over what `host/crew.js` put there, adds the race day lines, and leaves the crew list out for a boat that is not starting. So the order of the files matters. It is: `crew`, `pay`, `raceday`, `manager`, `ratings`, `finder`, `photo`, `papers`, `safety`, `guide`. Before all of them come `sync`, which makes the shared object `Host`, and then `host.js` or, in Joomla, `joomla/js/joomla.js`.
 - Files also wrap whole pages and dialogs the same way: they keep `VIEW.x` or `DLG.x` in a variable and put their own function in its place. `DLG.profile` in `host/crew.js` is a short example. The race office's menu (`DESK`) and the columns of its list of entries (`entryCols`) are lists that files insert into.
 
 A **state** below is `[colour, words]`. The colour is `ok`, `warn`, `bad` or empty, and `chip(...state)` draws it. "Something to show" is HTML, or nothing.
@@ -25,14 +25,14 @@ Called from `app/public.js` unless it says otherwise.
 | --- | --- | --- |
 | `tabs(all)` | The menu: is given the pages and gives them back changed. Called from `app/core.js` | `finder` |
 | `hero()` | Something at the top of the schedule | `finder` |
-| `steps(race)` | More deadlines for a race: `[[label, clock time]]`. Also used by the race office | `crew` |
+| `steps(race)` | More deadlines for a race: `[[label, clock time]]`. Also used by the race office. Only for deadlines to show: for the crew list's own deadline use `crewDue` | `crew` |
 | `racePapers(race)` | The documents on a race's page | `papers` |
 | `mine()` | More sections on My entries | `crew`, `pay`, `manager` |
 | `nowIds()` | The entries shown in the "Your next race" panel, so that they are not shown twice | `raceday` |
 | `crewOnly()` | True for someone who is here as crew, who is then not asked for a boat | `crew` |
 | `need(entry, race)` | What an entry still needs: `[[label, state, deadline]]` | `crew`, `raceday` |
 | `fee(entry, race)` | The state of the entry's fee | `pay` |
-| `waiting(race)` | What an entry says while it waits to be accepted | `pay` |
+| `waiting(race)` | What an entry says while it waits to be accepted. Also called from `manager` | `pay` |
 | `head(entry, past)` | The state at the top of an entry | `raceday` |
 | `act(entry)` | More buttons on an entry before the race | `crew`, `raceday` |
 | `after(entry)` | The buttons once the race has started | `raceday` |
@@ -51,15 +51,16 @@ Called from `app/public.js` unless it says otherwise.
 | `todo(season)` | Lines for "To do" on the overview: `[[words, page]]` | `admin.js` | `crew`, `pay`, `raceday`, `ratings` |
 | `officeNeed(entry, race)` | The state of the crew list, or `null` when none is needed | `admin.js`, `crew` | `crew`, `raceday` |
 | `officeTwo(entry)` | Whether the boat sails double-handed | `admin.js`, `raceday` | `crew` |
-| `officePic(entry)` | The name of the Person In Charge | `raceday` | `crew` |
+| `crewDue(race)` | When the race's crew lists are due, as a clock time, or empty when the season collects none | `admin-day.js`, `admin-entries.js`, `admin-season.js` | `crew` |
+| `officePic(entry)` | The name of the Person In Charge | `admin-day.js`, `raceday` | `crew` |
 | `officeDay(entry, race)` | The state of the race day: before the start whether the boat starts, afterwards how the race ended for it | `admin-entries.js`, `raceday` | `raceday` |
-| `officeStart(entry, race)` | Whether the boat is going to start | `admin-day.js`, `raceday` | `raceday` |
-| `officeFinish(entry, race)` | The finish declaration: submitted, retired, due or not due yet | `admin-day.js`, `raceday` | `raceday` |
+| `officeStart(entry, race)` | Whether the boat is going to start | `admin-day.js` | `raceday` |
+| `officeFinish(entry, race)` | The finish declaration: submitted, retired, due or not due yet | `admin-day.js` | `raceday` |
 | `officeDayBy(race)` | By when owners say whether they will start | `admin-day.js` | `raceday` |
 | `officeOut(entry)` | Whether the boat said it is not starting | `admin-day.js` | `raceday` |
 | `officeDayCell(entry, label)` | A boat's cell on Race day: its state, which opens what was declared, or a button to record something | `admin-day.js` | `raceday` |
 | `officeDayCounts(race, entries)`, `officeDayExport(race, entries)` | How many boats start, finished and retired, and the export button | `admin-day.js` | `raceday` |
-| `online(season id, boat)` | How much a boat has paid through PayPal | `admin.js` | `pay` |
+| `online(season id, boat)` | How much a boat has paid through PayPal. Of the boat only `portal` is read | `admin.js`, `admin-fees.js` | `pay` |
 | `entryRating(entry, race, boat)` | The rating part of an entry's dialog | `admin-entries.js` | `ratings` |
 | `raceTools(race id)` | Buttons above the list of entries when one race is chosen, and on Race day | `admin-entries.js`, `admin-day.js` | `raceday`, `papers`, `safety` |
 | `inboxNote()`, `inboxFee(item)` | A note on Submissions, and what a boat there still owes, as a state | `admin-inbox.js`, `admin-day.js` | `pay` |

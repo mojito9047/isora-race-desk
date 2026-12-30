@@ -31,6 +31,11 @@ use stdClass;
  * - dropped: nothing came of it.
  * Once money was taken, or is being cleared, there is also a record payments/<order>, which the race office sees. If
  * PayPal then turns the payment down, that record says 'denied'.
+ *
+ * How the methods follow each other: payStart makes the order at PayPal. payFinish (the payer is back) and payNotice
+ * (PayPal says that something happened) both call paySettle, which lets one request at a time through. It calls
+ * payAsk, which asks PayPal how the order stands and collects the money. That calls payRecord, which saves the outcome
+ * and may accept the owner's entries. payTell switches PayPal's notices on, and payTold says whether they are.
  */
 trait Pay
 {
@@ -74,8 +79,8 @@ trait Pay
 
     /**
      * What each of a person's boats owes for each season: "<season>_<boat>" => what the page shows. Entries that
-     * wait to be accepted count as well, because the fee is due on entering. The race office's own page works out
-     * the same in Admin.account (app/admin.js); keep the two in step.
+     * wait to be accepted count as well, because the fee is due on entering. The race office's own page works its
+     * figures out in Admin.account (app/admin.js) by the same rules, so change the two together.
      */
     private function feesOf(string $uid): array
     {
@@ -101,61 +106,11 @@ trait Pay
             }
             foreach ($seasons as $sid => $season) {
                 $sid = (string) $sid;
-                // Which races is the boat in? Start from the race office's entries, then add what the owner has
-                // sent. A withdrawal, from before withdrawing was taken away, still counts as one.
-                $status = []; // race id => what became of the entry
-                foreach ($entries as $entry) {
-                    if ($office !== null && $entry->boatId === $office && $entry->seasonId === $sid) {
-                        $status[$entry->raceId] = $entry->status;
-                    }
-                }
-                foreach ((array) ($portal->entries ?? []) as $entry) {
-                    if ($entry->bid === $bid && ($races[$entry->raceId]->seasonId ?? '') === $sid) {
-                        $status[$entry->raceId] =
-                            $entry->withdrawn ?? false ? 'withdrawn' : $status[$entry->raceId] ?? 'pending';
-                    }
-                }
-                // Pay per race, block or sponsor? What the owner chose last (`wants`), unless the race office has
-                // changed it since: `asked` is the owner's choice that the race office acted on.
-                $wants = $portal->cats->{$sid . '_' . $bid} ?? null;
+                $status = $this->entryStates($sid, $bid, $office, $entries, $portal, $races);
                 $account = $office !== null ? $accounts[$sid . '__' . $office] ?? null : null;
-                $cat =
-                    $account && ($wants === null || ($account->asked ?? $account->cat) === $wants)
-                        ? $account->cat
-                        : $wants ?? 'single';
-                // What is due.
-                $on = array_filter($status, fn($state) => in_array($state, ['pending', 'accepted'], true));
-                $due = 0.0;
-                $capped = false;
-                if ($cat !== 'single') {
-                    // one amount, unless every entry of the boat was declined
-                    $due = !$on && in_array('rejected', $status, true) ? 0.0 : (float) ($season->fees->$cat ?? 0);
-                } else {
-                    // a race can have a fee of its own, otherwise it is the season's fee for offshore or coastal
-                    // races
-                    foreach (array_keys($on) as $rid) {
-                        $race = $races[$rid] ?? null;
-                        $due += !$race
-                            ? 0
-                            : (float) ($race->fee ??
-                                ($race->series === 'O' ? $season->fees->offshore ?? 0 : $season->fees->coastal ?? 0));
-                    }
-                    $block = (float) ($season->fees->block ?? 0);
-                    if ($block > 0 && $due >= $block) {
-                        // paying per race never costs more than the block entry for the season
-                        $due = $block;
-                        $capped = true;
-                    }
-                }
-                // What was paid: what the race office wrote down, and through PayPal.
-                $paid = array_sum(array_map(fn($payment) => (float) $payment->amt, $account->payments ?? []));
-                $waiting = false;
-                foreach ($online as $payment) {
-                    if ($payment->sid === $sid && $payment->bid === $bid && $this->counts($payment)) {
-                        $paid += $payment->amt - $payment->refunded;
-                        $waiting = $waiting || $payment->status === 'pending';
-                    }
-                }
+                $cat = $this->paysAs($account, $portal->cats->{$sid . '_' . $bid} ?? null);
+                [$due, $capped] = $this->priceOf($season, $cat, $status, $races);
+                [$paid, $waiting] = $this->paidSoFar($account, $online, $sid, $bid);
                 if ($due > 0 || $paid > 0 || $waiting) {
                     $out[$sid . '_' . $bid] = [
                         'sid' => $sid,
@@ -173,6 +128,89 @@ trait Pay
             }
         }
         return $out;
+    }
+
+    /**
+     * What became of a boat's entries for a season: race id => status. It starts from the race office's entries
+     * ($office is its id of the boat, null when it has none), then adds what the owner has sent. A withdrawal, from
+     * before owners could no longer withdraw, still counts as one.
+     */
+    private function entryStates(
+        string $sid,
+        string $bid,
+        int|string|null $office,
+        array $entries,
+        stdClass $portal,
+        array $races,
+    ): array {
+        $status = [];
+        foreach ($entries as $entry) {
+            if ($office !== null && $entry->boatId === $office && $entry->seasonId === $sid) {
+                $status[$entry->raceId] = $entry->status;
+            }
+        }
+        foreach ((array) ($portal->entries ?? []) as $entry) {
+            if ($entry->bid === $bid && ($races[$entry->raceId]->seasonId ?? '') === $sid) {
+                $status[$entry->raceId] =
+                    $entry->withdrawn ?? false ? 'withdrawn' : $status[$entry->raceId] ?? 'pending';
+            }
+        }
+        return $status;
+    }
+
+    /**
+     * How a boat pays for a season: 'single' (per race), 'block' or 'sponsor'. It is what the owner chose last
+     * ($wants), unless the race office has changed it since: the account's `asked` is the owner's choice that the race
+     * office acted on, so while the two agree, the race office's `cat` counts.
+     */
+    private function paysAs(?stdClass $account, ?string $wants): string
+    {
+        return $account && ($wants === null || ($account->asked ?? $account->cat) === $wants)
+            ? $account->cat
+            : $wants ?? 'single';
+    }
+
+    /**
+     * What a season costs a boat: [the amount, whether paying per race has reached the price of a block entry].
+     * $status is what entryStates() gives. The same rule as Rules.feeDue in app/lib.js.
+     */
+    private function priceOf(stdClass $season, string $cat, array $status, array $races): array
+    {
+        $entered = array_filter($status, fn($state) => in_array($state, ['pending', 'accepted'], true));
+        if ($cat !== 'single') {
+            // one amount, unless the race office declined the boat's entries and none is left
+            $turned = !$entered && in_array('rejected', $status, true);
+            return [$turned ? 0.0 : (float) ($season->fees->$cat ?? 0), false];
+        }
+        // a race can have a fee of its own, otherwise it is the season's fee for offshore or coastal races
+        $due = 0.0;
+        foreach (array_keys($entered) as $rid) {
+            $race = $races[$rid] ?? null;
+            $due += !$race
+                ? 0
+                : (float) ($race->fee ??
+                    ($race->series === 'O' ? $season->fees->offshore ?? 0 : $season->fees->coastal ?? 0));
+        }
+        // paying per race never costs more than the block entry for the season
+        $block = (float) ($season->fees->block ?? 0);
+        return $block > 0 && $due >= $block ? [$block, true] : [$due, false];
+    }
+
+    /**
+     * What was paid for a boat and season, written down by the race office or through PayPal: [the amount, whether
+     * PayPal is still clearing some of it]. $online are the owner's PayPal payments.
+     */
+    private function paidSoFar(?stdClass $account, array $online, string $sid, string $bid): array
+    {
+        $paid = array_sum(array_map(fn($payment) => (float) $payment->amt, $account->payments ?? []));
+        $waiting = false;
+        foreach ($online as $payment) {
+            if ($payment->sid === $sid && $payment->bid === $bid && $this->counts($payment)) {
+                $paid += $payment->amt - $payment->refunded;
+                $waiting = $waiting || $payment->status === 'pending';
+            }
+        }
+        return [$paid, $waiting];
     }
 
     /**
@@ -208,9 +246,6 @@ trait Pay
         if ($this->q("SELECT v FROM {meta} WHERE k = 'pay'")->fetch()) {
             return;
         }
-        $table = str_starts_with($this->config['dsn'], 'mysql')
-            ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin'
-            : '';
         $this->q(
             "CREATE TABLE IF NOT EXISTS {pay} (
                 id VARCHAR(40) NOT NULL PRIMARY KEY,
@@ -222,7 +257,7 @@ trait Pay
                 mode VARCHAR(8) NOT NULL,
                 status VARCHAR(12) NOT NULL,
                 created BIGINT NOT NULL
-            )$table",
+            )" . App::TABLE_OPTIONS,
         );
         try {
             $this->q("INSERT INTO {meta} (k, v) VALUES ('pay', 1)");
@@ -425,24 +460,28 @@ trait Pay
         return $this->q('SELECT * FROM {pay} WHERE id = ? AND mode = ?', [$id, $this->payMode()])->fetch() ?: null;
     }
 
+    /** For when nobody can know whether the money was taken: the person must not pay a second time. */
+    private static function payUnconfirmed(): Refused
+    {
+        return new Refused(
+            'paypal',
+            502,
+            'PayPal has not confirmed the payment yet. Do not pay again: look here again in a few minutes.',
+        );
+    }
+
     /**
      * Settles one order, one request at a time. The payer's return and PayPal's notice often come together, and the
-     * second has to see what the first one did. Without MySQL there is no such lock.
+     * second has to see what the first one did. $collect: also collect the money if the payer has approved it.
      */
     private function paySettle(string $id, bool $collect): array
     {
-        if (!str_starts_with($this->config['dsn'], 'mysql')) {
-            return $this->payAsk($this->payRow($id), $collect);
-        }
         $lock = "racedesk $id";
         if ((int) $this->q('SELECT GET_LOCK(?, 40)', [$lock])->fetchColumn() !== 1) {
-            throw new Refused(
-                'paypal',
-                502,
-                'PayPal has not confirmed the payment yet. Do not pay again: look here again in a few minutes.',
-            );
+            throw self::payUnconfirmed();
         }
         try {
+            // the row is read only now, because the request that had the lock may have changed it
             return $this->payAsk($this->payRow($id), $collect);
         } finally {
             $this->q('SELECT RELEASE_LOCK(?)', [$lock])->fetchColumn();
@@ -458,13 +497,9 @@ trait Pay
         $id = $payment['id'];
         [$code, $order] = $this->paypal('GET', "/v2/checkout/orders/$id");
         if ($code !== 200) {
-            throw new Refused(
-                'paypal',
-                502,
-                $payment['status'] === 'capturing'
-                    ? 'PayPal has not confirmed the payment yet. Do not pay again: look here again in a few minutes.'
-                    : 'PayPal could not be reached. Nothing has been charged.',
-            );
+            throw $payment['status'] === 'capturing'
+                ? self::payUnconfirmed()
+                : new Refused('paypal', 502, 'PayPal could not be reached. Nothing has been charged.');
         }
         // Approved, and not collected yet.
         if ($order->status === 'APPROVED' && $collect) {
@@ -487,11 +522,7 @@ trait Pay
             $this->q("UPDATE {pay} SET status = 'capturing' WHERE id = ?", [$id]);
             [$code, $captured] = $this->paypal('POST', "/v2/checkout/orders/$id/capture", null, "capture-$id");
             if ($code === 0 || $code >= 500) {
-                throw new Refused(
-                    'paypal',
-                    502,
-                    'PayPal has not confirmed the payment yet. Do not pay again: look here again in a few minutes.',
-                );
+                throw self::payUnconfirmed();
             }
             if ($code >= 400 && ($captured->details[0]->issue ?? '') !== 'ORDER_ALREADY_CAPTURED') {
                 $this->q("UPDATE {pay} SET status = 'created' WHERE id = ?", [$id]);
@@ -503,11 +534,7 @@ trait Pay
             }
             [$code, $order] = $this->paypal('GET', "/v2/checkout/orders/$id");
             if ($code !== 200) {
-                throw new Refused(
-                    'paypal',
-                    502,
-                    'PayPal has not confirmed the payment yet. Do not pay again: look here again in a few minutes.',
-                );
+                throw self::payUnconfirmed();
             }
         }
         return $this->payRecord($payment, $order);

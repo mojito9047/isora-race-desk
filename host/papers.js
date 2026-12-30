@@ -39,7 +39,7 @@
     const links = paperLinks(race);
     return links.length > 0 && html`<h2>Race documents</h2><div class="act papers">${links}</div>`;
   };
-  // What earlier files show on the race office's Entries page. Used at the end of this file.
+  // What earlier files show on the race office's pages Entries and Race day. Used at the end of this file.
   const formerTools = PLUG.raceTools;
   // The name of the file a race has now, inside its dialog.
   const box = (race, kind) =>
@@ -134,7 +134,7 @@
       if (was[kind + 'File'] && was[kind + 'File'] !== values[kind + 'File'])
         Host.api('paperdrop', { id: was[kind + 'File'] }).catch(() => {});
   };
-  // The documents beside the other buttons on the Entries page when one race is chosen.
+  // The documents beside the other buttons on Race day, and on Entries when one race is chosen.
   PLUG.raceTools = rid => {
     const race = get('races', rid);
     return html`${formerTools?.(rid)}${race && paperLinks(race)}`;

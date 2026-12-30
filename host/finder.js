@@ -69,7 +69,7 @@
           ['finder', html`Crew finder${waiting().length > 0 && html` <span class="n">${waiting().length}</span>`}`],
         ]
       : [...all.filter(tab => tab[0] !== 'enter'), ['register', 'Register']];
-  // These pages can be linked to from the website's own menu: they are offered on the race office's Share page.
+  // These pages can be linked to from the website's own menu: they are offered on the race office's page Website links.
   PLUG.pages = [
     ['Register', 'register'],
     ['Crew finder', 'finder'],
@@ -99,7 +99,8 @@
   };
   // Page #register: what to do as an owner, and what to do as crew.
   VIEW.register = () => {
-    const go = (role, label) =>
+    // The button for one of the two: to that person's page when signed in, otherwise to registering.
+    const joinButton = (role, label) =>
       me()
         ? link(
             role === 'crew' ? 'finder' : 'enter',
@@ -137,7 +138,7 @@
             <p class="sub">
               For the owner, or whoever manages the boat’s entries. The owner is the Person In Charge in each race unless they name someone else on the crew list.
             </p>
-            <div class="act">${go('skipper', 'Register as a boat owner')}</div>
+            <div class="act">${joinButton('skipper', 'Register as a boat owner')}</div>
             <p>${PLUG.guide?.('skipper')}</p>
           </article>
           <article>
@@ -148,7 +149,7 @@
               <li>Say which races you can do, and find a boat in the crew finder.</li>
             </ol>
             <p>Has an owner sent you an invitation? Open the link in it instead.</p>
-            <div class="act">${go('crew', 'Register as crew')}</div>
+            <div class="act">${joinButton('crew', 'Register as crew')}</div>
             <p>${PLUG.guide?.('crew')}</p>
           </article>
         </div>
@@ -171,7 +172,7 @@
   // The request about one listing, if there is one. With `mine`, only a request this person made.
   const openAsk = (ref, mine) => finder.asks.find(ask => ask.ref === ref && (!mine || ask.mine));
   // How a request stands, shown on the listing it is about.
-  const asked = ask =>
+  const askState = ask =>
     ask.state === 'yes'
       ? chip('ok', 'In touch, see above')
       : ask.state === 'no'
@@ -336,7 +337,7 @@
         <footer>
           ${
             ask
-              ? asked(ask)
+              ? askState(ask)
               : finder.ready && btn('open', 'Ask about this place', { dialog: 'fask', ref: place.ref }, 'primary')
           }
           ${office(place)}
@@ -361,7 +362,7 @@
         <footer>
           ${
             ask
-              ? asked(ask)
+              ? askState(ask)
               : finder.boats.length > 0 &&
                 finder.ready &&
                 btn('open', 'Ask to get in touch', { dialog: 'fask', ref: person.ref }, 'primary')

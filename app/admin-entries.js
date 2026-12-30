@@ -9,7 +9,7 @@
 VIEW['admin-entries'] = () => {
   const season = currentSeason();
   if (!season) return desk('Entries', noSeason());
-  const races = aRaces(season.id);
+  const races = seasonRaces(season.id);
   if (State.filters.erace == null) State.filters.erace = nextRace(races)?.id || '';
   // The first test needs only the entry itself. The second has to work out what is outstanding, which takes longer.
   const rows = Admin.entries(
@@ -53,7 +53,7 @@ VIEW['admin-entries'] = () => {
           ['rating', 'Rating'],
           ['cert', 'Certificate'],
           ['decl', 'Start declaration'],
-          ...(PLUG.steps ? [['crew', 'Crew list']] : []),
+          ...(PLUG.crewDue ? [['crew', 'Crew list']] : []),
           ['fee', 'Fee'],
           ['none', 'Ready to race'],
         ])}
@@ -81,7 +81,7 @@ VIEW['admin-entries'] = () => {
 // owner's account sent them.
 DLG.addentries = args => {
   const season = currentSeason(),
-    races = aRaces(season.id),
+    races = seasonRaces(season.id),
     boats = list('boats').sort((x, y) => x.name.localeCompare(y.name));
   if (!boats.length) return { title: 'Add entries', body: html`<p>Add boats first, on the Boats page.</p>` };
   return {
@@ -165,41 +165,41 @@ const ratingPart = (id, entry, race, boat, said, passed) => {
       `
     }
     ${
-      passed || Rules.byList
-        ? html`
-          ${
-            Rules.byList &&
-            html`
-              <details class="over" ${entry.lock?.by === 'office' || (passed && !entry.lock) ? raw('open') : ''}>
-                <summary>${entry.lock?.by === 'office' ? 'Change the override' : 'Set the rating yourself'}</summary>
-            `
-          }
-          <div class="grid">
-            ${field('otcc', 'Rating for this race', entry.lock ? Rules.tcc(entry.lock.tcc) : '', {
-              type: 'number',
-              step: '0.001',
-              min: 0.3,
-              max: 3,
-            })}
-            ${field('ocert', 'Certificate', entry.lock?.cert || Admin.need(entry).rate.cert, {
-              options: [
-                ['primary', 'Primary'],
-                ['secondary', 'Secondary'],
-              ],
-            })}
-            ${field('why', Rules.byList ? 'Reason' : 'Reason for a change after the deadline', '', { wide: 1 })}
-          </div>
-          ${
-            Rules.byList &&
-            html`
-              <p class="sub">Your rating stays, whatever a later look-up finds.</p>
-              ${entry.lock?.by === 'office' && btn('relook', 'Use the list instead', { id })}
-              </details>
-            `
-          }
-        `
-        : ''
+      Rules.byList
+        ? overrideFold(id, entry, passed)
+        : passed && ratingFields(entry, 'Reason for a change after the deadline')
     }
+  `;
+};
+// The fields to set the rating of one entry by hand.
+const ratingFields = (entry, reasonLabel) => html`
+  <div class="grid">
+    ${field('otcc', 'Rating for this race', entry.lock ? Rules.tcc(entry.lock.tcc) : '', {
+      type: 'number',
+      step: '0.001',
+      min: 0.3,
+      max: 3,
+    })}
+    ${field('ocert', 'Certificate', entry.lock?.cert || Admin.need(entry).rate.cert, {
+      options: [
+        ['primary', 'Primary'],
+        ['secondary', 'Secondary'],
+      ],
+    })}
+    ${field('why', reasonLabel, '', { wide: 1 })}
+  </div>
+`;
+// The same as an override of the published lists. It is open when there is one, or when the lists gave nothing after the
+// deadline.
+const overrideFold = (id, entry, passed) => {
+  const overridden = entry.lock?.by === 'office';
+  return html`
+    <details class="over" ${(overridden || (passed && !entry.lock)) && raw('open')}>
+      <summary>${overridden ? 'Change the override' : 'Set the rating yourself'}</summary>
+      ${ratingFields(entry, 'Reason')}
+      <p class="sub">Your rating stays, whatever a later look-up finds.</p>
+      ${overridden && btn('relook', 'Use the list instead', { id })}
+    </details>
   `;
 };
 // The wording of the declaration somebody signed, folded away under its version number. Texts replaced before version
@@ -296,10 +296,10 @@ DLG.entry = args => {
       </details>
     `,
     save: async values => {
-      // Collect what changed, and write a line in the entry's history for each change. say() adds a line to log.
+      // Collect what changed, and write a line in the entry's history for each change. say() adds a line to it.
       const changes = { status: values.status, cls: values.cls, skipperId: values.skipperId, note: values.note };
-      let log = base,
-        say = x => (log = { log: note(log, x) });
+      let history = base;
+      const say = line => (history = { log: note(history, line) });
       if (values.status !== base.status) say('Status set to ' + Rules.entryStatus[values.status]);
       if (!passed && now() >= Rules.toMs(race.ratingBy))
         return 'The rating deadline passed while this was open. Close it and open it again.';
@@ -338,7 +338,7 @@ DLG.entry = args => {
         };
         say(`Start declaration by ${values.dname} recorded (${values.how})`);
       }
-      await Store.patch('entries', args.id, { ...changes, log: log.log || [] });
+      await Store.patch('entries', args.id, { ...changes, log: history.log || [] });
       toast('Entry saved');
     },
   };

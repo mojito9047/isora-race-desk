@@ -48,9 +48,13 @@ const raceRows = [
   ['18O8', 'Dun Laoghaire to Pwllheli', '2026-08-29', '', 'Dun Laoghaire', 'Pwllheli', 75],
   ['19O9', 'James Eadie Race', '2026-09-12', '07:30', 'Pwllheli', 'Dun Laoghaire', 75],
 ];
-const html = fs
-  .readFileSync(process.argv[2] || '/tmp/real/form.html', 'utf8')
-  .replace(/<(script|style)[\s\S]*?<\/\1>/g, '');
+// The declaration's text comes from ISORA's entry form, saved from its website. Without that file an invented one does.
+const FORM = process.argv[2] || '/tmp/real/form.html',
+  INVENTED = 'I wish to enter the ISORA Race(s) 2026 and agree to the rules in connection with the event.';
+const html = (fs.existsSync(FORM) ? fs.readFileSync(FORM, 'utf8') : INVENTED).replace(
+  /<(script|style)[\s\S]*?<\/\1>/g,
+  '',
+);
 const x = html
   .replace(/<a [^>]*>|<\/a>|<\/?(strong|b|em|span|i|u)\b[^>]*>/g, '')
   .replace(/<[^>]+>/g, '\n')

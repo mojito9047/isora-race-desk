@@ -38,11 +38,47 @@ trait RaceDay
         return gmdate('Y-m-d\TH:i:s\Z', intdiv($ms, 1000));
     }
 
-    /** The first warning, or null when no time has been set. */
+    /** When the race starts, or null when no time has been set. */
     private function startOf(stdClass $race): ?int
     {
         return preg_match('/^\d\d:\d\d$/', (string) ($race->time ?? ''))
             ? $this->irish("{$race->date} {$race->time}")
+            : null;
+    }
+
+    /*
+     * A race with no start time yet: what is said about the race (a finish, a retirement) is possible from the
+     * beginning of its day, and what has to be said before the start is possible until the end of it.
+     */
+    /** When the race starts, or the beginning of its day if it has no start time. */
+    private function startOrMidnight(stdClass $race): int
+    {
+        return $this->startOf($race) ?? $this->irish("{$race->date} 00:00");
+    }
+
+    /** When the race starts, or the end of its day if it has no start time. */
+    private function startOrDayEnd(stdClass $race): int
+    {
+        return $this->startOf($race) ?? $this->irish("{$race->date} 23:59");
+    }
+
+    /**
+     * The id of an entry's race day record: after the owner's account and the entry's id there, or after the race
+     * office's own id for an entry it made itself. $entry is the race office's record, and $id its id.
+     */
+    private static function raceDayKey(stdClass $entry, string $id): string
+    {
+        return isset($entry->portal->uid) ? "{$entry->portal->uid}~" . ($entry->portal->eid ?? '') : "office~$id";
+    }
+
+    /**
+     * The entry as its owner has it, for a record of the race office. null for an entry the race office made itself.
+     * $portals are all owners' records. docs/RECORDS.md says why an entry exists twice.
+     */
+    private static function sentEntry(stdClass $entry, array $portals): ?stdClass
+    {
+        return isset($entry->portal->uid)
+            ? $portals[$entry->portal->uid]->entries->{$entry->portal->eid ?? ''} ?? null
             : null;
     }
 
@@ -121,124 +157,165 @@ trait RaceDay
     {
         $text = fn(string $name): string => self::word($input->$name ?? null);
         return $this->change(function (int $rev) use ($user, $text, $input) {
-            // Which entry is it, and may this person speak for it?
-            $office = $user['role'] === 'admin' && $text('entry') !== '';
-            if ($office) {
-                $entry =
-                    $this->doc('entries', $text('entry')) ??
-                    throw new Refused('entry', 404, 'That entry is not on file.');
-                $key = isset($entry->portal->uid)
-                    ? "{$entry->portal->uid}~{$entry->portal->eid}"
-                    : 'office~' . $text('entry');
-                $raceId = $entry->raceId;
-            } else {
-                // the owner, the Person In Charge named on this race's crew list, or the boat's crew manager, who can
-                // only say whether the boat starts
-                $owner = $text('owner') ?: $user['id'];
-                $entry = $this->doc('portal', $owner)->entries->{$text('eid')} ?? null;
-                $pic = $owner !== $user['id'] && $this->picOf($owner, $text('eid')) === $user['id'];
-                $manager =
-                    $text('do') === 'start' &&
-                    $this->managerOf($owner, self::word($entry->bid ?? null)) === $user['id'];
-                if ($owner !== $user['id'] && !$pic && !$manager) {
-                    throw new Refused('entry', 404, 'You are not the Person In Charge of that boat for this race.');
-                }
-                if (!($entry instanceof stdClass) || ($entry->withdrawn ?? false)) {
-                    throw new Refused('entry', 404, 'That entry has been withdrawn.');
-                }
-                $key = $owner . '~' . $text('eid');
-                $raceId = $entry->raceId;
-            }
-            // Who said it, for the history, and when the race started. A race with no start time counts as starting
-            // at midnight.
-            $race = $this->doc('races', $raceId) ?? throw new Refused('entry', 404, 'That race is not on file.');
-            $now = $this->now();
-            $who =
-                $this->personName($user['id']) .
-                match (true) {
-                    $office => ' (race office)',
-                    $pic => ' (Person In Charge)',
-                    default => self::asManager($user, $owner),
-                };
-            $start = $this->startOf($race) ?? $this->irish("{$race->date} 00:00");
-            $day = $this->doc('raceday', $key) ?? new stdClass();
-            $note = mb_substr($text('note'), 0, 500);
-            switch ($text('do')) {
-                // whether the boat will start. The owner can change it until the start
-                case 'start':
-                    if (!$office && $this->started($race)) {
-                        throw new Refused('closed', 400, 'The race has started. Contact the race office.');
-                    }
-                    if (!in_array($text('v'), ['yes', 'no'], true)) {
-                        throw new Refused('invalid_argument', 400, 'Say whether you will start.');
-                    }
-                    $day->start = (object) ['v' => $text('v'), 'at' => $now, 'by' => $who];
-                    $msg = $text('v') === 'yes' ? 'Will start' : 'Will not start';
-                    break;
-                case 'sign': // the declaration before the race, signed by the Person In Charge for the owner
-                    if ($office || $owner === $user['id']) {
-                        throw new Refused('invalid_argument');
-                    }
-                    $this->signForOwner($rev, $text, $input, $owner, $user['id'], $race);
-                    $msg = 'Start declaration signed by ' . mb_substr($text('name'), 0, 190) . ', Person In Charge';
-                    break;
-                // retired. Takes the place of a finish given by mistake
-                case 'retire':
-                    if ($now < $start) {
-                        throw new Refused(
-                            'early',
-                            400,
-                            'The race has not started. Say that you will not start instead.',
-                        );
-                    }
-                    $time = $this->clock($text('time'), $start, $now, 'retirement');
-                    $day->retired = (object) ['time' => $time, 'note' => $note, 'at' => $now, 'by' => $who];
-                    unset($day->finish);
-                    $msg = 'Retired at ' . str_replace('T', ' ', $time) . ($note !== '' ? ": $note" : '');
-                    break;
-                // finished, with the finish declaration. Takes the place of a retirement
-                case 'finish':
-                    if ($now < $start) {
-                        throw new Refused('early', 400, 'The race has not started.');
-                    }
-                    $time = $this->clock($text('time'), $start, $now, 'finish');
-                    $day->finish = $this->finishDeclared($text, $input, $time, $now, $who, $note);
-                    unset($day->retired);
-                    $msg =
-                        'Finished at ' .
-                        str_replace('T', ' ', $time) .
-                        ', declared by ' .
-                        $day->finish->name .
-                        '. Penalties: ' .
-                        $day->finish->penalties .
-                        (isset($day->finish->authority) ? ". Instructions from {$day->finish->authority->who}" : '') .
-                        ($note !== '' ? ". Note: $note" : '');
-                    break;
-                // the race office takes back a finish or retirement
-                case 'clear':
-                    if (!$office) {
-                        throw new Refused('invalid_argument', 403);
-                    }
-                    unset($day->finish, $day->retired);
-                    $msg = 'Finish and retirement cleared';
-                    break;
-                default:
-                    throw new Refused('invalid_argument');
-            }
-            $day->raceId = $raceId;
-            $day->log = array_slice([...$day->log ?? [], (object) ['at' => $now, 'who' => $who, 'msg' => $msg]], -60);
-            $this->store(
-                $rev,
-                'raceday',
-                $key,
-                json_encode($day, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+            $speaker =
+                $user['role'] === 'admin' && $text('entry') !== ''
+                    ? $this->officeSpeaks($user, $text('entry'))
+                    : $this->boatSpeaks($user, $text);
+            $race =
+                $this->doc('races', $speaker->raceId) ?? throw new Refused('entry', 404, 'That race is not on file.');
+            $day = $this->doc('raceday', $speaker->key) ?? new stdClass();
+            // Each of these checks what was sent, changes $day, and gives the line for its history.
+            $msg = match ($text('do')) {
+                'start' => $this->sayStart($day, $race, $speaker, $text('v')),
+                'sign' => $this->saySigned($rev, $race, $speaker, $text, $input),
+                'retire' => $this->sayRetired($day, $race, $speaker, $text),
+                'finish' => $this->sayFinished($day, $race, $speaker, $text, $input),
+                'clear' => $this->sayCleared($day, $speaker),
+                default => throw new Refused('invalid_argument'),
+            };
+            $day->raceId = $speaker->raceId;
+            $day->log = array_slice(
+                [...$day->log ?? [], (object) ['at' => $this->now(), 'who' => $speaker->name, 'msg' => $msg]],
+                -60,
             );
+            $this->keep($rev, 'raceday', $speaker->key, $day);
             return [];
         });
     }
 
     /**
-     * Whether the entry declaration can no longer be signed: the race office has closed the declarations, or a cut-off
+     * The race office speaks for any boat. Gives { office, uid, owner, key, raceId, name }: whether it is the race
+     * office, the account that speaks, the owner's account (empty here), the id of the race day record, the race, and
+     * the name for the history.
+     */
+    private function officeSpeaks(array $user, string $id): stdClass
+    {
+        $entry = $this->doc('entries', $id) ?? throw new Refused('entry', 404, 'That entry is not on file.');
+        return (object) [
+            'office' => true,
+            'uid' => $user['id'],
+            'owner' => '',
+            'key' => self::raceDayKey($entry, $id),
+            'raceId' => $entry->raceId,
+            'name' => $this->personName($user['id']) . ' (race office)',
+        ];
+    }
+
+    /**
+     * Somebody speaks for one boat: its owner, the Person In Charge named on this race's crew list, or its crew
+     * manager, who can only say whether it starts. Anybody else is refused. Gives the same as officeSpeaks().
+     */
+    private function boatSpeaks(array $user, callable $text): stdClass
+    {
+        $owner = $text('owner') ?: $user['id'];
+        $eid = $text('eid');
+        $entry = $this->doc('portal', $owner)->entries->$eid ?? null;
+        $pic = $owner !== $user['id'] && $this->picOf($owner, $eid) === $user['id'];
+        $manager = $text('do') === 'start' && $this->managerOf($owner, self::word($entry->bid ?? null)) === $user['id'];
+        if ($owner !== $user['id'] && !$pic && !$manager) {
+            throw new Refused('entry', 404, 'You are not the Person In Charge of that boat for this race.');
+        }
+        if (!($entry instanceof stdClass) || ($entry->withdrawn ?? false)) {
+            throw new Refused('entry', 404, 'That entry has been withdrawn.');
+        }
+        return (object) [
+            'office' => false,
+            'uid' => $user['id'],
+            'owner' => $owner,
+            'key' => "$owner~$eid",
+            'raceId' => $entry->raceId,
+            'name' => $this->personName($user['id']) . ($pic ? ' (Person In Charge)' : self::asManager($user, $owner)),
+        ];
+    }
+
+    /** Whether the boat will start, 'yes' or 'no'. It can be changed until the start. */
+    private function sayStart(stdClass $day, stdClass $race, stdClass $speaker, string $answer): string
+    {
+        if (!$speaker->office && $this->started($race)) {
+            throw new Refused('closed', 400, 'The race has started. Contact the race office.');
+        }
+        if (!in_array($answer, ['yes', 'no'], true)) {
+            throw new Refused('invalid_argument', 400, 'Say whether you will start.');
+        }
+        $day->start = (object) ['v' => $answer, 'at' => $this->now(), 'by' => $speaker->name];
+        return $answer === 'yes' ? 'Will start' : 'Will not start';
+    }
+
+    /**
+     * The start declaration, signed by the Person In Charge for the owner. An owner signs in their own record
+     * instead, which their page saves.
+     */
+    private function saySigned(int $rev, stdClass $race, stdClass $speaker, callable $text, stdClass $input): string
+    {
+        if ($speaker->office || $speaker->owner === $speaker->uid) {
+            throw new Refused('invalid_argument');
+        }
+        $this->signForOwner($rev, $text, $input, $speaker->owner, $speaker->uid, $race);
+        return 'Start declaration signed by ' . mb_substr($text('name'), 0, 190) . ', Person In Charge';
+    }
+
+    /** The boat retired. Takes the place of a finish given by mistake. */
+    private function sayRetired(stdClass $day, stdClass $race, stdClass $speaker, callable $text): string
+    {
+        $now = $this->now();
+        $start = $this->startOrMidnight($race);
+        if ($now < $start) {
+            throw new Refused('early', 400, 'The race has not started. Say that you will not start instead.');
+        }
+        $time = $this->clock($text('time'), $start, $now, 'retirement');
+        $note = self::noteOf($text);
+        $day->retired = (object) ['time' => $time, 'note' => $note, 'at' => $now, 'by' => $speaker->name];
+        unset($day->finish);
+        return 'Retired at ' . str_replace('T', ' ', $time) . ($note !== '' ? ": $note" : '');
+    }
+
+    /** The boat finished, with its finish declaration. Takes the place of a retirement. */
+    private function sayFinished(
+        stdClass $day,
+        stdClass $race,
+        stdClass $speaker,
+        callable $text,
+        stdClass $input,
+    ): string {
+        $now = $this->now();
+        $start = $this->startOrMidnight($race);
+        if ($now < $start) {
+            throw new Refused('early', 400, 'The race has not started.');
+        }
+        $time = $this->clock($text('time'), $start, $now, 'finish');
+        $note = self::noteOf($text);
+        $finish = $this->finishDeclared($text, $input, $time, $now, $speaker->name, $note);
+        $day->finish = $finish;
+        unset($day->retired);
+        return implode(
+            '. ',
+            array_filter([
+                'Finished at ' . str_replace('T', ' ', $time) . ", declared by $finish->name",
+                "Penalties: $finish->penalties",
+                isset($finish->authority) ? "Instructions from {$finish->authority->who}" : '',
+                $note !== '' ? "Note: $note" : '',
+            ]),
+        );
+    }
+
+    /** The race office takes back a finish or a retirement that was a mistake. */
+    private function sayCleared(stdClass $day, stdClass $speaker): string
+    {
+        if (!$speaker->office) {
+            throw new Refused('invalid_argument', 403);
+        }
+        unset($day->finish, $day->retired);
+        return 'Finish and retirement cleared';
+    }
+
+    /** What somebody added to a finish or a retirement, cut to a sensible length. */
+    private static function noteOf(callable $text): string
+    {
+        return mb_substr($text('note'), 0, 500);
+    }
+
+    /**
+     * Whether the start declaration can no longer be signed: the race office has closed the declarations, or a cut-off
      * is set for the race and has passed. The start by itself closes nothing. The same rule as Rules.declOpen in
      * app/lib.js.
      */
@@ -249,7 +326,7 @@ trait RaceDay
     }
 
     /**
-     * The declaration before the race, signed by the Person In Charge in the owner's place. It goes into the
+     * The start declaration, signed by the Person In Charge in the owner's place. It goes into the
      * owner's own record, where the owner's signature would be, and `pic` says whose account signed it. It is refused
      * when declarations have closed or it is signed already, as it is for the owner (writeOne in app.php).
      */
@@ -279,15 +356,7 @@ trait RaceDay
             'ver' => (int) ($input->ver ?? 1),
             'pic' => $pic,
         ];
-        $this->store(
-            $rev,
-            'portal',
-            $owner,
-            json_encode(
-                $portal,
-                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR,
-            ),
-        );
+        $this->keep($rev, 'portal', $owner, $portal);
     }
 
     /**
@@ -364,7 +433,7 @@ trait RaceDay
         }
         $time = $match[1] . 'T' . $match[2] . ($match[3] ?? '' ?: ':00');
         $ms = $this->irish($time);
-        if ($ms < $start || $ms > $now + 300000) {
+        if ($ms < $start || $ms > $now + 5 * 60000) {
             throw new Refused(
                 'time',
                 400,
@@ -433,7 +502,7 @@ trait RaceDay
             $boats = true;
         }
         uasort($races, fn($a, $b) => [$a->date, $a->time ?? '', $a->code] <=> [$b->date, $b->time ?? '', $b->code]);
-        $by = $boats ? $this->feedEntries($races) : [];
+        $boatsByRace = $boats ? $this->feedEntries($races) : [];
         $out = [];
         foreach ($races as $rid => $race) {
             $start = $this->startOf($race);
@@ -449,10 +518,10 @@ trait RaceDay
                 'miles' => $race->miles ?? null,
                 'rating_deadline' => empty($race->ratingBy) ? null : self::utc($this->irish($race->ratingBy)),
             ];
-            $out[] = $id === null && $boats ? $item + ['entries' => $by[$rid] ?? []] : $item;
+            $out[] = $id === null && $boats ? $item + ['entries' => $boatsByRace[$rid] ?? []] : $item;
         }
         return ['generated' => self::utc($this->now())] +
-            ($id === null ? ['races' => $out] : ['race' => $out[0], 'entries' => $by[$id] ?? []]);
+            ($id === null ? ['races' => $out] : ['race' => $out[0], 'entries' => $boatsByRace[$id] ?? []]);
     }
 
     /**
@@ -470,17 +539,13 @@ trait RaceDay
         foreach ($this->all('entries') as $eid => $entry) {
             $race = $races[$entry->raceId] ?? null;
             $boat = $boats[$entry->boatId] ?? null;
-            $sent = isset($entry->portal->uid)
-                ? $portals[$entry->portal->uid]->entries->{$entry->portal->eid} ?? null
-                : null;
+            $sent = self::sentEntry($entry, $portals);
             if (!$race || !$boat || $entry->status !== 'accepted' || ($sent->withdrawn ?? false)) {
                 continue;
             }
             $rate = $this->raceRating($entry, $boat, $race, $sent, $now);
             $said = $rate->said;
-            $day =
-                $days[isset($entry->portal->uid) ? "{$entry->portal->uid}~{$entry->portal->eid}" : "office~$eid"] ??
-                null;
+            $day = $days[self::raceDayKey($entry, (string) $eid)] ?? null;
             $out[$entry->raceId][] = [
                 'id' => (string) $eid,
                 'boat' => $boat->name,
@@ -495,7 +560,7 @@ trait RaceDay
                 'rating_source' => $rate->source === 'deadline' ? 'entered' : $rate->source,
                 'rating_final' => $rate->final,
                 'certificate' => $rate->cert,
-                // office: set by the race office after the deadline, whatever the skipper said
+                // office: set by the race office after the deadline, whatever the owner said
                 'certificate_source' => $rate->source === 'office' ? 'office' : ($said ? 'declared' : 'assumed'),
                 'certificate_declared_at' => $said && $said->v === $rate->cert ? self::utc($said->at) : null,
                 'certificate_issued' => $rate->issued,
@@ -513,7 +578,8 @@ trait RaceDay
                         $rate->tcc === null ? null : (float) $rate->tcc,
                     ) ?:
                     null,
-                'double_handed' => $this->twoUp($entry) || (bool) preg_match('/2[\s-]*hand/i', (string) $entry->cls),
+                'double_handed' =>
+                    $this->isDoubleHanded($entry) || (bool) preg_match('/2[\s-]*hand/i', (string) $entry->cls),
                 'starting' => $day->start->v ?? null,
                 'retired_at' => isset($day->retired) ? self::utc($this->irish($day->retired->time)) : null,
                 'finished_at' => isset($day->finish) ? self::utc($this->irish($day->finish->time)) : null,

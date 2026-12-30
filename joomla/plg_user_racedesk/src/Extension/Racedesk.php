@@ -32,7 +32,7 @@ final class Racedesk extends CMSPlugin implements SubscriberInterface
     {
         return [
             'onUserAfterDelete' => 'forget',
-            'onContentPrepareForm' => 'frame',
+            'onContentPrepareForm' => 'prepareForm',
             'onContentPrepareData' => 'giveUsername',
         ];
     }
@@ -151,10 +151,16 @@ final class Racedesk extends CMSPlugin implements SubscriberInterface
     }
 
     /**
-     * Joomla is making one of its account forms. If the person came from the race desk, the page gets a script
-     * (media/users.js) that fills a phone's screen as the race desk does and shows Joomla's messages.
+     * Joomla is making one of its account forms.
+     *
+     * Always: the page is kept out of the cache, and the two forms that people reach from an email, or by sending
+     * them, work with an email address.
+     *
+     * If the person came from the race desk also: they are sent back under its menu item (and then this does not
+     * return), the form asks for an email address instead of a username, and the page gets media/users.js, which fills a
+     * phone's screen as the race desk does and shows Joomla's messages.
      */
-    public function frame(Event $event): void
+    public function prepareForm(Event $event): void
     {
         try {
             $app = Factory::getApplication();

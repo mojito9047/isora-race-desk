@@ -86,9 +86,10 @@ const ADMIN = [
 // - admin: true for the race office.
 // - canWrite: false when the account may not save anything.
 // - ready: true once every collection has arrived.
-// - off: why there is no data: '' (all well), 'signedout', 'slow', 'revoked', 'setup' or 'config'. With ISORA's
-//   own server (host/sync.js) only 'signedout' and '' occur: it starts the page after the first answer and tries
-//   again by itself when the connection drops.
+// - off: why there is no data, '' when all is well. host/sync.js sets 'config' when the server's settings are missing
+//   or its database does not answer, and host/host.js 'setup' when nobody has set the race desk up yet. 'signedout',
+//   'slow' and 'revoked' come from Store.open and need another data service than ISORA's own: host/sync.js starts the
+//   pages after the first answer, and tries again by itself when the connection drops.
 // - importing: the Sailwave file being checked (app/admin-results.js), null when there is none.
 // - skew: the server's clock less this computer's, in ms. Use now(), which allows for it.
 // - host: the address of the race desk.
@@ -659,7 +660,7 @@ const check = (name, label, on, val = 'on') =>
       <span>${label}</span>
     </label>
   `;
-// The dialog that is open: { name, args, save }, or null.
+// The dialog that is open, as { save }, or null.
 let dlg = null;
 // Opens the dialog DLG[name], or replaces the one that is open. Each DLG function takes args and gives:
 // - title and body: what it shows;
@@ -669,11 +670,10 @@ let dlg = null;
 // - cta: the main button's text, "Save" if left out;
 // - extra: another button beside it;
 // - after(): runs once the dialog is on the screen.
-// values, a list of [field id, value], refills the form after the page was reloaded for a new version.
-function openDlg(name, args = {}, values) {
+function openDlg(name, args = {}) {
   const dialog = DLG[name](args);
   if (!dialog) return;
-  dlg = { name, args, save: dialog.save };
+  dlg = { save: dialog.save };
   $('#dlg-title').textContent = dialog.title;
   $('#dlg-body').innerHTML = esc(dialog.body);
   $('#dlg-foot').innerHTML = esc(
@@ -685,11 +685,6 @@ function openDlg(name, args = {}, values) {
     `,
   );
   $('#dlg-err').textContent = '';
-  if (values)
-    for (const [id, value] of values) {
-      const input = ROOT.getElementById(id);
-      if (input) input.type === 'checkbox' || input.type === 'radio' ? (input.checked = value) : (input.value = value);
-    }
   if (!$('#dlg').open) $('#dlg').showModal();
   dialog.after?.();
 }
@@ -902,35 +897,6 @@ addEventListener('DOMContentLoaded', () => {
     }
     saveButton.disabled = false;
   });
-  // When a new version of the page replaces this one while somebody is filling in a form, the open form and the
-  // filters are carried over. Only the claude.ai version does this; on ISORA's website window.claude.hot is not
-  // there and start runs straight away.
-  const hot = window.claude?.hot;
-  hot?.snapshot?.(() => ({
-    f: State.filters,
-    season: State.season,
-    dlg: dlg &&
-      dlg.name !== 'text' && {
-        name: dlg.name,
-        args: dlg.args,
-        v: [...$('#dlg-form').querySelectorAll('input:not([type=file]),select,textarea')].map(input => [
-          input.id,
-          /checkbox|radio/.test(input.type) ? input.checked : input.value,
-        ]),
-      },
-  }));
-  const start = async data => {
-    State.filters = data?.f || {};
-    State.season = data?.season || '';
-    go();
-    await Store.open();
-    if (data?.dlg) {
-      for (let i = 0; i < 100 && !State.ready; i++) await new Promise(resolve => setTimeout(resolve, 100));
-      try {
-        openDlg(data.dlg.name, data.dlg.args, data.dlg.v);
-      } catch {}
-    }
-  };
   // Fit the page again when its width changes, or when the fonts arrive and change the width of the text.
   let lastWidth = 0;
   new ResizeObserver(() => {
@@ -941,7 +907,8 @@ addEventListener('DOMContentLoaded', () => {
     }
   }).observe($('#main'));
   document.fonts?.ready.then(() => fit($('#main')));
-  hot?.ready ? hot.ready(start) : start(hot?.data);
+  go();
+  Store.open();
   // Draw again every minute, so that "in 5 min" stays true and a deadline passing is noticed, but not while
   // somebody is typing or has a dialog open.
   setInterval(() => {

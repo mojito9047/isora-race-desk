@@ -38,12 +38,12 @@ You do not need to build anything. The race desk comes as one file, `pkg_racedes
 
    One menu item is enough if you prefer a single link: every page has the race desk's own menu across the top, which shows each person the pages they can use. On a phone the race desk fills the whole screen, with a link back to the website.
 
-   The Register and sign-in pages are Joomla's own. People sign in on the website with their email address, or with a username if they have one, through the plugin **Authentication - ISORA Race Desk**. The administrator area still wants the username. People stay signed in on a phone when "Remember me" is ticked, for as long as Joomla's plugin **Authentication - Cookie** allows (60 days unless you change it).
+   The Register and sign-in pages are Joomla's own. People sign in on the website with their email address, or with a username if they have one, through the plugin **Authentication - ISORA Race Desk**. The administrator area still wants the username. People stay signed in on a phone when "Remember me" is ticked, for as long as Joomla's plugin **Authentication - Cookie** allows. That is 60 days unless you change it. The guides for owners and crew say 180, so open **System**, **Plugins**, **Authentication - Cookie** and set it to 180.
 2. **Say who is in the race office.** Super Users always are. For anyone else, see "Giving someone race office access" below.
 3. **Let people create accounts.** Owners and crew sign in with ordinary website accounts. See "Letting people create their own accounts" below. Until that is on, an administrator has to add each person under Users.
 4. **Open the race office once.** Sign in on the public website as a Super User and open the Race office page. The clubs, the 2026 season and a hidden draft of the 2027 season load by themselves the first time.
 
-**Components**, **ISORA Race Desk** in the administrator area shows which of these steps are still to do.
+**Components**, **ISORA Race Desk** in the administrator area shows whether the menu items, registration, the website's email and PayPal are set up. It does not check steps 2 and 4.
 
 ### Giving someone race office access
 
@@ -122,12 +122,12 @@ Each race uses the rating on the published IRC or YTC list as it stands at the r
 - The race office can set a boat's rating for a race itself, with a reason. No later look-up changes that.
 - The server needs to be able to reach `www.topyacht.com.au` and `docs.google.com`. Both addresses can be changed in Options, Rating lists.
 
-Installing adds a scheduled task, "ISORA Race Desk: look up ratings", every 15 minutes, under System, Scheduled Tasks. Joomla runs its tasks when someone visits the website, or at fixed times if your web host's cron calls it (Scheduled Tasks, Options, Web Cron). Any open race desk page and the entries feed also set off a look-up that is due.
+Installing adds a scheduled task, "ISORA Race Desk: look up ratings", every 15 minutes, under System, Scheduled Tasks. Joomla runs its tasks when someone visits the website, or at fixed times if your web host's cron calls it (Scheduled Tasks, Options, Web Cron). Any open race desk page, the entries feed and the YB fleet sheet also set off a look-up that is due.
 
 ## Good to know
 
 - **ISORA Race Office extension.** The race desk does not need `com_isorairc` and does not touch it. The two keep separate races and entries, so decide which one takes entries for a season.
-- **Deleting a user** in Joomla also removes their contact details, crew places and crew lists here. Accepted entries and payments stay.
+- **Deleting a user** in Joomla also removes their contact details, crew places, crew lists, race day records and crew finder listings here. Accepted entries stay, with the owner's name, their certificate choices and their signed start declarations. So do payments.
 - **Uninstalling** leaves the tables, whose names contain `racedesk_`, so nothing is lost by accident. Installing again picks the data up.
 - **Accepting entries automatically.** Off to begin with. Edit the season in the race office and choose: as soon as they are sent, or once the fees are paid. The server does it, so no race office page has to be open. Late entries, declined ones, and a boat or owner already on file still wait for the race office.
 - **Without PayPal** owners see what they owe and the note written under Fees, "Say how to pay".
