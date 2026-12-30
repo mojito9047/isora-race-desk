@@ -149,6 +149,7 @@ const H = require('./harness'),
   await owner.fill('#d-tcc2', '0.950');
   await owner.click('#dlg-save');
   await wait(owner);
+  assert(/Your last change is waiting for the race office/.test(await owner.innerText('main')));
   office = await harness.open({ id: 'admin1', level: 'admin' }, { hash: '#admin-inbox', clock: after + 60e3 });
   await wait(office, 1500);
   await office.locator('[data-act=accept]').first().click();
@@ -203,6 +204,46 @@ const H = require('./harness'),
   await wait(office);
   assert(harness.store.has('public/r_2027-6o1'));
   ok('published');
+  await office.evaluate(() => (location.hash = '#admin-boats'));
+  await wait(office, 400);
+  await wait(owner);
+  assert(!/waiting for the race office to accept|The race office has this boat as/.test(await owner.innerText('main')));
+  // The race office corrects a sail number: the owner's own page keeps the old one and says so, until both agree.
+  const setSail = async sail => {
+    await office.click('main [data-dialog=boat]:has-text("Testboat")');
+    await office.fill('#d-sail', sail);
+    const form = await office.innerText('dialog');
+    await office.click('#dlg-save');
+    await wait(office, 1500);
+    await wait(owner, 1000);
+    return form;
+  };
+  const ownSail = await owner.evaluate(() => Object.values(State.mine.boats)[0].sail);
+  assert(!/The owner has this boat as/.test(await setSail('IRL 8888')));
+  assert(/The race office has this boat as Testboat IRL 8888/.test(await owner.innerText('main')));
+  assert(/The owner has this boat as Testboat/.test(await setSail(ownSail)));
+  assert(!/The race office has this boat as/.test(await owner.innerText('main')));
+  ok('the owner sees what the race office has on file');
+  // Two records with the same number, as after an old import: each can still be saved, but no third can take the number.
+  const twin = { ...[...harness.store].find(([key, doc]) => key.startsWith('boats/') && doc.name === 'Testboat')[1] };
+  delete twin.portal;
+  harness.store.set('boats/twin', { ...twin, id: 'twin', name: 'Twin' });
+  await office.reload();
+  await wait(office, 1500);
+  await office.evaluate(() => (location.hash = '#admin-boats'));
+  await wait(office, 400);
+  await office.click('main [data-dialog=boat]:has-text("Twin")');
+  await office.fill('#d-design', 'Changed');
+  await office.click('#dlg-save');
+  await wait(office, 1000);
+  assert.equal(harness.store.get('boats/twin').design, 'Changed');
+  await office.click('main [data-dialog=boat]:has-text("Pata Negra")');
+  await office.fill('#d-sail', twin.sail);
+  await office.click('#dlg-save');
+  assert(/already has that sail number/.test(await office.innerText('#dlg-err')));
+  await office.click('text=Cancel');
+  harness.store.delete('boats/twin');
+  ok('boats that share a number already can be saved');
   await owner.evaluate(() => {
     document.querySelector('[data-act=mywithdraw]')?.click();
   });

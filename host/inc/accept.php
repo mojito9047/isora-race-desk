@@ -347,6 +347,9 @@ trait Accept
      * update. Version 3 is for clearOfficeCopies, which runs in the same go. Version 4 leaves out a
      * certificate that nobody recorded. Version 5 is a new order, which the race office's page arrives at as well.
      * Version 6 adds the boat's photo.
+     *
+     * Raise LISTS in host/sync.js with it. A race office page that was open during the update still writes the lists in
+     * the old form, and these are ignored (see write in app.php) until that page is loaded again.
      */
     private const LISTS_FORMAT = 6;
 

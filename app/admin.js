@@ -448,7 +448,8 @@ const listOrder = (one, other) => {
 // Makes the public records from the race office's records: exactly what anyone may see and nothing more. Fields are
 // named one by one, so a new private field cannot slip out by itself.
 // Gives { site, e_<race id>: ... }: the season and race list, and an entry list for each race that has entries. The
-// server writes the same entry lists (host/inc/accept.php), so change both together and raise LISTS_FORMAT there.
+// server writes the same entry lists (host/inc/accept.php), so change both together and raise LISTS_FORMAT there and
+// LISTS in host/sync.js.
 Admin.projection = () => {
   const pub = {},
     seasons = list('seasons').filter(season => season.status !== 'draft'),
@@ -575,8 +576,8 @@ const publicChanges = () => {
   return changes;
 };
 // What one owner is told (the record feedback/<account id>, see docs/RECORDS.md): the decision on each entry and its
-// rating, by the owner's entry id; what each boat owes and has paid, by <season id>_<the owner's boat id>; and what the
-// rating lists say about each boat.
+// rating, by the owner's entry id; what each boat owes and has paid, by <season id>_<the owner's boat id>; what the
+// rating lists say about each boat; and how the race office has each boat on file.
 const feedbackFor = uid => {
   const feedback = { entries: {}, accounts: {} };
   for (const entry of list('entries').filter(entry => entry.portal?.uid === uid)) {
@@ -591,7 +592,12 @@ const feedbackFor = uid => {
     };
     feedback.accounts[entry.seasonId + '_' + bid] = { due: account.due, paid: account.paid, cat: account.cat };
   }
-  const listed = list('boats').filter(boat => boat.list && boat.portal?.uid === uid);
+  const linked = list('boats').filter(boat => boat.portal?.uid === uid),
+    listed = linked.filter(boat => boat.list);
+  if (linked.length)
+    feedback.onFile = Object.fromEntries(
+      linked.map(({ portal, name, sail, portalAt }) => [portal.bid, { name, sail, at: portalAt || 0 }]),
+    );
   if (listed.length)
     feedback.boats = Object.fromEntries(
       listed.map(({ portal, list: { k, st, p, s } }) => [portal.bid, { k, st, p, s }]),

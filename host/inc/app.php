@@ -312,14 +312,18 @@ class App
 
     /**
      * Saves the records a signed-in person sent, each with a path and either data or delete. All are saved, or
-     * none. Afterwards follow() does what the change leads to, such as accepting entries.
+     * none. Afterwards follow() does what the change leads to, such as accepting entries. $lists is the form in which
+     * the page writes the published entry lists.
      */
-    public function write(array $user, array $list): void
+    public function write(array $user, array $list, int $lists = self::LISTS_FORMAT): void
     {
-        $this->change(function (int $rev) use ($user, $list) {
+        $this->change(function (int $rev) use ($user, $list, $lists) {
             foreach ($list as $write) {
                 if (!($write instanceof stdClass) || !is_string($write->path ?? null)) {
                     throw new Refused('invalid_argument');
+                }
+                if ($lists < self::LISTS_FORMAT && str_starts_with($write->path, 'public/e_')) {
+                    continue; // from a page opened before an update: the server has the lists in the new form
                 }
                 $this->writeOne($rev, $user, $write->path, $write->data ?? null, ($write->delete ?? false) === true);
             }
@@ -539,7 +543,7 @@ class App
 
     /**
      * Everything this person may read that has changed after revision $since, as JSON text: { rev, since, now,
-     * docs: [[collection, id, body or null]] }. The bodies go out as they are stored, without decoding them,
+     * lists, docs: [[collection, id, body or null]] }, lists being LISTS_FORMAT. The bodies go out as they are stored, without decoding them,
      * because this is by far the most frequent request.
      */
     public function changes(?array $user, int $since): string
@@ -586,6 +590,8 @@ class App
             $since .
             ',"now":' .
             $this->now() .
+            ',"lists":' .
+            self::LISTS_FORMAT .
             ',"docs":[' .
             implode(',', $rows) .
             ']}';
@@ -715,7 +721,7 @@ class App
             throw new Refused('signed_out', 401, 'You have been signed out. Sign in again.');
         }
         if ($action === 'write') {
-            $this->write($user, is_array($input->many ?? null) ? $input->many : [$input]);
+            $this->write($user, is_array($input->many ?? null) ? $input->many : [$input], (int) ($input->lists ?? 0));
             return ['ok' => true];
         }
         return match (true) {

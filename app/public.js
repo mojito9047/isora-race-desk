@@ -870,6 +870,21 @@ const boatRating = boat => {
     ${boat.tcc != null && Rules.tcc(boat.tcc) !== Rules.tcc(primary) ? ` (you gave ${Rules.tcc(boat.tcc)})` : ''}
   `;
 };
+// A line under the owner's boat when the race office has it differently: either a change by the owner still waits, or the
+// race office corrected the name or the sail number. The entry lists show what the race office has. Null when both agree.
+const fileNote = boat => {
+  const onFile = State.feedback.onFile?.[boat.id];
+  if (!onFile) return null;
+  if (boat.at > onFile.at) return html`<small>Your last change is waiting for the race office to accept it.</small>`;
+  const isSame = onFile.name === boat.name && Rules.normSail(onFile.sail) === Rules.normSail(boat.sail);
+  if (isSame) return null;
+  return html`
+    <small>
+      The race office has this boat as <b>${onFile.name} ${onFile.sail}</b>
+      , and the entry lists show that. If it is right, press Edit boat and change yours to match. If not, tell the race office.
+    </small>
+  `;
+};
 // What an entry still needs, from items as mustDo gives them. The deadline shows only where something is to be done.
 const needList = items => html`
   <dl class="need">
@@ -999,6 +1014,7 @@ VIEW.enter = () => {
           ${boats.map(
             boat => html`
               <p>${PLUG.boatPhoto?.(boat)}<b>${boat.name}</b> ${boat.sail}<br>${boat.cls}, ${boatRating(boat)}</p>
+              ${fileNote(boat)}
               <div class="act">${btn('open', 'Edit boat', { dialog: 'myboat', bid: boat.id })}${PLUG.boat?.(boat)}</div>
             `,
           )}

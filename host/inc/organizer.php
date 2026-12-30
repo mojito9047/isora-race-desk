@@ -100,7 +100,7 @@ Each race can have its sailing instructions and the race officer’s risk assess
 2. Under **Sailing instructions** and **Risk assessment**, press **Choose a PDF**, or paste a link. A PDF can be up to about 10 MB. If you give both, the PDF is used.
 3. Press **Save**.
 
-Both then have a button on the race’s page. Anyone can open them without signing in, so leave out anything private, such as personal phone numbers. You also have both buttons beside **YB fleet sheet**, on **Race day** and on **Entries** once you choose a race.
+Both then have a button on the race’s page. Until you add one, the page says “not published yet” in its place, up to the start of the race. Anyone can open them without signing in, so leave out anything private, such as personal phone numbers. You also have both buttons beside **YB fleet sheet**, on **Race day** and on **Entries** once you choose a race.
 
 To take a PDF away, press **Remove the file**, then **Save**.
 
@@ -189,7 +189,7 @@ What a missing rating says, and what to do:
 - **Certificate not listed:** The boat is there, but not the certificate chosen, or it has no rating for its class. Check the certificate choice and class with the owner.
 - **Certificate too late:** It was issued after the rating deadline. Decide whether to set a rating yourself.
 
-After you correct a boat, the app looks it up again by itself, even after the deadline. If the owner sends the correction, accept it under Submissions first.
+After you correct a boat, the app looks it up again by itself, even after the deadline. If the owner sends the correction, accept it under Submissions first. A correction you make under **Boats** does not change the owner’s own page. If the name or sail number is different, a line there tells the owner.
 
 **To set a rating yourself,** open the entry and then **Set the rating yourself**. Type the rating, choose the certificate, give a reason and press **Save**. Later look-ups do not change it. To go back, open the entry, press **Use the list instead**, then press it again.
 

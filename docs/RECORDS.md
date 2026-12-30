@@ -170,6 +170,7 @@ In an entry, `certs` is `[{ v, at }]` and only ever grows. `decl` is `{ name, at
 | `entries` | by `eid`: `{ status, note, lock: { tcc, cert, by }, look }`, `look` being only the outcome, such as `ok` or `late` |
 | `boats` | by `bid`: the boat's `list`, without `sig` and `near` |
 | `accounts` | by `<season>_<bid>`: `{ due, paid, cat }` |
+| `onFile` | by `bid`: `{ name, sail, at }`, the race office's record of the boat. `at` is its `portalAt`, so an owner's change after it is still waiting. The owner's page says so, or shows a different name or sail number |
 
 ## What everyone sees: `public`
 

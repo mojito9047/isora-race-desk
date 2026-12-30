@@ -619,6 +619,22 @@ Lists.start({ irc: Lists.SEABHAC });
     (await adm('paper', { n: 0, parts: 1, name: 'x.pdf', data: Buffer.from('<html>').toString('base64') })).j.error,
     'paper',
   );
+  // before that, a race ahead says where they will be, and a race already sailed says nothing
+  const early = await tab(390, BASE + '/#race-r1');
+  await wait(early, 1500);
+  assert.deepEqual(await early.locator('#main .papers .awaited').allInnerTexts(), [
+    'Sailing instructions: not published yet',
+    'Risk assessment: not published yet',
+  ]);
+  const tops = () =>
+    early
+      .locator('#main .papers > *')
+      .evaluateAll(all => new Set(all.map(one => one.getBoundingClientRect().top)).size);
+  assert.equal(await tops(), 1, 'side by side on a phone');
+  await shot(early, 'papers-none');
+  await goTo(early, 'race-r0');
+  assert.equal(await early.locator('#main .papers').count(), 0);
+  await early.close();
   await poke(office);
   await goTo(office, 'admin-season');
   await office.locator('#main td button', { hasText: '01O1' }).click();
@@ -643,9 +659,12 @@ Lists.start({ irc: Lists.SEABHAC });
     .locator('#main .papers a')
     .evaluateAll(list => list.map(x => [x.textContent, x.getAttribute('href')]));
   assert.equal(hrefs.length, 2);
+  assert.equal(await vis.locator('#main .awaited').count(), 0);
   assert(hrefs[0][0].startsWith('Sailing instructions') && hrefs[0][1].endsWith(sid1));
   assert.deepEqual(hrefs[1], ['Risk assessment', 'https://example.org/risk.pdf']);
   await shot(vis, 'papers-race');
+  await vis.setViewportSize({ width: 390, height: 850 });
+  await shot(vis, 'papers-race-phone');
   await vis.close();
   assert(!JSON.stringify((await adm('sync&since=0')).j).includes('JVBERi0'));
   await office.locator('#main td button', { hasText: '01O1' }).click();

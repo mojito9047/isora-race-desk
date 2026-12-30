@@ -1166,6 +1166,16 @@ legend {
     flex-wrap: wrap;
     gap: 6px 12px;
   }
+  /* Buttons a little narrower, so that two or three stand side by side. They keep their height, for a thumb. */
+  button,
+  .cta,
+  .filebtn span {
+    font-size: 15px;
+    padding: 10px 11px;
+  }
+  .act {
+    gap: 8px;
+  }
   button.text {
     min-height: 44px;
     display: inline-flex;
@@ -1177,9 +1187,6 @@ legend {
   }
   #dlg-foot {
     flex-wrap: wrap;
-  }
-  #dlg-foot button {
-    padding-inline: 12px;
   }
   #dlg-foot .primary {
     flex: 1 1 auto;

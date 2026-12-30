@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.24.0. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.25.0. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -58,7 +58,7 @@ The examples use an invented boat, *Kittiwake* (IRL 1234), owned by Alex Example
 - an entry the race office has declined;
 - the first entry of a boat whose sail number, or whose owner's name, is already on file but not linked to this account (ignoring case, accents and punctuation). Anyone can register, so a person must confirm such a match.
 
-Two things always wait for the race office, even when a season accepts by itself: an entry the race office deletes, which comes back under Submissions, and a change to a boat's details.
+Two things always wait for the race office, even when a season accepts by itself: an entry the race office deletes, which comes back under Submissions, and a change to a boat's details. The entry lists, safety list, YB fleet sheet, Pwllheli feed and rating look-up all use the race office's record of a boat, so a change shows there once it is accepted. The owner's page says while a change waits, and also when the race office's record has a different name or sail number, because a correction by the race office does not change the owner's own copy. Code: `fileNote` in `app/public.js`.
 
 A boat or entry that an owner sent is accepted once. When two people in the race office accept the same one at the same moment, the first one counts. The other is told, nothing of theirs is saved, and their page shows what is left. *Race Desk.* Code: `refuseSecondCopy` in `host/inc/guard.php`.
 

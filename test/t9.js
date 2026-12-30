@@ -211,6 +211,20 @@ Lists.start({ irc: Lists.SEABHAC });
   assert.equal((await anonList('r1'))[0].band, 'IRC Class 1');
   assert.equal(+sql("SELECT v FROM racedesk_meta WHERE k='listsfmt'"), 6);
   console.log('ok published lists are rewritten once after an update');
+  // a race office page left open during that update still sends the lists in the old form, and says so or says nothing
+  const LISTS = +/const LISTS = (\d+)/.exec(fs.readFileSync(__dirname + '/../host/sync.js', 'utf8'))[1],
+    published = await anonList('r1'),
+    sendList = async (items, form) =>
+      (await adm('write', { path: 'public/e_r1', data: { raceId: 'r1', items }, ...form })).s;
+  assert.equal(LISTS, 6, 'the page and the server have to agree');
+  for (const form of [{}, { lists: LISTS - 1 }]) {
+    assert.equal(await sendList([{ ...published[0], boat: 'Old page' }], form), 200);
+    assert.deepEqual(await anonList('r1'), published);
+  }
+  await sendList([{ ...published[0], boat: 'New page' }], { lists: LISTS });
+  assert.equal((await anonList('r1'))[0].boat, 'New page');
+  await sendList(published, { lists: LISTS });
+  ok('a page from before the update cannot put the old lists back');
   // a rating taken from old results, with no certificate on record: the server says nothing about it
   const [oldId] = (await anonList('r1')).map(item => item.id),
     recorded = sql(`SELECT body FROM racedesk_docs WHERE col='entries' AND id='${oldId}'`).trim();

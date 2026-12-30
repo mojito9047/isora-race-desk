@@ -68,6 +68,15 @@
   #nav {
     order: 2;
   }
+  /* The two race documents side by side, their words on one line on most phones and on two if need be. */
+  .act.papers {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .sec .act.papers > * {
+    padding-inline: 9px;
+    font-size: 14px;
+  }
 }
 
 /* The people in a boat's crew, and the emergency sheets the race office prints, one boat to a page. */
@@ -155,6 +164,17 @@
 }
 .blocks .pic:empty {
   display: none;
+}
+
+/* The place of a race document that is not published yet: the size of its button, but plainly not one. */
+.papers .awaited {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px dashed var(--line);
+  border-radius: 4px;
+  color: var(--soft);
 }
 
 /* The version, at the bottom of every page. The two builds put it there. */

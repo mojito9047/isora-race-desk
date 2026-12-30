@@ -179,7 +179,7 @@ Each race on **My entries** says **Ready to race** when nothing is outstanding a
 
 Any note from the race office appears under the race.
 
-**Read the race documents:** open **Schedule** and choose the race. The sailing instructions and the risk assessment are under **Race documents** once the race office adds them.
+**Read the race documents:** open **Schedule** and choose the race. The sailing instructions and the risk assessment are under **Race documents**. Until the race office adds them, it says “not published yet”.
 
 ## Finish or retire
 
@@ -207,7 +207,7 @@ To correct either one, press **Change finish** or **Change retirement**. The fin
 
 ## Change something
 
-- **Boat details:** press **Edit boat**. The race office checks the change. You can change or remove the photo there too.
+- **Boat details:** press **Edit boat**. The race office checks the change, and the entry lists show it once they accept it. Until then, a line under the boat says it is waiting. The line also tells you if the race office has a different name or sail number for the boat. You can change or remove the photo there too.
 - **A boat you no longer have:** press **Edit boat**, then **Remove boat**. If it has been entered in a race, the button is **Hide boat** instead, because its races stay on record. You can hide it once its races are over, and bring it back with **Show again** below your boats.
 - **A boat you have sold:** say it is not starting in any race still ahead, then hide it. Your series entry, results and fees stay with you. The new owner adds the boat to their own account, starts afresh and pays their own fees.
 - **A new certificate:** you do not need to send the rating. It is taken from the published list. For it to count for a race, it must be issued no later than the day of that race’s rating deadline.

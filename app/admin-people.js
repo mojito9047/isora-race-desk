@@ -61,8 +61,22 @@ VIEW['admin-boats'] = () => {
 // Whether two boats on file belong to different accounts. After a sale both the old and the new owner have the boat.
 const inOtherAccounts = (one, other) => !!one.portal && !!other.portal && one.portal.uid !== other.portal.uid;
 
-// Adds or changes a boat. A sail number can be on file only once, apart from boats in different accounts. Typed ratings
-// are added to the boat's history, never replaced.
+// What the race office should know before it changes a boat that belongs to an owner's account: the owner has a copy that
+// this form does not change.
+const ownerCopyNote = boat => {
+  const own = get('portal', boat.portal?.uid)?.boats?.[boat.portal?.bid];
+  if (!own) return null;
+  const isSame = own.name === boat.name && own.sail === boat.sail;
+  return html`
+    <p>
+      ${!isSame && html`<b>The owner has this boat as ${own.name} ${own.sail}.</b> `}
+      What you change here is used for entries, lists and ratings. The owner's own page does not change, but it tells the owner if the name or sail number is different.
+    </p>
+  `;
+};
+// Adds or changes a boat. A sail number can be given only once, apart from boats in different accounts. Two boats that
+// have the same one already, such as an old record of a boat beside its owner's, can still be saved. Typed ratings are
+// added to the boat's history, never replaced.
 DLG.boat = args => {
   const boat = get('boats', args.id) || {},
     used = args.id && list('entries').some(entry => entry.boatId === args.id);
@@ -70,6 +84,7 @@ DLG.boat = args => {
     title: args.id ? boat.name : 'Add boat',
     extra: args.id && !used && btn('del', 'Delete', { collection: 'boats', id: args.id }, 'text bad'),
     body: html`
+      ${ownerCopyNote(boat)}
       ${boatFields(
         { ...boat, ...currentRating(boat) },
         list('clubs').map(club => club.name),
@@ -107,8 +122,10 @@ DLG.boat = args => {
     `,
     save: async values => {
       const { tcc, tcc2, ...boatBody } = readBoat(values),
+        isNewNumber = Rules.normSail(boat.sail) !== Rules.normSail(values.sail),
         dup = list('boats').find(
           other =>
+            isNewNumber &&
             other.id !== args.id &&
             Rules.normSail(other.sail) === Rules.normSail(values.sail) &&
             !inOtherAccounts(boat, other),

@@ -20,23 +20,27 @@
     for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
     return btoa(binary);
   };
-  // Links to a race's documents. An uploaded PDF goes before a web link.
-  const paperLinks = race =>
+  // Links to a race's documents. An uploaded PDF goes before a web link. For a document the race does not have there is
+  // what missing(label) gives, or nothing.
+  const paperLinks = (race, missing) =>
     PAPERS.map(([kind, label]) => {
       const href = race[kind + 'File'] ? src(race[kind + 'File']) : web(race[kind + 'Url']);
       return (
-        href &&
-        html`
-          <a class="cta ghost" href="${href}" target="_blank" rel="noopener">
-            ${label}
-            ${race[kind + 'File'] && ' (PDF)'}
-          </a>
-        `
+        (href &&
+          html`
+            <a class="cta ghost" href="${href}" target="_blank" rel="noopener">
+              ${label}
+              ${race[kind + 'File'] && ' (PDF)'}
+            </a>
+          `) ||
+        (missing && missing(label))
       );
     }).filter(Boolean);
-  // "Race documents" on the race's page.
+  // "Race documents" on the race's page. Until the race starts, a document that is not there yet has its place kept, so
+  // that people learn where to look for it.
   PLUG.racePapers = race => {
-    const links = paperLinks(race);
+    const ahead = race.status !== 'cancelled' && Rules.start(race) > now(),
+      links = paperLinks(race, ahead && (label => html`<span class="awaited">${label}: not published yet</span>`));
     return links.length > 0 && html`<h2>Race documents</h2><div class="act papers">${links}</div>`;
   };
   // What earlier files show on the race office's pages Entries and Race day. Used at the end of this file.
