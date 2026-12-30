@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.20.0. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.20.1. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -37,6 +37,7 @@ The examples use an invented boat, *Kittiwake* (IRL 1234), owned by Alex Example
 - When the race office moves a race to another day or time, each of its deadlines moves by as much, also one set by hand: five days before stays five days before. The gap is counted on the clock face, so 09:00 stays 09:00 when the clocks change in between. The race office sees the old and new times before saving and can type others. *Peter's decision, December 2026.*
 - Crew lists can be due a set time before the start, like the other deadlines, or at a time on a weekday before the race, as in the table. A race without a crew list deadline of its own follows the season's rule, also when it is moved or the rule is changed. There is no time after the start to choose, because owners cannot change a crew list from the start on.
 - A deadline that has passed already opens again only if the race office says so. When moving it would do that, the race cannot be saved until the race office has chosen, for each such deadline, to keep it closed or to open it again. If the new time has passed as well, the deadline stays as it was. Crew lists are the exception: their deadline closes nothing, so it simply moves.
+- The guides ask people to do some things sooner than the race desk insists on: sign the start declaration before the start, and declare the finish or retirement within an hour. The race desk still takes both later. *Peter's decision, December 2026.*
 - Opening the rating deadline again lets owners change their certificate, and ratings from the lists are looked up again after the new deadline. A rating set by the race office stays.
 - Start declarations the race office has closed with the tick stay closed until the tick is taken away.
 - A race with no start time counts as starting at 00:00 where being too late would do harm (declaring a finish), at 23:59 where being too early would (changing the crew list), and at 09:00 for working out its deadlines.

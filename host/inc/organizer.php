@@ -282,7 +282,7 @@ Accepting an entry also applies the entry type sent with it. If a competitor onl
 
 ## Follow race day
 
-Owners say beforehand whether they will start. After the start, they declare a finish or a retirement.
+Owners say beforehand whether they will start. After the start, they declare a finish or a retirement. Their guide asks them to do that within an hour of finishing or retiring.
 
 1. Open **Race day** and choose the race. The line at the top counts who is starting and not starting, and after the start who has finished and retired.
 2. After the due time, set **Show** to **Going to start to do** and contact those owners.
@@ -295,7 +295,7 @@ These are the boats’ own reports. They do not replace the radio or phone calls
 
 ## Collect start declarations
 
-The start declaration covers insurance, rules and risk. The owner or the Person In Charge signs it. Where its text says skipper, it means the Person In Charge. It is separate from the finish declaration on **Race day**.
+The start declaration covers insurance, rules and risk. The owner or the Person In Charge signs it. Where its text says skipper, it means the Person In Charge. It is separate from the finish declaration on **Race day**. The owners’ guide asks for it before the start.
 
 1. After the start, press the line about start declarations under **To do** on **Overview**. Or open **Race day**, choose the race and set **Show** to **Start declaration to do**.
 2. Contact those owners. They can still sign on My entries.

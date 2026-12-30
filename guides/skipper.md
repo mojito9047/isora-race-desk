@@ -24,12 +24,12 @@ To stay signed in, leave **Remember me** ticked when you sign in. It lasts for 1
 
 ## Dates to remember
 
-- **Entry:** Normally 7 days before the start.
+- **Entry:** At the start of the season. Up to 7 days before the start.
 - **Entry fee:** When you enter.
 - **Rating certificate issued, and choice of certificate:** Normally 7 days before the start.
 - **Crew list, and whether you will start:** Normally 12:00 on the Thursday before the race. You can still change both until the start.
-- **Start declaration:** Normally stays open after the start, until the race office closes it.
-- **Finish declaration, or retirement:** After the start, as soon as you can.
+- **Start declaration:** Normally up to the start.
+- **Finish declaration, or retirement:** Within an hour of finishing or retiring.
 
 A race can have its own deadlines, so check its page under **Schedule**. Times are Irish and UK time. The site does not send reminders of deadlines.
 
@@ -103,6 +103,8 @@ The same button is in the gold panel for your next race. You can change your cho
 
 ### 7. Sign the start declaration
 
+Sign it before the start. If you miss that, you can still sign here until the race office closes start declarations.
+
 1. On **My entries**, find the race and press **Sign start declaration**.
 2. Read it in full. It covers insurance, safety rules, risk and what you must tell your crew.
 3. Tick both statements. If the second one links to ISORA’s privacy notice, the link opens in a new tab. You can also tick the box to sign for all your other unsigned races this season.
@@ -135,7 +137,7 @@ Do this for each race, once your crew have joined.
 
 A double-handed list can have two people at most, and that includes you if you are sailing. You choose this for each race. It is shown on the public entry list, and it does not change your class or rating.
 
-The Person In Charge can sign the start declaration, say whether the boat will start, and declare the finish from their own account. They can still sign after the start, until the race office closes start declarations. Being Person In Charge does not let them enter races, pay, choose the certificate or change the crew list. You can still do everything yourself, so agree who does what. If they drop out, choose someone else and confirm the list again.
+The Person In Charge can sign the start declaration, say whether the boat will start, and declare the finish from their own account. They should sign before the start, though the site lets them sign until the race office closes start declarations. Being Person In Charge does not let them enter races, pay, choose the certificate or change the crew list. You can still do everything yourself, so agree who does what. If they drop out, choose someone else and confirm the list again.
 
 If your crew changes, open the list, correct it and confirm it again. After the start, only the race office can change it, so contact them straight away if it is wrong.
 
@@ -178,7 +180,7 @@ Any note from the race office appears under the race.
 
 ## Finish or retire
 
-Once the race has started, tell the race office here how it ended. This does not replace calling the race office or the Coastguard as the sailing instructions ask.
+Tell the race office here how your race ended, within an hour of finishing or retiring. If you miss that, still send it. This does not replace calling the race office or the Coastguard as the sailing instructions ask.
 
 **You finished**
 
