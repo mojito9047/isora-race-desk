@@ -303,6 +303,7 @@ const why = error =>
     revoked: 'The connection to the data was lost. Reopen the page.',
     // Saves by the race office that the server refuses, in its own words (host/inc/guard.php).
     used: error?.text,
+    dealt: error?.text,
     currency: error?.text,
   })[error?.code] || 'It could not be saved. Check your connection and try again.';
 

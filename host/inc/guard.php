@@ -16,7 +16,9 @@ use stdClass;
  *
  * - a race that boats have entered, or that has results, cannot be deleted;
  * - payments recorded by hand can be added, but not changed or taken away;
- * - a season's currency stays once anybody has paid.
+ * - a season's currency stays once anybody has paid;
+ * - a boat or entry that an owner sent is accepted once, also when two people press Accept at the same moment;
+ * - a boat with money recorded for it cannot be deleted.
  *
  * writeOne() in app.php calls officeMaySave() for every record the race office saves or deletes.
  */
@@ -30,6 +32,12 @@ trait Guard
         }
         if ($collection === 'seasons' && $doc) {
             $this->refuseNewCurrency($id, $doc);
+        }
+        if (($collection === 'boats' || $collection === 'entries') && $doc) {
+            $this->refuseSecondCopy($collection, $id, $doc);
+        }
+        if ($collection === 'boats' && !$doc) {
+            $this->refuseIfBoatPaid($id);
         }
         return $collection === 'accounts' ? $this->withAllPayments($id, $doc) : $doc;
     }
@@ -54,6 +62,52 @@ trait Guard
                 409,
                 'Boats have entered this race, or it has results, so it cannot be deleted. Set its status to Cancelled instead.',
             );
+        }
+    }
+
+    /**
+     * Each page gives a boat it accepts for the first time a new id of its own. Two pages that accept the same one before
+     * they have heard of each other would therefore make two boats and two entries out of it. The first one counts.
+     * `portal` in a record says which of an owner's boats or entries it was made from. A record that has its link already
+     * can still be saved, so that copies made before 0.20.2 can be put right.
+     */
+    private function refuseSecondCopy(string $collection, string $id, stdClass $doc): void
+    {
+        $link = self::portalLink($collection, $doc);
+        if ($link === '' || $link === self::portalLink($collection, $this->doc($collection, $id))) {
+            return;
+        }
+        foreach ($this->all($collection) as $otherId => $other) {
+            if ((string) $otherId !== $id && self::portalLink($collection, $other) === $link) {
+                throw new Refused(
+                    'dealt',
+                    409,
+                    'Somebody else has just dealt with one of these, so nothing was saved. The page is up to date again: check what is left.',
+                );
+            }
+        }
+    }
+
+    /** Which of an owner's boats or entries a race office record was made from, as text. Empty when from none. */
+    private static function portalLink(string $collection, ?stdClass $doc): string
+    {
+        $part = $collection === 'boats' ? 'bid' : 'eid';
+        $uid = self::word($doc->portal->uid ?? null);
+        return $uid === '' ? '' : "$uid~" . self::word($doc->portal->$part ?? null);
+    }
+
+    /** Payments recorded by hand hang on the race office's boat, so they would go out of sight with it. */
+    private function refuseIfBoatPaid(string $boatId): void
+    {
+        foreach ($this->all('accounts') as $id => $account) {
+            $paid = array_sum(array_map(fn($payment) => (float) $payment->amt, $account->payments ?? []));
+            if (str_ends_with((string) $id, "__$boatId") && abs($paid) > 0.001) {
+                throw new Refused(
+                    'used',
+                    409,
+                    'Payments are recorded for this boat. Take them off under Fees first, with a minus figure.',
+                );
+            }
         }
     }
 

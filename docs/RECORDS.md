@@ -23,7 +23,7 @@ Things that hold for all of them:
 | `portal/<account>` | that person and the race office | that person, through `App::stamp`, which checks what they sent. Two exceptions: a Person In Charge's signature is added by `signForOwner` in `host/inc/raceday.php`, and a crew manager's entries and certificate choices by `saveForOwner` in `host/inc/manager.php` |
 | `feedback/<account>` | that person and the race office | the race office's pages and the server |
 | `crewlists` `raceday` `payments` `managers` | the race office. A page gets its own person's part from the server | the server only |
-| `seekers` `places` `asks` `photos` `files` `reminders` | nobody directly. The server gives out what each person may see | the server only |
+| `seekers` `places` `asks` `photos` `files` `reminders` `leftboats` | nobody directly. The server gives out what each person may see | the server only |
 
 ### An entry exists twice
 
@@ -178,7 +178,7 @@ In an entry, `certs` is `[{ v, at }]` and only ever grows. `decl` is `{ name, at
 - `public/privacy`: `{ text, at }`, the privacy notice, written like the guides. Missing until the race office adds one.
 - `public/r_<race>` and `public/s_<standings id>`: a copy of a published result or standings.
 
-The same entry list is written in two places: `Admin.projection` in `app/admin.js` and `publishRaces` in `host/inc/accept.php`. Change both together. The server writes it after an owner's save, a payment or a rating look-up. After a change by the race office, the race office's own browser does.
+The same entry list is written in two places: `Admin.projection` in `app/admin.js` and `publishRaces` in `host/inc/accept.php`. Change both together. The server writes it after an owner's save, a payment, a rating look-up, or when the race office saves or deletes an entry. After any other change by the race office, the race office's own browser does.
 
 ## Kept by the server alone
 
@@ -187,6 +187,7 @@ The same entry list is written in two places: `Admin.projection` in `app/admin.j
 | `crewlists/<account>~<eid>` | who sails in one race. When the owner's account is deleted, this and `raceday` stay until two weeks after the race (`clearLeftRecords` in `host/inc/details.php`): `{ owner, eid, raceId, bid, people: [{ uid, name }], pic, two, confirmed, at, log }`. `pic` is the account of the Person In Charge, `two` is sailing double-handed |
 | `managers/<account>~<bid>` | the crew manager of a boat: `{ owner, bid, uid, name, since }`. `owner` and `bid` are the boat, `uid` and `name` the crew manager. Gone when there is none |
 | `raceday/<account>~<eid>` or `raceday/office~<entry>` | `{ raceId, start: { v, at, by }, finish, retired, log }`. `start.v` is `yes` or `no`, as it was last said; a boat with `finish` or `retired` did start all the same (`starting` in `host/inc/raceday.php`, `Rules.staysOut` in `app/lib.js`). The second form is for an entry the race office made. `retired` is `{ time, note, at, by }` |
+| `leftboats/<account>~<eid>` | a boat whose entry still waited under Submissions when its owner's account was deleted: `{ raceId, owner, boat }`. `owner` is a name, and `boat` has what the safety list shows of a boat. Kept for the safety list until two weeks after the race (`keepWaitingBoats` in `host/inc/safety.php`) |
 | `payments/<id>` | one PayPal payment: `{ uid, sid, bid, boat, who, amt, refunded, asked, currency, status, mode, ref, at }`. `asked` is what was charged, `amt` what arrived, `mode` is `sandbox` or `live`. `status` is `paid`, `pending` (PayPal is still clearing it, and `why` is PayPal's own word for the reason) or `denied` (it came to nothing) |
 | `seekers/<account>` | someone looking for a boat: `{ races, note, level, where, ref, at }` |
 | `places/<account>~<bid>` | a boat looking for crew: `{ races, note, n, ref, at }`, with room for `n` people |

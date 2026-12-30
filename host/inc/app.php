@@ -549,7 +549,7 @@ class App
         // does not get them here. Photos and files have addresses of their own.
         [$who, $args] = match (true) {
             ($user['role'] ?? '') === 'admin' => [
-                "col NOT IN ('asks', 'seekers', 'places', 'photos', 'files', 'reminders')",
+                "col NOT IN ('asks', 'seekers', 'places', 'photos', 'files', 'reminders', 'leftboats')",
                 [],
             ],
             $user !== null => ["(col = 'public' OR (col IN ('portal', 'feedback') AND id = ?))", [$user['id']]],
@@ -1008,13 +1008,16 @@ class App
      * Everything that has to go once an account is deleted: crew places, crew finder listings and photos (see
      * crewForget), the person's own record and what they were told, and the contact details in the race office's copy.
      * What stays: accepted entries with their boat, certificate choices and signed declaration, payments, and names on
-     * past lists. Crew lists and race day records stay until two weeks after the race, see clearLeftRecords().
+     * past lists. Crew lists, race day records and boats that still wait to be accepted (keepWaitingBoats) stay until two
+     * weeks after the race, see clearLeftRecords().
      */
     protected function forgetPerson(string $uid): void
     {
         $this->crewForget($uid);
         $this->change(function (int $rev) use ($uid) {
-            $this->keepWithEntries($rev, $uid); // first, because what it copies is in the record that goes next
+            // these two first, because what they copy is in the record that goes next
+            $this->keepWithEntries($rev, $uid);
+            $this->keepWaitingBoats($rev, $uid);
             $this->store($rev, 'portal', $uid, null);
             $this->store($rev, 'feedback', $uid, null);
             $this->store($rev, 'reminders', $uid, null);

@@ -58,8 +58,12 @@ trait Accept
     private function follow(int $rev, array $paths): void
     {
         $uids = [];
+        $decided = []; // races in which the race office saved or deleted an entry
         foreach ($paths as $path) {
             [$collection, $id] = explode('/', $path, 2);
+            if ($collection === 'entries') {
+                $decided[strstr($id, '__', true)] = true; // an entry's id is <race>__<boat>
+            }
             if (in_array($collection, ['boats', 'entries', 'races'], true)) {
                 $this->ratingsSoon();
             }
@@ -77,6 +81,11 @@ trait Accept
                     }
                 }
             }
+        }
+        // The race office's page rewrites these lists as well. If it is closed straight after a decision, that never happens,
+        // and a declined boat would stay on the public list.
+        if ($decided) {
+            $this->publishRaces($rev, array_map('strval', array_keys($decided)), $this->all('entries'));
         }
         // for each person whose entries may be affected
         foreach (array_keys($uids) as $uid) {
@@ -440,6 +449,8 @@ trait Accept
             $was = $this->doc('public', "e_$rid");
             if ($items && json_encode($was) !== json_encode($doc)) {
                 $this->keep($rev, 'public', "e_$rid", $doc);
+            } elseif (!$items && $was) {
+                $this->store($rev, 'public', "e_$rid", null); // the last boat went, and a list is never empty
             }
         }
     }

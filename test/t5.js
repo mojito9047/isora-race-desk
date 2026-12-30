@@ -640,6 +640,9 @@ Lists.start({ irc: Lists.SEABHAC });
     `UPDATE racedesk_docs SET body=JSON_SET(body, '$.entries.r0__b1.certs', JSON_EXTRACT('${JSON.stringify([chosen])}', '$')) WHERE col='portal' AND id='${skid}'`,
   );
   assert(signedBefore.r0__b1.decl.pic && signedBefore.r2__b1.decl && signedBefore.r1__b1.decl);
+  // they take the place of the entries accepted earlier, because an owner's entry can be on file only once
+  for (const [col, id, entry] of (await adm('sync&since=0')).j.docs)
+    if (col === 'entries' && entry.portal?.uid === skid) await adm('write', { path: 'entries/' + id, delete: true });
   await fileEntry('r0', { certs: [officeChoice] });
   await fileEntry('r1', { status: 'rejected' });
   await fileEntry('r2', { decl: paper });

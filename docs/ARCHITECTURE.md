@@ -95,7 +95,7 @@ Crew, payments and the rating lists have tables of their own (`racedesk_crew`, `
 | `safety.php` | EPIRB, PLB and AIS MOB device numbers, and the race office's safety list |
 | `details.php` | People's own details, confirmed once a year: who has to be asked, reminders, and deleting what nobody confirmed |
 | `entrymail.php` | The email that confirms an entry to the owner |
-| `guard.php` | What the race office's own saves may not do: delete a race that is used, lose a payment, change the currency once somebody has paid |
+| `guard.php` | What the race office's own saves may not do: delete a race that is used, lose a payment, change the currency once somebody has paid, accept the same boat or entry twice, delete a boat with money recorded for it |
 | `boats.php` | Taking a boat out of an owner's account: removing or hiding it |
 | `fleetsheet.php` | The YB Tracking fleet sheet |
 | `rows.php` | Database rows read through Joomla, made to work like PHP's own |

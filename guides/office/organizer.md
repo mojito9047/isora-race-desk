@@ -104,7 +104,7 @@ New boats, changed boat details, new entries and changes of entry type wait for 
 2. Press **Accept** or **Decline**, or **Accept all** when everything looks right. Boat details can only be accepted.
 3. To tell a competitor why, open the entry under **Entries** and fill in **Note to the competitor**. They see it on My entries.
 
-**Accept all** saves everything together. If it fails, nothing has been accepted, so press it again.
+**Accept all** saves everything together. If it fails, nothing has been accepted, so press it again. If somebody else has just accepted one of the same entries, the app says so and shows what is left.
 
 **To let volunteers know about new entries:** below the list, press **Send copies** and give their email addresses, one on each line. Each time a boat is entered, by its owner or crew manager, they get a copy of the owner’s confirmation. It gives the boat, the owner’s name, the races and the fee, but no contact details. Remove an address when that person no longer helps.
 
@@ -138,6 +138,14 @@ A new boat can say **Same sail number as a boat in another account**, with that 
 3. Open the new entry to record the certificate in use, or a start declaration signed on paper, by email or on an entry form.
 
 **To take out an entry made by mistake,** set its status to Withdrawn or Declined. Delete is only for entries you added yourself. A competitor’s deleted entry comes back under **Submissions**. If a boat will not race, leave its entry in and record that it is not starting on **Race day**.
+
+**If a boat was recorded twice,** which could happen before version 0.20.2 when two people accepted it at the same moment:
+
+1. Under **Fees**, open both. If a payment is recorded on the one you will remove, record it on the other, then take it off with a minus figure.
+2. Under **Entries**, open each entry of the one you will remove and press **Delete**, twice.
+3. Under **Boats**, open that boat and press **Delete**, twice.
+
+The app refuses to delete a boat until the payments recorded for it add up to nothing.
 
 ## See what each boat still has to do
 
@@ -364,7 +372,7 @@ Owners and crew create their own website accounts from the **Register** page, wh
 - **Give someone race office access:** in Joomla, open Users, Manage, open the person and tick the “Race office” group. They can then see every competitor’s contact details and fees. If there is no such group yet, make it under Users, Groups, with Registered as its parent. Then open Components, ISORA Race Desk, Options, Permissions, and allow “Work in the race office” for it. Super Users always have access.
 - **See who has race office access, or take it away:** in Users, Manage, filter the list by the “Race office” group, then by “Super Users”. To take access away, open the person and untick the group.
 - **Change how long people stay signed in:** open System, Plugins, Authentication - Cookie, and set the number of days. The guides for owners and crew say 180 days, so set the live website to the same.
-- **Delete a person:** delete their account in Joomla. This happens at once and cannot be undone. Do not do it while they are racing or about to race, because you would lose their mobile number and shore contact. Deleting removes their contact details, shore contact, date of birth and beacon numbers, including those under **Owners**, where only the name stays. It also removes their crew places, crew finder listings, and any start declaration signed for an entry that was declined or still waiting under **Submissions**. Their boats’ crew lists (names only) and race day records are removed two weeks after each race, so you still have them during it. Accepted entries stay, with the boat, its MMSI and EPIRB numbers and the owner’s name. Each keeps the owner’s choice of primary or secondary certificate, so the race still uses it. Each also keeps its signed start declaration: who signed, when, and which version of the wording. Open the entry under **Entries** to see it, and press the wording version to read the text that was signed. Payments stay too, and so does their name on other boats’ past crew lists.
+- **Delete a person:** delete their account in Joomla. This happens at once and cannot be undone. Do not do it while they are racing or about to race, because you would lose their mobile number and shore contact. Deleting removes their contact details, shore contact, date of birth and beacon numbers, including those under **Owners**, where only the name stays. It also removes their crew places, crew finder listings, and any start declaration signed for an entry that was declined or still waiting under **Submissions**. Their boats’ crew lists (names only) and race day records are removed two weeks after each race, so you still have them during it. A boat still waiting under **Submissions** stays on the safety list for as long. Accepted entries stay, with the boat, its MMSI and EPIRB numbers and the owner’s name. Each keeps the owner’s choice of primary or secondary certificate, so the race still uses it. Each also keeps its signed start declaration: who signed, when, and which version of the wording. Open the entry under **Entries** to see it, and press the wording version to read the text that was signed. Payments stay too, and so does their name on other boats’ past crew lists.
 
 Competitors should use one account per boat. If a second account adds the same boat, you get a duplicate.
 

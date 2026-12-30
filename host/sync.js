@@ -167,7 +167,8 @@ const Host = {}; // for the other scripts of these versions
         busy = null;
       }
     })());
-  // Saves, and says so when the person has been signed out in the meantime.
+  // Saves, and says so when the person has been signed out in the meantime. When somebody else had dealt with it already
+  // (refuseSecondCopy in host/inc/guard.php), the page is brought up to date, so that it shows what is left.
   const saveChange = async body => {
     try {
       await api('write', body);
@@ -175,6 +176,7 @@ const Host = {}; // for the other scripts of these versions
       if (error.code === 'signed_out') {
         toast('You have been signed out. Sign in again to save.', true);
       }
+      if (error.code === 'dealt') await sync().catch(() => {});
       throw error;
     }
   };

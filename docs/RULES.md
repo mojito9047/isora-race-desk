@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.20.1. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.20.2. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -59,6 +59,10 @@ The examples use an invented boat, *Kittiwake* (IRL 1234), owned by Alex Example
 - the first entry of a boat whose sail number, or whose owner's name, is already on file but not linked to this account (ignoring case, accents and punctuation). Anyone can register, so a person must confirm such a match.
 
 Two things always wait for the race office, even when a season accepts by itself: an entry the race office deletes, which comes back under Submissions, and a change to a boat's details.
+
+A boat or entry that an owner sent is accepted once. When two people in the race office accept the same one at the same moment, the first one counts. The other is told, nothing of theirs is saved, and their page shows what is left. *Race Desk.* Code: `refuseSecondCopy` in `host/inc/guard.php`.
+
+A decision by the race office changes the public entry list in the same save. Code: `follow` in `host/inc/accept.php`.
 
 An entry the race office has dealt with is accepted, declined or withdrawn. The race office can also set one back to "Awaiting review" by hand. *Race Desk.* Code: `host/inc/accept.php`.
 
@@ -172,7 +176,7 @@ The Person In Charge named for a race can do four things for that boat in that r
 - A boat that has a finish or a retirement did start, whatever was said before, on every page, list, file and feed. If the finish was a mistake and is cleared, what was said before counts again. "Not starting" cannot be recorded for a boat until its finish or retirement is cleared.
 - **Not starting** also takes the boat off the YB fleet sheet, marks it "NOT STARTING" on the safety list, and exports it with the code DNS. The entry and the fee stay. The scorer still enters DNS in Sailwave.
 - After the start the boat declares a finish time with its finish declaration, or reports a retirement. A time before the start is refused, and so is one more than five minutes in the future. The five minutes are for phones with a fast clock.
-- The **safety list** has every boat that may be at sea, also one that is not starting and one whose entry still waits under Submissions. Each is marked, and those waiting come last. The YB fleet sheet leaves out entries under Submissions until they are accepted, and Race day says how many there are. *Race Desk.* Code: `host/inc/safety.php`.
+- The **safety list** has every boat that may be at sea, also one that is not starting and one whose entry still waits under Submissions. Each is marked, and those waiting come last. A waiting boat stays on the list until two weeks after the race when its owner's account is deleted, with the boat's details and the owner's name only. The YB fleet sheet leaves out entries under Submissions until they are accepted, and Race day says how many there are. *Race Desk.* Code: `host/inc/safety.php`.
 - The race office can record any of these for a boat, and can clear a finish entered by mistake.
 - The race office's **Overview** sums up the next race with the same totals as Race day, and any other race that starts within three days of it. A race leaves it once every boat has finished, retired or said it is not starting, and at the latest two days after its start; a boat that said nothing keeps it there. Cancelled races are left out. *Peter asked for the summary at the top, for both races of a weekend, and for a race to go once everyone has declared, December 2026.* Code: `Admin.racesNow` and `Admin.raceSummary` in `app/admin-day.js`.
 - Under **To do**, the Overview names each race that has started and says how many boats have not signed the start declaration. Boats that are not starting and cancelled races are left out. The line goes once all have signed or start declarations close. Code: `Admin.unsignedTodo` in `app/admin-day.js`.

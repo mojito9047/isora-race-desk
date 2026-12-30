@@ -333,9 +333,9 @@ trait Details
     }
 
     /**
-     * Deletes the crew lists and race day records of owners whose accounts were deleted, once two weeks have passed since
-     * the race. forgetPerson() in app.php leaves them until then. An owner is gone when they have no record of their own
-     * and no account.
+     * Deletes the crew lists, race day records and waiting boats of owners whose accounts were deleted, once two weeks
+     * have passed since the race. forgetPerson() in app.php leaves them until then. An owner is gone when they have no
+     * record of their own and no account.
      */
     private function clearLeftRecords(): void
     {
@@ -345,14 +345,15 @@ trait Details
     }
 
     /**
-     * Deletes the crew lists and race day records of every owner for whom $isWanted($owner) is true, apart from those of
-     * races that are not long over. Records of entries the race office made itself (office~...) have no owner, and stay.
+     * Deletes the crew lists, race day records and waiting boats (leftboats) of every owner for whom $isWanted($owner) is
+     * true, apart from those of races that are not long over. Records of entries the race office made itself (office~...)
+     * have no owner, and stay.
      */
     private function clearRaceRecords(int $rev, callable $isWanted): void
     {
         $now = $this->now();
         $races = $this->all('races');
-        foreach (['crewlists', 'raceday'] as $collection) {
+        foreach (['crewlists', 'raceday', 'leftboats'] as $collection) {
             foreach ($this->all($collection) as $id => $record) {
                 $owner = strstr((string) $id, '~', true);
                 if (

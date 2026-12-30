@@ -42,7 +42,8 @@ trait Safety
      * office only. Somebody checking who is at sea needs every boat that may be there, so these are on it too, marked:
      * - a boat with no crew list;
      * - a boat that said it will not start;
-     * - a boat whose entry the race office has not accepted yet ("waiting"). These come last.
+     * - a boat whose entry the race office has not accepted yet ("waiting"). These come last. Such a boat stays on the
+     *   list when its owner's account is deleted.
      */
     public function safetyList(string $raceId): array
     {
@@ -50,10 +51,12 @@ trait Safety
         $portals = $this->all('portal');
         $days = $this->all('raceday');
         $rows = [];
-        foreach (
-            [...$this->safetyEntries($raceId, $portals), ...$this->safetySubmissions($raceId, $portals)]
-            as $found
-        ) {
+        $boats = [
+            ...$this->safetyEntries($raceId, $portals),
+            ...$this->safetySubmissions($raceId, $portals),
+            ...$this->safetyLeft($raceId),
+        ];
+        foreach ($boats as $found) {
             $list = $found->uid !== '' ? $this->doc('crewlists', "$found->uid~$found->eid") : null;
             $boat = $found->boat;
             $rows[] = [
@@ -150,6 +153,59 @@ trait Safety
             }
         }
         return $found;
+    }
+
+    /**
+     * The boats in a race that still waited under Submissions when their owner's account was deleted, in the same form.
+     * keepWaitingBoats() kept them.
+     */
+    private function safetyLeft(string $raceId): array
+    {
+        $found = [];
+        foreach ($this->all('leftboats') as $id => $left) {
+            if ($left->raceId !== $raceId) {
+                continue;
+            }
+            [$uid, $eid] = explode('~', (string) $id, 2);
+            $found[] = (object) [
+                'boat' => $left->boat,
+                'uid' => $uid,
+                'eid' => $eid,
+                'owner' => $left->owner,
+                'day' => (string) $id,
+                'waiting' => true,
+            ];
+        }
+        return $found;
+    }
+
+    /**
+     * Somebody's account is going, and with it the only record of the entries that still wait under Submissions. The boat
+     * may be at sea all the same, so what the safety list shows of it is kept in leftboats until two weeks after the race.
+     * clearRaceRecords() in details.php deletes it.
+     */
+    private function keepWaitingBoats(int $rev, string $uid): void
+    {
+        $portal = $this->doc('portal', $uid);
+        if (!$portal) {
+            return;
+        }
+        foreach ($this->all('races') as $raceId => $race) {
+            if (!$this->raceNotLongOver($race, $this->now())) {
+                continue;
+            }
+            foreach ($this->safetySubmissions((string) $raceId, [$uid => $portal]) as $waiting) {
+                $boat = [];
+                foreach (['name', 'sail', 'design', 'colour', 'callsign', 'mmsi', 'epirb'] as $field) {
+                    $boat[$field] = self::word($waiting->boat->$field ?? null);
+                }
+                $this->keep($rev, 'leftboats', "$uid~$waiting->eid", [
+                    'raceId' => (string) $raceId,
+                    'owner' => $waiting->owner,
+                    'boat' => $boat,
+                ]);
+            }
+        }
     }
 
     /** The people on a crew list, with their numbers as they are in their own details today. */
