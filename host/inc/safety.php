@@ -68,7 +68,7 @@ trait Safety
                 'mmsi' => self::word($boat->mmsi ?? null),
                 'epirb' => self::hexId($boat->epirb ?? null),
                 'skipper' => $found->owner,
-                'list' => $list ? ($list->confirmed ?? false ? 'confirmed' : 'draft') : 'none',
+                'list' => $list ? ($list->confirmed ?? false ? 'confirmed' : 'unconfirmed') : 'none',
                 'people' => $this->peopleAboard($list, $found->uid, $portals),
                 'two' => (bool) ($list->two ?? false),
                 'starting' => self::starting($days[$found->day] ?? null) === 'no' ? 'no' : '',

@@ -12,7 +12,7 @@ use stdClass;
 
 /**
  * Crew: people with accounts of their own, invited to a boat by its owner, and then named for each race. The pages
- * for it are in host/crew.js.
+ * for it are in host/crew.js and the files it names.
  *
  * - The table {crew} says who belongs to which boat. A row starts as an invitation (user_id is empty, hash is the
  *   fingerprint of the link's token) and becomes a member when the person accepts (user_id and joined are set).

@@ -3,7 +3,7 @@
 // People's own details, confirmed once a year, so that nobody has to type them again and none are kept for ever.
 //
 // Owners and crew are asked "Are your details still right?" on My entries, and one press confirms them. The race
-// office's page "Details" shows who has confirmed, and is where reminders and deleting are switched on. The server
+// office's page "Yearly check" shows who has confirmed, and is where reminders and deleting are switched on. The server
 // (host/inc/details.php) decides who has to be asked, sends the emails and does the deleting.
 //
 // What the server sends is kept in `round`:

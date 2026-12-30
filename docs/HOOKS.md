@@ -12,8 +12,9 @@ PLUG.need = (entry, race) => [['Crew list', state, deadline]];
 
 - For the pages in `app/` every hook is optional: a page always asks with `PLUG.name?.()` and must work without an answer. The files in `host/` are always loaded together, in the order below, and may rely on the ones before them.
 - To find who calls a hook, search for `PLUG.name`. To find who fills it, search for `PLUG.name =`.
-- **When two files fill the same hook, the later file keeps the earlier one's function and calls it inside its own.** `host/raceday.js` does this with `need`: it takes over what `host/crew.js` put there, adds the race day lines, and leaves the crew list out for a boat that is not starting. So the order of the files matters. It is: `crew`, `details`, `entrymail`, `boats`, `pay`, `raceday`, `manager`, `ratings`, `finder`, `photo`, `papers`, `safety`, `guide`, `privacy`. Before all of them come `sync`, which makes the shared object `Host`, and then `host.js` or, in Joomla, `joomla/js/joomla.js`.
-- Files also wrap whole pages and dialogs the same way: they keep `VIEW.x` or `DLG.x` in a variable and put their own function in its place. `DLG.profile` in `host/crew.js` is a short example. The race office's menu (`DESK`) and the columns of its list of entries (`entryCols`) are lists that files insert into.
+- **When two files fill the same hook, the later file keeps the earlier one's function and calls it inside its own.** `host/raceday.js` does this with `need`: it takes over what `host/crew.js` put there, adds the race day lines, and leaves the crew list out for a boat that is not starting. So the order of the files matters. It is: `crew`, `crew-member`, `crew-owner`, `crew-office`, `crew-sheets`, `details`, `entrymail`, `boats`, `pay`, `raceday`, `manager`, `ratings`, `finder`, `photo`, `papers`, `safety`, `guide`, `privacy`. Before all of them come `sync`, which makes the shared object `Host`, and then `host.js` or, in Joomla, `joomla/js/joomla.js`.
+- `crew` in the tables below stands for all the `crew` files together.
+- Files also wrap whole pages and dialogs the same way: they keep `VIEW.x` or `DLG.x` in a variable and put their own function in its place. `DLG.profile` in `host/crew-member.js` is a short example. The race office's menu (`DESK`) and the columns of its list of entries (`entryCols`) are lists that files insert into.
 
 A **state** below is `[colour, words]`. The colour is `ok`, `warn`, `bad` or empty, and `chip(...state)` draws it. "Something to show" is HTML, or nothing.
 
@@ -88,7 +89,7 @@ Called from `app/public.js` unless it says otherwise.
 | Hook | What it gives | Called from | Filled by |
 | --- | --- | --- | --- |
 | `picName(entry id)`, `picOther(entry id)` | The Person In Charge of one of my entries; the second only if it is not the owner | `raceday` | `crew` |
-| `crewNeed(crew list, race)`, `startNeed(day, race)` | The line about the crew list, and about starting, for any entry | `manager` | `crew`, `raceday` |
+| `crewNeed(crew list, race, draft)`, `startNeed(day, race)` | The line about the crew list, and about starting, for any entry. `draft` is the draft that waits to be confirmed, if there is one | `manager` | `crew`, `raceday` |
 | `managedBoat(owner, boat id)`, `managedEntry(owner, entry id)` | A boat this person is crew manager of, and one of its entries, for the dialogs an owner also uses | `crew`, `raceday` | `manager` |
 | `officeManager(entry)` | The name of the boat's crew manager, for the race office | `crew` | `manager` |
 | `crewDevices(person)` | A crew member's personal locator beacon and AIS device, for the owner | `crew` | `safety` |

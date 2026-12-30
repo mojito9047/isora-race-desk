@@ -11,13 +11,14 @@
 Conventions:
 
 - No framework and no bundler. Keep it that way unless there is a strong reason.
-- Layout: run `sh tools/format.sh` after changing JavaScript or CSS. It needs `npm install -g prettier typescript`. It runs Prettier (settings in `.prettierrc.json`) for the code and `tools/layout-templates.js` for the HTML inside `html` templates, in turn, until neither changes anything. PHP is laid out with Prettier's PHP plugin (`npm install @prettier/plugin-php`): `prettier --write --plugin @prettier/plugin-php --php-version 8.2 --tab-width 4 --print-width 120 --single-quote --brace-style per-cs --trailing-comma-php <files>`.
+- Layout: run `sh tools/format.sh` after changing JavaScript or CSS. It needs `npm install -g prettier typescript@6`: version 7 of TypeScript has no parser that other tools can load. It runs Prettier (settings in `.prettierrc.json`) for the code and `tools/layout-templates.js` for the HTML inside `html` templates, in turn, until neither changes anything. PHP is laid out with Prettier's PHP plugin (`npm install @prettier/plugin-php`): `prettier --write --plugin @prettier/plugin-php --php-version 8.2 --tab-width 4 --print-width 120 --single-quote --brace-style per-cs --trailing-comma-php <files>`.
 - Write templates over as many lines as you like. The `html` tag drops each line break and the indentation after it, so they never add a space to the page. Where a space has to show, keep both sides of it on one line.
 - PHP follows PSR-12 at 120 columns. Prettier's PHP plugin (`@prettier/plugin-php`, four spaces, single quotes, `per-cs` braces) laid it out.
 - Comments are written for someone who knows sailing and some programming but has never seen this code:
   - Every file starts with what it is for, how it fits with the others and the main data it works with.
   - Every function, page, dialog and button action has a comment saying what it does, what it is given and what it gives back when that is not plain from its name.
   - Inside a longer function, a comment stands before each step, and says which ISORA rule it follows and why. The rules themselves are in [RULES.md](RULES.md).
+  - A word has one meaning. For example, a draft is a crew list saved in `crewdrafts`; a list that is not confirmed is unconfirmed.
   - The shape of a saved record is described once, in [RECORDS.md](RECORDS.md), and every hook in [HOOKS.md](HOOKS.md). Keep both current.
   - Say why, and what is not obvious. Do not repeat the line of code in words.
 - A change to what a published entry list holds needs `LISTS_FORMAT` in `host/inc/accept.php` and `LISTS` in `host/sync.js` raised by one. Installed sites then rewrite their lists after the update, and ignore the ones that a race office page still open from before it sends.

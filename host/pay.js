@@ -135,7 +135,7 @@
       }
       ${howTo(sid)}
     `;
-  // "Entry fees" on My entries, above "Sailing as crew" from host/crew.js.
+  // "Entry fees" on My entries, above "Sailing as crew" from host/crew-member.js.
   PLUG.mine = () => {
     const fees = Object.values(pay.fees);
     return html`

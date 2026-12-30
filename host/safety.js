@@ -81,7 +81,7 @@
   const formerTools = PLUG.raceTools;
   // The "Safety list" button on the pages Entries and Race day.
   PLUG.raceTools = rid => html`${formerTools?.(rid)}${link('admin-safety-' + rid, 'Safety list', 'cta ghost')}`;
-  const LIST = { confirmed: 'Crew list confirmed', draft: 'Crew list not confirmed', none: 'No crew list' };
+  const LIST = { confirmed: 'Crew list confirmed', unconfirmed: 'Crew list not confirmed', none: 'No crew list' };
   // How many boats on the list the race office has not accepted yet, in a sentence, or nothing.
   const waitingLine = sheet => {
     const count = sheet.boats.filter(boat => boat.waiting).length;

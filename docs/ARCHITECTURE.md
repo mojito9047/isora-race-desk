@@ -26,7 +26,28 @@ The pages are one small single-page app with no framework and no bundler.
   - `app/admin-results.js`: reading Sailwave results and publishing them
   - `app/admin-share.js`: links, website menu, embedding and exports
 - `app/app.css` and `host/host.css`: the look of the pages. `joomla/css/` holds what only Joomla needs, and `joomla/build.py` joins them.
-- `host/*.js`: parts that need the server. Each adds itself through hooks rather than editing the pages. Two objects join them:
+- `host/*.js`: parts that need the server. Each adds itself through hooks rather than editing the pages:
+  - `host/sync.js`: talking to the server, for both builds. Makes `Host` (below)
+  - `host/host.js`: accounts and sign-in without Joomla. In Joomla `joomla/js/joomla.js` takes its place
+  - `host/crew.js`: what the crew files share, kept in the object `Crew`: what the server sent about crews, how a crew list stands, and the form for one
+  - `host/crew-member.js`: a crew member's side: accepting an invitation, "Sailing as crew", dropping out
+  - `host/crew-owner.js`: an owner's or crew manager's side: inviting crew, naming the crew manager, the crew list for a race and its draft
+  - `host/crew-office.js`: the race office's page Crew lists, and changing a list for an owner
+  - `host/crew-sheets.js`: the emergency sheets
+  - `host/details.js`: confirming details once a year, and the race office's page Yearly check
+  - `host/entrymail.js`: who gets a copy of the email that confirms an entry
+  - `host/boats.js`: removing or hiding a boat
+  - `host/pay.js`: entry fees and paying through PayPal
+  - `host/raceday.js`: going to start, the finish declaration and retirement, the "Your next race" panel, and the entries feed's settings
+  - `host/manager.js`: the crew manager's side, "Boats you manage"
+  - `host/ratings.js`: ratings looked up in the published lists, and what the race office sees of that
+  - `host/finder.js`: the Register page and Crew Match
+  - `host/photo.js`: boat photos
+  - `host/papers.js`: the sailing instructions and risk assessment of a race
+  - `host/safety.js`: beacon numbers, and the race office's safety list
+  - `host/guide.js`: the guides as pages. `host/guides-data.js` holds their text and is made by `tools/guides.py`, so never edit it by hand
+  - `host/privacy.js`: the privacy notice
+- Two objects join the files in `host/`:
   - `PLUG`, the hooks the pages ask for something (see the table below).
   - `Host`, how these files reach the server: `Host.api` sends a request, `Host.part` keeps a file's own data up to date, `Host.me` is the signed-in person. It is made in `host/sync.js`, which describes all of it, and which loads first. After it comes `joomla/js/joomla.js` in Joomla, or `host/host.js` without it.
 

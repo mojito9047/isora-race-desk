@@ -227,6 +227,94 @@ const declarationFields = (season, saved, text) => {
 const seasonPaid = sid =>
   list('accounts').some(account => account.id.startsWith(sid + '__') && account.payments?.length > 0) ||
   !!PLUG.paidOnline?.(sid);
+// The entry fees in the season dialog.
+const feeFields = fees => html`
+  <h3>Entry fees</h3>
+  <div class="grid">
+    ${[
+      ['coastal', 'Coastal race'],
+      ['offshore', 'Offshore race'],
+      ['block', 'Block entry'],
+      ['sponsor', 'Sponsor entry'],
+    ].map(([key, label]) => field(key, label, fees[key] ?? '', { type: 'number', min: 0, step: '0.01' }))}
+  </div>
+`;
+// The deadlines each race of the season gets unless it has its own. saved says whether the season is on file already:
+// followSeason then writes under them which deadlines would move. PLUG.crewDue is there when the
+// crew files in host/ are, which collect the crew lists.
+const deadlineFields = (season, saved) => html`
+  <h3>Default deadlines, before the start of each race</h3>
+  <div class="grid">
+    ${lead('entry', 'Entry closes', season.hours.entry, { req: 1 })}
+    ${lead('rating', 'Rating and certificate', season.hours.rating, { req: 1 })}
+  </div>
+  ${declLead(season.hours.decl)}
+  ${PLUG.crewDue && crewLead(season.crew)}
+  ${
+    saved &&
+    html`
+      <p class="sub">
+        Changing these deadlines moves every upcoming race that still uses the old default. Races with their own deadline, or with ratings already captured, stay as they are.
+      </p>
+      <div id="d-moves" aria-live="polite"></div>
+    `
+  }
+`;
+// The two ratings that divide the IRC classes (see Rules.ircClass).
+const classFields = season => {
+  const [class0, class1] = Rules.bands(season),
+    shape = { type: 'number', step: '0.001', min: 0.5, max: 2, req: 1 };
+  return html`
+    <h3>IRC classes</h3>
+    <p class="sub">
+      Each boat's class for a race comes from the rating used for that race. Class 2 is every rating below Class 1. A change here applies to every race of the season straight away.
+    </p>
+    <div class="grid">
+      ${field('band0', 'Class 0: rating at or above', class0.toFixed(3), shape)}
+      ${field('band1', 'Class 1: rating at or above', class1.toFixed(3), shape)}
+    </div>
+  `;
+};
+// The two ratings typed for the classes, as [Class 0, Class 1].
+const bandsOf = values => [Rules.num(values.band0), Rules.num(values.band1)];
+// What is wrong with the season dialog as filled in, or nothing.
+const seasonFault = values => {
+  if (values.declMode !== 'open' && values.decl === '') return 'Give the time for closing start declarations.';
+  if (values.crewMode === 'before' && values.crew === '') return 'Give the time crew lists are due.';
+  const bands = bandsOf(values);
+  if (!(bands[0] > bands[1] && bands[1] > 0)) return 'Class 0 has to start at a higher rating than Class 1.';
+};
+// The season's record from the dialog's values. season is what it was, saved whether it is on file already, and hours
+// the deadlines from seasonHours.
+const seasonRecord = (season, saved, values, hours) => ({
+  ...season,
+  ...PLUG.seasonSave?.(values),
+  ...(values.crewMode && { crew: crewDue(values) }),
+  name: values.name,
+  year: +values.year,
+  status: values.status,
+  currency: values.currency,
+  norUrl: values.norUrl,
+  bands: bandsOf(values),
+  fees: {
+    coastal: Rules.num(values.coastal) || 0,
+    offshore: Rules.num(values.offshore) || 0,
+    block: Rules.num(values.block) || 0,
+    sponsor: Rules.num(values.sponsor) || 0,
+  },
+  hours,
+  ...declarationFields(season, saved, values.declaration),
+});
+// The races whose deadlines move with the season's, by race id. Each race that follows the old defaults gets the new
+// ones. A deadline that has passed moves only if the race office said so.
+const movedRaces = (moves, answers) => {
+  const moved = new Map();
+  for (const move of moves) {
+    if (move.passed || (move.ask && answers.get(moveKey(move)) !== 'open')) continue;
+    moved.set(move.race.id, { ...(moved.get(move.race.id) || move.race), [move.key]: move.moved });
+  }
+  return moved;
+};
 // Adds or changes a season. A new one starts with ISORA's usual 7 days (168 hours) for entries and ratings,
 // declarations left open, and the newest season's declaration text.
 DLG.season = args => {
@@ -242,8 +330,7 @@ DLG.season = args => {
     answers = new Map(); // what to do with each deadline that would open again, see followSeason
   return {
     title: args.id ? 'Edit season' : 'New season',
-    // Everything here is saved with the season. PLUG.crewDue is there when host/crew.js is, which collects
-    // the crew lists. PLUG.seasonForm adds accepting entries.
+    // Everything here is saved with the season. PLUG.seasonForm adds accepting entries.
     body: html`
       <div class="grid">
         ${field('name', 'Name', season.name, { req: 1 })}
@@ -254,51 +341,9 @@ DLG.season = args => {
           hint: paid && 'Fixed, because payments have been recorded',
         })}
       </div>
-      <h3>Entry fees</h3>
-      <div class="grid">
-        ${[
-          ['coastal', 'Coastal race'],
-          ['offshore', 'Offshore race'],
-          ['block', 'Block entry'],
-          ['sponsor', 'Sponsor entry'],
-        ].map(([key, label]) => field(key, label, season.fees[key] ?? '', { type: 'number', min: 0, step: '0.01' }))}
-      </div>
-      <h3>Default deadlines, before the start of each race</h3>
-      <div class="grid">
-        ${lead('entry', 'Entry closes', season.hours.entry, { req: 1 })}
-        ${lead('rating', 'Rating and certificate', season.hours.rating, { req: 1 })}
-      </div>
-      ${declLead(season.hours.decl)}
-      ${PLUG.crewDue && crewLead(season.crew)}
-      ${
-        args.id &&
-        html`
-          <p class="sub">
-            Changing these deadlines moves every upcoming race that still uses the old default. Races with their own deadline, or with ratings already captured, stay as they are.
-          </p>
-          <div id="d-moves" aria-live="polite"></div>
-        `
-      }
-      <h3>IRC classes</h3>
-      <p class="sub">
-        Each boat's class for a race comes from the rating used for that race. Class 2 is every rating below Class 1. A change here applies to every race of the season straight away.
-      </p>
-      <div class="grid">
-        ${field('band0', 'Class 0: rating at or above', Rules.bands(season)[0].toFixed(3), {
-          type: 'number',
-          step: '0.001',
-          min: 0.5,
-          max: 2,
-          req: 1,
-        })}
-        ${field('band1', 'Class 1: rating at or above', Rules.bands(season)[1].toFixed(3), {
-          type: 'number',
-          step: '0.001',
-          min: 0.5,
-          max: 2,
-          req: 1,
-        })}
-      </div>
+      ${feeFields(season.fees)}
+      ${deadlineFields(season, !!args.id)}
+      ${classFields(season)}
       ${PLUG.seasonForm?.(season)}
       <div class="grid">
         ${field('norUrl', 'Notice of Race link', season.norUrl, { type: 'url', wide: 1 })}
@@ -312,10 +357,8 @@ DLG.season = args => {
     after: () => args.id && followSeason(season, answers),
     // Checks the form and saves the season, together with the deadlines of the races that follow it.
     save: async values => {
-      if (values.declMode !== 'open' && values.decl === '') return 'Give the time for closing start declarations.';
-      if (values.crewMode === 'before' && values.crew === '') return 'Give the time crew lists are due.';
-      const bands = [Rules.num(values.band0), Rules.num(values.band1)];
-      if (!(bands[0] > bands[1] && bands[1] > 0)) return 'Class 0 has to start at a higher rating than Class 1.';
+      const wrong = seasonFault(values);
+      if (wrong) return wrong;
       const hours = seasonHours(values),
         moves = args.id ? seasonMoves(season, hours) : [];
       if (moves.some(move => move.ask && !answers.has(moveKey(move))))
@@ -323,34 +366,10 @@ DLG.season = args => {
       // A season's id is its year, with a few letters after it when there is one for that year already.
       const id =
         args.id || String(values.year) + (get('seasons', String(values.year)) ? '-' + Rules.uid().slice(0, 3) : '');
-      const saved = {
-        ...season,
-        ...PLUG.seasonSave?.(values),
-        ...(values.crewMode && { crew: crewDue(values) }),
-        name: values.name,
-        year: +values.year,
-        status: values.status,
-        currency: values.currency,
-        norUrl: values.norUrl,
-        bands,
-        fees: {
-          coastal: Rules.num(values.coastal) || 0,
-          offshore: Rules.num(values.offshore) || 0,
-          block: Rules.num(values.block) || 0,
-          sponsor: Rules.num(values.sponsor) || 0,
-        },
-        hours,
-        ...declarationFields(season, !!args.id, values.declaration),
-      };
-      // Each race that follows the old defaults gets the new ones. A deadline that has passed moves only if the race
-      // office said so. All of it is one save, so that the season never has other defaults than its races.
-      const moved = new Map();
-      for (const move of moves) {
-        if (move.passed || (move.ask && answers.get(moveKey(move)) !== 'open')) continue;
-        moved.set(move.race.id, { ...(moved.get(move.race.id) || move.race), [move.key]: move.moved });
-      }
+      const moved = movedRaces(moves, answers);
+      // All of it is one save, so that the season never has other defaults than its races.
       await Store.batch(async () => {
-        await Store.set('seasons', id, saved);
+        await Store.set('seasons', id, seasonRecord(season, !!args.id, values, hours));
         await Store.many([...moved].map(([raceId, race]) => ['races', raceId, race]));
       });
       State.season = id;
@@ -393,8 +412,9 @@ const DEADLINES = {
   },
   crewBy: { name: 'Crew lists due' },
 };
-// Whether moving a deadline touches what is closed already. passed: it has passed, and its new time has too, so it stays
-// as it is. ask: it has passed, and its new time would open it again. An empty new time means no cut-off, which is open.
+// Whether moving a deadline touches what is closed already. passed: it has passed, and its new time has too, so it
+// stays as it is. ask: it has passed, and its new time would open it again. An empty new time means no cut-off, which
+// is open.
 const closedMove = (key, was, moved) => {
   const closed = !!DEADLINES[key].closed && !!was && Rules.toMs(was) <= now(),
     opens = !moved || Rules.toMs(moved) > now();
@@ -425,9 +445,10 @@ const seasonHours = values => ({
   rating: leadHours(values, 'rating'),
   decl: values.declMode === 'open' ? null : leadHours(values, 'decl') * (values.declMode === 'after' ? -1 : 1),
 });
-// What becomes of the races' deadlines when a season gets other defaults (hours). Every race ahead that still has exactly
-// the old default follows. A race with its own deadline stays, and so does a rating deadline at which ratings have
-// already been fixed. Gives a list like deadlineMoves, with the race in each: { race, key, was, moved, passed, ask }.
+// What becomes of the races' deadlines when a season gets other defaults (hours). Every race ahead that still has
+// exactly the old default follows. A race with its own deadline stays, and so does a rating deadline at which ratings
+// have already been fixed. Gives a list like deadlineMoves, with the race in each: { race, key, was, moved, passed, ask
+// }.
 const seasonMoves = (season, hours) =>
   seasonRaces(season.id)
     .filter(race => Rules.start(race) > now())
@@ -463,8 +484,8 @@ const reopenLine = (move, answer) => {
     </li>
   `;
 };
-// Keeps the box #d-moves in the season's dialog in step with the default deadlines while they are being changed. It asks
-// about each deadline that has passed and would open again. The answers go into the map answers, by moveKey.
+// Keeps the box #d-moves in the season's dialog in step with the default deadlines while they are being changed. It
+// asks about each deadline that has passed and would open again. The answers go into the map answers, by moveKey.
 const followSeason = (season, answers) => {
   const names = ['entry', 'entryUnit', 'rating', 'ratingUnit', 'decl', 'declUnit', 'declMode'],
     input = name => ROOT.getElementById('d-' + name);

@@ -696,7 +696,7 @@ const bandOf = entry => {
     return '';
   }
 };
-// The columns of a list of entries, used on the page Entries. host/crew.js and host/raceday.js add theirs.
+// The columns of a list of entries, used on the page Entries. host/crew-office.js and host/raceday.js add theirs.
 const entryCols = [
   [
     'boat',

@@ -222,7 +222,7 @@ Lists.start({ irc: Lists.SEABHAC });
   // ---------- On the pages ----------
   await race('r2', -1);
   await send({ ...sent, boats: { ...sent.boats, b4: boat('Tern', 'IRL 4567') } });
-  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' }),
+  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }),
     errs = [],
     page = await browser.newPage({ viewport: { width: 390, height: 850 } });
   page.on('pageerror', error => errs.push(error.message));

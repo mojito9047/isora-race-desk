@@ -1,0 +1,226 @@
+/* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
+
+// Crew, the crew member's side: accepting an invitation, the details every crew member needs, "Sailing as crew" on
+// My entries, and dropping out of a crew or a race. See host/crew.js for how the crew files fit together.
+//
+// `openedInvite` is the invitation whose link was just opened. The link's secret is kept in the browser (KEY) until it
+// is accepted, because registering leads through other pages in between. `joinedBoat` is the boat whose crew they have
+// just joined, so that My entries says so until the page is opened afresh.
+{
+  const KEY = 'rd-invite';
+  let openedInvite = null,
+    joinedBoat = '';
+  // The secret of the invitation link that was opened, or nothing.
+  const token = () => localStorage.getItem(KEY) || '';
+  // Forgets the invitation whose link was opened.
+  const forgetInvite = () => {
+    localStorage.removeItem(KEY);
+    openedInvite = null;
+  };
+
+  // Runs once, before the first drawing. If the person came with an invitation, find out whose it is, and ask a
+  // visitor to register or sign in first. sign(mode, note) shows the sign-in page with a note.
+  // This is the first file to fill Host.start. Those that come later keep this function and call it.
+  Host.start = async sign => {
+    if (token()) {
+      try {
+        openedInvite = await Host.api('invited', { token: token() });
+      } catch (error) {
+        if (error.code === 'link') {
+          localStorage.removeItem(KEY);
+          if (Host.me().id) setTimeout(() => toast(error.text, true), 900);
+          else sign('login', error.text);
+        }
+      }
+      if (openedInvite && !Host.me().id)
+        sign(
+          'register',
+          `${openedInvite.skipper} has invited you to join the crew of ${openedInvite.boat}. Create an account, or sign in if you have one, then accept.`,
+        );
+    }
+  };
+
+  // ---------- "Your details" ----------
+  // Added to the privacy line under "Your details".
+  PLUG.privacy =
+    ' If you sail as crew, the owner, and the crew manager if the owner has named one, see your name, whether your details are complete, and any PLB or AIS MOB number you give. Nothing else.';
+  // The age fields in "Your details".
+  PLUG.person = person =>
+    html`
+      ${field('age', 'Age', person.age, {
+        req: 1,
+        options: [
+          ['', 'Choose'],
+          ['over', '25 or over'],
+          ['under', 'Under 25'],
+        ],
+      })}
+      ${field('dob', 'Date of birth, if under 25', person.dob, {
+        type: 'date',
+        hint: 'ISORA asks for this only from people under 25',
+      })}
+    `;
+  const profile = DLG.profile;
+  // "Your details" with the age checked: a date of birth is needed under 25, and is not kept for anyone else.
+  // args.joined is the boat whose crew they have just joined, when that is why the dialog opened.
+  DLG.profile = args => {
+    const dialog = profile(args),
+      save = dialog.save;
+    return {
+      ...dialog,
+      body: html`
+        ${
+          args.joined &&
+          html`
+            <p class="note ok">
+              <b>You are in the crew of ${args.joined}.</b> Now add your own details, which every crew member needs.
+            </p>
+          `
+        }
+        ${dialog.body}
+      `,
+      save: async values => {
+        if (values.age === 'under' && !values.dob) return 'Give your date of birth.';
+        if (values.age === 'over') values.dob = '';
+        await save(values);
+      },
+    };
+  };
+  // Whether this person is here as crew, so that My entries does not ask them for a boat.
+  PLUG.crewOnly = () => Crew.mine.aboard.length || Crew.mine.invites.length || !!openedInvite;
+
+  // ---------- "Sailing as crew" ----------
+  // An invitation to a boat's crew, to accept or, when it came from a link, to put away.
+  const invitationCard = invitation => html`
+    <article class="entry">
+      <header>
+        <div><h3>${invitation.boat}</h3><p>${invitation.skipper} has invited you to join the crew.</p></div>
+        ${chip('warn', 'Invitation')}
+      </header>
+      <footer>
+        ${btn(
+          'crewjoin',
+          'Join the crew',
+          { boat: invitation.boat, ...(invitation.token ? {} : { id: invitation.id }) },
+          'primary',
+        )}
+        ${invitation.token && btn('crewnot', 'This is not for me')}
+      </footer>
+    </article>
+  `;
+  // One race that this person is down to sail in, on a boat of `aboard` (see Crew.mine).
+  const tripLine = (boat, trip) => html`
+    <li>
+      <b>${link('race-' + trip.race.id, raceName(trip.race))}</b> ${Rules.fDay(trip.race.date)}. ${
+        trip.draft ? 'You are down to sail' : 'You are on the crew list'
+      }
+      ${trip.pic ? html`, as <b>Person In Charge</b>` : ''}
+      ${trip.draft && ', but the crew list is not confirmed yet'}. ${btn(
+        'crewoff',
+        'I am not sailing',
+        { id: boat.id, eid: trip.eid },
+        'text',
+      )}
+    </li>
+  `;
+  // A boat this person sails on, with their races ahead. From the start of a race it is no longer shown.
+  const aboardCard = boat => {
+    const ahead = boat.races
+        .map(x => ({ ...x, race: site().races.find(race => race.id === x.raceId) }))
+        .filter(x => x.race)
+        .sort((x, y) => byDate(x.race, y.race)),
+      up = ahead.filter(x => Rules.crewShut(x.race) > now());
+    return html`
+      <article class="entry">
+        <header>
+          <div>
+            <h3>${boat.boat} <span class="sub">${boat.sail}</span></h3>
+            <p>Owner ${boat.skipper}${boat.manager && `, crew manager ${boat.manager}`}</p>
+          </div>
+          ${btn('crewleave', 'Leave this crew', { id: boat.id }, 'text')}
+        </header>
+        ${
+          up.length
+            ? html`<ul class="log">${up.map(trip => tripLine(boat, trip))}</ul>`
+            : html`
+              <p>
+                You are not on a crew list for a race ahead. The owner or crew manager chooses who sails in each race.
+              </p>
+            `
+        }
+      </article>
+    `;
+  };
+  // "Sailing as crew" on My entries: invitations to answer, and the boats this person sails on with their races
+  // ahead. An invitation from a link that was just opened is accepted with the link's token, one found by the
+  // person's email address by its id.
+  PLUG.mine = () => {
+    const waiting = [
+      ...(openedInvite && !Crew.mine.invites.some(invitation => invitation.id === openedInvite.id)
+        ? [{ ...openedInvite, token: 1 }]
+        : []),
+      ...Crew.mine.invites,
+    ];
+    if (!waiting.length && !Crew.mine.aboard.length) return '';
+    return html`
+      <h2>Sailing as crew</h2>
+      ${
+        joinedBoat &&
+        html`
+          <p class="note ok" role="status">
+            <b>You are in the crew of ${joinedBoat}.</b> There is nothing more to accept.
+          </p>
+        `
+      }
+      ${
+        !Crew.mine.ready &&
+        html`
+          <p class="note">
+            Your own details are not complete, so owners see them as missing. ${btn(
+              'open',
+              State.mine.profile ? 'Complete your details' : 'Add your details',
+              { dialog: 'profile' },
+              'text',
+            )}
+          </p>
+        `
+      }
+      ${waiting.map(invitationCard)}
+      ${Crew.mine.aboard.map(aboardCard)}
+    `;
+  };
+  // Accepts an invitation, then asks for the person's own details if they are not complete. When the link of an
+  // invitation to their own email address was opened, the page has it twice: as the opened one and among
+  // Crew.mine.invites. So accepting it by its id has to forget the opened one too.
+  ACT.crewjoin = data =>
+    Crew.attempt(async () => {
+      await Crew.act({ do: 'join', ...(data.id ? { id: data.id } : { token: token() }) });
+      if (!data.id || data.id === openedInvite?.id) forgetInvite();
+      joinedBoat = data.boat;
+      render();
+      if (!Crew.mine.ready) openDlg('profile', { joined: joinedBoat });
+    });
+  // The link was meant for somebody else: forget it here. The link itself still works.
+  ACT.crewnot = () => {
+    forgetInvite();
+    render();
+    toast('Invitation put away. The link still works for the person it was meant for.');
+  };
+  // Leaves a boat's crew, or comes off a list. said is followed by whether the owner knows: the server emails them if
+  // the site can send email.
+  const dropOut = (body, said) =>
+    Crew.attempt(async () => {
+      const reply = await Crew.act(body);
+      toast(`${said} ${reply.told ? 'The owner has been emailed.' : 'Tell the owner too.'}`);
+    });
+  // Leaves a boat's crew.
+  ACT.crewleave = (data, element) => {
+    if (!twice(element, 'Press again to leave')) return;
+    joinedBoat = '';
+    dropOut({ do: 'leave', id: data.id }, 'You have left the crew.');
+  };
+  // Comes off the list for one race. The list then has to be confirmed again.
+  ACT.crewoff = (data, element) =>
+    twice(element, 'Press again to come off the list') &&
+    dropOut({ do: 'off', id: data.id, eid: data.eid }, 'You are off the list.');
+}

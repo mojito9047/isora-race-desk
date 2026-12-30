@@ -1,7 +1,7 @@
 #!/bin/sh
 # Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE.
 # Lays out the styles and the JavaScript: Prettier for the code and tools/layout-templates.js for the HTML inside it, in turn, until
-# neither changes anything. Needs Prettier and TypeScript (npm install -g prettier typescript).
+# neither changes anything. Needs Prettier and TypeScript (npm install -g prettier typescript@6).
 #   sh tools/format.sh
 cd "$(dirname "$0")/.." || exit 1
 export NODE_PATH="${NODE_PATH:-$(npm root -g)}"

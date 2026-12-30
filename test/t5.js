@@ -275,6 +275,10 @@ Lists.start({ irc: Lists.SEABHAC });
   await poke(owner);
   assert(/confirm again: Sam Crew off the list/.test(await card.innerText()));
   await owner.screenshot({ path: '/tmp/k5b.png', fullPage: true });
+  assert.equal((await adm('safety&race=r1')).j.boats[0].list, 'unconfirmed');
+  await office.evaluate(() => (location.hash = '#admin-safety-r1'));
+  await wait(office);
+  assert(/Crew list not confirmed/.test(await office.innerText('main')));
   ok('crew can come off a list, and the skipper has to confirm again');
   // a draft for the other race, emailed to the crew
   const second = owner.locator('.entry', { hasText: '02O2' });

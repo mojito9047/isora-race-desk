@@ -1,7 +1,7 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
 
 // The crew manager: a person from a boat's crew whom the owner has asked to look after its entries. The owner names
-// and removes them in the "Crew" dialog (host/crew.js). This file is their side of it, "Boats you manage" on My
+// and removes them in the "Crew" dialog (host/crew-owner.js). This file is their side of it, "Boats you manage" on My
 // entries, and what the race office sees of it.
 //
 // A crew manager can enter the boat in races, choose the certificate, confirm the crew list, name the Person In Charge

@@ -1054,7 +1054,7 @@ VIEW.enter = () => {
     </section>
   `;
 };
-// The owner's own contact details and shore contact. host/crew.js adds the age and host/safety.js the personal
+// The owner's own contact details and shore contact. host/crew-member.js adds the age and host/safety.js the personal
 // beacons.
 DLG.profile = () => {
   const person = State.mine.profile || {};

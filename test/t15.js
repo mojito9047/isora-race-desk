@@ -321,7 +321,7 @@ Lists.start({ irc: Lists.SEABHAC });
   ok('only the race office sees who was reminded, and only it can change the rule');
 
   // ---------- In the browser ----------
-  const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' }),
+  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }),
     errs = [];
   // Opens the race desk signed in as somebody.
   const open = async (email, width) => {
