@@ -24,7 +24,10 @@ To stay signed in, leave **Remember me** ticked when you sign in. It lasts for 1
 2. Press **Create an account**, or **Sign in** if you already have an ISORA website account.
 3. If you are emailed a link to confirm your address, open it, then sign in. Look in your junk folder if it does not arrive.
 4. Press **Join the crew** on **My entries**. If the invitation is not there, open the owner’s link again.
-5. Fill in your details, as described below.
+5. The page then says “You are in the crew of” and the boat’s name. There is nothing more to accept.
+6. Fill in your details, as described below.
+
+If the link was sent to you by mistake, press **This is not for me**. The link still works for the person it was meant for.
 
 ## Register without an invitation
 
@@ -80,8 +83,8 @@ To stop sharing, press **Stop sharing my details**, then press it again.
 **Sailing as crew** on My entries shows the races where you are on the crew list. The owner or the crew manager chooses who sails in each one.
 
 - **A race is missing:** ask the owner to add you to the crew list.
-- **You cannot make a race:** press **I am not sailing**, then press it again. You can do this until the start. Tell the owner too, because the site does not message them.
-- **You no longer sail with the boat:** press **Leave this crew**, then press it again. You come off its lists for races that have not started.
+- **You cannot make a race:** press **I am not sailing**, then press it again. You can do this until the start. The owner and the crew manager get an email. The page tells you if it could not be sent, and then you need to tell the owner yourself. Phone them as well if the race is soon.
+- **You no longer sail with the boat:** press **Leave this crew**, then press it again. You come off its lists for races that have not started, and the owner and the crew manager get an email.
 
 ## If you are the Person In Charge
 

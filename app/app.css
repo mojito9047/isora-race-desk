@@ -545,6 +545,10 @@ td button + button {
   border-radius: 4px;
   max-width: none;
 }
+.note.ok {
+  background: var(--okbg);
+  color: var(--ok);
+}
 .note.bad {
   background: var(--badbg);
   color: var(--bad);

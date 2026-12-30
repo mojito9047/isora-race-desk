@@ -28,6 +28,7 @@ require_once __DIR__ . '/papers.php';
 require_once __DIR__ . '/safety.php';
 require_once __DIR__ . '/details.php';
 require_once __DIR__ . '/entrymail.php';
+require_once __DIR__ . '/crewmail.php';
 require_once __DIR__ . '/guard.php';
 require_once __DIR__ . '/boats.php';
 
@@ -88,6 +89,7 @@ class App
     use Safety;
     use Details;
     use EntryMail;
+    use CrewMail;
     use Guard;
     use Boats;
 

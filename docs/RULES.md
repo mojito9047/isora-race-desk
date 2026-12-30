@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.20.3. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.21.0. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -138,10 +138,11 @@ The class and the double-handed tick appear on the public entry list, in the rac
 ## Crew lists
 
 - People sign in with their email address and password, and are not asked for a username. A username from an account made earlier goes on working.
-- The owner invites crew by email or link. A person joins a boat's crew by accepting with their own account.
+- The owner invites crew by email or link. A person joins a boat's crew by accepting with their own account. That also clears any other invitation to that boat for their email address.
 - For each race the owner, or their crew manager, ticks who is sailing and confirms the list. A person whose details are incomplete (name, mobile, a shore contact, and their age group, with a date of birth for anyone under 25) is flagged "Details missing" to the owner and the race office. The list can still be confirmed.
 - Exactly one person on the list is the Person In Charge.
 - The list can be changed until the start and every change is logged. From the start only the race office can change it.
+- When a crew member says they are not sailing, or leaves the crew, they come off the lists for races that have not started. Those lists then have to be confirmed again and say who came off, and the owner and the crew manager get an email. Nobody is emailed when the owner or crew manager takes somebody out themselves. *Peter's decision, December 2026.* Code: `host/inc/crewmail.php`.
 - A season can switch crew lists off altogether. *Whether the race desk becomes ISORA's way of collecting crew details is for the committee. Open.*
 - Code: `host/inc/crew.php`, `host/crew.js`.
 

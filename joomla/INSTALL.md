@@ -104,7 +104,7 @@ After registering, Joomla shows the website's first published Login menu item, w
 
 ## Sending email
 
-The race desk sends its emails with Joomla's own mail settings: crew invitations, crew finder messages, the owner's confirmation after entering races, and yearly reminders if they are switched on. Joomla uses the same settings for new accounts and lost passwords. If the website already sends email that arrives, change nothing and only do steps 3 to 5.
+The race desk sends its emails with Joomla's own mail settings: crew invitations, crew finder messages, the owner's confirmation after entering races, a message to the owner when crew drop out, and yearly reminders if they are switched on. Joomla uses the same settings for new accounts and lost passwords. If the website already sends email that arrives, change nothing and only do steps 3 to 5.
 
 1. At your web host, make a mailbox just for the website, on the website's own domain. Note its address, its password, and the outgoing (SMTP) mail server with its port and security.
 2. In the administrator area open **System**, **Global Configuration**, the **Server** tab, and find **Mail**:
@@ -132,7 +132,7 @@ If the emails do not arrive:
 - **They land in junk, or are refused:** ask whoever manages the domain whether its SPF record covers the mail server. A server on an ordinary broadband line is often refused when it sends by itself, so use a mailbox.
 - **AcyMailing** has a plugin, "Override Joomla emails". While it is on, AcyMailing sends the emails with its own settings.
 
-While Send Mail is off, owners get a link to copy when they invite crew, and nobody gets a confirmation of their entry.
+While Send Mail is off, owners get a link to copy when they invite crew, and nobody gets a confirmation of their entry. Nor do owners and crew managers hear by email that somebody has dropped out.
 
 **On a test copy of the website, keep Send Mail off** unless you have made sure that real members cannot be emailed. The copy holds their accounts.
 

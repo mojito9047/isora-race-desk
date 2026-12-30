@@ -169,7 +169,7 @@ Each race on **My entries** says **Ready to race** when nothing is outstanding a
 - **Start declaration: Closed, contact the race office:** You can no longer sign here.
 - **Crew list: Not confirmed, or Overdue:** Press **Crew list** and confirm it. You can still do this after the due time, up to the start.
 - **Crew list: Some details missing:** Press **Crew** beside your boat to see who, and ask them to complete their details.
-- **Crew list: Changed, confirm again:** Someone has dropped out. Press **Crew list**, check it and confirm it again.
+- **Crew list: Changed, confirm again:** Someone has dropped out. It says who, and you and your crew manager get an email. Press **Crew list**, check it and confirm it again.
 - **Going to start: Not said, or Overdue:** Press **Going to start?**
 - **Finish declaration: Due after the race:** Nothing until you have finished or retired. See “Finish or retire” below.
 - **Finish declaration: Not declared:** The race has started. Press **Declare finish** or **We have retired**.

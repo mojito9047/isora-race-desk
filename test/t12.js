@@ -390,7 +390,31 @@ Lists.start({ irc: Lists.SEABHAC });
   assert.equal((await alex('crew', { do: 'nomanager', bid: 'b1' })).s, 200);
   assert.equal(managers(), '');
   await alex('crew', { do: 'manager', id: await crewId('Kim Young') });
-  await kim('crew', { do: 'leave', id: await crewId('Kim Young') });
+  // somebody drops out: the owner and the crew manager are both emailed, about the race and who was in charge
+  const newMail = async work => {
+      const before = fs.readFileSync(MAIL, 'utf8').length,
+        reply = await work();
+      assert.equal(reply.s, 200);
+      return { told: reply.j.told, mail: fs.readFileSync(MAIL, 'utf8').slice(before) };
+    },
+    samInCrew = await crewId('Sam Crew');
+  assert.equal((await alex('crew', { do: 'list', eid: 'r1__b1', people: ['me', samInCrew], pic: samInCrew })).s, 200);
+  let sent = await newMail(() => sam('crew', { do: 'off', id: samInCrew, eid: 'r1__b1' }));
+  assert.equal(sent.told, true);
+  assert(/To: alex@/.test(sent.mail) && /To: kim@/.test(sent.mail) && !/To: sam@/.test(sent.mail));
+  assert.equal(sent.mail.match(/Sam Crew has said they are not sailing/g).length, 2);
+  assert(/Person In Charge, so choose somebody else/.test(sent.mail) && /confirm it again/.test(sent.mail));
+  fs.writeFileSync('/tmp/dropout-mail.txt', sent.mail);
+  sent = await newMail(() => sam('crew', { do: 'off', id: samInCrew, eid: 'r1__b1' }));
+  assert(!sent.told && !sent.mail, 'nothing more after a second press');
+  assert.deepEqual((await alex('crew')).j.lists.r1__b1.off, ['Sam Crew']);
+  await invite(alex, 'Lou');
+  sent = await newMail(async () => alex('crew', { do: 'leave', id: await crewId('Lou') }));
+  assert(!sent.told && !sent.mail, 'nothing when the owner takes somebody out');
+  sent = await newMail(async () => kim('crew', { do: 'leave', id: await crewId('Kim Young') }));
+  assert(sent.told && /To: alex@/.test(sent.mail) && !/To: kim@/.test(sent.mail));
+  assert(/Kim Young has left the crew/.test(sent.mail) && /R2 Test race/.test(sent.mail));
+  ok('the owner and the crew manager are emailed when somebody drops out or leaves');
   assert.equal(managers(), '');
   ok('it ends when either of them says so, and when the person leaves the crew');
   await alex('crew', { do: 'manager', id: await crewId('Sam Crew') });

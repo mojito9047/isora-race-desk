@@ -17,7 +17,8 @@ use stdClass;
  * - The table {crew} says who belongs to which boat. A row starts as an invitation (user_id is empty, hash is the
  *   fingerprint of the link's token) and becomes a member when the person accepts (user_id and joined are set).
  * - A crew list, crewlists/<owner>~<entry id>, says who sails in one race: { owner, eid, raceId, bid, people:
- *   [{uid, name}], pic, two, confirmed, at, log }. pic is the Person In Charge, two means double-handed.
+ *   [{uid, name}], pic, two, confirmed, off, at, log }. pic is the Person In Charge, two means double-handed, off are
+ *   the names of those who came off the list since it was last confirmed.
  *
  * A crew member's contact details are only in their own portal record. The owner is told whether they are
  * complete, never what they are, except for the numbers of a personal locator beacon or AIS device (devices() in
@@ -158,7 +159,9 @@ trait Crew
 
     /**
      * Takes somebody ($uid) off an owner's lists for races that have not started, and so the owner has to confirm
-     * those lists again. With $bid only lists of that boat, with $eid only that entry's list.
+     * those lists again. With $bid only lists of that boat, with $eid only that entry's list. Gives the lists they came
+     * off that still matter, because the boat is entered and the race is on: the race of each, and whether they were its
+     * Person In Charge.
      */
     private function takeOff(
         int $rev,
@@ -168,25 +171,35 @@ trait Crew
         string $msg,
         ?string $bid = null,
         ?string $eid = null,
-    ): void {
+    ): array {
+        $out = [];
         foreach ($this->lists($owner) as $id => $crewList) {
+            $race = $this->doc('races', $crewList->raceId);
             $left = array_values(array_filter($crewList->people, fn($person) => $person->uid !== $uid));
             if (
                 count($left) === count($crewList->people) ||
                 ($bid !== null && $crewList->bid !== $bid) ||
                 ($eid !== null && $crewList->eid !== $eid) ||
-                $this->started($this->doc('races', $crewList->raceId))
+                $this->started($race)
             ) {
                 continue;
             }
+            $names = array_column($crewList->people, 'name', 'uid');
+            $crewList->off = [...$crewList->off ?? [], $names[$uid]];
             $crewList->people = $left;
             $crewList->confirmed = false;
-            if (($crewList->pic ?? '') === $uid) {
+            $wasPic = ($crewList->pic ?? '') === $uid;
+            if ($wasPic) {
                 // the owner has to name someone else
                 unset($crewList->pic);
             }
             $this->saveList($rev, $id, $crewList, $who, $msg);
+            $entry = $this->doc('portal', $owner)->entries->{$crewList->eid} ?? null;
+            if (($race->status ?? '') !== 'cancelled' && !($entry->withdrawn ?? true)) {
+                $out[] = ['race' => $race, 'pic' => $wasPic];
+            }
         }
+        return $out;
     }
 
     /**
@@ -236,6 +249,7 @@ trait Crew
             $out[$crewList->eid] = [
                 'at' => $crewList->at,
                 'confirmed' => $crewList->confirmed,
+                'off' => $crewList->off ?? [],
                 'two' => (bool) ($crewList->two ?? false),
                 'pic' => isset($crewList->pic) ? $idOf($crewList->pic) : '',
                 'people' => array_map(
@@ -341,7 +355,7 @@ trait Crew
             throw new Refused(
                 'link',
                 400,
-                'That invitation has been used, removed or has run out. Ask the boat’s owner for a new one.',
+                'That invitation has been used, removed or has run out. If you have joined already, there is nothing more to do. If not, ask the boat’s owner for a new one.',
             );
     }
 
@@ -457,7 +471,9 @@ trait Crew
 
     /**
      * Somebody accepts an invitation, with the link's token, or by the invitation's id when it was made for the
-     * email address of their own account. The row is theirs from then on.
+     * email address of their own account. The row is theirs from then on. Any other invitation to the same boat
+     * for their email address goes. Somebody who is in the crew already uses nothing up: a link without an address may
+     * have been meant for another person.
      */
     private function crewJoin(array $user, callable $text): array
     {
@@ -472,20 +488,24 @@ trait Crew
                 throw new Refused(
                     'link',
                     400,
-                    'That invitation has been used, removed or has run out. Ask the boat’s owner for a new one.',
+                    'That invitation has been used, removed or has run out. If you have joined already, there is nothing more to do. If not, ask the boat’s owner for a new one.',
                 );
             }
             if ($member['owner'] === $myId) {
                 throw new Refused('crew', 400, 'This is your own boat. Send the link to the person you invited.');
             }
-            if (
-                $this->q('SELECT id FROM {crew} WHERE owner = ? AND bid = ? AND user_id = ?', [
-                    $member['owner'],
-                    $member['bid'],
-                    $myId,
-                ])->fetch()
-            ) {
-                throw new Refused('crew', 400, "You are already in this boat's crew.");
+            $boat = [$member['owner'], $member['bid']];
+            $joined = $this->q('SELECT id FROM {crew} WHERE owner = ? AND bid = ? AND user_id = ?', [...$boat, $myId]);
+            $already = (bool) $joined->fetch();
+            if ($user['email'] !== '') {
+                $this->q("DELETE FROM {crew} WHERE owner = ? AND bid = ? AND email = ? AND user_id = '' AND id <> ?", [
+                    ...$boat,
+                    $user['email'],
+                    $already ? '' : $member['id'],
+                ]);
+            }
+            if ($already) {
+                return [];
             }
             $this->q(
                 "UPDATE {crew} SET user_id = ?, name = ?, email = '', hash = '', expires = 0, joined = ? WHERE id = ?",
@@ -497,12 +517,12 @@ trait Crew
 
     /**
      * Takes somebody out of a boat's crew. Either they leave, or the owner or crew manager removes them. Also takes back an
-     * invitation that was not used.
+     * invitation that was not used. Somebody who leaves by themselves is told whether the owner was emailed.
      */
     private function crewLeave(array $user, string $id): array
     {
         $myId = $user['id'];
-        return $this->change(function (int $rev) use ($id, $myId) {
+        [$member, $lists] = $this->change(function (int $rev) use ($id, $myId) {
             $member = $this->crewRow($id);
             if (
                 !in_array($myId, [$member['owner'], $member['user_id']], true) &&
@@ -510,9 +530,10 @@ trait Crew
             ) {
                 throw new Refused('crew', 404, 'That person is no longer on this list.');
             }
+            $lists = [];
             if ($member['user_id'] !== '') {
                 $name = $this->personName($member['user_id']);
-                $this->takeOff(
+                $lists = $this->takeOff(
                     $rev,
                     $member['owner'],
                     $member['user_id'],
@@ -523,15 +544,19 @@ trait Crew
                 $this->managerLeft($rev, $member['owner'], $member['bid'], $member['user_id']);
             }
             $this->q('DELETE FROM {crew} WHERE id = ?', [$member['id']]);
-            return [];
+            return [$member, $lists];
         });
+        return ['told' => $member['user_id'] === $myId && $this->mailDropout($member, $lists, true)];
     }
 
-    /** A crew member says they are not sailing in one race. They stay in the boat's crew. */
+    /**
+     * A crew member says they are not sailing in one race. They stay in the boat's crew. They are told whether the owner
+     * was emailed.
+     */
     private function crewOff(array $user, string $id, string $eid): array
     {
         $myId = $user['id'];
-        return $this->change(function (int $rev) use ($id, $eid, $myId) {
+        [$member, $lists] = $this->change(function (int $rev) use ($id, $eid, $myId) {
             $member = $this->crewRow($id);
             if ($member['user_id'] !== $myId) {
                 throw new Refused('crew', 404, 'That person is no longer on this list.');
@@ -541,7 +566,7 @@ trait Crew
                 throw new Refused('closed', 400, 'The race has started. Contact the race office.');
             }
             $name = $this->personName($myId);
-            $this->takeOff(
+            $lists = $this->takeOff(
                 $rev,
                 $member['owner'],
                 $myId,
@@ -550,8 +575,10 @@ trait Crew
                 $member['bid'],
                 $eid,
             );
-            return [];
+            return [$member, $lists];
         });
+        // Nothing to tell when they were off the list already, as after a second press.
+        return ['told' => $lists && $this->mailDropout($member, $lists, false)];
     }
 
     /**
@@ -661,6 +688,7 @@ trait Crew
             $was ?? (object) ['owner' => $owner, 'eid' => $eid, 'raceId' => $entry->raceId, 'bid' => $entry->bid];
         $crewList->people = array_values($people);
         $crewList->confirmed = true;
+        $crewList->off = [];
         // Sailing double-handed is said for each race, and then two people is the most the list can hold. Nobody
         // is dropped for the owner.
         $two = $two ?? (bool) ($crewList->two ?? false);
