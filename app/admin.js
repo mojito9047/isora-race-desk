@@ -147,7 +147,7 @@ Admin.need = entry => {
       : certState.v
         ? ['ok', certState.v === 'secondary' ? 'Secondary' : 'Primary']
         : certState.passed
-          ? ['warn', 'Not said, primary']
+          ? ['ok', 'Primary, by default'] // nothing left to choose: the rules use the primary
           : ['bad', 'Not said'];
   if (certState.late) cert[1] += ', late change ignored';
   const decl = entry.decl
@@ -698,18 +698,6 @@ VIEW.admin = () => {
     const results = get('results', race.id);
     return results && !Admin.isPublished('r_' + race.id, results);
   });
-  // Declarations not signed for races that have started and can still be signed.
-  const unsigned = Admin.entries(entry => entry.seasonId === season.id && !entry.decl).filter(entry => {
-    const race = get('races', entry.raceId);
-    return (
-      Rules.active(entry) &&
-      entry.src !== 'results' &&
-      race &&
-      Rules.start(race) <= time &&
-      Rules.declOpen(race, time) &&
-      race.status !== 'cancelled'
-    );
-  }).length;
   // Boats that paid and then had their entry declined, so that money has to go back.
   const owed = new Set(
     list('entries')
@@ -719,7 +707,8 @@ VIEW.admin = () => {
       )
       .map(entry => entry.boatId),
   ).size;
-  // Each thing to do is [words, the page it leads to]. What does not apply is false or 0 and is taken out at the
+  // Each thing to do is [words, the page it leads to]. Instead of a page it can be { race, need }: Race day with only
+  // the boats that still have that one thing to do (ACT.daybusy). What does not apply is false or 0 and is taken out at the
   // end.
   const todo = [
     inbox.length && [
@@ -733,10 +722,7 @@ VIEW.admin = () => {
         `${races.filter(race => !race.published).length} races are not published`,
         'admin-season',
       ],
-    unsigned && [
-      `${unsigned} ${unsigned === 1 ? 'start declaration is' : 'start declarations are'} still open for races already started`,
-      'admin-entries',
-    ],
+    ...Admin.unsignedTodo(races),
     draft.length && [
       `${draft.length} result ${draft.length === 1 ? 'set is' : 'sets are'} waiting to be published`,
       'admin-results',
@@ -757,7 +743,7 @@ VIEW.admin = () => {
           <h2>To do</h2>
           ${
             todo.length
-              ? html`<ul class="todo">${todo.map(([label, to]) => html`<li>${link(to, label)}</li>`)}</ul>`
+              ? html`<ul class="todo">${todo.map(([label, to]) => html`<li>${to.race ? btn('daybusy', label, to, 'text') : link(to, label)}</li>`)}</ul>`
               : html`<p class="none">Nothing is waiting on you.</p>`
           }
         </div>

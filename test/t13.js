@@ -358,6 +358,38 @@ Lists.start({ irc: Lists.SEABHAC });
   await race('r2', 1);
   assert.deepEqual(await overview(), ['R1', 'R2']);
   assert(/not accounted for/.test(await office.innerText('.brief')));
+  // To do names the race. Ann's boat has signed and Dan's is not starting, so Ben's and Cat's are counted.
+  await race('r1', -1, { declBy: '' });
+  await overview();
+  const unsigned = 'R1: 2 boats have not signed their start declaration';
+  assert((await office.innerText('.todo')).includes(unsigned), await office.innerText('.todo'));
+  await office.screenshot({ path: '/tmp/r7.png', fullPage: true });
+  await office.click('.todo >> text=' + unsigned);
+  await wait(office);
+  assert(office.url().endsWith('#admin-day-r1'));
+  assert.equal(await office.inputValue('#rneed'), 'decl');
+  assert.deepEqual(Object.keys(await read(office)), ['Borealis', 'Celtic Mist']);
+  await office.selectOption('#rneed', '');
+  // Ben's boat has two certificates and he never says which one it uses. That is to do until the rating deadline.
+  // From then on the primary counts, so nothing is left to choose.
+  await office.evaluate(async () => {
+    const boat = list('boats').find(x => x.name === 'Borealis');
+    await Store.patch('boats', boat.id, { ratings: [{ p: 1.01, s: 0.99, at: Date.now(), src: 'office' }] });
+  });
+  const certificate = async inDays => {
+    await race('r1', inDays, { declBy: '' });
+    await poke(office);
+    const boat = (await read(office)).Borealis,
+      total = (await office.innerText('.figs')).match(/(\d) of 4\s*Certificate/)[1];
+    return { says: boat.Certificate, todo: parseInt(boat.Status), total: +total };
+  };
+  const before = await certificate(5),
+    after = await certificate(1);
+  assert.equal(before.says, 'Not said');
+  assert.equal(after.says, 'Primary, by default');
+  assert.equal(after.total, before.total + 1, 'the certificate counts as done');
+  assert.equal(after.todo, before.todo - 1);
+  await office.screenshot({ path: '/tmp/r8.png', fullPage: true });
   await race('r1', -3);
   assert.deepEqual(await overview(), ['R2']);
   await race('r1', -1);

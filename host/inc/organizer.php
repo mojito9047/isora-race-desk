@@ -157,7 +157,7 @@ The app looks up each boat’s rating on the published IRC or YTC list, just aft
 
 1. Before the deadline, open **Entries** and choose the race.
 2. Set **Outstanding** to Rating. Use the list below to put each boat right.
-3. Set **Outstanding** to Certificate, and ask those owners which certificate they are using.
+3. Set **Outstanding** to Certificate, and ask those owners which certificate they are using. If they have not said by the deadline, it shows “Primary, by default” and counts as done.
 4. After the deadline, open the race’s entries again. Each rating should say “final”, or “set by office” if you set it.
 
 What a missing rating says, and what to do:
@@ -288,7 +288,7 @@ The start declaration covers insurance, rules and risk. The owner or the Person 
 2. Contact those owners. They can still sign on My entries.
 3. To stop further signing, open the race and tick **Start declarations closed**. After that, or after a cut-off you set, neither the owner nor the Person In Charge can sign. The start alone does not close signing.
 
-**Overview** counts the start declarations still missing for races that have started.
+**To do** on **Overview** says for each race that has started how many boats have not signed. Press the line to see them. Boats that are not starting are not counted.
 
 ## Send entries to Sailwave
 

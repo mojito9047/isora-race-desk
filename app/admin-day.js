@@ -219,9 +219,24 @@
       </section>
     `;
   };
-  // Opens a race's page with only the boats that still have something to do.
+  // For the list of things to do: a line for each race that has started with boats that have not signed the start
+  // declaration, as long as they still can. Boats that said they are not starting need not sign.
+  Admin.unsignedTodo = races =>
+    races
+      .filter(race => race.status !== 'cancelled' && Rules.start(race) <= now() && Rules.declOpen(race, now()))
+      .map(race => {
+        const entered = Admin.entries(entry => entry.raceId === race.id),
+          count = boatsIn(race, entered).filter(row => !row.out && isOpen(row.need.decl)).length;
+        return (
+          count > 0 && [
+            `${race.code}: ${count} ${count === 1 ? 'boat has not signed its' : 'boats have not signed their'} start declaration`,
+            { race: race.id, need: 'decl' },
+          ]
+        );
+      });
+  // Opens a race's page with only the boats that still have something to do: the thing whose key is need, or anything.
   ACT.daybusy = data => {
-    State.filters.rneed = 'any';
+    State.filters.rneed = data.need || 'any';
     location.hash = 'admin-day-' + data.race;
   };
 

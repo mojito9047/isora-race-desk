@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.16.4. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.16.5. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -83,7 +83,7 @@ The class and the double-handed tick appear on the public entry list, in the rac
 *Peter's decision, December 2026: ratings come from the published lists, as his earlier race office plugin did.*
 
 - The server reads the published IRC list and the YTC list. A boat matches a list row only when the boat name and the sail number both agree. If no row has the whole sail number, the same digits are enough, so "1234" on the list matches IRL 1234, and so does GBR 1234 when the name is the same. One match is used; no match, a near match or several matches are never guessed, and are shown to the race office with the reason.
-- An IRC boat may hold a primary and a secondary certificate. The owner says which one applies to each race, any time up to the rating deadline. If the owner says nothing, the primary applies.
+- An IRC boat may hold a primary and a secondary certificate. The owner says which one applies to each race, any time up to the rating deadline. If the owner says nothing, the primary applies: from the deadline on the race office sees "Primary, by default" and it counts as done (Peter's decision, December 2026). The records and the entries feed still show that the owner chose nothing.
 - Just after a race's rating deadline, the first copy of the list read at or after the deadline fixes the rating for every entry in that race. A certificate issued on the day of the deadline still counts; one issued on a later day does not.
 - The race office can record a certificate choice for a boat before the deadline, and can set the rating for one entry. Setting a rating needs a reason. The override is kept with the entry's history.
 - What an owner types as their rating is for information only.
