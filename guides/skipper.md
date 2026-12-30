@@ -60,7 +60,7 @@ Once a year, from 1 November, a gold panel shows your details and asks whether t
 2. Give the boat name and sail number exactly as on the rating certificate, then the model. Choose the class: IRC, IRC Non-Spinnaker or YTC. If you sail double-handed, choose IRC and say so on the crew list for each race. Choose your club from the list. If it is not there, choose **Not listed** and type its name.
 3. Enter your primary certificate rating, and the secondary one if you have it. These are for information only.
 4. Add your SSS base number, call sign, MMSI, EPIRB and tracker. The EPIRB hex ID is on the beacon’s label. Giving it here does not register the beacon, so register it with the national authority too. If you have your own YB tracker, choose Own YB tracker and give its serial number.
-5. If you like, press **Choose a photo** to add a picture of the boat for the race tracker. Anyone following the race can see it. Then press **Save**.
+5. If you like, press **Choose a photo** to add a picture of the boat for the race tracker and the entry lists. Anyone can see it. Then press **Save**.
 
 Your boat is kept for later races. Each race uses your rating on the published IRC or YTC list, looked up just after the race’s rating deadline. The name and sail number both have to match the list. Once the race office has accepted your boat, My entries shows what the list says.
 

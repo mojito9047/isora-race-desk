@@ -559,6 +559,57 @@ Lists.start({ irc: Lists.SEABHAC });
       .endsWith(pid3),
   );
   ok('a boat photo is made small, kept, shown to anyone with its address, and listed in the fleet sheet');
+
+  // The entry lists show a small copy of it, all of them fetched in one request.
+  const pictures = async ids => (await (await fetch(BASE + '/api.php?a=pictures&ids=' + ids)).json()).pictures,
+    smallOf = (await pictures([pid3, '0'.repeat(32), '../x']))[pid3];
+  assert.deepEqual(Object.keys(await pictures([pid3, '0'.repeat(32), '../x'])), [pid3]);
+  assert(smallOf.startsWith('/9j/') && smallOf.length < 12000, 'a small JPEG');
+  assert.deepEqual(await pictures(''), {});
+  sql(`UPDATE racedesk_docs SET body = JSON_REMOVE(body, '$.small') WHERE col = 'photos' AND id = '${pid3}'`);
+  assert.equal((await pictures(pid3))[pid3], smallOf, 'a photo from an earlier version');
+  // the race office's page and the server publish the same list, so that they do not keep replacing each other's
+  await adm('write', {
+    path: 'entries/r1__plain',
+    data: { raceId: 'r1', seasonId: '2027', boatId: 'plain', cls: 'IRC', status: 'accepted', certs: [], log: [] },
+  });
+  await adm('write', { path: 'boats/plain', data: { name: 'Plain', sail: 'IRL 1', cls: 'IRC', ratings: [] } });
+  await poke(office);
+  await wait(office, 2500);
+  const list1 = (await adm('sync&since=0')).j.docs.find(doc => doc[0] === 'public' && doc[1] === 'e_r1')[2];
+  assert.equal(list1.items.find(item => item.boat === 'Séabhac').photo, pid3);
+  assert.equal(JSON.stringify(await office.evaluate(() => Admin.projection().e_r1)), JSON.stringify(list1));
+  for (const [width, name] of [
+    [1200, 'wide'],
+    [390, 'phone'],
+  ]) {
+    const reader = await tab(width),
+      asked = [];
+    reader.on('request', request => /a=(pictures|photo)/.test(request.url()) && asked.push(request.url()));
+    await reader.goto(BASE + '/#entries');
+    await wait(reader, 2500);
+    assert.equal(await reader.locator('#t-season .pic img').count(), 1);
+    assert(await reader.locator('#t-season .pic img').evaluate(image => image.complete && image.naturalWidth <= 120));
+    await shot(reader, 'pictures-season-' + name);
+    await reader.selectOption('#race', 'r1');
+    await wait(reader, 500);
+    assert.equal(await reader.locator('#t-plist .pic img').count(), 1);
+    assert.equal(await reader.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+    assert.equal(asked.length, 1, 'one request for all the pictures');
+    // the boats' names stand in line, with a picture or without
+    const starts = await reader
+      .locator('#t-plist td:first-child b')
+      .evaluateAll(names => new Set(names.map(name => Math.round(name.getBoundingClientRect().left))).size);
+    if (width > 1000) assert.equal(starts, 1);
+    await shot(reader, 'pictures-race-' + name);
+    await reader.close();
+  }
+  await adm('write', { path: 'entries/r1__plain', delete: true });
+  await adm('write', { path: 'boats/plain', delete: true });
+  await poke(office);
+  await wait(office, 1500);
+  ok('small pictures in the entry lists, in one request');
+
   // a race's papers: the race office uploads a PDF or gives a link, and anyone can open them from the race's page
   assert.equal(
     (await ownerApi('paper', { n: 0, parts: 1, name: 'x.pdf', data: Buffer.from('%PDF-1.4 x').toString('base64') })).s,

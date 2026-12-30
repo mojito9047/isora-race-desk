@@ -177,6 +177,7 @@ Some servers block a browser for a few seconds when it asks for the same address
 - **"The file could not be installed" or an unzip error:** check that you downloaded `pkg_racedesk.zip` from Assets and not "Source code", and that the web server allows uploads of at least 1 MB.
 - **The page is empty:** open the browser's developer tools and look at the Console for an error, and check that the menu item's type is ISORA Race Desk, Race desk.
 - **"The website is busy":** see the section on anti-flood protection above.
+- **The entry lists show no pictures of the boats:** the web server's PHP needs the gd extension. A photo added before then has to be added again.
 - **The fleet sheet will not download:** the web server's PHP needs the zip and xml (DOM) extensions.
 - **To go back:** restore the backup you took before installing. Uninstalling the extension alone leaves the race desk's data in place.
 - The reason for a server error is in the web server's PHP error log, on a line that starts "ISORA Race Desk".

@@ -41,6 +41,7 @@ Called from `app/public.js` unless it says otherwise.
 | `boatAway(boat id)` | The button "Remove boat" or "Hide boat" in the dialog "Edit boat" | `boats` |
 | `hiddenBoats()` | The boats the owner has hidden, below the others | `boats` |
 | `boatPhoto(boat)` | The boat's picture | `photo` |
+| `listPhoto(entry)` | The boat's small picture in an entry list | `photo` |
 | `boatForm(boat)`, `boatSafety(boat)` | More fields in the boat dialog, shared with the race office | `photo`, `safety` |
 | `person(person)` | More fields in "Your details" | `crew` |
 | `privacy` | A text added to the privacy line there | `crew` |

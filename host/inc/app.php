@@ -687,6 +687,7 @@ class App
                 $action === 'sync' => $this->changes($user, max(0, (int) ($get['since'] ?? 0))),
                 $action === 'crew' && $user !== null => $this->crewView($user),
                 $action === 'fees' && $user !== null => $this->payView($user),
+                $action === 'pictures' => $this->photosSmall((string) ($get['ids'] ?? '')),
                 $action === 'day' && $user !== null => $this->dayView($user),
                 $action === 'managed' && $user !== null => $this->managerView($user),
                 $action === 'finder' && $user !== null => $this->finderView($user),

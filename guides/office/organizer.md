@@ -394,6 +394,6 @@ Making a new key stops the old one. **Switch off** ends access.
 
 ## What the public can see
 
-Each race’s page shows its details and race documents. The Entry lists page starts with every boat entered in the season, and how many races of each series it is in. Choose a race to see its own list, which shows boat, sail number, design, class, club, owner, rating, certificate in use, entry status, whether the boat is sailing double-handed and whether the start declaration is signed. Crew names, phone numbers, emails, addresses, dates of birth, shore contacts and safety device numbers are never public. Owners, and any crew manager they name, see their crew’s names, whether each person’s details are complete, and any PLB or AIS MOB number they have given.
+Each race’s page shows its details and race documents. The Entry lists page starts with every boat entered in the season, and how many races of each series it is in. Choose a race to see its own list, which shows boat, sail number, design, class, club, owner, rating, certificate in use, entry status, whether the boat is sailing double-handed and whether the start declaration is signed. A small picture of the boat comes first, if it has a photo. Crew names, phone numbers, emails, addresses, dates of birth, shore contacts and safety device numbers are never public. Owners, and any crew manager they name, see their crew’s names, whether each person’s details are complete, and any PLB or AIS MOB number they have given.
 
 © 2026 ISORA

@@ -10,15 +10,17 @@ namespace Isora\RaceDesk;
 use stdClass;
 
 /**
- * A photo of each boat, for the race tracker. host/photo.js makes it a small JPEG before sending it. It is kept as
+ * A photo of each boat, for the race tracker and the public entry lists. host/photo.js makes it a small JPEG before sending it. It is kept as
  * photos/<id>, and the boat's `photo` field holds the id.
  *
- * Anybody can fetch a photo by its address without signing in, because YB Tracking has to. The id is long and
- * random, and the address is only given out in the fleet sheet.
+ * Anybody can fetch a photo by its address without signing in: YB Tracking has to, and the entry lists show it. The id
+ * is long and random, so a photo that was never accepted with its boat cannot be found.
  */
 trait Photo
 {
     private const PHOTO_MAX = 190000; // bytes: what fits in one request
+    private const PHOTO_SMALL = 120; // pixels along the longer side of the copy for the entry lists
+    private const PHOTO_MANY = 50; // small copies in one request: AT_ONCE in host/photo.js
 
     /**
      * A signed-in person adds a photo. Gives its id, which the page then saves with the boat. $input->was is a
@@ -49,6 +51,7 @@ trait Photo
                 'uid' => $user['id'], // has to stay first: photoForget() finds a person's photos by how the text begins
                 'at' => $this->now(),
                 'data' => base64_encode($jpeg),
+                'small' => base64_encode(self::photoSmall($jpeg)),
             ]);
         });
         return ['photo' => $id];
@@ -60,6 +63,41 @@ trait Photo
         $photo = preg_match('/^[0-9a-f]{32}$/', $id) ? $this->doc('photos', $id) : null;
         $jpeg = $photo ? base64_decode((string) $photo->data, true) : false;
         return $jpeg === false ? null : $jpeg;
+    }
+
+    /**
+     * A small copy of a photo for the entry lists, or '' where PHP cannot make one: it needs the GD extension, which
+     * Joomla uses for its own pictures.
+     */
+    private static function photoSmall(string $jpeg): string
+    {
+        $image = function_exists('imagecreatefromstring') ? @imagecreatefromstring($jpeg) : false;
+        if (!$image) {
+            return '';
+        }
+        $scale = min(1, self::PHOTO_SMALL / max(imagesx($image), imagesy($image)));
+        $copy = imagescale($image, max(1, (int) round(imagesx($image) * $scale)));
+        ob_start();
+        $made = $copy && imagejpeg($copy, null, 75);
+        $small = (string) ob_get_clean();
+        return $made ? $small : '';
+    }
+
+    /**
+     * The small copies of several photos, for an entry list: { pictures: { <id>: the JPEG in base64 } }. $ids has commas
+     * between them. An id that is not a photo is left out.
+     */
+    public function photosSmall(string $ids): array
+    {
+        $pictures = [];
+        foreach (array_slice(array_unique(explode(',', $ids)), 0, self::PHOTO_MANY) as $id) {
+            $photo = preg_match('/^[0-9a-f]{32}$/', $id) ? $this->doc('photos', $id) : null;
+            if ($photo) {
+                // a photo from before version 0.24.0 was kept without its small copy
+                $pictures[$id] = $photo->small ?? base64_encode(self::photoSmall((string) base64_decode($photo->data)));
+            }
+        }
+        return ['pictures' => (object) array_filter($pictures)];
     }
 
     /** Sends a photo to the browser and stops. */

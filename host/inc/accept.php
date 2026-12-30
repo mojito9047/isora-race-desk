@@ -346,8 +346,9 @@ trait Accept
      * Raise this when the published entry lists gain or change a field, so that every site rewrites them after the
      * update. Version 3 is for clearOfficeCopies, which runs in the same go. Version 4 leaves out a
      * certificate that nobody recorded. Version 5 is a new order, which the race office's page arrives at as well.
+     * Version 6 adds the boat's photo.
      */
-    private const LISTS_FORMAT = 5;
+    private const LISTS_FORMAT = 6;
 
     /**
      * Rewrites every published entry list once after an update that changed what a list holds, so nobody has to open
@@ -434,6 +435,7 @@ trait Accept
                         'status' => $sent->withdrawn ?? false ? 'withdrawn' : $entry->status,
                         'ref' => isset($entry->portal->uid) ? "{$entry->portal->uid}/{$entry->portal->eid}" : '',
                     ] +
+                    (($boat->photo ?? '') !== '' ? ['photo' => $boat->photo] : []) +
                     ($this->isDoubleHanded($entry) ? ['two' => true] : []) +
                     (($entry->src ?? '') === 'results' ? ['old' => true] : []); // old: worked out from past results, so nothing is chased
                 // Old results say what rating was used, but not from which certificate. The race office's page leaves

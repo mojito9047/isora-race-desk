@@ -499,6 +499,7 @@ Admin.projection = () => {
           decl: !!entry.decl,
           status: entry.status,
           ref: entry.portal ? entry.portal.uid + '/' + entry.portal.eid : '',
+          ...(boat.photo ? { photo: boat.photo } : {}),
           ...(PLUG.officeTwo?.(entry) ? { two: true } : {}),
           ...(entry.src === 'results' ? { old: true } : {}),
         };

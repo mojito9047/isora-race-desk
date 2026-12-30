@@ -118,7 +118,7 @@ Every request about records goes through `App::serve`. Answered before it, in `h
 - **Start declarations** stay open until the race office closes the race, unless a cut-off is set. Missing ones are flagged, not penalised automatically.
 - **Automatic acceptance** never applies to late entries, declined entries, or a boat or owner that is already on file but not linked to the account.
 - **Crew Match**: signed-in people only, 18 and over, contact details shown only after one side asks and the other agrees.
-- **Photos** are made small in the browser, stored as JPEG, and served at a long random address so that the tracking provider can fetch them. The fleet sheet uses the photo on the race office's boat record.
+- **Photos** are made small in the browser, stored as JPEG, and served at a long random address so that the tracking provider can fetch them. The fleet sheet and the public entry lists use the photo on the race office's boat record. The lists get small copies, up to 50 in one request (`photosSmall`), made with PHP's GD extension. Without it the lists have no pictures.
 - **Organizers' guide**: served only to race office users and never placed in a script file.
 - **Server limits**: the pages send at most two requests a second and group saves, because some hosts refuse faster clients.
 

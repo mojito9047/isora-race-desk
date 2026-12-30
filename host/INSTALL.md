@@ -4,7 +4,7 @@ It runs beside Joomla, in its own folder, and does not change Joomla. Allow abou
 
 ## What you need
 
-- PHP 8.2 or newer with the PDO MySQL extension, and the zip and xml (DOM) extensions for the YB fleet sheet
+- PHP 8.2 or newer with the PDO MySQL extension, the zip and xml (DOM) extensions for the YB fleet sheet, and the gd extension for the boats' pictures in the entry lists
 - MySQL 5.7+ or MariaDB 10.3+
 - An https address
 - Hosting that lets PHP send email

@@ -140,6 +140,23 @@
   font-size: 13px;
 }
 
+/* The boat's picture at the start of a line in an entry list, or the empty space for one. Where each boat is a block and
+   not a line, as on a phone, there is nothing to keep in line, so the empty space goes. */
+.pic {
+  display: inline-block;
+  width: 60px;
+  min-height: 1px;
+  vertical-align: middle;
+}
+.pic .thumb {
+  width: 51px;
+  height: 34px;
+  margin: 0;
+}
+.blocks .pic:empty {
+  display: none;
+}
+
 /* The version, at the bottom of every page. The two builds put it there. */
 .version {
   margin: 32px 0 16px;

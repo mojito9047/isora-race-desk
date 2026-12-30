@@ -174,7 +174,7 @@ In an entry, `certs` is `[{ v, at }]` and only ever grows. `decl` is `{ name, at
 ## What everyone sees: `public`
 
 - `public/site`: `{ seasons, races, clubs }`, for seasons that are not drafts and races that are published. `clubs` holds only names.
-- `public/e_<race>`: `{ raceId, items }`, a race's entry list. Each item has `id`, `boat`, `sail`, `design`, `club`, `cls`, `skipper` (the owner's name), `rating` and `cert` (the rating used, and from which certificate; no `cert` when old results do not say), `band` ("IRC Class 0", 1 or 2), `decl` (signed or not), `status`, `ref` (`<account>/<eid>`, so owners recognise their own), `two` (sailing double-handed) and `old` (worked out from results).
+- `public/e_<race>`: `{ raceId, items }`, a race's entry list. Each item has `id`, `boat`, `sail`, `design`, `club`, `cls`, `skipper` (the owner's name), `rating` and `cert` (the rating used, and from which certificate; no `cert` when old results do not say), `band` ("IRC Class 0", 1 or 2), `decl` (signed or not), `status`, `ref` (`<account>/<eid>`, so owners recognise their own), `photo` (the id of the boat's photo, if it has one), `two` (sailing double-handed) and `old` (worked out from results).
 - `public/privacy`: `{ text, at }`, the privacy notice, written like the guides. Missing until the race office adds one.
 - `public/r_<race>` and `public/s_<standings id>`: a copy of a published result or standings.
 
@@ -194,7 +194,7 @@ The same entry list is written in two places: `Admin.projection` in `app/admin.j
 | `places/<account>~<bid>` | a boat looking for crew: `{ races, note, n, ref, at }`, with room for `n` people |
 | `asks/<id>` | a request to get in touch: `{ from, to, bid, by, ref, msg, at, state }`. `by` is `skipper` or `crew`; `state` is `asked`, `yes` or `no` |
 | `reminders/<account>` | the emails somebody got about their details in one year: `{ year, sent: [{ at, until }] }`. `until` is the day the email said the details would be deleted, or 0 when it did not |
-| `photos/<id>` | a boat's photo: `{ uid, at, data }`, `data` being the JPEG in base64 |
+| `photos/<id>` | a boat's photo: `{ uid, at, data, small }`, `data` being the JPEG in base64 and `small` a copy of at most 120 pixels for the entry lists |
 | `files/<id>` | an uploaded PDF: `{ name, parts, got, size, uid, at }`. The content is in `files/<id>.0`, `files/<id>.1` and so on, because it is sent in parts |
 
 `finish` is the finish declaration: `{ time, name, note, penalties, at, by, authority }`. `penalties` is `none` or what they were. `authority` is there only if the boat was given instructions: `{ who, what, engineOn, engineOff, conditions, other }`.

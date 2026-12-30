@@ -209,7 +209,7 @@ Lists.start({ irc: Lists.SEABHAC });
     `UPDATE racedesk_docs SET body = REPLACE(body, '"band":"IRC Class 1",', '') WHERE col='public' AND id='e_r1'; UPDATE racedesk_meta SET v=1 WHERE k='listsfmt'`,
   );
   assert.equal((await anonList('r1'))[0].band, 'IRC Class 1');
-  assert.equal(+sql("SELECT v FROM racedesk_meta WHERE k='listsfmt'"), 5);
+  assert.equal(+sql("SELECT v FROM racedesk_meta WHERE k='listsfmt'"), 6);
   console.log('ok published lists are rewritten once after an update');
   // a rating taken from old results, with no certificate on record: the server says nothing about it
   const [oldId] = (await anonList('r1')).map(item => item.id),

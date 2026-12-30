@@ -340,6 +340,17 @@ const pubCols = [
   ],
 ];
 
+// The columns of an entry list with each boat's picture before its name. A boat without one gets an empty space, so that
+// the names stay in line. With no pictures at all, the columns as they are.
+const withPictures = (cols, rows) =>
+  PLUG.listPhoto && rows.some(row => row.photo)
+    ? cols.map(([key, label, draw, ...more]) =>
+        key === 'boat'
+          ? [key, label, row => html`<span class="pic">${PLUG.listPhoto(row)}</span>${draw(row)}`, ...more]
+          : [key, label, draw, ...more],
+      )
+    : cols;
+
 // A race's published entry list in the order a reader expects, where an accented letter stands with its plain one.
 const entryList = race =>
   [...(get('public', 'e_' + race.id)?.items || [])].sort((one, other) => one.boat.localeCompare(other.boat));
@@ -423,7 +434,7 @@ VIEW.race = () => {
       }
       ${res && html`<h2>${res.provisional ? 'Provisional results' : 'Results'}</h2>${resultTables(res.tables, 'race')}`}
       <h2>Entry list</h2>
-      ${table('rentries', pubCols, entries, 'No entries are listed for this race.')}
+      ${table('rentries', withPictures(pubCols, entries), entries, 'No entries are listed for this race.')}
     </section>
   `;
 };
@@ -485,8 +496,8 @@ VIEW.entries = () => {
       </p>
       ${
         race
-          ? table('plist', pubCols, rows, 'No entries are listed for this race.')
-          : table('season', seasonCols, rows, 'No entries are listed for this season.')
+          ? table('plist', withPictures(pubCols, rows), rows, 'No entries are listed for this race.')
+          : table('season', withPictures(seasonCols, rows), rows, 'No entries are listed for this season.')
       }
     </section>
   `;
