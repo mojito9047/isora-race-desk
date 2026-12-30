@@ -1090,6 +1090,9 @@ legend {
   color: var(--soft);
   font-size: 14px;
 }
+.blocks .chip {
+  white-space: normal;
+}
 .blocks td:first-child {
   grid-column: 1/-1;
   font-size: 17px;

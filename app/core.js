@@ -909,7 +909,9 @@ addEventListener('DOMContentLoaded', () => {
     }
     saveButton.disabled = false;
   });
-  // Fit the page again when its width changes, or when the fonts arrive and change the width of the text.
+  // Fit the page again when its width changes, or when the fonts or styles arrive and change the width of the text. In
+  // Joomla the styles arrive again when a tablet is turned, because joomla/js/mount.js then moves the race desk to
+  // another place in the page. What was measured in between was measured without them.
   let lastWidth = 0;
   new ResizeObserver(() => {
     const width = $('#main').clientWidth;
@@ -919,6 +921,8 @@ addEventListener('DOMContentLoaded', () => {
     }
   }).observe($('#main'));
   document.fonts?.ready.then(() => fit($('#main')));
+  for (const sheet of ROOT.querySelectorAll('link[rel=stylesheet]'))
+    sheet.addEventListener('load', () => fit($('#main')));
   go();
   Store.open();
   // Draw again every minute, so that "in 5 min" stays true and a deadline passing is noticed, but not while
