@@ -86,7 +86,7 @@ trait Fleet
                 continue;
             }
             $day = $days[self::raceDayKey($entry, (string) $eid)] ?? null;
-            if (($day->start->v ?? '') === 'no') {
+            if (self::starting($day) === 'no') {
                 // said they are not starting: no tracker to set up; back on the sheet if they change their mind
                 continue;
             }

@@ -7,6 +7,8 @@ declare(strict_types=1);
 
 namespace Isora\RaceDesk;
 
+use stdClass;
+
 /**
  * Distress beacons: the boat's EPIRB, and each person's PLB and AIS man overboard device. People give their own; an
  * owner sees those of their own boat's crew; the race office gets one list for each race. host/safety.js shows them
@@ -37,45 +39,23 @@ trait Safety
 
     /**
      * The safety list of one race: every boat with its beacon, and the people aboard with theirs. For the race
-     * office only. A boat with no crew list is still on it, and so is one that said it will not start, marked as
-     * such: somebody checking who is at sea needs both.
+     * office only. Somebody checking who is at sea needs every boat that may be there, so these are on it too, marked:
+     * - a boat with no crew list;
+     * - a boat that said it will not start;
+     * - a boat whose entry the race office has not accepted yet ("waiting"). These come last.
      */
     public function safetyList(string $raceId): array
     {
         $race = $this->doc('races', $raceId) ?? throw new Refused('race', 404, 'That race is not on file.');
-        $boats = $this->all('boats');
-        $skippers = $this->all('skippers');
         $portals = $this->all('portal');
-        $rows = [];
         $days = $this->all('raceday');
-        foreach ($this->all('entries') as $key => $entry) {
-            $boat = $boats[$entry->boatId] ?? null;
-            $uid = is_string($entry->portal->uid ?? null) ? $entry->portal->uid : '';
-            $eid = is_string($entry->portal->eid ?? null) ? $entry->portal->eid : '';
-            $sent = self::sentEntry($entry, $portals);
-            if (
-                $entry->raceId !== $raceId ||
-                !$boat ||
-                !in_array($entry->status, ['accepted', 'pending'], true) ||
-                ($sent->withdrawn ?? false)
-            ) {
-                continue;
-            }
-            // who is aboard, with their numbers as they are in their own details today
-            $list = $uid !== '' ? $this->doc('crewlists', "$uid~$eid") : null;
-            $people = [];
-            foreach ($list->people ?? [] as $person) {
-                $details = $portals[$person->uid]->profile ?? null;
-                $people[] =
-                    [
-                        'name' => self::word($details->name ?? null) ?: self::word($person->name ?? null),
-                        'mobile' => self::word($details->mobile ?? null),
-                        'shore' => trim(
-                            self::word($details->shoreName ?? null) . ' ' . self::word($details->shorePhone ?? null),
-                        ),
-                        'pic' => $person->uid === ($list->pic ?? $uid),
-                    ] + $this->devices($person->uid);
-            }
+        $rows = [];
+        foreach (
+            [...$this->safetyEntries($raceId, $portals), ...$this->safetySubmissions($raceId, $portals)]
+            as $found
+        ) {
+            $list = $found->uid !== '' ? $this->doc('crewlists', "$found->uid~$found->eid") : null;
+            $boat = $found->boat;
             $rows[] = [
                 'boat' => self::word($boat->name ?? null),
                 'sail' => self::word($boat->sail ?? null),
@@ -84,14 +64,20 @@ trait Safety
                 'callsign' => self::word($boat->callsign ?? null),
                 'mmsi' => self::word($boat->mmsi ?? null),
                 'epirb' => self::hexId($boat->epirb ?? null),
-                'skipper' => self::word($skippers[$entry->skipperId ?? '']->name ?? null),
+                'skipper' => $found->owner,
                 'list' => $list ? ($list->confirmed ?? false ? 'confirmed' : 'draft') : 'none',
-                'people' => $people,
+                'people' => $this->peopleAboard($list, $found->uid, $portals),
                 'two' => (bool) ($list->two ?? false),
-                'starting' => ($days[self::raceDayKey($entry, (string) $key)]->start->v ?? '') === 'no' ? 'no' : '',
+                'starting' => self::starting($days[$found->day] ?? null) === 'no' ? 'no' : '',
+                'waiting' => $found->waiting,
             ];
         }
-        usort($rows, fn($a, $b) => strcasecmp($a['boat'], $b['boat']) ?: strcasecmp($a['sail'], $b['sail']));
+        usort(
+            $rows,
+            fn($a, $b) => $a['waiting'] <=> $b['waiting'] ?:
+            strcasecmp($a['boat'], $b['boat']) ?:
+            strcasecmp($a['sail'], $b['sail']),
+        );
         return [
             'race' => [
                 'id' => $raceId,
@@ -103,5 +89,85 @@ trait Safety
             'at' => $this->now(),
             'boats' => $rows,
         ];
+    }
+
+    /**
+     * The race office's own entries in a race, for the safety list. Each is { boat, uid, eid, owner, day, waiting }: the
+     * boat's record, the owner's account and their id of the entry (both empty when the race office made it), the owner's
+     * name, the id of the race day record, and whether the entry still has to be accepted.
+     */
+    private function safetyEntries(string $raceId, array $portals): array
+    {
+        $boats = $this->all('boats');
+        $owners = $this->all('skippers');
+        $found = [];
+        foreach ($this->all('entries') as $id => $entry) {
+            $boat = $boats[$entry->boatId] ?? null;
+            if (
+                $entry->raceId !== $raceId ||
+                !$boat ||
+                !in_array($entry->status, ['accepted', 'pending'], true) ||
+                (self::sentEntry($entry, $portals)->withdrawn ?? false)
+            ) {
+                continue;
+            }
+            $found[] = (object) [
+                'boat' => $boat,
+                'uid' => self::word($entry->portal->uid ?? null),
+                'eid' => self::word($entry->portal->eid ?? null),
+                'owner' => self::word($owners[$entry->skipperId ?? '']->name ?? null),
+                'day' => self::raceDayKey($entry, (string) $id),
+                'waiting' => $entry->status === 'pending',
+            ];
+        }
+        return $found;
+    }
+
+    /** The entries in a race that still wait under Submissions, in the same form. Only the owners' records have them. */
+    private function safetySubmissions(string $raceId, array $portals): array
+    {
+        $dealt = []; // the race office has a record of these, so it has decided about them
+        foreach ($this->all('entries') as $entry) {
+            if (isset($entry->portal->uid)) {
+                $dealt["{$entry->portal->uid}~{$entry->portal->eid}"] = true;
+            }
+        }
+        $found = [];
+        foreach ($portals as $uid => $portal) {
+            foreach ((array) ($portal->entries ?? []) as $eid => $sent) {
+                $boat = $portal->boats->{$sent->bid} ?? null;
+                if ($sent->raceId !== $raceId || !$boat || ($sent->withdrawn ?? false) || isset($dealt["$uid~$eid"])) {
+                    continue;
+                }
+                $found[] = (object) [
+                    'boat' => $boat,
+                    'uid' => (string) $uid,
+                    'eid' => (string) $eid,
+                    'owner' => self::word($sent->skipper ?? null) ?: self::word($portal->profile->name ?? null),
+                    'day' => "$uid~$eid",
+                    'waiting' => true,
+                ];
+            }
+        }
+        return $found;
+    }
+
+    /** The people on a crew list, with their numbers as they are in their own details today. */
+    private function peopleAboard(?stdClass $list, string $owner, array $portals): array
+    {
+        $people = [];
+        foreach ($list->people ?? [] as $person) {
+            $details = $portals[$person->uid]->profile ?? null;
+            $people[] =
+                [
+                    'name' => self::word($details->name ?? null) ?: self::word($person->name ?? null),
+                    'mobile' => self::word($details->mobile ?? null),
+                    'shore' => trim(
+                        self::word($details->shoreName ?? null) . ' ' . self::word($details->shorePhone ?? null),
+                    ),
+                    'pic' => $person->uid === ($list->pic ?? $owner),
+                ] + $this->devices($person->uid);
+        }
+        return $people;
     }
 }

@@ -25,15 +25,16 @@ use stdClass;
  *
  * A payment is in two places. The table {pay} follows an order from the moment it is made, with a status:
  * - created: the person was sent to PayPal;
- * - capturing: PayPal was asked to collect the money, and has not said yet what came of it. No new payment is
- *   started until it has;
+ * - capturing: PayPal was asked to collect the money, and has not said yet what came of it. No other payment for the
+ *   same boat and season is started or collected until it has;
  * - paid or pending: collected, or PayPal is still clearing it;
  * - dropped: nothing came of it.
  * Once money was taken, or is being cleared, there is also a record payments/<order>, which the race office sees. If
  * PayPal then turns the payment down, that record says 'denied'.
  *
  * How the methods follow each other: payStart makes the order at PayPal. payFinish (the payer is back) and payNotice
- * (PayPal says that something happened) both call paySettle, which lets one request at a time through. It calls
+ * (PayPal says that something happened) both call paySettle, which lets one request at a time through for each boat and
+ * season, because an owner can have two orders open for the same fees. It calls
  * payAsk, which asks PayPal how the order stands and collects the money. That calls payRecord, which saves the outcome
  * and may accept the owner's entries. payTell switches PayPal's notices on, and payTold says whether they are.
  */
@@ -456,7 +457,7 @@ trait Pay
         if (!$payment || ($payment['owner'] !== $user['id'] && $user['role'] !== 'admin')) {
             throw new Refused('paypal', 404, 'That payment is not on file.');
         }
-        return $this->paySettle($id, $payment['owner'] === $user['id']);
+        return $this->paySettle($payment, $payment['owner'] === $user['id']);
     }
 
     /** One order from the table {pay}, or null when it is unknown or not from the PayPal site now in use. */
@@ -476,20 +477,49 @@ trait Pay
     }
 
     /**
-     * Settles one order, one request at a time. The payer's return and PayPal's notice often come together, and the
-     * second has to see what the first one did. $collect: also collect the money if the payer has approved it.
+     * Settles one order. $payment is its row in {pay}. $collect: also collect the money if the payer has approved it.
+     *
+     * One request at a time for each boat and season. The payer's return and PayPal's notice often come together, and the
+     * payer may have approved two orders for the same fees, in two windows. The second request has to see what the first
+     * one did, or the fees would be collected twice.
      */
-    private function paySettle(string $id, bool $collect): array
+    private function paySettle(array $payment, bool $collect): array
     {
-        $lock = "racedesk $id";
+        $fees = [$this->payApp(), $payment['owner'], $payment['sid'], $payment['bid']];
+        $lock = 'racedesk ' . substr(hash('sha256', implode(' ', $fees)), 0, 48); // MySQL takes 64 characters at most
         if ((int) $this->q('SELECT GET_LOCK(?, 40)', [$lock])->fetchColumn() !== 1) {
             throw self::payUnconfirmed();
         }
         try {
+            if ($collect) {
+                $this->settleDoubtful($payment);
+            }
             // the row is read only now, because the request that had the lock may have changed it
-            return $this->payAsk($this->payRow($id), $collect);
+            return $this->payAsk($this->payRow($payment['id']), $collect);
         } finally {
             $this->q('SELECT RELEASE_LOCK(?)', [$lock])->fetchColumn();
+        }
+    }
+
+    /**
+     * Before one order is collected: settles any other for the same fees whose end is not known, because its money may
+     * have been taken already. If PayPal still cannot say, this is refused and nothing more is collected.
+     */
+    private function settleDoubtful(array $payment): void
+    {
+        $doubtful = $this->q(
+            "SELECT * FROM {pay} WHERE owner = ? AND sid = ? AND bid = ? AND mode = ? AND status = 'capturing' AND id <> ?",
+            [$payment['owner'], $payment['sid'], $payment['bid'], $payment['mode'], $payment['id']],
+        )->fetchAll();
+        foreach ($doubtful as $other) {
+            try {
+                $this->payAsk($other, true);
+            } catch (Refused $refused) {
+                if ($refused->status >= 500) {
+                    throw $refused;
+                }
+                // PayPal answered that nothing was taken for it, so it is no longer in doubt
+            }
         }
     }
 
@@ -515,14 +545,13 @@ trait Pay
         }
         // Approved, and not collected yet.
         if ($order->status === 'APPROVED' && $collect) {
-            // The boat may have been paid for in the meantime, by hand or with another order: then do not take the
-            // money. An order dropped for that stays dropped, however often PayPal says it was approved.
+            // The boat may have been paid for in the meantime, by hand or with another order, or the season may have
+            // changed its currency: then do not take the money. An order dropped for that stays dropped, however often
+            // PayPal says it was approved.
             $fee = $this->feesOf($payment['owner'])["{$payment['sid']}_{$payment['bid']}"] ?? null;
-            $owed = $fee && !$fee['waiting'] ? round($fee['due'] - $fee['paid'], 2) : 0.0;
-            if (
-                $payment['status'] === 'dropped' ||
-                ($payment['status'] === 'created' && $owed + 0.001 < (float) $payment['amount'])
-            ) {
+            $open = $fee && !$fee['waiting'] && $fee['currency'] === $payment['currency'];
+            $owed = $open ? round($fee['due'] - $fee['paid'], 2) : 0.0;
+            if ($payment['status'] === 'dropped' || $owed + 0.001 < (float) $payment['amount']) {
                 $this->q("UPDATE {pay} SET status = 'dropped' WHERE id = ?", [$id]);
                 throw new Refused(
                     'paid',
@@ -632,12 +661,13 @@ trait Pay
         }
         $this->payTable();
         $id = $this->noticeOrder($notice->resource);
-        if ($id === '' || !$this->payRow($id)) {
+        $payment = $id === '' ? null : $this->payRow($id);
+        if (!$payment) {
             return $done;
         }
         $this->limit("pay notice $id", 60, 3600);
         try {
-            $this->paySettle($id, true);
+            $this->paySettle($payment, true);
         } catch (Refused $refused) {
             if ($refused->status >= 500) {
                 throw $refused; // PayPal could not be asked, so let it send the notice again

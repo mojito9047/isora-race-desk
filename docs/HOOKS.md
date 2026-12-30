@@ -12,7 +12,7 @@ PLUG.need = (entry, race) => [['Crew list', state, deadline]];
 
 - For the pages in `app/` every hook is optional: a page always asks with `PLUG.name?.()` and must work without an answer. The files in `host/` are always loaded together, in the order below, and may rely on the ones before them.
 - To find who calls a hook, search for `PLUG.name`. To find who fills it, search for `PLUG.name =`.
-- **When two files fill the same hook, the later file keeps the earlier one's function and calls it inside its own.** `host/raceday.js` does this with `need`: it takes over what `host/crew.js` put there, adds the race day lines, and leaves the crew list out for a boat that is not starting. So the order of the files matters. It is: `crew`, `details`, `entrymail`, `pay`, `raceday`, `manager`, `ratings`, `finder`, `photo`, `papers`, `safety`, `guide`, `privacy`. Before all of them come `sync`, which makes the shared object `Host`, and then `host.js` or, in Joomla, `joomla/js/joomla.js`.
+- **When two files fill the same hook, the later file keeps the earlier one's function and calls it inside its own.** `host/raceday.js` does this with `need`: it takes over what `host/crew.js` put there, adds the race day lines, and leaves the crew list out for a boat that is not starting. So the order of the files matters. It is: `crew`, `details`, `entrymail`, `boats`, `pay`, `raceday`, `manager`, `ratings`, `finder`, `photo`, `papers`, `safety`, `guide`, `privacy`. Before all of them come `sync`, which makes the shared object `Host`, and then `host.js` or, in Joomla, `joomla/js/joomla.js`.
 - Files also wrap whole pages and dialogs the same way: they keep `VIEW.x` or `DLG.x` in a variable and put their own function in its place. `DLG.profile` in `host/crew.js` is a short example. The race office's menu (`DESK`) and the columns of its list of entries (`entryCols`) are lists that files insert into.
 
 A **state** below is `[colour, words]`. The colour is `ok`, `warn`, `bad` or empty, and `chip(...state)` draws it. "Something to show" is HTML, or nothing.
@@ -38,6 +38,8 @@ Called from `app/public.js` unless it says otherwise.
 | `act(entry)` | More buttons on an entry before the race | `crew`, `raceday` |
 | `after(entry)` | The buttons once the race has started | `raceday` |
 | `boat(boat)` | More buttons on one of the owner's boats | `crew` |
+| `boatAway(boat id)` | The button "Remove boat" or "Hide boat" in the dialog "Edit boat" | `boats` |
+| `hiddenBoats()` | The boats the owner has hidden, below the others | `boats` |
 | `boatPhoto(boat)` | The boat's picture | `photo` |
 | `boatForm(boat)`, `boatSafety(boat)` | More fields in the boat dialog, shared with the race office | `photo`, `safety` |
 | `person(person)` | More fields in "Your details" | `crew` |
@@ -69,6 +71,7 @@ Called from `app/public.js` unless it says otherwise.
 | `lists()` | How the last reading of the rating lists went | `admin-people.js` | `ratings` |
 | `boatRating(boat)` | What the lists say about a boat | `admin-people.js` | `ratings` |
 | `feesTop(season)`, `feesExtra(season)` | The top and the bottom of the Fees page | `admin-fees.js` | `pay` |
+| `paidOnline(season id)` | Whether anybody has paid through PayPal for the season, so that its currency is fixed | `admin-season.js` | `pay` |
 | `onlineList(season id, boat id)` | One boat's PayPal payments | `admin-fees.js` | `pay` |
 | `seasonForm(season)` | Accepting entries automatically, in the season dialog | `admin-season.js` | `pay` |
 | `seasonSave(values)` | Turns that field into a part of the season's record | `admin-season.js` | `pay` |

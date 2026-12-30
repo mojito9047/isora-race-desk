@@ -713,8 +713,9 @@ trait Crew
     }
 
     /**
-     * Somebody's account is going: their invitations, places and lists go with it, and so do their race day
-     * records, crew finder listings and photos.
+     * Somebody's account is going: their invitations and places go with it, and so do their crew finder listings and
+     * photos. Their boats' crew lists and race day records go too, but not before two weeks after the race: while a race
+     * is on, the race office has to know who is aboard and how it ended (clearLeftRecords in details.php).
      */
     protected function crewForget(string $uid): void
     {
@@ -725,17 +726,7 @@ trait Crew
             foreach ($owners as $owner) {
                 $this->takeOff($rev, $owner, $uid, 'Race office', "$name's account was deleted");
             }
-            foreach (array_keys($this->lists($uid)) as $id) {
-                $this->store($rev, 'crewlists', $id, null);
-            }
-            foreach (
-                $this->q("SELECT id FROM {docs} WHERE col = 'raceday' AND gone = 0 AND id LIKE ?", [
-                    $uid . '~%',
-                ])->fetchAll(App::COLUMN)
-                as $id
-            ) {
-                $this->store($rev, 'raceday', (string) $id, null); // what they said about starting and finishing
-            }
+            $this->clearRaceRecords($rev, fn(string $owner) => $owner === $uid);
             $this->q('DELETE FROM {crew} WHERE owner = ? OR user_id = ?', [$uid, $uid]);
             $this->managerForget($rev, $uid);
             $this->finderForget($rev, $uid);

@@ -301,6 +301,9 @@ const why = error =>
     invalid_argument: 'Your access level does not allow this change.',
     closed: 'Start declarations for this race have closed. Contact the race office.',
     revoked: 'The connection to the data was lost. Reopen the page.',
+    // Saves by the race office that the server refuses, in its own words (host/inc/guard.php).
+    used: error?.text,
+    currency: error?.text,
   })[error?.code] || 'It could not be saved. Check your connection and try again.';
 
 // ---------- Drawing ----------

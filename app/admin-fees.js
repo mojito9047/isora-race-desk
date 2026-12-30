@@ -141,8 +141,10 @@ VIEW['admin-fees'] = () => {
 // race office changes how the boat pays, the owner's last request is marked as dealt with (asked), so that it does
 // not come back under Submissions.
 DLG.account = args => {
+  // paymentId names the payment recorded here, so that sending it twice does not record it twice.
   const season = get('seasons', args.sid),
-    account = Admin.account(args.sid, args.bid);
+    account = Admin.account(args.sid, args.bid),
+    paymentId = Rules.uid();
   return {
     title: `${boatName(args.bid)}, ${season.name} fees`,
     body: html`
@@ -186,18 +188,23 @@ DLG.account = args => {
         ${field('ref', 'Reference')}
       </div>
     `,
-    // A payment is added to those already recorded. asked is what the owner last asked for: it is noted as dealt
-    // with only when the entry type changes here.
+    // A payment is added to those already recorded, also by a colleague since this dialog was opened: the server
+    // keeps them all (withAllPayments in host/inc/guard.php). In the same way the entry type is only saved when it was
+    // changed here. asked is what the owner last asked for: it is noted as dealt with only when the entry type changes.
     save: async values => {
       const amount = Rules.num(values.amt),
+        current = Admin.account(args.sid, args.bid),
+        changed = values.cat !== account.cat,
         sentBy = get('boats', args.bid)?.portal,
         asked = sentBy && get('portal', sentBy.uid)?.cats?.[args.sid + '_' + sentBy.bid];
       await Store.set('accounts', account.id, {
-        cat: values.cat,
-        ...(values.cat !== account.cat && asked ? { asked } : account.asked && { asked: account.asked }),
+        cat: changed ? values.cat : current.cat,
+        ...(changed && asked ? { asked } : current.asked && { asked: current.asked }),
         payments: [
-          ...(account.payments || []),
-          ...(amount ? [{ amt: amount, date: values.date, method: values.method, ref: values.ref }] : []),
+          ...(current.payments || []),
+          ...(amount
+            ? [{ id: paymentId, amt: amount, date: values.date, method: values.method, ref: values.ref }]
+            : []),
         ],
       });
       toast(amount ? 'Payment recorded' : 'Saved');

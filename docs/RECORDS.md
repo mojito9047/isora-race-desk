@@ -136,7 +136,7 @@ What one boat owes and has paid in one season. The amount due is not saved. `Rul
 | --- | --- |
 | `cat` | how the boat pays: `single` (per race), `block` or `sponsor` |
 | `asked` | the way of paying the owner last asked for that the office has dealt with. If the owner's current wish differs, it is waiting under Submissions |
-| `payments` | payments recorded by hand: `[{ amt, date, method, ref }]`. A refund is a minus figure. PayPal payments are in `payments` instead |
+| `payments` | payments recorded by hand: `[{ id, amt, date, method, ref }]`. A refund is a minus figure. The server only lets this list grow (`host/inc/guard.php`). `id` tells a payment sent twice from two equal ones; those recorded before 0.18.2 have none. PayPal payments are in `payments` instead |
 
 ### Results, clubs and settings
 
@@ -158,6 +158,8 @@ What one boat owes and has paid in one season. The amount due is not saved. `Rul
 | `boats` | by `bid`: the boat form's fields, with the ratings the owner typed in `tcc` and `tcc2`, and `at` |
 | `entries` | by `eid`: `{ raceId, bid, skipper, certs, decl, withdrawn, at, by }`. `skipper` is the owner's name as typed. `by` is the name of the crew manager who made the entry, and missing when the owner did. A certificate choice by a crew manager has `by` as `manager` |
 | `cats` | by `<season>_<bid>`: the way of paying they want: `single`, `block` or `sponsor` |
+| `hidden` | by `bid`: when the owner hid the boat (`host/inc/boats.php`). The boat stays in `boats` |
+| `removed` | by `bid`: when the owner removed the boat. Kept so that a page still open cannot bring it back |
 
 In an entry, `certs` is `[{ v, at }]` and only ever grows. `decl` is `{ name, at, ver }`, plus `pic`, the account of the Person In Charge if that person signed. `withdrawn` is true only for entries withdrawn before that was abolished.
 
@@ -182,9 +184,9 @@ The same entry list is written in two places: `Admin.projection` in `app/admin.j
 
 | Record | Meaning |
 | --- | --- |
-| `crewlists/<account>~<eid>` | who sails in one race: `{ owner, eid, raceId, bid, people: [{ uid, name }], pic, two, confirmed, at, log }`. `pic` is the account of the Person In Charge, `two` is sailing double-handed |
+| `crewlists/<account>~<eid>` | who sails in one race. When the owner's account is deleted, this and `raceday` stay until two weeks after the race (`clearLeftRecords` in `host/inc/details.php`): `{ owner, eid, raceId, bid, people: [{ uid, name }], pic, two, confirmed, at, log }`. `pic` is the account of the Person In Charge, `two` is sailing double-handed |
 | `managers/<account>~<bid>` | the crew manager of a boat: `{ owner, bid, uid, name, since }`. `owner` and `bid` are the boat, `uid` and `name` the crew manager. Gone when there is none |
-| `raceday/<account>~<eid>` or `raceday/office~<entry>` | `{ raceId, start: { v, at, by }, finish, retired, log }`. `start.v` is `yes` or `no`. The second form is for an entry the race office made. `retired` is `{ time, note, at, by }` |
+| `raceday/<account>~<eid>` or `raceday/office~<entry>` | `{ raceId, start: { v, at, by }, finish, retired, log }`. `start.v` is `yes` or `no`, as it was last said; a boat with `finish` or `retired` did start all the same (`starting` in `host/inc/raceday.php`, `Rules.staysOut` in `app/lib.js`). The second form is for an entry the race office made. `retired` is `{ time, note, at, by }` |
 | `payments/<id>` | one PayPal payment: `{ uid, sid, bid, boat, who, amt, refunded, asked, currency, status, mode, ref, at }`. `asked` is what was charged, `amt` what arrived, `mode` is `sandbox` or `live`. `status` is `paid`, `pending` (PayPal is still clearing it, and `why` is PayPal's own word for the reason) or `denied` (it came to nothing) |
 | `seekers/<account>` | someone looking for a boat: `{ races, note, level, where, ref, at }` |
 | `places/<account>~<bid>` | a boat looking for crew: `{ races, note, n, ref, at }`, with room for `n` people |

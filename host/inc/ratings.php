@@ -403,8 +403,9 @@ trait Ratings
 
     /**
      * Finds a boat in a list. Name and sail number both agreeing is a match. If no row has the whole sail number,
-     * the same digits are enough, whatever the country letters: "1234" and "GBR 1234" both match "IRL 1234". If
-     * only one of the two agrees, it is something for the race office to look at.
+     * the same digits are enough, whatever the country letters: "1234" and "GBR 1234" both match "IRL 1234". When the
+     * whole number is there but belongs to a boat of another name, the digits prove nothing. That, and a row where only
+     * one of the two agrees, is something for the race office to look at.
      *
      * Gives st: 'ok', 'many' (several certificates with different ratings), 'check' (only near ones) or 'none'; the
      * primary certificate p and the secondary s, either of them null; and near, the rows to look at.
@@ -427,8 +428,10 @@ trait Ratings
                 $near[] = $row;
             }
         }
-        $found = $exact ?: $close;
+        $numberIsAnothers = array_filter($near, fn($row) => $sail !== '' && self::key($row['sail']) === $sail);
+        $found = $exact ?: ($numberIsAnothers ? [] : $close);
         if (!$found) {
+            $near = [...$near, ...$close];
             return ['st' => $near ? 'check' : 'none', 'p' => null, 's' => null, 'near' => array_slice($near, 0, 6)];
         }
         $out = ['st' => 'ok', 'near' => []];

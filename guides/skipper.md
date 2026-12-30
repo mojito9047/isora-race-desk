@@ -203,6 +203,7 @@ To correct either one, press **Change finish** or **Change retirement**. The fin
 ## Change something
 
 - **Boat details:** press **Edit boat**. The race office checks the change. You can change or remove the photo there too.
+- **A boat you no longer have:** press **Edit boat**, then **Remove boat**. If it has been entered in a race, the button is **Hide boat** instead, because its races stay on record. You can hide it once its races are over, and bring it back with **Show again** below your boats.
 - **A new certificate:** you do not need to send the rating. It is taken from the published list. For it to count for a race, it must be issued no later than the day of that race’s rating deadline.
 - **More races, or a different entry type:** press **Choose races** again, tick the races or pick the new type, and send it. The race office has to accept a change of type.
 - **Not racing after all:** press **Going to start?** or **Change start**, and choose no. You can change this until the start. The entry fee is still due.

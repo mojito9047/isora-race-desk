@@ -11,7 +11,7 @@
 Conventions:
 
 - No framework and no bundler. Keep it that way unless there is a strong reason.
-- Layout: run `sh tools/format.sh` after changing JavaScript or CSS. It needs `npm install -g prettier typescript`. It runs Prettier (settings in `.prettierrc.json`) for the code and `tools/layout-templates.js` for the HTML inside `html` templates, in turn, until neither changes anything. PHP is laid out with Prettier's PHP plugin (`npm install @prettier/plugin-php`): `prettier --write --plugin @prettier/plugin-php --tab-width 4 --print-width 120 --single-quote --brace-style per-cs --trailing-comma-php <files>`.
+- Layout: run `sh tools/format.sh` after changing JavaScript or CSS. It needs `npm install -g prettier typescript`. It runs Prettier (settings in `.prettierrc.json`) for the code and `tools/layout-templates.js` for the HTML inside `html` templates, in turn, until neither changes anything. PHP is laid out with Prettier's PHP plugin (`npm install @prettier/plugin-php`): `prettier --write --plugin @prettier/plugin-php --php-version 8.2 --tab-width 4 --print-width 120 --single-quote --brace-style per-cs --trailing-comma-php <files>`.
 - Write templates over as many lines as you like. The `html` tag drops each line break and the indentation after it, so they never add a space to the page. Where a space has to show, keep both sides of it on one line.
 - PHP follows PSR-12 at 120 columns. Prettier's PHP plugin (`@prettier/plugin-php`, four spaces, single quotes, `per-cs` braces) laid it out.
 - Comments are written for someone who knows sailing and some programming but has never seen this code:
@@ -81,6 +81,8 @@ What they share: `harness.js` (pages on an in-memory store, for `t1.js`, `t2.js`
 | `t13.js` | Race day: every boat in a race, what it still has to do, and recording what the office was told |
 | `t14.js` | PayPal's notices (against `fakepaypal.php`): payments settled without the payer coming back, two answers at once, false notices |
 | `t15.js` | Details confirmed once a year: the question, reminders, what is deleted and what never is, and the privacy notice |
+| `t16.js` | Two people at work at once, or an old page: nothing somebody else recorded is lost, collected twice or opened again. Also the safety list, deleting a race and the sail number match |
+| `t17.js` | Removing a boat that was never entered, and hiding one that was |
 | `site.js` | Signed-in checks on an installed test website: race office, owner and crew on an invented race, then clean-up. Never for a live site |
 | `width.js` | On the Joomla site: nothing in any page or dialog wider than its box, at 320, 360, 820 and 1300 px |
 | `phone.js` | Every screen as a phone shows it |

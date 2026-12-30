@@ -616,11 +616,14 @@ Lists.start({ irc: Lists.SEABHAC });
   }
   assert(+sql(`SELECT COUNT(*) FROM racedesk_docs WHERE col='raceday' AND gone=0 AND id LIKE '${skid}~%'`) > 0);
   assert.equal((await adm('manage', { id: skid, do: 'delete' })).s, 200);
-  assert.equal(
-    sql(`SELECT COUNT(*) FROM racedesk_docs WHERE col='raceday' AND gone=0 AND id LIKE '${skid}~%'`).trim(),
-    '0',
-  );
-  ok('a deleted account leaves no race day records');
+  const dayRecords = () =>
+    +sql(`SELECT COUNT(*) FROM racedesk_docs WHERE col='raceday' AND gone=0 AND id LIKE '${skid}~%'`);
+  assert(dayRecords() > 0, 'the race office keeps what was said about a race that is not long over');
+  sql(`UPDATE racedesk_docs SET body=JSON_SET(body, '$.date', '${day(-15)}') WHERE col='races' AND gone=0`);
+  sql("UPDATE racedesk_meta SET v=0 WHERE k='detailsnext'");
+  assert.equal((await adm('ratings', {})).s, 200);
+  assert.equal(dayRecords(), 0);
+  ok('a deleted account leaves no race day records two weeks after the race');
   console.log(
     'page errors',
     errs,

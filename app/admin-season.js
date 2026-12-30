@@ -222,6 +222,11 @@ const declarationFields = (season, saved, text) => {
     wordings: season.declaration ? [...earlier, { ver, text: season.declaration, until: now() }] : earlier,
   };
 };
+// Whether anybody has paid for a season, by hand or through PayPal. Its currency is then fixed, also on the server
+// (refuseNewCurrency in host/inc/guard.php).
+const seasonPaid = sid =>
+  list('accounts').some(account => account.id.startsWith(sid + '__') && account.payments?.length > 0) ||
+  !!PLUG.paidOnline?.(sid);
 // Adds or changes a season. A new one starts with ISORA's usual 7 days (168 hours) for entries and ratings,
 // declarations left open, and the newest season's declaration text.
 DLG.season = args => {
@@ -233,6 +238,8 @@ DLG.season = args => {
     hours: { entry: 168, rating: 168, decl: null },
     declaration: [...list('seasons')].sort((x, y) => y.year - x.year)[0]?.declaration || '',
   };
+  const paid = args.id && seasonPaid(args.id),
+    answers = new Map(); // what to do with each deadline that would open again, see followSeason
   return {
     title: args.id ? 'Edit season' : 'New season',
     // Everything here is saved with the season. PLUG.crewDue is there when host/crew.js is, which collects
@@ -242,7 +249,10 @@ DLG.season = args => {
         ${field('name', 'Name', season.name, { req: 1 })}
         ${field('year', 'Year', season.year, { type: 'number', req: 1, min: 2000, max: 2100 })}
         ${field('status', 'Status', season.status, { options: SSTAT })}
-        ${field('currency', 'Currency', season.currency, { options: ['EUR', 'GBP'] })}
+        ${field('currency', 'Currency', season.currency, {
+          options: paid ? [season.currency] : ['EUR', 'GBP'],
+          hint: paid && 'Fixed, because payments have been recorded',
+        })}
       </div>
       <h3>Entry fees</h3>
       <div class="grid">
@@ -266,6 +276,7 @@ DLG.season = args => {
           <p class="sub">
             Changing these deadlines moves every upcoming race that still uses the old default. Races with their own deadline, or with ratings already captured, stay as they are.
           </p>
+          <div id="d-moves" aria-live="polite"></div>
         `
       }
       <h3>IRC classes</h3>
@@ -298,19 +309,21 @@ DLG.season = args => {
         })}
       </div>
     `,
-    // Checks the form and saves the season, then moves the deadlines of races that follow it.
+    after: () => args.id && followSeason(season, answers),
+    // Checks the form and saves the season, together with the deadlines of the races that follow it.
     save: async values => {
       if (values.declMode !== 'open' && values.decl === '') return 'Give the time for closing start declarations.';
       if (values.crewMode === 'before' && values.crew === '') return 'Give the time crew lists are due.';
       const bands = [Rules.num(values.band0), Rules.num(values.band1)];
       if (!(bands[0] > bands[1] && bands[1] > 0)) return 'Class 0 has to start at a higher rating than Class 1.';
-      const hours = Object.fromEntries(['entry', 'rating'].map(key => [key, leadHours(values, key)]));
-      hours.decl =
-        values.declMode === 'open' ? null : leadHours(values, 'decl') * (values.declMode === 'after' ? -1 : 1);
+      const hours = seasonHours(values),
+        moves = args.id ? seasonMoves(season, hours) : [];
+      if (moves.some(move => move.ask && !answers.has(moveKey(move))))
+        return 'Some deadlines have passed already. Choose for each, under the default deadlines, whether to open it again.';
       // A season's id is its year, with a few letters after it when there is one for that year already.
       const id =
         args.id || String(values.year) + (get('seasons', String(values.year)) ? '-' + Rules.uid().slice(0, 3) : '');
-      await Store.set('seasons', id, {
+      const saved = {
         ...season,
         ...PLUG.seasonSave?.(values),
         ...(values.crewMode && { crew: crewDue(values) }),
@@ -328,25 +341,20 @@ DLG.season = args => {
         },
         hours,
         ...declarationFields(season, !!args.id, values.declaration),
+      };
+      // Each race that follows the old defaults gets the new ones. A deadline that has passed moves only if the race
+      // office said so. All of it is one save, so that the season never has other defaults than its races.
+      const moved = new Map();
+      for (const move of moves) {
+        if (move.passed || (move.ask && answers.get(moveKey(move)) !== 'open')) continue;
+        moved.set(move.race.id, { ...(moved.get(move.race.id) || move.race), [move.key]: move.moved });
+      }
+      await Store.batch(async () => {
+        await Store.set('seasons', id, saved);
+        await Store.many([...moved].map(([raceId, race]) => ['races', raceId, race]));
       });
       State.season = id;
-      // The default deadlines may have changed. Move every race ahead that still had exactly the old default. A
-      // race with its own deadline stays, and so does a rating deadline at which ratings have already been fixed.
-      const moved = [];
-      if (args.id)
-        for (const race of seasonRaces(id)) {
-          if (Rules.start(race) <= now()) continue;
-          const old = deadlines(race, season.hours),
-            fresh = deadlines(race, hours),
-            locked = list('entries').some(entry => entry.raceId === race.id && entry.lock),
-            changes = {};
-          for (const key in old)
-            if (race[key] === old[key] && fresh[key] !== old[key] && !(locked && key === 'ratingBy'))
-              changes[key] = fresh[key];
-          if (Object.keys(changes).length) moved.push(['races', race.id, { ...race, ...changes }]);
-        }
-      await Store.many(moved);
-      const count = moved.length;
+      const count = moved.size;
       toast(count ? `Season saved, deadlines moved for ${count} ${count === 1 ? 'race' : 'races'}` : 'Season saved');
     },
   };
@@ -385,6 +393,13 @@ const DEADLINES = {
   },
   crewBy: { name: 'Crew lists due' },
 };
+// Whether moving a deadline touches what is closed already. passed: it has passed, and its new time has too, so it stays
+// as it is. ask: it has passed, and its new time would open it again. An empty new time means no cut-off, which is open.
+const closedMove = (key, was, moved) => {
+  const closed = !!DEADLINES[key].closed && !!was && Rules.toMs(was) <= now(),
+    opens = !moved || Rules.toMs(moved) > now();
+  return { passed: closed && !opens, ask: closed && opens };
+};
 // What becomes of each deadline a race has when the race moves to another start. Every one keeps its gap to the start,
 // also one set by hand. The gap is counted on the clock face, so 09:00 stays 09:00 when the clocks change in between.
 // Gives a list of { key, was, moved, passed, ask }:
@@ -399,10 +414,83 @@ const deadlineMoves = (race, to) => {
     .filter(key => race[key])
     .map(key => {
       const was = race[key],
-        moved = Rules.shiftHours(was, hours),
-        closed = DEADLINES[key].closed && Rules.toMs(was) <= now(),
-        opens = Rules.toMs(moved) > now();
-      return { key, was, moved, passed: closed && !opens, ask: closed && opens };
+        moved = Rules.shiftHours(was, hours);
+      return { key, was, moved, ...closedMove(key, was, moved) };
+    });
+};
+// ---------- New default deadlines for a season ----------
+// The season's default deadlines as the form has them: hours before the start, as in the season's record.
+const seasonHours = values => ({
+  entry: leadHours(values, 'entry'),
+  rating: leadHours(values, 'rating'),
+  decl: values.declMode === 'open' ? null : leadHours(values, 'decl') * (values.declMode === 'after' ? -1 : 1),
+});
+// What becomes of the races' deadlines when a season gets other defaults (hours). Every race ahead that still has exactly
+// the old default follows. A race with its own deadline stays, and so does a rating deadline at which ratings have
+// already been fixed. Gives a list like deadlineMoves, with the race in each: { race, key, was, moved, passed, ask }.
+const seasonMoves = (season, hours) =>
+  seasonRaces(season.id)
+    .filter(race => Rules.start(race) > now())
+    .flatMap(race => {
+      const old = deadlines(race, season.hours),
+        fresh = deadlines(race, hours),
+        locked = list('entries').some(entry => entry.raceId === race.id && entry.lock);
+      return Object.keys(old)
+        .filter(key => (race[key] || '') === old[key] && fresh[key] !== old[key] && !(locked && key === 'ratingBy'))
+        .map(key => ({ race, key, was: old[key], moved: fresh[key], ...closedMove(key, old[key], fresh[key]) }));
+    });
+// Names one deadline of one race, for the race office's answer about it.
+const moveKey = ({ race, key }) => race.id + ' ' + key;
+// The question whether to open one race's deadline again. answer is 'keep', 'open' or not given yet.
+const reopenLine = (move, answer) => {
+  const text = DEADLINES[move.key],
+    again = move.moved ? `${text.again} ${Rules.fDT(move.moved)}` : 'Open them until the race office closes them';
+  return html`
+    <li>
+      <label class="field">
+        <span><b>${raceName(move.race)}:</b> ${text.closed} ${Rules.fDT(move.was)} <i>required</i></span>
+        <select data-reopen="${moveKey(move)}" required>
+          ${opts(
+            [
+              ['', 'Choose what to do'],
+              ['keep', text.keep],
+              ['open', again],
+            ],
+            answer,
+          )}
+        </select>
+      </label>
+    </li>
+  `;
+};
+// Keeps the box #d-moves in the season's dialog in step with the default deadlines while they are being changed. It asks
+// about each deadline that has passed and would open again. The answers go into the map answers, by moveKey.
+const followSeason = (season, answers) => {
+  const names = ['entry', 'entryUnit', 'rating', 'ratingUnit', 'decl', 'declUnit', 'declMode'],
+    input = name => ROOT.getElementById('d-' + name);
+  const follow = () => {
+    const values = Object.fromEntries(names.map(name => [name, input(name).value])),
+      asked = seasonMoves(season, seasonHours(values)).filter(move => move.ask);
+    $('#d-moves').innerHTML = esc(
+      asked.length > 0 &&
+        html`
+          <div class="note">
+            <b>Some deadlines have passed already.</b> With these defaults they would open again, so choose for each.
+            <ul>${asked.map(move => reopenLine(move, answers.get(moveKey(move))))}</ul>
+          </div>
+        `,
+    );
+  };
+  $('#d-moves').addEventListener('change', event => {
+    const { reopen } = event.target.dataset;
+    if (event.target.value) answers.set(reopen, event.target.value);
+    else answers.delete(reopen);
+  });
+  // Another default means another question, so earlier answers no longer count.
+  for (const name of names)
+    input(name).addEventListener('change', () => {
+      answers.clear();
+      follow();
     });
 };
 // One line about a deadline, for the box under the race's date. value is what its field in the form holds now.
@@ -497,7 +585,15 @@ const followRace = (race, season, locked) => {
   for (const key of ['date', 'time', ...keys]) input(key).addEventListener('change', follow);
   follow();
 };
-// Adds or changes a race. A race with entries cannot be deleted.
+// Whether anything belongs to a race: an entry, also one that still waits under Submissions, or results. The server
+// refuses to delete such a race (refuseIfRaceUsed in host/inc/guard.php), because fees and crew lists hang on it.
+const raceUsed = raceId =>
+  list('entries').some(entry => entry.raceId === raceId) ||
+  [...State.all.portal.values()].some(portal =>
+    Object.values(portal.entries || {}).some(entry => entry.raceId === raceId && !entry.withdrawn),
+  ) ||
+  !!get('results', raceId);
+// Adds or changes a race. A race that is used cannot be deleted.
 DLG.race = args => {
   const race = get('races', args.id) || { seasonId: args.sid, series: 'O', status: 'scheduled' },
     season = get('seasons', race.seasonId),
@@ -505,7 +601,7 @@ DLG.race = args => {
     locked = count && count.some(entry => entry.lock);
   return {
     title: args.id ? raceName(race) : 'Add race',
-    extra: args.id && !count.length && btn('delrace', 'Delete', { id: args.id }, 'text bad'),
+    extra: args.id && !raceUsed(args.id) && btn('delrace', 'Delete', { id: args.id }, 'text bad'),
     body: html`
       <div class="grid">
         ${field('code', 'Race code', race.code, { req: 1, hint: 'Same as in Sailwave, such as 06O1' })}
@@ -560,6 +656,15 @@ DLG.race = args => {
       ${field('notes', 'Notes for competitors', race.notes, { area: 3, wide: 1 })}
       ${check('declClosed', 'Start declarations closed: competitors can no longer sign for this race', race.declClosed)}
       ${check('published', 'Show this race to competitors', race.published)}
+      ${
+        args.id &&
+        raceUsed(args.id) &&
+        html`
+          <p class="sub">
+            This race has entries or results, so it cannot be deleted. If it will not be sailed, set its status to Cancelled.
+          </p>
+        `
+      }
     `,
     after: () => args.id && followRace(race, season, locked),
     save: async values => {
@@ -587,7 +692,7 @@ DLG.race = args => {
     },
   };
 };
-// Deletes a race that has no entries, after a second press.
+// Deletes a race that nothing belongs to, after a second press.
 ACT.delrace = async (data, element) => {
   if (!twice(element, 'Press again to delete')) return;
   await Store.del('races', data.id);

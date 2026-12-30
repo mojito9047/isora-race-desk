@@ -83,7 +83,7 @@
   const needs = (boat, entry, race) => {
     const entryLine = ['Entry', entryState(entry, race), race.entryBy];
     if (isOut(entry) || race.status === 'cancelled') return [entryLine];
-    if (entry.day.start?.v === 'no') return [entryLine, PLUG.startNeed(entry.day, race)];
+    if (Rules.staysOut(entry.day)) return [entryLine, PLUG.startNeed(entry.day, race)];
     const pic = entry.crewList?.people.find(person => person.id === entry.crewList.pic)?.name;
     return [
       entryLine,
@@ -102,7 +102,7 @@
   const entryPart = (boat, eid, entry, race) => {
     const items = needs(boat, entry, race),
       to = { owner: boat.owner, eid },
-      staysOut = entry.day.start?.v === 'no',
+      staysOut = Rules.staysOut(entry.day),
       certOpen = !staysOut && !entry.lock && Rules.toMs(race.ratingBy) > now() && has2(boat, boat.listed);
     return html`
       <section class="managed">

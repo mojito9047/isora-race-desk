@@ -86,9 +86,11 @@ Always give a first warning time. Without one, the app treats the race as starte
 3. If entries, ratings or start declarations have already closed and the move would open them again, choose for each one: keep it closed, or open it again until the new time. You cannot save the race until you have answered.
 4. Set the status to Postponed or Cancelled where that applies, then save. The entry fee for a cancelled race is still due.
 
+**To delete a race added by mistake:** open it and press **Delete**, twice. The button is only there while no boat has entered and the race has no results. Entries under **Submissions** count too. Otherwise set the status to Cancelled.
+
 If you open ratings again, owners can change their certificate. Ratings from the published lists are looked up again after the new deadline, but ratings you set yourself stay. If **Start declarations closed** is ticked, it stays ticked. Untick it to open them again.
 
-**To change a default deadline:** edit the season. Upcoming races still on the old default move with it. Races with their own deadline, or with ratings already set, stay as they are.
+**To change a default deadline:** edit the season. Upcoming races still on the old default move with it. If that would open a deadline that has passed, you choose for each one whether to keep it closed or open it again. Races with their own deadline, or with ratings already set, stay as they are.
 
 ## Add the race documents
 
@@ -225,7 +227,7 @@ The safety list helps you match a distress signal to a boat or a person. For eac
 2. Press **Safety list**. Press **Refresh** for the latest details.
 3. To print it, press **Print** and allow pop-up windows.
 
-Giving device numbers is optional, so a gap does not mean that nobody carries one. The list also says where a boat has no crew list or has not confirmed it. A boat that is not starting stays on the list, marked NOT STARTING.
+Giving device numbers is optional, so a gap does not mean that nobody carries one. A boat you have not accepted yet is at the end of the list, marked NOT ACCEPTED YET. Find out whether it is sailing. The list also says where a boat has no crew list or has not confirmed it. A boat that is not starting stays on the list, marked NOT STARTING.
 
 The EPIRB comes from the boat’s page under **Boats**. A number the owner adds gets there once the change is accepted under **Submissions**.
 
@@ -263,7 +265,7 @@ Payment is due when an owner enters. Once PayPal is switched on, they get a **Pa
 
 **To switch PayPal on,** an administrator opens Components, ISORA Race Desk, Options, PayPal in Joomla. The Fees page links there while PayPal is not set up. They add ISORA’s PayPal keys. Leave it in test mode until you have tried it. In test mode no real money is taken.
 
-To refund or correct a payment you recorded yourself, record a minus figure. A block or sponsor entry is one fixed fee, whatever the number of races.
+To refund or correct a payment you recorded yourself, record a minus figure. A recorded payment cannot be changed or removed. The season’s currency is fixed once anybody has paid. A block or sponsor entry is one fixed fee, whatever the number of races.
 
 **A boat paying per race** never pays more than the block entry fee for the season. Once it reaches that, Fees shows “capped at the block fee”. If the season has no block entry fee, there is no cap.
 
@@ -276,7 +278,7 @@ Owners say beforehand whether they will start. After the start, they declare a f
 1. Open **Race day** and choose the race. The line at the top counts who is starting and not starting, and after the start who has finished and retired.
 2. After the due time, set **Show** to **Going to start to do** and contact those owners.
 3. After the start, watch **not accounted for**. It counts boats that have not declared a finish or retirement. Set **Show** to **Finish declaration to do** to see them. Each owner’s mobile is in the table, and the name of the Person In Charge when it is someone else.
-4. If the owner or the Person In Charge tells you directly, press **Edit** in the boat’s row, then **Going to start**, **Finish** or **Retirement**. **Clear finish** or **Clear retirement** removes one recorded by mistake.
+4. If the owner or the Person In Charge tells you directly, press **Edit** in the boat’s row, then **Going to start**, **Finish** or **Retirement**. A boat with a finish or retirement counts as having started, even if it said it would not. **Clear finish** or **Clear retirement** removes one recorded by mistake.
 5. Press **Submitted** or **Retired** to read what the boat declared: the time, who declared it, any penalties, instructions from an authority and engine use. You can correct it there too. The line at the top names the boats that declared penalties or instructions. Read those before you score the race.
 6. Press **Export finish times**, which is there once a boat has finished or retired, for a CSV file with each boat’s sail number, finish time and any RET or DNS code. DNS means the boat did not start. Enter it in Sailwave yourself. It also gives any penalties taken and any authority instructions, and says each boat’s IRC class and which boats are double-handed.
 
@@ -306,7 +308,7 @@ If you leave the race on **All races**, you get each boat once with its primary 
 2. Press **YB fleet sheet**. An Excel file downloads in YB Tracking’s own layout.
 3. Check it and fill in the gaps before you send it to YB Tracking.
 
-The sheet lists every entry that is accepted or still waiting, by boat name. Boats marked as not starting are left off. If a boat changes its mind after you have sent the sheet, send YB Tracking a new one. Check for boats you have not accepted yet too.
+The sheet lists the entries you have accepted, by boat name. Entries still under **Submissions** are not on it, and **Race day** says how many there are. Boats marked as not starting are left off. If a boat changes its mind after you have sent the sheet, send YB Tracking a new one.
 
 - **Tracker ID:** filled in only for boats set to Own YB tracker.
 - **Skipper and owner:** the skipper column gives the Person In Charge, and the owner column gives the owner.
@@ -330,7 +332,7 @@ You can also import a competitor list. That adds new boats. The ratings in it ar
 
 ## Look after boats, owners and clubs
 
-Each has its own page with search and an **Add** button. A boat’s page shows its rating on the published list today and any the owner gave. You can add, change or remove the boat’s photo there too. You can delete a boat or owner only when nothing uses them. A boat’s class and owner are copied when it enters, so change an existing entry under **Entries**.
+Each has its own page with search and an **Add** button. A boat’s page shows its rating on the published list today and any the owner gave. You can add, change or remove the boat’s photo there too. You can delete a boat or owner only when nothing uses them. When an owner removes a boat that was never entered, it goes from your list too. A boat an owner has hidden stays here as before. A boat’s class and owner are copied when it enters, so change an existing entry under **Entries**.
 
 **The club list** comes from **Clubs**. Owners choose their club from it. If theirs is missing, they choose “Not listed” and type the name. Add that club under **Clubs** so that others can choose it.
 
@@ -361,7 +363,7 @@ Owners and crew create their own website accounts from the **Register** page, wh
 - **Give someone race office access:** in Joomla, open Users, Manage, open the person and tick the “Race office” group. They can then see every competitor’s contact details and fees. If there is no such group yet, make it under Users, Groups, with Registered as its parent. Then open Components, ISORA Race Desk, Options, Permissions, and allow “Work in the race office” for it. Super Users always have access.
 - **See who has race office access, or take it away:** in Users, Manage, filter the list by the “Race office” group, then by “Super Users”. To take access away, open the person and untick the group.
 - **Change how long people stay signed in:** open System, Plugins, Authentication - Cookie, and set the number of days. The guides for owners and crew say 180 days, so set the live website to the same.
-- **Delete a person:** delete their account in Joomla. This happens at once and cannot be undone. Do not do it while they are racing or about to race, because you would lose their shore contact and crew list. Deleting removes their contact details, shore contact, date of birth and beacon numbers, including those under **Owners**, where only the name stays. It also removes their crew places, their boats’ crew lists, race day records, crew finder listings, and any start declaration signed for an entry that was declined or still waiting under **Submissions**. Accepted entries stay, with the boat, its MMSI and EPIRB numbers and the owner’s name. Each keeps the owner’s choice of primary or secondary certificate, so the race still uses it. Each also keeps its signed start declaration: who signed, when, and which version of the wording. Open the entry under **Entries** to see it, and press the wording version to read the text that was signed. Payments stay too, and so does their name on other boats’ past crew lists.
+- **Delete a person:** delete their account in Joomla. This happens at once and cannot be undone. Do not do it while they are racing or about to race, because you would lose their mobile number and shore contact. Deleting removes their contact details, shore contact, date of birth and beacon numbers, including those under **Owners**, where only the name stays. It also removes their crew places, crew finder listings, and any start declaration signed for an entry that was declined or still waiting under **Submissions**. Their boats’ crew lists (names only) and race day records are removed two weeks after each race, so you still have them during it. Accepted entries stay, with the boat, its MMSI and EPIRB numbers and the owner’s name. Each keeps the owner’s choice of primary or secondary certificate, so the race still uses it. Each also keeps its signed start declaration: who signed, when, and which version of the wording. Open the entry under **Entries** to see it, and press the wording version to read the text that was signed. Payments stay too, and so does their name on other boats’ past crew lists.
 
 Competitors should use one account per boat. If a second account adds the same boat, you get a duplicate.
 

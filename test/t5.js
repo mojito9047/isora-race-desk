@@ -656,10 +656,24 @@ Lists.start({ irc: Lists.SEABHAC });
   const kept = sql("SELECT col, id FROM racedesk_docs WHERE body LIKE '%0101%' OR body LIKE '%0102%'").trim();
   assert.equal(kept, 'skippers\ts3');
   ok("deleting an account clears the race office's copy of the person's details, but for the name");
-  assert.equal(sql("SELECT COUNT(*) FROM racedesk_docs WHERE col='crewlists' AND gone=0").trim(), '0');
   assert.equal(sql('SELECT COUNT(*) FROM racedesk_crew').trim(), '0');
   assert.deepEqual((await kim('crew')).j.aboard, []);
-  ok('deleting an account removes its crew and lists');
+  // The race office keeps the crew lists until two weeks after the race. Then the daily look clears them.
+  const listCount = () => +sql("SELECT COUNT(*) FROM racedesk_docs WHERE col='crewlists' AND gone=0"),
+    dailyLook = async () => {
+      sql("UPDATE racedesk_meta SET v=0 WHERE k='detailsnext'");
+      assert.equal((await kim('ratings', {})).s, 200);
+    };
+  const datesOf = days =>
+    sql(`UPDATE racedesk_docs SET body=JSON_SET(body, '$.date', '${day(days)}') WHERE col='races' AND gone=0`);
+  assert(listCount() > 0);
+  datesOf(-13);
+  await dailyLook();
+  assert(listCount() > 0, 'still there 13 days after the race');
+  datesOf(-15);
+  await dailyLook();
+  assert.equal(listCount(), 0);
+  ok('deleting an account removes its crew, and its crew lists two weeks after the race');
   // switched off, and a site installed before crew lists existed
   sql("DROP TABLE racedesk_crew; DELETE FROM racedesk_meta WHERE k='crew'");
   assert.equal((await kim('crew')).s, 200);

@@ -91,7 +91,7 @@
       ];
     }
     if (day?.retired) return ['', 'Retired ' + when(day.retired.time, race)];
-    if (day?.start?.v === 'no') return ['', 'Did not start'];
+    if (Rules.staysOut(day)) return ['', 'Did not start'];
     return ['warn', 'Not declared'];
   };
 
@@ -101,15 +101,15 @@
     const day = days[entry.id];
     return [
       PLUG.startNeed(day, race),
-      ...(day?.start?.v === 'no' ? [] : earlierNeed(entry, race)),
+      ...(Rules.staysOut(day) ? [] : earlierNeed(entry, race)),
       [
         'Finish declaration',
-        begun(race) ? endState(day, race) : ['', day?.start?.v === 'no' ? 'Not needed' : 'Due after the race'],
+        begun(race) ? endState(day, race) : ['', Rules.staysOut(day) ? 'Not needed' : 'Due after the race'],
       ],
     ];
   };
   // Whether the owner said that the boat is not going to start.
-  PLUG.notStarting = entry => days[entry.id]?.start?.v === 'no';
+  PLUG.notStarting = entry => Rules.staysOut(days[entry.id]);
   // The line about starting on its own, for a crew manager (host/manager.js).
   PLUG.startNeed = (day, race) => ['Going to start', intent(day, race), due(race)];
   // "Going to start?" beside the crew list button.
@@ -124,13 +124,13 @@
   PLUG.head = (entry, past) => {
     const day = days[entry.id];
     if (day?.finish || day?.retired) return entry.decl && chip(...endState(day, entry.race));
-    if (day?.start?.v === 'no') return chip('', past ? 'Did not start' : 'Not starting');
+    if (Rules.staysOut(day)) return chip('', past ? 'Did not start' : 'Not starting');
     return past && chip('warn', 'Finish not declared');
   };
   // The buttons on an entry once its race has started.
   PLUG.after = entry => {
     const day = days[entry.id];
-    if (day?.start?.v === 'no') return '';
+    if (Rules.staysOut(day)) return '';
     return html`
       ${btn(
         'open',
@@ -164,14 +164,14 @@
           begun(entry.race) &&
           time < Rules.start(entry.race) + OPEN_FOR &&
           !day?.old &&
-          day?.start?.v !== 'no' &&
+          !Rules.staysOut(day) &&
           !day?.finish &&
           !day?.retired
         );
       })
       .sort((x, y) => Rules.start(y.race) - Rules.start(x.race));
     const ahead = entries
-      .filter(entry => !begun(entry.race) && days[entry.id]?.start?.v !== 'no')
+      .filter(entry => !begun(entry.race) && !Rules.staysOut(days[entry.id]))
       .sort((x, y) => Rules.start(x.race) - Rules.start(y.race));
     return [
       ...open,
@@ -213,7 +213,7 @@
   PLUG.nowIds = () => (State.route === 'enter' ? current().map(entry => entry.id) : []);
   // Whether the declaration is still to be signed and can be. Like the owner, they can sign after the start too, until
   // declarations close. A boat that is not starting needs no declaration.
-  const canSign = duty => !duty.signed && duty.day?.start?.v !== 'no' && Rules.declOpen(duty.race, now());
+  const canSign = duty => !duty.signed && !Rules.staysOut(duty.day) && Rules.declOpen(duty.race, now());
   // What the card says about the boat. Before the start: whether the declaration is signed, and whether the boat starts.
   // After it: the finish or retirement, and a declaration that can still be signed.
   const chargeState = duty => {
@@ -270,7 +270,7 @@
     const needsCard = ({ race, day, ...duty }) => {
       if (!race || race.status === 'cancelled') return false;
       if (!begun(race)) return true;
-      if (now() >= Rules.start(race) + OPEN_FOR || day?.start?.v === 'no') return false;
+      if (now() >= Rules.start(race) + OPEN_FOR || Rules.staysOut(day)) return false;
       return (!day?.finish && !day?.retired) || canSign({ ...duty, race, day });
     };
     return charge
@@ -609,7 +609,7 @@
     State.all.raceday.get(entry.portal ? entry.portal.uid + '~' + entry.portal.eid : 'office~' + entry.id) ||
     (entry.src === 'results' ? { old: true } : undefined);
   // A boat that is not starting needs no crew list.
-  PLUG.officeNeed = (entry, race) => (dayOf(entry)?.start?.v === 'no' ? null : earlierOfficeNeed(entry, race));
+  PLUG.officeNeed = (entry, race) => (Rules.staysOut(dayOf(entry)) ? null : earlierOfficeNeed(entry, race));
   // Whether a boat is going to start.
   PLUG.officeStart = (entry, race) => intent(dayOf(entry), race);
   // Its finish declaration: that it was sent or the boat retired or, without either, whether it is due. That is from
@@ -619,7 +619,7 @@
     if (day?.old) return endState(day, race);
     if (day?.finish) return ['ok', 'Submitted'];
     if (day?.retired) return ['', 'Retired'];
-    if (day?.start?.v === 'no') return ['', begun(race) ? 'Did not start' : 'Not needed'];
+    if (Rules.staysOut(day)) return ['', begun(race) ? 'Did not start' : 'Not needed'];
     return begun(race) ? ['warn', 'Due'] : ['', 'Not due'];
   };
   // The race day state of an entry in one: before the start whether it is going to start, afterwards how it ended.
@@ -627,7 +627,7 @@
   // For the page "Race day": by when owners say whether they will start.
   PLUG.officeDayBy = due;
   // Whether a boat is not going to start.
-  PLUG.officeOut = entry => dayOf(entry)?.start?.v === 'no';
+  PLUG.officeOut = entry => Rules.staysOut(dayOf(entry));
   // To do, from two days before a race until 14 days after it: boats that retired, boats that have not said whether
   // they start, once that is overdue, and boats not accounted for after the start.
   PLUG.todo = season => [
@@ -705,7 +705,7 @@
   PLUG.officeDayCounts = (race, entries) => {
     const count = test => entries.filter(entry => test(dayOf(entry))).length,
       missing = count(day => endState(day, race)[0] === 'warn'),
-      starting = `${count(day => day?.start?.v === 'yes')} starting, ${count(day => day?.start?.v === 'no')} not starting`,
+      starting = `${count(day => day?.start?.v === 'yes')} starting, ${count(day => Rules.staysOut(day))} not starting`,
       // Boats whose finish declaration the race office should read before it scores the race.
       toRead = entries.filter(entry => {
         const finish = dayOf(entry)?.finish;
@@ -769,7 +769,7 @@
             entry.cls,
             finish?.time.slice(0, 10),
             finish && clockTime(finish.time),
-            finish ? '' : retired ? 'RET' : entry.day?.start?.v === 'no' ? 'DNS' : '',
+            finish ? '' : retired ? 'RET' : Rules.staysOut(entry.day) ? 'DNS' : '',
             finish?.name,
             finish?.note || retired?.note,
             finish?.penalties,

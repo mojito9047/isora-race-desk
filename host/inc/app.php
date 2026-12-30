@@ -28,6 +28,8 @@ require_once __DIR__ . '/papers.php';
 require_once __DIR__ . '/safety.php';
 require_once __DIR__ . '/details.php';
 require_once __DIR__ . '/entrymail.php';
+require_once __DIR__ . '/guard.php';
+require_once __DIR__ . '/boats.php';
 
 /**
  * A refusal the person is told about, such as a race that has closed. Anything else that goes wrong is a fault: it
@@ -58,7 +60,8 @@ final class Refused extends Exception
  *
  * Who may read and write what:
  * - the race office (role 'admin'): the collections in OFFICE, and also 'public' and 'feedback', which hold what
- *   others see. It also reads every portal record, crew list, race day and payment;
+ *   others see. It also reads every portal record, crew list, race day and payment. What its saves may not do is in
+ *   guard.php;
  * - everybody signed in: their own portal/<id>, checked by stamp(), and reading their own feedback/<id>;
  * - visitors: reading 'public', the published copy without contact details.
  * Crew lists, race day, payments and the crew finder are not written that way: each has methods of its own that
@@ -85,6 +88,8 @@ class App
     use Safety;
     use Details;
     use EntryMail;
+    use Guard;
+    use Boats;
 
     /**
      * The largest record that can be saved, in bytes. A whole request may be hardly larger (body()), so
@@ -353,6 +358,8 @@ class App
                     }
                 }
             }
+        } else {
+            $doc = $this->officeMaySave($collection, $id, $delete ? null : $doc);
         }
         $body = $delete
             ? null
@@ -390,10 +397,12 @@ class App
      *   that were deleted (see details.php) are not brought back by a page that still had them;
      * - every time is set by this server's clock. Certificate choices and declarations count by when they were
      *   made;
-     * - a certificate choice can be added, never changed or taken away. The rating deadline decides which one
-     *   counts;
+     * - a certificate choice can be added, never changed or taken away: see withNewChoices(). The rating deadline
+     *   decides which one counts;
      * - a signed declaration stays as it was signed;
      * - boats and entries sent earlier do not disappear when they are left out;
+     * - `hidden` and `removed`, the boats taken out of the account, are not the browser's to say (see boats.php). A
+     *   removed boat is not brought back by a page that still had it, and a hidden one shows again once it is entered;
      * - an entry cannot be withdrawn, because its fee stays due. An owner who will not race says "not starting"
      *   instead.
      */
@@ -412,11 +421,18 @@ class App
         } elseif (isset($was->cleared)) {
             $out->cleared = $was->cleared;
         }
+        // the boats taken out of the account
+        foreach (['hidden', 'removed'] as $field) {
+            if (isset($was->$field)) {
+                $out->$field = clone $was->$field;
+            }
+        }
         // the kind of entry for each boat and season: pay per race, block entry or sponsor
         $out->cats = new stdClass();
         foreach ([$was, $new] as $src) {
             foreach (self::obj($src->cats ?? null) as $key => $value) {
-                if (in_array($value, ['single', 'block', 'sponsor'], true)) {
+                $bid = substr((string) $key, (int) strrpos((string) $key, '_') + 1); // the key is <season>_<boat>
+                if (in_array($value, ['single', 'block', 'sponsor'], true) && !isset($was->removed->$bid)) {
                     $out->cats->$key = $value;
                 }
             }
@@ -425,7 +441,7 @@ class App
         // it again
         $out->boats = clone self::obj($was->boats ?? null);
         foreach (self::obj($new->boats ?? null) as $key => $boat) {
-            if (!($boat instanceof stdClass)) {
+            if (!($boat instanceof stdClass) || isset($was->removed->$key)) {
                 continue;
             }
             $old = $out->boats->$key ?? null;
@@ -439,19 +455,16 @@ class App
                 !($entry instanceof stdClass) ||
                 !is_string($entry->raceId ?? null) ||
                 !is_string($entry->bid ?? null) ||
+                isset($was->removed->{$entry->bid}) ||
                 $key !== $entry->raceId . '__' . $entry->bid
             ) {
                 continue;
             }
             $old = $out->entries->$key ?? null;
-            $certs = is_array($old->certs ?? null) ? $old->certs : [];
-            // only what comes after the choices on file is new
-            foreach (array_slice(is_array($entry->certs ?? null) ? $entry->certs : [], count($certs)) as $cert) {
-                if (in_array($cert->v ?? null, ['primary', 'secondary'], true)) {
-                    $certs[] = (object) ['v' => $cert->v, 'at' => $now];
-                }
+            if (!$old) {
+                unset($out->hidden->{$entry->bid});
             }
-            $entry->certs = array_slice($certs, 0, 200);
+            $entry->certs = self::withNewChoices($old->certs ?? null, $entry->certs ?? null, $now);
             if (isset($old->decl)) {
                 $entry->decl = $old->decl;
             } elseif (($entry->decl ?? null) instanceof stdClass && trim((string) ($entry->decl->name ?? '')) !== '') {
@@ -478,6 +491,26 @@ class App
             $out->entries->$key = $entry;
         }
         return $out;
+    }
+
+    /**
+     * An entry's certificate choices: those on file, and after them the new ones among what the page sent, with this
+     * server's time. A choice is new when it comes after as many as there are on file. It is also new when the page made
+     * it later than the newest on file: the crew manager may have chosen while the owner's form was open, so that the
+     * owner's page knew of fewer choices than there are.
+     */
+    private static function withNewChoices(mixed $onFile, mixed $sent, int $now): array
+    {
+        $choices = is_array($onFile) ? $onFile : [];
+        $known = count($choices);
+        $newest = max([0, ...array_map(fn($choice) => $choice->at ?? 0, $choices)]);
+        foreach (is_array($sent) ? array_values($sent) : [] as $place => $choice) {
+            $isNew = $place >= $known || ($choice->at ?? 0) > $newest;
+            if ($isNew && in_array($choice->v ?? null, ['primary', 'secondary'], true)) {
+                $choices[] = (object) ['v' => $choice->v, 'at' => $now];
+            }
+        }
+        return array_slice($choices, 0, 200);
     }
 
     /**
@@ -686,6 +719,7 @@ class App
             $action === 'paid' => $this->payFinish($user, $text('order')),
             $action === 'paytell' && $office => $this->payTell(($input->secure ?? false) === true) + ['ok' => true],
             $action === 'day' => $this->dayDo($user, $input) + ['ok' => true],
+            $action === 'boat' => $this->boatDo($user, $input) + ['ok' => true],
             $action === 'finder' => $this->finderDo($user, $input) + ['ok' => true],
             $action === 'photo' => $this->photoPut($user, $input) + ['ok' => true],
             $action === 'paper' && $office => $this->paperPut($user, $input) + ['ok' => true],
@@ -971,10 +1005,10 @@ class App
     }
 
     /**
-     * Everything that has to go once an account is deleted: crew places, crew lists, race day records, crew finder
-     * listings and photos (see crewForget), the person's own record and what they were told, and the contact details
-     * in the race office's copy. What stays: accepted entries with their boat, certificate choices and signed
-     * declaration, payments, and names on past lists.
+     * Everything that has to go once an account is deleted: crew places, crew finder listings and photos (see
+     * crewForget), the person's own record and what they were told, and the contact details in the race office's copy.
+     * What stays: accepted entries with their boat, certificate choices and signed declaration, payments, and names on
+     * past lists. Crew lists and race day records stay until two weeks after the race, see clearLeftRecords().
      */
     protected function forgetPerson(string $uid): void
     {

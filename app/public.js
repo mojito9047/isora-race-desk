@@ -352,7 +352,7 @@ const enterRace = race => {
       ? Object.entries(State.mine?.entries || {}).filter(([, entry]) => entry.raceId === race.id && !entry.withdrawn)
       : [],
     open = currentSeason()?.status === 'open' && Rules.toMs(race.entryBy) > now(),
-    more = Object.keys(State.mine?.boats || {}).some(boatId => !mine.some(([, entry]) => entry.bid === boatId));
+    more = myBoats().some(boat => !mine.some(([, entry]) => entry.bid === boat.id));
   const state = id => {
     const status = State.feedback.entries?.[id]?.status;
     return status === 'accepted'
@@ -600,8 +600,11 @@ ACT.allcols = (data, element) => {
 // ---------- My entries: details and boats ----------
 // Who the contact ashore is to the sailor.
 const REL = ['', 'Spouse or partner', 'Family', 'Friend', 'Club officer', 'Other'];
-// The owner's boats as a list, each with its id.
-const myBoats = () => Object.entries(State.mine.boats || {}).map(([id, boat]) => ({ ...boat, id }));
+// The owner's boats as a list, each with its id, without those the owner has hidden (host/boats.js).
+const myBoats = () =>
+  Object.entries(State.mine?.boats || {})
+    .filter(([id]) => !State.mine.hidden?.[id])
+    .map(([id, boat]) => ({ ...boat, id }));
 // The form for a boat, used by the owner (DLG.myboat) and by the race office (DLG.boat). PLUG.boatSafety adds the
 // EPIRB and PLUG.boatForm the photo.
 const boatFields = (boat, clubs) => html`
@@ -925,7 +928,7 @@ VIEW.enter = () => {
     races = site().races,
     entries = Object.entries(State.mine.entries || {})
       .map(([id, entry]) => ({ ...entry, id, race: races.find(race => race.id === entry.raceId) }))
-      .filter(entry => entry.race && !entry.withdrawn)
+      .filter(entry => entry.race && !entry.withdrawn && !State.mine.hidden?.[entry.bid])
       .sort((a, b) => {
         const time = now(),
           startedA = Rules.start(a.race) <= time,
@@ -968,6 +971,7 @@ VIEW.enter = () => {
               boats.length ? '' : 'primary',
             )
           }
+          ${PLUG.hiddenBoats?.()}
         </article>
         <article class="${stage === 2 && !up.length ? 'todo' : ''}">
           <h2>Races</h2>
@@ -1031,6 +1035,7 @@ DLG.myboat = args => {
   const boat = State.mine.boats?.[args.bid] || {};
   return {
     title: args.bid ? 'Edit ' + boat.name : 'Add your boat',
+    extra: args.bid && PLUG.boatAway?.(args.bid),
     body: boatFields(boat, site().clubs || []),
     save: values =>
       Store.setMine({
@@ -1186,7 +1191,8 @@ const certForm = (entry, race, boat, listed = State.feedback.boats?.[boat?.id]) 
   `;
 };
 // The owner says which certificate applies to one race. Each choice is added to the entry's list and none is
-// replaced, because the last one before the rating deadline is the one that counts (Rules.latest).
+// replaced, because the last one before the rating deadline is the one that counts (Rules.latest). The list is read
+// again when saving: the crew manager may have chosen while the form was open.
 DLG.mycert = args => {
   const entry = State.mine.entries[args.eid],
     race = site().races.find(x => x.id === entry.raceId),
@@ -1197,7 +1203,9 @@ DLG.mycert = args => {
     save: values =>
       now() >= Rules.toMs(race.ratingBy)
         ? 'The rating deadline has passed. Contact the race office.'
-        : mineEntry(args.eid, { certs: [...(entry.certs || []), { v: values.v, at: now() }] }).then(() => {
+        : mineEntry(args.eid, {
+            certs: [...(State.mine.entries[args.eid].certs || []), { v: values.v, at: now() }],
+          }).then(() => {
             toast('Certificate choice recorded');
           }),
   };

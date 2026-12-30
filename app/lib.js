@@ -22,7 +22,8 @@
 // the page. When one changes, change the other:
 // - Rules.crewReady and ready() in host/inc/crew.php, Rules.crewShut and started() there
 // - Rules.crewBy and crewBy() in host/inc/entrymail.php
-// - Rules.latest and latest(), Rules.declOpen and signingClosed(), in host/inc/raceday.php
+// - Rules.latest and latest(), Rules.declOpen and signingClosed(), Rules.staysOut and starting(), in
+//   host/inc/raceday.php
 // - Rules.listed, Rules.ircClass, Rules.ratingState (raceRating() there) and the functions of the same purpose in
 //   host/inc/ratings.php
 // - Rules.feeDue and feesOf() in host/inc/pay.php
@@ -335,6 +336,9 @@ const Rules = {};
     withdrawn: 'Withdrawn',
     rejected: 'Declined',
   };
+  // Whether a boat stays out of a race: it was said that it would not start, and no finish or retirement shows that it
+  // did after all. day is its race day record, if it has one.
+  Rules.staysOut = day => day?.start?.v === 'no' && !day.finish && !day.retired;
   // Whether an entry still counts: not withdrawn and not declined.
   Rules.active = entry => entry.status === 'accepted' || entry.status === 'pending';
   // What the races cost when each is paid for on its own. A race's own fee (race.fee) comes before the season's fee for

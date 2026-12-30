@@ -82,6 +82,20 @@
   // The "Safety list" button on the pages Entries and Race day.
   PLUG.raceTools = rid => html`${formerTools?.(rid)}${link('admin-safety-' + rid, 'Safety list', 'cta ghost')}`;
   const LIST = { confirmed: 'Crew list confirmed', draft: 'Crew list not confirmed', none: 'No crew list' };
+  // How many boats on the list the race office has not accepted yet, in a sentence, or nothing.
+  const waitingLine = sheet => {
+    const count = sheet.boats.filter(boat => boat.waiting).length;
+    return (
+      count > 0 &&
+      html`
+        <p>
+          <b>${count} ${count === 1 ? 'boat has' : 'boats have'} not been accepted into the race yet,</b> and ${
+            count === 1 ? 'is' : 'are'
+          } at the end of the list. Find out whether ${count === 1 ? 'it is' : 'they are'} sailing.
+        </p>
+      `
+    );
+  };
   // The list as a table, one row for each person. The boat's own cells span the rows of its people. who(i) gives
   // the cells of the boat's person i, or what is known when it has no crew list.
   const safetyTable = sheet =>
@@ -119,6 +133,7 @@
               <tr class="first">
                 <td rowspan="${rows}">
                   <b>${boat.boat}</b> ${boat.sail}
+                  ${boat.waiting && html`<br><b>NOT ACCEPTED YET</b>`}
                   ${boat.starting === 'no' && html`<br><b>NOT STARTING</b>`}
                   ${boat.two && html`<br>Double-handed`}
                   <br>
@@ -178,6 +193,7 @@
             )} people on crew lists. As at ${Rules.fDT(data.at)}
             . It holds personal details: keep it to the people who need it.
           </p>
+          ${waitingLine(data)}
           ${
             data.boats.length
               ? html`<div class="scroll">${safetyTable(data)}</div>`
@@ -217,6 +233,7 @@
             <body>
               <h1>ISORA safety list: ${heading}</h1>
               <p>As at ${Rules.fDT(data.at)}. Personal details: for the race office and the rescue services only.</p>
+              ${waitingLine(data)}
               ${safetyTable(data)}
             </body>
           </html>

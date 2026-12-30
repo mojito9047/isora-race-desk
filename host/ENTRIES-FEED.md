@@ -51,7 +51,7 @@ Only accepted entries are sent. Withdrawn and declined boats drop out, so replac
 | `secondary_available` | Whether the boat has a secondary certificate on the list |
 | `irc_class` | `IRC Class 0`, `IRC Class 1` or `IRC Class 2`, from the season's rating bands and the rating above; null while there is no rating, or for a boat not rated under IRC |
 | `double_handed` | true when the owner's crew list for this race says the boat sails double-handed, and for a boat entered in the old class IRC 2-Handed |
-| `starting` | `yes`, `no`, or null if nobody has said. It comes from the owner, their crew manager, the Person In Charge or the race office |
+| `starting` | `yes`, `no`, or null if nobody has said. It comes from the owner, their crew manager, the Person In Charge or the race office. Always `yes` once the boat has finished or retired |
 | `retired_at`, `finished_at` | As declared by the owner or the Person In Charge, or recorded by the race office. Null if nobody has |
 
 The rating and certificate can still change after `rating_final` is true if the ISORA race office corrects them, so read the feed again before working out results.

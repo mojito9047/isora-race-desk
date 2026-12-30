@@ -245,6 +245,20 @@
     location.hash = 'admin-day-' + data.race;
   };
 
+  // Says that boats still wait to be accepted, because the YB fleet sheet leaves them out until they are.
+  const waitingNote = count =>
+    count > 0 &&
+    html`
+      <p class="note">
+        <b>${count} ${count === 1 ? 'boat still waits' : 'boats still wait'} to be accepted.</b> Decide on ${
+          count === 1 ? 'it' : 'them'
+        } under ${link('admin-inbox', 'Submissions')}. ${
+          PLUG.raceTools &&
+          'Until then the YB fleet sheet leaves them out, and the safety list marks them as not accepted.'
+        }
+      </p>
+    `;
+
   // The names of the entries that were withdrawn or declined, below the table.
   const goneList = gone =>
     gone.length > 0 &&
@@ -283,6 +297,7 @@
         <h2>${raceName(race)}, ${Rules.fDay(race.date)} ${race.time}</h2>
         ${race.status === 'cancelled' && html`<p class="note">This race is cancelled. Fees are still due.</p>`}
         ${PLUG.officeDayCounts?.(race, entered.filter(Rules.active))}
+        ${waitingNote(boats.filter(row => row.entry.sent).length)}
         ${
           PLUG.officeFinish &&
           Rules.start(race) <= now() &&

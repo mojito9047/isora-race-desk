@@ -113,6 +113,9 @@ trait Manager
             throw new Refused('invalid_argument');
         }
         $this->boatOf($owner, $bid);
+        if (self::isHidden($this->doc('portal', $owner), $bid)) {
+            throw new Refused('boat', 400, 'The owner has hidden this boat, so it cannot be entered.');
+        }
         $raceIds = array_unique(array_filter(is_array($input->races ?? null) ? $input->races : [], 'is_string'));
         if (!$raceIds) {
             throw new Refused('invalid_argument', 400, 'Choose at least one race.');
@@ -220,7 +223,7 @@ trait Manager
         foreach ($mine as $named) {
             $portal = $this->doc('portal', $named->owner);
             $boat = $portal->boats->{$named->bid} ?? null;
-            if (!($boat instanceof stdClass)) {
+            if (!($boat instanceof stdClass) || self::isHidden($portal, $named->bid)) {
                 continue;
             }
             $listed = null; // what the rating lists say about the boat, once the race office has it

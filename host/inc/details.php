@@ -14,6 +14,8 @@
  * Nobody's details are deleted without two such emails that could be sent, the second at least two weeks before, or
  * while the person is in a race that is not over.
  *
+ * The same daily look also clears what was kept for a while of accounts that were deleted: see clearLeftRecords().
+ *
  * What was sent is kept in reminders/<account>. {meta} 'detailsnext' holds when there may be something to do next.
  *
  * @copyright  Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association).
@@ -115,6 +117,7 @@ trait Details
         if (!$this->detailsClaim($now)) {
             return;
         }
+        $this->clearLeftRecords();
         $settings = $this->doc('settings', 'details') ?? new stdClass();
         $mode = $settings->mode ?? 'ask';
         $next = $now + self::DETAILS_DAY;
@@ -321,17 +324,55 @@ trait Details
         }
     }
 
+    /** Whether a race is still ahead or started less than two weeks ago. Not when it was cancelled or is not on file. */
+    private function raceNotLongOver(?stdClass $race, int $now): bool
+    {
+        return $race &&
+            ($race->status ?? '') !== 'cancelled' &&
+            $this->startOrDayEnd($race) > $now - self::REMIND_GAP * self::DETAILS_DAY;
+    }
+
+    /**
+     * Deletes the crew lists and race day records of owners whose accounts were deleted, once two weeks have passed since
+     * the race. forgetPerson() in app.php leaves them until then. An owner is gone when they have no record of their own
+     * and no account.
+     */
+    private function clearLeftRecords(): void
+    {
+        $portals = $this->all('portal');
+        $isGone = fn(string $owner): bool => !isset($portals[$owner]) && $this->userById($owner) === null;
+        $this->change(fn(int $rev) => $this->clearRaceRecords($rev, $isGone));
+    }
+
+    /**
+     * Deletes the crew lists and race day records of every owner for whom $isWanted($owner) is true, apart from those of
+     * races that are not long over. Records of entries the race office made itself (office~...) have no owner, and stay.
+     */
+    private function clearRaceRecords(int $rev, callable $isWanted): void
+    {
+        $now = $this->now();
+        $races = $this->all('races');
+        foreach (['crewlists', 'raceday'] as $collection) {
+            foreach ($this->all($collection) as $id => $record) {
+                $owner = strstr((string) $id, '~', true);
+                if (
+                    $owner !== 'office' &&
+                    !$this->raceNotLongOver($races[$record->raceId ?? ''] ?? null, $now) &&
+                    $isWanted($owner)
+                ) {
+                    $this->store($rev, $collection, (string) $id, null);
+                }
+            }
+        }
+    }
+
     /**
      * Everyone in a race that starts later or started less than two weeks ago: owners with an entry and people on a crew
      * list, as account => true. Their shore contacts may still be needed.
      */
     private function peopleRacing(int $now): array
     {
-        $ahead = array_filter(
-            $this->all('races'),
-            fn($race) => ($race->status ?? '') !== 'cancelled' &&
-                $this->startOrDayEnd($race) > $now - self::REMIND_GAP * self::DETAILS_DAY,
-        );
+        $ahead = array_filter($this->all('races'), fn($race) => $this->raceNotLongOver($race, $now));
         $out = [];
         foreach ($this->all('portal') as $uid => $portal) {
             foreach ((array) ($portal->entries ?? []) as $entry) {

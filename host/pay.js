@@ -250,6 +250,8 @@
     boat?.portal
       ? online(sid, boat.portal.uid, boat.portal.bid).reduce((sum, payment) => sum + payment.amt - payment.refunded, 0)
       : 0;
+  // Whether anybody has paid through PayPal for a season.
+  PLUG.paidOnline = sid => [...State.all.payments.values()].some(payment => payment.sid === sid && counts(payment));
   // Why PayPal has not cleared a payment, and what the race office can do. The keys are PayPal's own words
   // (status_details.reason of a capture, in PayPal's documentation of its Payments API).
   const CLEARING = {

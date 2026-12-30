@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.18.1. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.19.0. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -33,13 +33,15 @@ The examples use an invented boat, *Kittiwake* (IRL 1234), owned by Alex Example
 | Crew list | 12:00 on the Thursday before the race | After this a list is shown as late. It can still be changed until the start |
 
 - Changing a season's default moves every coming race that still used the old default. A race with its own deadline, or whose ratings are already fixed, stays as it is.
+- Moving to a new default would sometimes open again a deadline that has passed. The season then cannot be saved until the race office has chosen, for each such deadline of each race, to keep it closed or to open it again. If the new time has passed as well, the deadline stays as it was. The season and its races are saved together.
 - When the race office moves a race to another day or time, each of its deadlines moves by as much, also one set by hand: five days before stays five days before. The gap is counted on the clock face, so 09:00 stays 09:00 when the clocks change in between. The race office sees the old and new times before saving and can type others. *Peter's decision, December 2026.*
 - Crew lists can be due a set time before the start, like the other deadlines, or at a time on a weekday before the race, as in the table. A race without a crew list deadline of its own follows the season's rule, also when it is moved or the rule is changed. There is no time after the start to choose, because owners cannot change a crew list from the start on.
 - A deadline that has passed already opens again only if the race office says so. When moving it would do that, the race cannot be saved until the race office has chosen, for each such deadline, to keep it closed or to open it again. If the new time has passed as well, the deadline stays as it was. Crew lists are the exception: their deadline closes nothing, so it simply moves.
 - Opening the rating deadline again lets owners change their certificate, and ratings from the lists are looked up again after the new deadline. A rating set by the race office stays.
 - Start declarations the race office has closed with the tick stay closed until the tick is taken away.
 - A race with no start time counts as starting at 00:00 where being too late would do harm (declaring a finish), at 23:59 where being too early would (changing the crew list), and at 09:00 for working out its deadlines.
-- Code: `deadlines` and `deadlineMoves` in `app/admin-season.js`; `crewLead` beside them; `Rules.crewBy`, `Rules.declOpen` in `app/lib.js`.
+- A race that boats have entered, or that has results, cannot be deleted, because its fees and crew lists would go out of sight with it. Entries that still wait under Submissions count too. The race office sets its status to Cancelled instead. *Race Desk.* Code: `refuseIfRaceUsed` in `host/inc/guard.php`.
+- Code: `deadlines`, `deadlineMoves` and `seasonMoves` in `app/admin-season.js`; `crewLead` beside them; `Rules.crewBy`, `Rules.declOpen` in `app/lib.js`.
 
 ## Entering
 
@@ -62,6 +64,14 @@ An entry the race office has dealt with is accepted, declined or withdrawn. The 
 **The owner gets an email** after sending an entry: one for everything sent in one go, with each race, its deadlines and whether the entry is accepted or waiting, and the season's fee so far. Also when the crew manager entered the boat; then it says who did. No email follows when a waiting entry is accepted later. The race office can list up to ten addresses that get a copy of each, for volunteers who follow the entries. The email holds no phone numbers, addresses or shore contacts. *Peter asked for the confirmation and the copies, December 2026.* Code: `host/inc/entrymail.php`, `host/entrymail.js`.
 
 **An owner cannot withdraw.** The owner says the boat is not starting instead (see Starting and finishing). The server ignores a withdrawal sent from an owner's page. Only the race office can mark an entry withdrawn, for an entry made by mistake. *Peter's decision, December 2026.* Code: `App::stamp` in `host/inc/app.php`.
+
+**Taking a boat out of the account.** An owner can do this in the dialog "Edit boat":
+
+- **Remove** a boat that was never entered. Its details, photo, crew and crew manager go, and so does the race office's record of the boat. Any entry keeps a boat from being removed: one that still waits under Submissions or was declined, one the race office added, one from old results. So does a payment.
+- **Hide** a boat that was entered. It and its races go from My entries, it cannot be entered in more races, and its crew manager no longer sees it. Its entries, results, signed declarations and payments stay, and so does a fee that is due. The race office sees everything as before. A boat with a race that has not started cannot be hidden, unless the race is cancelled, the boat is not starting, or the race office declined the entry or took it out.
+- The owner can show a hidden boat again at any time.
+
+*Peter agreed to both, December 2026. What stops a boat from being hidden is a Race Desk choice.* Code: `host/inc/boats.php`, `host/boats.js`.
 
 A race page tells a signed-in owner "Already entered" and the schedule ticks the races they are in.
 
@@ -86,8 +96,8 @@ The class and the double-handed tick appear on the public entry list, in the rac
 
 *Peter's decision, December 2026: ratings come from the published lists, as his earlier race office plugin did.*
 
-- The server reads the published IRC list and the YTC list. A boat matches a list row only when the boat name and the sail number both agree. If no row has the whole sail number, the same digits are enough, so "1234" on the list matches IRL 1234, and so does GBR 1234 when the name is the same. One match is used; no match, a near match or several matches are never guessed, and are shown to the race office with the reason.
-- An IRC boat may hold a primary and a secondary certificate. The owner says which one applies to each race, any time up to the rating deadline. If the owner says nothing, the primary applies: from the deadline on the owner and the race office see "Primary, by default" and it counts as done (Peter's decision, December 2026). The records and the entries feed still show that the owner chose nothing.
+- The server reads the published IRC list and the YTC list. A boat matches a list row only when the boat name and the sail number both agree. If no row has the whole sail number, the same digits are enough, so "1234" on the list matches IRL 1234, and so does GBR 1234 when the name is the same. If the whole sail number is on the list but belongs to a boat of another name, the digits are not enough, and the race office has to look. One match is used; no match, a near match or several matches are never guessed, and are shown to the race office with the reason.
+- An IRC boat may hold a primary and a secondary certificate. The owner says which one applies to each race, any time up to the rating deadline. The last choice before the deadline counts, whether the owner or their crew manager made it. If nobody says anything, the primary applies: from the deadline on the owner and the race office see "Primary, by default" and it counts as done (Peter's decision, December 2026). The records and the entries feed still show that the owner chose nothing.
 - Just after a race's rating deadline, the first copy of the list read at or after the deadline fixes the rating for every entry in that race. A certificate issued on the day of the deadline still counts; one issued on a later day does not.
 - The race office can record a certificate choice for a boat before the deadline, and can set the rating for one entry. Setting a rating needs a reason. The override is kept with the entry's history.
 - What an owner types as their rating is for information only.
@@ -106,9 +116,11 @@ The class and the double-handed tick appear on the public entry list, in the rac
 - Example with fees of 75 (coastal), 150 (offshore) and 650 (block): four offshore races cost 600; a fifth brings the total to 650, not 750, and every further race that season adds nothing.
 - Only entries that wait under Submissions or are accepted count, on the owner's page and on the race office's Fees page alike. An entry the race office declined or withdrew is not charged, and a boat with no other entry in the season then owes nothing, also with a block or sponsor entry. *Peter's decision, December 2026.*
 - When an owner asks for another way of paying, both pages show its price at once, also while the change waits under Submissions.
-- Payment is by PayPal when its keys are set, or as the season's "how to pay" note says. The race office records other payments by hand. An unpaid entry still reaches the race office, unless the season accepts only paid entries automatically.
+- Payment is by PayPal when its keys are set, or as the season's "how to pay" note says. The race office records other payments by hand. A payment on file cannot be changed or removed; a mistake is put right with a minus figure. Two people can record payments for one boat at the same time, and both stay. An unpaid entry still reaches the race office, unless the season accepts only paid entries automatically.
 - Owners pay on PayPal's own page and come back. PayPal also tells the website about payments itself (its webhooks), so one is collected even if the owner never comes back, and held payments and refunds update without anybody asking. The race office switches this on once on the Fees page, for the test keys and again for the live ones. *Peter's decision, December 2026.*
-- Code: `Rules.feeDue` in `app/lib.js` (what the page shows) and `feesOf` in `host/inc/pay.php` (what is charged). They must agree.
+- Fees are collected through PayPal once, also when an owner has two payment pages open for them. While PayPal has not said how one payment ended, no other is collected for that boat and season.
+- A season's currency cannot be changed once anybody has paid. *Race Desk.*
+- Code: `Rules.feeDue` in `app/lib.js` (what the page shows) and `feesOf` in `host/inc/pay.php` (what is charged). They must agree. What the race office's saves may not do is in `host/inc/guard.php`.
 
 ## Crew lists
 
@@ -148,8 +160,10 @@ The Person In Charge named for a race can do four things for that boat in that r
 
 - Before the start the boat says whether it is going to start. This can be changed until the start.
 - A boat that is **not starting** has nothing left to do but the fee, for the owner, its crew manager, the Person In Charge and the race office alike: no rating, certificate, crew list or start declaration is asked for. If it changes its mind before the start, all of it comes back. The same goes for every boat in a cancelled race. Nothing at all can be said on race day for an entry the race office declined or withdrew. *Race Desk.*
+- A boat that has a finish or a retirement did start, whatever was said before, on every page, list, file and feed. If the finish was a mistake and is cleared, what was said before counts again. "Not starting" cannot be recorded for a boat until its finish or retirement is cleared.
 - **Not starting** also takes the boat off the YB fleet sheet, marks it "NOT STARTING" on the safety list, and exports it with the code DNS. The entry and the fee stay. The scorer still enters DNS in Sailwave.
-- After the start the boat declares a finish time with its finish declaration, or reports a retirement. A time before the start or in the future is refused.
+- After the start the boat declares a finish time with its finish declaration, or reports a retirement. A time before the start is refused, and so is one more than five minutes in the future. The five minutes are for phones with a fast clock.
+- The **safety list** has every boat that may be at sea, also one that is not starting and one whose entry still waits under Submissions. Each is marked, and those waiting come last. The YB fleet sheet leaves out entries under Submissions until they are accepted, and Race day says how many there are. *Race Desk.* Code: `host/inc/safety.php`.
 - The race office can record any of these for a boat, and can clear a finish entered by mistake.
 - The race office's **Overview** sums up the next race with the same totals as Race day, and any other race that starts within three days of it. A race leaves it once every boat has finished, retired or said it is not starting, and at the latest two days after its start; a boat that said nothing keeps it there. Cancelled races are left out. *Peter asked for the summary at the top, for both races of a weekend, and for a race to go once everyone has declared, December 2026.* Code: `Admin.racesNow` and `Admin.raceSummary` in `app/admin-day.js`.
 - Under **To do**, the Overview names each race that has started and says how many boats have not signed the start declaration. Boats that are not starting and cancelled races are left out. The line goes once all have signed or start declarations close. Code: `Admin.unsignedTodo` in `app/admin-day.js`.
@@ -161,7 +175,7 @@ The Person In Charge named for a race can do four things for that boat in that r
 - Public: schedule, results and entry lists. An entry list gives boat, sail number, design, class, club, owner's name, rating, certificate in use, entry status, whether the boat sails double-handed and whether the start declaration is signed.
 - Race office only: every competitor's contact details, shore contacts, dates of birth and fees, the safety list for a race, and the organizers' guide.
 - Shared more narrowly: an owner, and the crew manager if they named one, sees of the crew who joined the boat their names, whether their details are complete, and their PLB and AIS MOB device numbers, not their contact details. Two people in the crew finder see each other's mobile and email only after one asks and the other says yes.
-- When an account is deleted, the person's own record goes: contact details, shore contact, date of birth and beacon numbers, also in the race office's copy. So do their crew places, their boats' crew lists, race day records and crew finder listings. What stays: accepted entries with the boat (including its MMSI and EPIRB numbers), the owner's name, their certificate choices and the signed start declaration (who signed, when, and which wording; *Peter's decision, December 2026*), payments, names on other boats' past crew lists, and the name of a crew manager on the entries they made. It takes effect at once, also during a race. Code: `forgetPerson` in `host/inc/app.php`.
+- When an account is deleted, the person's own record goes: contact details, shore contact, date of birth and beacon numbers, also in the race office's copy. So do their crew places and crew finder listings. Their boats' crew lists, which hold only names, and race day records stay with the race office until two weeks after the race and are then deleted (*Peter's decision, December 2026*); those of a cancelled race go at once. What stays: accepted entries with the boat (including its MMSI and EPIRB numbers), the owner's name, their certificate choices and the signed start declaration (who signed, when, and which wording; *Peter's decision, December 2026*), payments, names on other boats' past crew lists, and the name of a crew manager on the entries they made. Apart from those two weeks it takes effect at once, also during a race: the shore contact and mobile number are then gone. Code: `forgetPerson` in `host/inc/app.php`, `clearLeftRecords` in `host/inc/details.php`.
 - The privacy notice, once the race office has published one, is a page anyone can read, linked from "Your details", the Register page and the start declaration. Until then no link is shown. Code: `host/privacy.js`.
 - The entries feed for another race office's software needs a key and carries no contact or crew details. See `host/ENTRIES-FEED.md`.
 

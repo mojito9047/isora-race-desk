@@ -72,6 +72,15 @@ trait RaceDay
     }
 
     /**
+     * Whether a boat starts: 'yes', 'no', or '' when nobody has said. A boat that finished or retired did start, whatever
+     * was said before. The same rule as Rules.staysOut in app/lib.js.
+     */
+    private static function starting(?stdClass $day): string
+    {
+        return isset($day->finish) || isset($day->retired) ? 'yes' : $day->start->v ?? '';
+    }
+
+    /**
      * The entry as its owner has it, for a record of the race office. null for an entry the race office made itself.
      * $portals are all owners' records. docs/RECORDS.md says why an entry exists twice.
      */
@@ -238,7 +247,10 @@ trait RaceDay
         ];
     }
 
-    /** Whether the boat will start, 'yes' or 'no'. It can be changed until the start. */
+    /**
+     * Whether the boat will start, 'yes' or 'no'. It can be changed until the start, and by the race office after it, but
+     * a boat with a finish or a retirement did start.
+     */
     private function sayStart(stdClass $day, stdClass $race, stdClass $speaker, string $answer): string
     {
         if (!$speaker->office && $this->started($race)) {
@@ -246,6 +258,13 @@ trait RaceDay
         }
         if (!in_array($answer, ['yes', 'no'], true)) {
             throw new Refused('invalid_argument', 400, 'Say whether you will start.');
+        }
+        if ($answer === 'no' && (isset($day->finish) || isset($day->retired))) {
+            throw new Refused(
+                'done',
+                409,
+                'This boat has a finish or a retirement. Clear that first if the boat did not start.',
+            );
         }
         $day->start = (object) ['v' => $answer, 'at' => $this->now(), 'by' => $speaker->name];
         return $answer === 'yes' ? 'Will start' : 'Will not start';
@@ -608,7 +627,7 @@ trait RaceDay
                     null,
                 'double_handed' =>
                     $this->isDoubleHanded($entry) || (bool) preg_match('/2[\s-]*hand/i', (string) $entry->cls),
-                'starting' => $day->start->v ?? null,
+                'starting' => self::starting($day) ?: null,
                 'retired_at' => isset($day->retired) ? self::utc($this->irish($day->retired->time)) : null,
                 'finished_at' => isset($day->finish) ? self::utc($this->irish($day->finish->time)) : null,
             ];
