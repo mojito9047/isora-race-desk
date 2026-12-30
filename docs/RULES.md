@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.22.1. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.23.0. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -188,7 +188,7 @@ The Person In Charge named for a race can do four things for that boat in that r
 
 ## What is published and what stays private
 
-- Public: schedule, results and entry lists. An entry list gives boat, sail number, design, class, club, owner's name, rating, certificate in use, entry status, whether the boat sails double-handed and whether the start declaration is signed.
+- Public: schedule, results and entry lists. An entry list gives boat, sail number, design, class, club, owner's name, rating, certificate in use, entry status, whether the boat sails double-handed and whether the start declaration is signed. Until a race is chosen, the page lists every boat entered in the season once, with how many offshore, Welsh coastal and Irish coastal races it is in. Withdrawn entries are not counted. Code: `seasonBoats` in `app/public.js`.
 - Race office only: every competitor's contact details, shore contacts, dates of birth and fees, the safety list for a race, and the organizers' guide.
 - Shared more narrowly: an owner, and the crew manager if they named one, sees of the crew who joined the boat their names, whether their details are complete, and their PLB and AIS MOB device numbers, not their contact details. Two people in Crew Match see each other's mobile and email only after one asks and the other says yes.
 - When an account is deleted, the person's own record goes: contact details, shore contact, date of birth and beacon numbers, also in the race office's copy. So do their crew places and Crew Match listings. Their boats' crew lists, which hold only names, and race day records stay with the race office until two weeks after the race and are then deleted (*Peter's decision, December 2026*); those of a cancelled race go at once. What stays: accepted entries with the boat (including its MMSI and EPIRB numbers), the owner's name, their certificate choices and the signed start declaration (who signed, when, and which wording; *Peter's decision, December 2026*), payments, names on other boats' past crew lists, and the name of a crew manager on the entries they made. Apart from those two weeks it takes effect at once, also during a race: the shore contact and mobile number are then gone. Code: `forgetPerson` in `host/inc/app.php`, `clearLeftRecords` in `host/inc/details.php`.

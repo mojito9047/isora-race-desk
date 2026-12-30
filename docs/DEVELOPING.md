@@ -6,7 +6,7 @@
 2. If you changed `guides/`, run `python3 tools/guides.py`.
 3. Build: `python3 joomla/build.py` and `sh host/build.sh`.
 4. Run the tests that cover what you changed, then the rest.
-5. For a release, raise the version in the five manifests under `joomla/` (`grep -rl '<version>' joomla --include=*.xml`; the build stops if they differ) and add an update file named after the version, holding only a comment like the earlier ones, in `joomla/com_racedesk/admin/sql/updates/mysql/`, unless the tables changed.
+5. For a release, raise the version in the five manifests under `joomla/` (`grep -rl '<version>' joomla --include=*.xml`; the build stops if they differ, and puts the version at the bottom of every page) and add an update file named after the version, holding only a comment like the earlier ones, in `joomla/com_racedesk/admin/sql/updates/mysql/`, unless the tables changed.
 
 Conventions:
 

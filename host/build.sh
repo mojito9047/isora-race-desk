@@ -33,8 +33,10 @@ else
 fi
 
 # page.html is app/index.html with our own copy of the fonts (host.css) in place of Google's, and with the scripts
-# above after the last one of the app.
+# above after the last one of the app. The version, the same as the Joomla package's, goes at the bottom.
 tags=
+version=$(sed -n 's#.*<version>\(.*\)</version>.*#\1#p' joomla/pkg_racedesk/pkg_racedesk.xml)
 for name in $SCRIPTS; do tags="$tags\\n<script src=\"$name.js\"></script>"; done
 sed -e 's#https://fonts.googleapis.com[^"]*#host.css#' \
+  -e "s#<main id=\"main\"></main>#&\n<p class=\"version\">Version $version</p>#" \
   -e "s#<script src=\"admin-share.js\"></script>#&$tags#" app/index.html > $OUT/page.html

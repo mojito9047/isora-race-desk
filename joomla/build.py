@@ -65,9 +65,19 @@ def css() -> tuple[str, str]:
     return text + (HERE / "css/inside.css").read_text("utf-8"), fonts + (HERE / "css/page.css").read_text("utf-8")
 
 
+def version() -> str:
+    """The version in the manifests. Joomla reads one from each part, and they have to be the same."""
+    found = set(re.findall(r"<version>(.*?)</version>", "".join(p.read_text("utf-8") for p in HERE.rglob("*.xml"))))
+    assert len(found) == 1, found
+    return found.pop()
+
+
 def script() -> str:
-    """All the scripts as one, inside one scope, so that no name in them meets a name in the website's own scripts."""
-    return "(() => {\n" + "\n".join((ROOT / name).read_text("utf-8") for name in SCRIPTS) + "\n})();\n"
+    """All the scripts as one, inside one scope, so that no name in them meets a name in the website's own scripts.
+    @VERSION@ in mount.js, at the bottom of every page, becomes the version."""
+    text = "\n".join((ROOT / name).read_text("utf-8") for name in SCRIPTS)
+    assert text.count("@VERSION@") == 1, "the place for the version"
+    return "(() => {\n" + text.replace("@VERSION@", version()) + "\n})();\n"
 
 
 def zipped(files: dict[str, bytes]) -> bytes:
@@ -107,13 +117,10 @@ def main() -> None:
     package = tree(HERE / "pkg_racedesk") | {"packages/com_racedesk.zip": zipped(com)} | {
         f"packages/{name}.zip": zipped(tree(HERE / name)) for name in ("plg_user_racedesk", "plg_authentication_racedesk", "plg_task_racedesk")
     }
-    # Joomla reads a version from each part. They have to be the same.
-    versions = set(re.findall(r"<version>(.*?)</version>", "".join(p.read_text("utf-8") for p in HERE.rglob("*.xml"))))
-    assert len(versions) == 1, versions
     target = ROOT / "dist/pkg_racedesk.zip"
     target.parent.mkdir(exist_ok=True)
     target.write_bytes(zipped(package))
-    print(f"Built {target.relative_to(ROOT)}, version {versions.pop()}, {target.stat().st_size} bytes")
+    print(f"Built {target.relative_to(ROOT)}, version {version()}, {target.stat().st_size} bytes")
 
 
 if __name__ == "__main__":

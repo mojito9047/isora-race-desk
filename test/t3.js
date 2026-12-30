@@ -111,7 +111,62 @@ Lists.start({ irc: Lists.SEABHAC });
   assert(/ISORA 2027/.test(await visitor.innerText('h1')));
   await visitor.screenshot({ path: '/tmp/h2.png' });
   assert.equal(await visitor.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
-  ok('public pages without sign-in');
+  const version = /<version>(.*?)</.exec(
+    fs.readFileSync(__dirname + '/../joomla/pkg_racedesk/pkg_racedesk.xml', 'utf8'),
+  )[1];
+  assert.equal(await visitor.innerText('.version'), 'Version ' + version);
+  ok('public pages without sign-in, with the version at the bottom');
+
+  // The entry list without a race chosen: every boat of the 2026 season once, with how many races of each kind it is in.
+  const reader = await tab();
+  await reader.goto(BASE + '/#entries');
+  await wait(reader);
+  assert(/No entries are listed for this season/.test(await reader.innerText('#main')));
+  await reader.selectOption('#season', '2026');
+  await wait(reader, 300);
+  const heads = (await reader.locator('#t-season th').allInnerTexts()).map(text => text.trim().toLowerCase()),
+    lines = await reader
+      .locator('#t-season tbody tr')
+      .evaluateAll(all => all.map(line => [...line.cells].map(cell => cell.textContent.trim().replace(/\s+/g, ' '))));
+  assert.deepEqual(heads.slice(-4), ['offshore', 'welsh coastal', 'irish coastal', 'all races']);
+  const entered = await reader.evaluate(() =>
+    pubRaces('2026').map(race => [race.id, race.series, get('public', 'e_' + race.id)?.items || []]),
+  );
+  const name = item => `${item.boat} ${item.sail}`.trim(),
+    boats = new Set(entered.flatMap(([, , items]) => items.map(item => name(item))));
+  assert(boats.size > 20);
+  assert.deepEqual(new Set(lines.map(line => line[0])), boats);
+  assert.equal(lines.length, boats.size);
+  for (const line of lines) {
+    const mine = entered.filter(([, , items]) => items.some(item => name(item) === line[0])),
+      count = series => String(mine.filter(race => race[1] === series).length);
+    assert.deepEqual(line.slice(-4), [count('O'), count('CW'), count('CI'), String(mine.length)]);
+  }
+  await reader.screenshot({ path: '/tmp/season.png' });
+  await reader.setViewportSize({ width: 390, height: 850 });
+  await wait(reader, 300);
+  assert.equal(await reader.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  await reader.screenshot({ path: '/tmp/season-phone.png' });
+  // a boat withdrawn from a race is not counted in it
+  const withdrawn = await reader.evaluate(() => {
+    const total = () => seasonBoats(pubRaces('2026'), () => true).reduce((sum, boat) => sum + boat.races.length, 0),
+      before = total(),
+      id = 'e_' + pubRaces('2026').find(one => get('public', 'e_' + one.id)).id,
+      saved = get('public', id),
+      [first, ...rest] = saved.items;
+    State.all.public.set(id, { ...saved, items: [{ ...first, status: 'withdrawn' }, ...rest] });
+    const after = total();
+    State.all.public.set(id, saved);
+    return before - after;
+  });
+  assert.equal(withdrawn, 1);
+  const [raceId, , starters] = entered.find(([, , items]) => items.length);
+  await reader.selectOption('#race', raceId);
+  await wait(reader, 300);
+  assert.equal(await reader.locator('#t-plist tbody tr').count(), starters.length);
+  assert.equal(await reader.locator('#t-season').count(), 0);
+  await reader.close();
+  ok('the entry list shows the whole season until a race is chosen');
   await visitor.click('text=Sign in');
   await wait(visitor, 300);
   await visitor.screenshot({ path: '/tmp/h3.png' });

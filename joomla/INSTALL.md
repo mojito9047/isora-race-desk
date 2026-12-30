@@ -68,7 +68,7 @@ If your website menu has its own Race office item, its access level decides who 
 
 ## 4. Check that it worked
 
-- **Version:** in the administrator area open **System**, then under Manage choose **Extensions**, and search for "race desk". The package, the component and the three plugins should all show the version you downloaded, and be enabled.
+- **Version:** it is in small print at the bottom of every race desk page. Or, in the administrator area open **System**, then under Manage choose **Extensions**, and search for "race desk". The package, the component and the three plugins should all show the version you downloaded, and be enabled.
 - **Public pages:** sign out, or use a private browser window, and open the Race schedule page. It should show the schedule in the website's own design.
 - **Race office:** sign in as a Super User and open the Race office page. It should show an Overview with a "To do" list.
 - **Guides:** on the Register page, each choice links to a guide. The Race office has a Guide page for organizers.

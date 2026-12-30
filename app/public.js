@@ -428,36 +428,66 @@ VIEW.race = () => {
   `;
 };
 
-// Page #entries: the entry list for one race, chosen in a list. It starts on the next race or, when the season is
-// over, the last race that has entries.
+// Every boat entered in at least one of the races, once each: its row from the latest of them, with `races`, those it is
+// in, and `types`, what it entered as (IRC, YTC). A published list does not hold the race office's number for a boat, so
+// a boat is known by its name and sail number. wanted(entry) leaves entries out. A withdrawn entry does not count.
+const seasonBoats = (races, wanted) => {
+  const boats = new Map();
+  for (const race of races)
+    for (const entry of entryList(race)) {
+      if (!Rules.active(entry) || !wanted(entry)) continue;
+      const key = `${entry.boat}|${entry.sail}`.toLowerCase().replace(/\s/g, ''),
+        known = boats.get(key) || { races: [], types: [] };
+      boats.set(key, {
+        ...entry,
+        races: [...known.races, race],
+        types: [...new Set([...known.types, entry.cls])],
+      });
+    }
+  return [...boats.values()].sort((one, other) => one.boat.localeCompare(other.boat));
+};
+// The columns of that list, with how many races of each series a boat is in. What belongs to one race (the rating, the
+// IRC class, double-handed, the declaration) is left out: it can differ from race to race.
+const seasonCols = [
+  ...pubCols.filter(([key]) => ['boat', 'design'].includes(key)),
+  ['types', 'Entered as', boat => boat.types.join(', ')],
+  ...pubCols.filter(([key]) => ['club', 'skipper'].includes(key)),
+  ...['O', 'CW', 'CI'].map(series => {
+    const count = boat => boat.races.filter(race => race.series === series).length;
+    return [series, SERIES[series], count, count];
+  }),
+  ['races', 'All races', boat => html`<b>${boat.races.length}</b>`, boat => boat.races.length],
+];
+
+// Page #entries: every boat entered this season or, once a race is chosen, that race's entry list.
 VIEW.entries = () => {
   const season = currentSeason(),
     races = season ? pubRaces(season.id) : [],
-    cur =
-      races.find(race => race.id === State.filters.race) ||
-      nextRace(races) ||
-      races.findLast(race => get('public', 'e_' + race.id)) ||
-      races.at(-1);
-  const entries = (cur ? entryList(cur) : []).filter(
-    entry =>
-      (!State.filters.pcls || entry.cls === State.filters.pcls) &&
-      hit(State.filters.pq, entry.boat, entry.sail, entry.club, entry.skipper, entry.design),
-  );
-  if (cur) State.filters.race = cur.id;
+    race = races.find(one => one.id === State.filters.race);
+  const wanted = entry =>
+    (!State.filters.pcls || entry.cls === State.filters.pcls) &&
+    hit(State.filters.pq, entry.boat, entry.sail, entry.club, entry.skipper, entry.design);
+  const rows = race ? entryList(race).filter(wanted) : seasonBoats(races, wanted);
   return html`
     <section class="wrap sec">
       <div class="top"><h1>Entry lists</h1>${seasonPick(pubSeasons())}</div>
       <div class="bar">
-        ${filter(
-          'race',
-          'Race',
-          races.map(race => [race.id, `${raceName(race)}, ${Rules.fDay(race.date)}`]),
-        )}
+        ${filter('race', 'Race', [
+          ['', 'All races'],
+          ...races.map(one => [one.id, `${raceName(one)}, ${Rules.fDay(one.date)}`]),
+        ])}
         ${filter('pcls', 'Class', [['', 'All classes'], ...CLASSES])}
         ${search('pq', 'Search boat, sail number, owner or club')}
       </div>
-      <p class="count">${entries.length} ${entries.length === 1 ? 'boat' : 'boats'}</p>
-      ${table('plist', pubCols, entries, 'No entries are listed for this race.')}
+      <p class="count">
+        ${rows.length} ${rows.length === 1 ? 'boat' : 'boats'}
+        ${!race && rows.length > 0 && '. Choose a race to see ratings and start declarations.'}
+      </p>
+      ${
+        race
+          ? table('plist', pubCols, rows, 'No entries are listed for this race.')
+          : table('season', seasonCols, rows, 'No entries are listed for this season.')
+      }
     </section>
   `;
 };

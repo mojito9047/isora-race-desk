@@ -119,10 +119,20 @@
   font-size: 18px;
 }
 
+/* The version, at the bottom of every page. The two builds put it there. */
+.version {
+  margin: 32px 0 16px;
+  max-width: none;
+  text-align: center;
+  color: var(--soft);
+  font-size: 12px;
+}
+
 /* On paper only the sheets are left. */
 @media print {
   body > header,
   .noprint,
+  .version,
   #toast {
     display: none !important;
   }

@@ -128,7 +128,11 @@ const wait = (page, ms = 1300) => page.waitForTimeout(ms);
       () => typeof window.Rules === 'undefined' && typeof PLUG === 'undefined' && !!window.bootstrap !== undefined,
     ),
   );
-  ok('page in the site template, links stay on it, nothing leaks out');
+  const version = /<version>(.*?)</.exec(
+    fs.readFileSync(__dirname + '/../joomla/pkg_racedesk/pkg_racedesk.xml', 'utf8'),
+  )[1];
+  assert.equal(await visitor.locator('#racedesk .version').innerText(), 'Version ' + version);
+  ok('page in the site template, links stay on it, nothing leaks out, and the version is at the bottom');
   assert.equal((await api(visitor, 'users')).s, 404);
   assert.equal((await api(visitor, 'write', { path: 'races/x', data: {} })).s, 401);
   assert.equal(

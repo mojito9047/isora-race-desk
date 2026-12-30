@@ -5,7 +5,7 @@
 // The app draws in its own shadow root, a closed-off part of the page, so the website's template and the app cannot
 // restyle or break each other. RACEDESK.root is that part, and the app looks for its elements there instead of in
 // the document (ROOT in app/core.js). The parts put in here are the same as in app/index.html, plus a heading for
-// the full screen on phones.
+// the full screen on phones and the version, which joomla/build.py fills in.
 const RACEDESK = (globalThis.RACEDESK = { ...Joomla.getOptions('com_racedesk') });
 {
   // host: the element the extension's page left for the app. at(): an address made safe for an attribute.
@@ -38,6 +38,7 @@ const RACEDESK = (globalThis.RACEDESK = { ...Joomla.getOptions('com_racedesk') }
           <div id="dlg-foot"></div>
         </form>
       </dialog>
+      <p class="version">Version @VERSION@</p>
       <p class="homehint">Tip: for quick access, add the race desk to your phone’s home screen. Open your browser’s menu (on an iPhone, the Share button) and choose “Add to Home Screen”.</p>
       <div id="toast" role="status"></div>
     </div>
