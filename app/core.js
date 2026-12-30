@@ -685,6 +685,7 @@ function openDlg(name, args = {}) {
     `,
   );
   $('#dlg-err').textContent = '';
+  $('#dlg-form').onchange = null; // the dialog before may have left one
   if (!$('#dlg').open) $('#dlg').showModal();
   dialog.after?.();
 }

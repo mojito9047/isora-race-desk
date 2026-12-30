@@ -117,12 +117,12 @@ Lists.start({ irc: Lists.SEABHAC });
   const ann = await enter('Ann', 'Séabhac', 'IRL 9999', { certs: [{ v: 'primary', at: Date.now() - 1000 }] });
   await enter('Ben', 'Borealis', 'IRL 1202');
   const dan = await enter('Dan', 'Dawn', 'IRL 1204');
-  await enter('Eve', 'Echo', 'IRL 1205');
+  const eve = await enter('Eve', 'Echo', 'IRL 1205');
 
   // ---------- The pages ----------
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }),
     errs = [];
-  const tab = async width => {
+  const tab = async (width, email = 'office@example.org') => {
     const page = await (await browser.newContext({ viewport: { width, height: 850 } })).newPage();
     page.on('pageerror', error => errs.push(error.stack || error.message));
     page.on(
@@ -132,7 +132,7 @@ Lists.start({ irc: Lists.SEABHAC });
     await page.goto(BASE + '/#enter');
     await wait(page);
     if (!(await page.locator('.sign[data-mode=login]').count())) await page.click('text=I already have an account');
-    await page.fill('#d-email', 'office@example.org');
+    await page.fill('#d-email', email);
     await page.fill('#d-pass', PASSWORD);
     await page.click('.sign .primary');
     await wait(page, 1500);
@@ -159,6 +159,7 @@ Lists.start({ irc: Lists.SEABHAC });
   assert.equal((await ann('crew', { do: 'list', eid: 'r1__b1', people: ['me'], pic: 'me' })).s, 200);
   assert.equal((await ann('day', { do: 'start', eid: 'r1__b1', v: 'yes' })).s, 200);
   assert.equal((await dan('day', { do: 'start', eid: 'r1__b1', v: 'no' })).s, 200);
+  assert.equal((await eve('day', { do: 'start', eid: 'r1__b1', v: 'yes' })).s, 409, 'her entry was declined');
   const signed = (await ann('sync&since=0')).j.docs.find(doc => doc[0] === 'portal');
   signed[2].entries.r1__b1.decl = { name: 'Ann Owner', at: Date.now(), ver: 1 };
   assert.equal((await ann('write', { path: 'portal/' + signed[1], data: signed[2] })).s, 200);
@@ -213,6 +214,16 @@ Lists.start({ irc: Lists.SEABHAC });
   assert(/due/.test(boats['Celtic Mist'].Fee));
   assert.equal(boats.Dawn.Status, '1 to do', 'only the fee');
   assert.equal(boats.Dawn['Crew list'] + boats.Dawn['Start declaration'], 'Not neededNot needed');
+  {
+    // Dan himself is asked for no more than the race office shows, and neither is he counted on the page Entries.
+    const dansPage = await tab(390, 'dan@example.com'),
+      card = await dansPage.locator('.entry', { hasText: 'Going to start' }).innerText();
+    assert(/Not starting/.test(card) && !/Start declaration|Certificate in use|Rating/.test(card), card);
+    assert.equal(await dansPage.locator('[data-dialog=sign]').count(), 0);
+    await dansPage.context().close();
+    const need = await office.evaluate(() => Admin.need(Admin.entries(entry => boatName(entry.boatId) === 'Dawn')[0]));
+    assert.deepEqual([need.open, need.decl[1], need.out], [1, 'Not needed', true]);
+  }
   assert(/Echo \(declined\)/.test(await office.innerText('main')));
   ok('entries to accept are there too; a boat not starting only owes the fee; declined ones are named below');
   const figures = await office.innerText('.figs');
@@ -437,6 +448,16 @@ Lists.start({ irc: Lists.SEABHAC });
   await phone.screenshot({ path: '/tmp/r5.png', fullPage: true });
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
   ok('fits a phone');
+  // the safety list says so when it cannot be loaded, and Refresh tries again
+  await office.route(/a=safety/, route => route.abort());
+  await goTo(office, 'admin-safety-r1');
+  assert(/could not be loaded/.test(await office.innerText('#main')), await office.innerText('#main'));
+  await office.unroute(/a=safety/);
+  await office.click('text=Refresh');
+  await wait(office);
+  assert(/on crew lists/.test(await office.innerText('#main')), await office.innerText('#main'));
+  while (errs.length && /ERR_FAILED/.test(errs.at(-1))) errs.pop(); // the browser's own line about the failed request
+  ok('a safety list that cannot be loaded says so');
   console.log(
     'page errors',
     errs,

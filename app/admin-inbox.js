@@ -31,7 +31,7 @@ const sentBeforeLock = item =>
     entry => entry.boatId === item.cur.id && entry.lock?.by === 'deadline' && item.at <= entry.lock.deadline,
   );
 // One row under Submissions: a change of entry type.
-const typeRow = (item, index) => {
+const typeRow = item => {
   const season = get('seasons', item.sid),
     fee = season.fees?.[item.cat];
   return html`
@@ -44,12 +44,12 @@ const typeRow = (item, index) => {
         </p>
         <small>From ${item.who || 'a competitor'}</small>
       </div>
-      <div>${btn('accept', 'Accept', { index }, 'primary')}${btn('decline', 'Decline', { index })}</div>
+      <div>${btn('accept', 'Accept', { key: item.key }, 'primary')}${btn('decline', 'Decline', { key: item.key })}</div>
     </li>
   `;
 };
 // One row under Submissions: a new boat, changed boat details or an entry.
-const submissionRow = (item, index) => {
+const submissionRow = item => {
   const isEntry = item.kind === 'entry',
     what = isEntry ? 'Entry' : item.cur ? 'Boat details' : 'New boat',
     late = isEntry && item.at > Rules.toMs(item.race.entryBy);
@@ -69,7 +69,10 @@ const submissionRow = (item, index) => {
         ${!isEntry && item.cur && !item.cur.portal && chip('', 'Matches a boat on file by sail number')}
         ${sentBeforeLock(item) && chip('warn', 'Sent before a deadline already captured, check that entry')}
       </div>
-      <div>${btn('accept', 'Accept', { index }, 'primary')}${isEntry && btn('decline', 'Decline', { index })}</div>
+      <div>
+        ${btn('accept', 'Accept', { key: item.key }, 'primary')}
+        ${isEntry && btn('decline', 'Decline', { key: item.key })}
+      </div>
     </li>
   `;
 };
@@ -86,9 +89,7 @@ VIEW['admin-inbox'] = () => {
       ${
         waiting.length
           ? html`
-            <ul class="inbox">
-              ${waiting.map((item, index) => (item.kind === 'cat' ? typeRow(item, index) : submissionRow(item, index)))}
-            </ul>
+            <ul class="inbox">${waiting.map(item => (item.kind === 'cat' ? typeRow(item) : submissionRow(item)))}</ul>
           `
           : html`<p class="none">Nothing is waiting. New submissions appear here as they arrive.</p>`
       }
@@ -96,10 +97,22 @@ VIEW['admin-inbox'] = () => {
     waiting.length > 1 && btn('acceptall', 'Accept all ' + waiting.length),
   );
 };
+// The submission a button belongs to. It is gone when somebody dealt with it, or the owner changed it, after the page was
+// drawn. Then this says so and nothing is done.
+const pressedItem = data => {
+  const item = Admin.inbox().find(item => item.key === data.key);
+  if (!item) {
+    toast('That submission has changed or was dealt with already. Check the list again.', true);
+    render();
+  }
+  return item;
+};
 // Accepts one submission. Store.batch sends everything that changes as one save.
 ACT.accept = async (data, element) => {
+  const item = pressedItem(data);
+  if (!item) return;
   element.disabled = true;
-  await Store.batch(() => Admin.accept(Admin.inbox()[data.index]));
+  await Store.batch(() => Admin.accept(item));
   toast('Accepted');
 };
 // Accepts everything on the page, in the order shown, as one save.
@@ -114,8 +127,10 @@ ACT.acceptall = async (data, element) => {
 };
 // Declines a submission. For a way of paying, only the answer is recorded. An entry is first accepted like any
 // other and then marked as declined: the race office keeps a record of it, and the owner is told.
-ACT.decline = async data => {
-  const item = Admin.inbox()[data.index];
+ACT.decline = async (data, element) => {
+  const item = pressedItem(data);
+  if (!item) return;
+  element.disabled = true;
   if (item.kind === 'cat') {
     await Store.batch(async () =>
       Admin.setCat(item.sid, (await Admin.linked(item.uid, item.bid, item.boat)).id, item.cat, false),

@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.16.6. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.16.7. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -85,7 +85,7 @@ The class and the double-handed tick appear on the public entry list, in the rac
 *Peter's decision, December 2026: ratings come from the published lists, as his earlier race office plugin did.*
 
 - The server reads the published IRC list and the YTC list. A boat matches a list row only when the boat name and the sail number both agree. If no row has the whole sail number, the same digits are enough, so "1234" on the list matches IRL 1234, and so does GBR 1234 when the name is the same. One match is used; no match, a near match or several matches are never guessed, and are shown to the race office with the reason.
-- An IRC boat may hold a primary and a secondary certificate. The owner says which one applies to each race, any time up to the rating deadline. If the owner says nothing, the primary applies: from the deadline on the race office sees "Primary, by default" and it counts as done (Peter's decision, December 2026). The records and the entries feed still show that the owner chose nothing.
+- An IRC boat may hold a primary and a secondary certificate. The owner says which one applies to each race, any time up to the rating deadline. If the owner says nothing, the primary applies: from the deadline on the owner and the race office see "Primary, by default" and it counts as done (Peter's decision, December 2026). The records and the entries feed still show that the owner chose nothing.
 - Just after a race's rating deadline, the first copy of the list read at or after the deadline fixes the rating for every entry in that race. A certificate issued on the day of the deadline still counts; one issued on a later day does not.
 - The race office can record a certificate choice for a boat before the deadline, and can set the rating for one entry. Setting a rating needs a reason. The override is kept with the entry's history.
 - What an owner types as their rating is for information only.
@@ -102,7 +102,8 @@ The class and the double-handed tick appear on the public entry list, in the rac
 - An owner pays in one of three ways for a boat and season: per race (coastal or offshore fee, or a race's own fee), a block entry for the whole season, or a sponsor entry.
 - Paying per race never costs more than the block entry. The total is counted over the whole season, all races included.
 - Example with fees of 75 (coastal), 150 (offshore) and 650 (block): four offshore races cost 600; a fifth brings the total to 650, not 750, and every further race that season adds nothing.
-- Only entries that wait under Submissions or are accepted count, on the owner's page and on the race office's Fees page alike. An entry the race office declined or withdrew is not charged. *Peter's decision, December 2026.*
+- Only entries that wait under Submissions or are accepted count, on the owner's page and on the race office's Fees page alike. An entry the race office declined or withdrew is not charged, and a boat with no other entry in the season then owes nothing, also with a block or sponsor entry. *Peter's decision, December 2026.*
+- When an owner asks for another way of paying, both pages show its price at once, also while the change waits under Submissions.
 - Payment is by PayPal when its keys are set, or as the season's "how to pay" note says. The race office records other payments by hand. An unpaid entry still reaches the race office, unless the season accepts only paid entries automatically.
 - Owners pay on PayPal's own page and come back. PayPal also tells the website about payments itself (its webhooks), so one is collected even if the owner never comes back, and held payments and refunds update without anybody asking. The race office switches this on once on the Fees page, for the test keys and again for the live ones. *Peter's decision, December 2026.*
 - Code: `Rules.feeDue` in `app/lib.js` (what the page shows) and `feesOf` in `host/inc/pay.php` (what is charged). They must agree.
@@ -132,7 +133,7 @@ The class and the double-handed tick appear on the public entry list, in the rac
 
 *Peter's decision, December 2026.*
 
-The Person In Charge named for a race can do four things for that boat in that race from their own account: say whether the boat will start, until the start; sign the start declaration, until start declarations close, so after the start too; and then declare the finish or report a retirement. Once that is done their page no longer offers it: a correction is for the owner or the race office. They cannot change the entry, the payment, the certificate, the crew list or the boat. The server checks on every request that the person is in charge of that boat in that race. Code: `inCharge` and `dayDo` in `host/inc/raceday.php`.
+The Person In Charge named for a race can do four things for that boat in that race from their own account: say whether the boat will start, until the start; sign the start declaration, until start declarations close, so after the start too; and then declare the finish or report a retirement. Once the finish or retirement is declared they cannot send another: a correction is for the owner or the race office. They cannot change the entry, the payment, the certificate, the crew list or the boat. The server checks on every request that the person is in charge of that boat in that race. Code: `inCharge` and `dayDo` in `host/inc/raceday.php`.
 
 ## Declarations
 
@@ -144,7 +145,8 @@ The Person In Charge named for a race can do four things for that boat in that r
 ## Starting and finishing
 
 - Before the start the boat says whether it is going to start. This can be changed until the start.
-- **Not starting** takes the boat off the YB fleet sheet, marks it "NOT STARTING" on the safety list, and exports it with the code DNS. The entry and the fee stay. The scorer still enters DNS in Sailwave.
+- A boat that is **not starting** has nothing left to do but the fee, for the owner, its crew manager, the Person In Charge and the race office alike: no rating, certificate, crew list or start declaration is asked for. If it changes its mind before the start, all of it comes back. The same goes for every boat in a cancelled race. Nothing at all can be said on race day for an entry the race office declined or withdrew. *Race Desk.*
+- **Not starting** also takes the boat off the YB fleet sheet, marks it "NOT STARTING" on the safety list, and exports it with the code DNS. The entry and the fee stay. The scorer still enters DNS in Sailwave.
 - After the start the boat declares a finish time with its finish declaration, or reports a retirement. A time before the start or in the future is refused.
 - The race office can record any of these for a boat, and can clear a finish entered by mistake.
 - The race office's **Overview** sums up the next race with the same totals as Race day, and any other race that starts within three days of it. A race leaves it once every boat has finished, retired or said it is not starting, and at the latest two days after its start; a boat that said nothing keeps it there. Cancelled races are left out. *Peter asked for the summary at the top, for both races of a weekend, and for a race to go once everyone has declared, December 2026.* Code: `Admin.racesNow` and `Admin.raceSummary` in `app/admin-day.js`.

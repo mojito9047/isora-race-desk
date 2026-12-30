@@ -144,7 +144,7 @@ If your crew changes, open the list, correct it and confirm it again. After the 
 
 If your plans change, press **Change start**. You can do this until the start.
 
-If you will not race, choose no. You do not need to do anything else. You will be scored DNS, which means did not start, and the entry fee is still due.
+If you will not race, choose no. Apart from any unpaid fee, there is nothing else to do, and the race desk stops asking for the rest. You will be scored DNS, which means did not start, and the entry fee is still due.
 
 ## Check you are ready to race
 
@@ -153,13 +153,14 @@ The quickest way is the gold panel at the top of **Schedule** and **My entries**
 Each race on **My entries** says **Ready to race** when nothing is outstanding and the race office has accepted your entry. Until they accept it, it says Awaiting acceptance. Otherwise, look for these:
 
 - **Entry: With the race office:** Nothing. They have not decided yet.
+- **Entry: Taken out by the race office:** You are not in this race any more. Contact the race office if that is a mistake.
 - **Entry: Declined:** You are not in this race. Read the note under the race, or contact the race office.
 - **Entry fee: an amount due:** Press **Pay** under **Entry fees**, or follow the note there about how to pay.
 - **Entry fee: Payment clearing:** Nothing. PayPal is still clearing it, so do not pay again.
 - **Rating: No match on the IRC list, or the YTC list:** Press **Edit boat** and make the name and sail number the same as on your certificate. If they already are, contact the race office.
 - **Rating: Not found, contact the race office:** The deadline has passed and no rating was found for the certificate you chose. The race office can set it.
 - **Certificate in use: Say which one:** Press **Certificate in use**.
-- **Certificate in use: Primary applies:** Nothing. The rating deadline has passed and you had not chosen, so the primary certificate is used.
+- **Certificate in use: Primary, by default:** Nothing. The rating deadline has passed and you had not chosen, so the primary certificate is used.
 - **Start declaration: Not signed:** Press **Sign start declaration**.
 - **Start declaration: Closed, contact the race office:** You can no longer sign here.
 - **Crew list: Not confirmed, or Overdue:** Press **Crew list** and confirm it. You can still do this after the due time, up to the start.

@@ -687,6 +687,7 @@ trait Crew
             $this->personName($user['id']) . ($office ? ' (race office)' : self::asManager($user, $owner)),
             $diff ? ucfirst(implode('; ', $diff)) : 'Confirmed again, no change',
         );
+        $this->publishFor($rev, $owner, []); // the public entry list says who sails double-handed
         return [];
     }
 

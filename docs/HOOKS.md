@@ -33,6 +33,7 @@ Called from `app/public.js` unless it says otherwise.
 | `need(entry, race)` | What an entry still needs: `[[label, state, deadline]]` | `crew`, `raceday` |
 | `fee(entry, race)` | The state of the entry's fee | `pay` |
 | `waiting(race)` | What an entry says while it waits to be accepted. Also called from `manager` | `pay` |
+| `notStarting(entry)` | Whether the owner said the boat is not going to start, so that only the fee is still asked for | `raceday` |
 | `head(entry, past)` | The state at the top of an entry | `raceday` |
 | `act(entry)` | More buttons on an entry before the race | `crew`, `raceday` |
 | `after(entry)` | The buttons once the race has started | `raceday` |
@@ -57,7 +58,7 @@ Called from `app/public.js` unless it says otherwise.
 | `officeStart(entry, race)` | Whether the boat is going to start | `admin-day.js` | `raceday` |
 | `officeFinish(entry, race)` | The finish declaration: submitted, retired, due or not due yet | `admin-day.js` | `raceday` |
 | `officeDayBy(race)` | By when owners say whether they will start | `admin-day.js` | `raceday` |
-| `officeOut(entry)` | Whether the boat said it is not starting | `admin-day.js` | `raceday` |
+| `officeOut(entry)` | Whether the boat said it is not starting | `admin.js` | `raceday` |
 | `officeDayCell(entry, label)` | A boat's cell on Race day: its state, which opens what was declared, or a button to record something | `admin-day.js` | `raceday` |
 | `officeDayCounts(race, entries)`, `officeDayExport(race, entries)` | How many boats start, finished and retired, and the export button | `admin-day.js` | `raceday` |
 | `online(season id, boat)` | How much a boat has paid through PayPal. Of the boat only `portal` is read | `admin.js`, `admin-fees.js` | `pay` |

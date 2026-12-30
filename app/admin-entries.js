@@ -29,7 +29,7 @@ VIEW['admin-entries'] = () => {
           (wanted === 'any'
             ? need.open
             : wanted === 'none'
-              ? !need.open
+              ? !need.open && !need.out
               : ['bad', 'warn'].includes(need[wanted]?.[0]))))
     );
   });

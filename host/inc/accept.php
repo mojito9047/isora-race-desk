@@ -332,9 +332,9 @@ trait Accept
     /**
      * Raise this when the published entry lists gain or change a field, so that every site rewrites them after the
      * update. Version 3 is for clearOfficeCopies, which runs in the same go. Version 4 leaves out a
-     * certificate that nobody recorded.
+     * certificate that nobody recorded. Version 5 is a new order, which the race office's page arrives at as well.
      */
-    private const LISTS_FORMAT = 4;
+    private const LISTS_FORMAT = 5;
 
     /**
      * Rewrites every published entry list once after an update that changed what a list holds, so nobody has to open
@@ -430,7 +430,8 @@ trait Accept
                 }
                 $items[] = $item;
             }
-            usort($items, fn($a, $b) => strcasecmp($a['boat'], $b['boat']));
+            // the same order as listOrder in app/admin.js
+            usort($items, fn($a, $b) => strcasecmp($a['boat'], $b['boat']) ?: strcmp($a['id'], $b['id']));
             $doc = ['raceId' => $rid, 'items' => $items];
             $was = $this->doc('public', "e_$rid");
             if ($items && json_encode($was) !== json_encode($doc)) {

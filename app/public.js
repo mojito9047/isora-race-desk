@@ -340,6 +340,10 @@ const pubCols = [
   ],
 ];
 
+// A race's published entry list in the order a reader expects, where an accented letter stands with its plain one.
+const entryList = race =>
+  [...(get('public', 'e_' + race.id)?.items || [])].sort((one, other) => one.boat.localeCompare(other.boat));
+
 // What the race's page says at the top to a signed-in owner: which of their boats are in it already, and otherwise a
 // button to enter while entries are open. mine holds their entries in this race as [id, entry]; more says whether they
 // have another boat that is not in it.
@@ -391,7 +395,7 @@ VIEW.race = () => {
         <p>${link('schedule', 'Back to the schedule')}</p>
       </section>
     `;
-  const entries = get('public', 'e_' + race.id)?.items || [],
+  const entries = entryList(race),
     res = get('public', 'r_' + race.id);
   return html`
     <section class="band hero">
@@ -434,7 +438,7 @@ VIEW.entries = () => {
       nextRace(races) ||
       races.findLast(race => get('public', 'e_' + race.id)) ||
       races.at(-1);
-  const entries = ((cur && get('public', 'e_' + cur.id)?.items) || []).filter(
+  const entries = (cur ? entryList(cur) : []).filter(
     entry =>
       (!State.filters.pcls || entry.cls === State.filters.pcls) &&
       hit(State.filters.pq, entry.boat, entry.sail, entry.club, entry.skipper, entry.design),
@@ -716,29 +720,43 @@ const ratingNeeds = (entry, race, boat, feedback, listed = State.feedback.boats?
         : cert
           ? ['ok', cert.v === 'secondary' ? 'Secondary' : 'Primary']
           : has2(boat, listed)
-            ? [time > ratingDeadline ? 'warn' : 'bad', time > ratingDeadline ? 'Primary applies' : 'Say which one']
+            ? time > ratingDeadline
+              ? ['ok', 'Primary, by default'] // nothing left to choose, and the race office sees the same words
+              : ['bad', 'Say which one']
             : ['ok', 'Primary, the only one'],
       race.ratingBy,
     ],
   ];
 };
 // ---------- One entry and what is outstanding for it ----------
+// What the race office decided about one of my entries: 'accepted', 'rejected', 'withdrawn' (taken out by the race
+// office) or nothing yet. The published entry list is the first to know that an entry was accepted.
+const decisionOn = (entryId, race) => {
+  const pub = get('public', 'e_' + race.id)?.items.find(item => item.ref === State.me + '/' + entryId);
+  return pub?.status === 'accepted' ? 'accepted' : State.feedback.entries?.[entryId]?.status;
+};
+// Whether nothing is left to be done about the race itself: it is cancelled, or the race office declined the entry or
+// took it out. The fee is another matter.
+const entryOver = (entryId, race) =>
+  race.status === 'cancelled' || ['rejected', 'withdrawn'].includes(decisionOn(entryId, race));
 // Works out everything an entry needs before it is ready to race.
-// Gives { items, said, open, locked, note }:
+// Gives { items, said, over, out, open, locked, note }:
 // - items: one line for each thing, as [label, [colour, words], deadline], in the order shown;
-// - said: the race office's answer, 'accepted', 'rejected' or nothing yet;
+// - said: the race office's answer (decisionOn);
+// - over: nothing is left to do but the fee (entryOver);
+// - out: the boat is not starting, so it needs no rating or declaration either;
 // - open: how many are red or amber, so still to do;
 // - locked: true once the rating and certificate can no longer change;
 // - note: the race office's note to the owner.
-// Here pub is the entry as published, feedback the race office's answer, and acc what is due and paid for the boat
-// this season.
+// Here feedback is the race office's answer, and acc what is due and paid for the boat this season.
 const mustDo = (entry, race, boat) => {
-  const pub = get('public', 'e_' + race.id)?.items.find(x => x.ref === State.me + '/' + entry.id),
-    time = now(),
+  const time = now(),
     feedback = State.feedback.entries?.[entry.id],
     acc = State.feedback.accounts?.[race.seasonId + '_' + entry.bid];
   const ratingDeadline = Rules.toMs(race.ratingBy),
-    said = pub?.status === 'accepted' ? 'accepted' : feedback?.status;
+    said = decisionOn(entry.id, race),
+    over = entryOver(entry.id, race),
+    out = over || !!PLUG.notStarting?.(entry);
   const items = [
     // the race office's answer
     [
@@ -747,14 +765,16 @@ const mustDo = (entry, race, boat) => {
         ? ['ok', 'Accepted']
         : said === 'rejected'
           ? ['bad', 'Declined']
-          : ['', PLUG.waiting?.(race) || 'With the race office'],
+          : said === 'withdrawn'
+            ? ['', 'Taken out by the race office']
+            : ['', PLUG.waiting?.(race) || 'With the race office'],
       race.entryBy,
     ],
     // the rating and which certificate it comes from
-    ...ratingNeeds(entry, race, boat, feedback),
+    ...(out ? [] : ratingNeeds(entry, race, boat, feedback)),
     // the crew list and race day
-    ...(PLUG.need?.(entry, race) || []),
-    [
+    ...((!over && PLUG.need?.(entry, race)) || []),
+    !out && [
       'Start declaration',
       entry.decl
         ? ['ok', 'Signed ' + Rules.fDT(entry.decl.at)]
@@ -774,10 +794,12 @@ const mustDo = (entry, race, boat) => {
             : ['warn', Rules.money(acc.due - acc.paid, currentSeason()?.currency) + ' due'],
       '',
     ],
-  ];
+  ].filter(Boolean);
   return {
     items,
     said,
+    over,
+    out,
     open: items.filter(i => i[1][0] === 'bad' || i[1][0] === 'warn').length,
     locked: time >= ratingDeadline || !!feedback?.lock,
     note: feedback?.note,
@@ -818,6 +840,18 @@ const needList = items => html`
     )}
   </dl>
 `;
+// The state at the top of an entry. todo is what mustDo gives. past: the race has started. While the entry is still in
+// the race, PLUG.head (host/raceday.js) can say something about race day instead.
+const entryHead = (entry, todo, past) => {
+  if (todo.said === 'rejected') return chip('bad', 'Declined');
+  if (todo.said === 'withdrawn') return chip('', 'Taken out');
+  if (todo.over) return chip('bad', 'Race cancelled');
+  const said = PLUG.head?.(entry, past);
+  if (said) return said;
+  if (past) return entry.decl ? chip('', 'Sailed') : chip('warn', 'Sailed, start declaration missing');
+  if (todo.open) return chip('warn', todo.open + ' outstanding');
+  return todo.said === 'accepted' ? chip('ok', 'Ready to race') : chip('', 'Awaiting acceptance');
+};
 // One entry in full: what is outstanding and every button for it. Used for the list of races on My entries and for
 // the "Your next race" panel (host/raceday.js), so that both always show the same. PLUG.head, PLUG.act and
 // PLUG.after add the race day state and buttons.
@@ -835,30 +869,24 @@ const entryCard = entry => {
             ${entry.by && html`<br>Entered by <b>${entry.by}</b>, your crew manager`}
           </p>
         </div>
-        ${
-          PLUG.head?.(entry, past) ||
-          (past
-            ? entry.decl
-              ? chip('', 'Sailed')
-              : chip('warn', 'Sailed, start declaration missing')
-            : todo.said === 'rejected'
-              ? chip('bad', 'Declined')
-              : todo.open
-                ? chip('warn', todo.open + ' outstanding')
-                : todo.said === 'accepted'
-                  ? chip('ok', 'Ready to race')
-                  : chip('', 'Awaiting acceptance'))
-        }
+        ${entryHead(entry, todo, past)}
       </header>
       ${needList(todo.items)}
       ${todo.note && html`<p class="notes">Race office: ${todo.note}</p>`}
       ${
+        !todo.over &&
         (!past || PLUG.after || (!entry.decl && Rules.declOpen(entry.race, now()))) &&
         html`
           <footer>
             ${past ? PLUG.after?.(entry) : PLUG.act?.(entry)}
-            ${!todo.locked && has2(boat) && btn('open', 'Certificate in use', { dialog: 'mycert', eid: entry.id })}
             ${
+              !todo.out &&
+              !todo.locked &&
+              has2(boat) &&
+              btn('open', 'Certificate in use', { dialog: 'mycert', eid: entry.id })
+            }
+            ${
+              !todo.out &&
               !entry.decl &&
               Rules.declOpen(entry.race, now()) &&
               btn('open', 'Sign start declaration', { dialog: 'sign', eid: entry.id }, 'primary')
@@ -1098,7 +1126,6 @@ DLG.choose = args => {
       form.onchange = event => (event.target.name === 'bid' ? sync() : total());
     },
     save: (values, formData) => {
-      $('#dlg-form').onchange = null;
       const pick = formData.getAll('races'),
         entries = { ...State.mine.entries };
       if (!pick.length && values.cat === (State.mine.cats?.[args.sid + '_' + values.bid] || 'single'))
@@ -1173,8 +1200,9 @@ DLG.mycert = args => {
           }),
   };
 };
-// Signs the start declaration, for this race and, if ticked, for all the boat's other unsigned races this season
-// (otherUnsigned). What is kept is the name typed, the moment, and the version of the wording that was on the screen.
+// Signs the start declaration, for this race and, if ticked, for the boat's other unsigned races this season, leaving
+// out those it is not starting in (otherUnsigned). What is kept is the name typed, the moment, and the version of the
+// wording that was on the screen.
 DLG.sign = args => {
   const entry = State.mine.entries[args.eid],
     race = site().races.find(x => x.id === entry.raceId),
@@ -1187,9 +1215,14 @@ DLG.sign = args => {
         otherEntry.bid === entry.bid &&
         !otherEntry.withdrawn &&
         !otherEntry.decl &&
-        // a race's id starts with its season's
-        otherEntry.raceId.startsWith(race.seasonId) &&
-        site().races.some(y => y.id === otherEntry.raceId && Rules.declOpen(y, now())),
+        !PLUG.notStarting?.({ ...otherEntry, id: key }) &&
+        site().races.some(
+          other =>
+            other.id === otherEntry.raceId &&
+            other.seasonId === race.seasonId &&
+            !entryOver(key, other) &&
+            Rules.declOpen(other, now()),
+        ),
     )
     .map(x => x[0]);
   return {

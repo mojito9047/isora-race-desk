@@ -102,9 +102,14 @@
     return [
       PLUG.startNeed(day, race),
       ...(day?.start?.v === 'no' ? [] : earlierNeed(entry, race)),
-      ['Finish declaration', begun(race) ? endState(day, race) : ['', 'Due after the race']],
+      [
+        'Finish declaration',
+        begun(race) ? endState(day, race) : ['', day?.start?.v === 'no' ? 'Not needed' : 'Due after the race'],
+      ],
     ];
   };
+  // Whether the owner said that the boat is not going to start.
+  PLUG.notStarting = entry => days[entry.id]?.start?.v === 'no';
   // The line about starting on its own, for a crew manager (host/manager.js).
   PLUG.startNeed = (day, race) => ['Going to start', intent(day, race), due(race)];
   // "Going to start?" beside the crew list button.
@@ -118,11 +123,9 @@
   // too for a boat that has finished or retired without a signed start declaration, and says that that is missing.
   PLUG.head = (entry, past) => {
     const day = days[entry.id];
-    return !past
-      ? day?.start?.v === 'no' && chip('', 'Not starting')
-      : day?.finish || day?.retired || day?.start?.v === 'no'
-        ? entry.decl && chip(...endState(day, entry.race))
-        : chip('warn', 'Finish not declared');
+    if (day?.finish || day?.retired) return entry.decl && chip(...endState(day, entry.race));
+    if (day?.start?.v === 'no') return chip('', past ? 'Did not start' : 'Not starting');
+    return past && chip('warn', 'Finish not declared');
   };
   // The buttons on an entry once its race has started.
   PLUG.after = entry => {
@@ -153,13 +156,7 @@
     const time = now(),
       entries = Object.entries(State.mine.entries)
         .map(([id, entry]) => ({ ...entry, id, race: raceOf(entry) }))
-        .filter(
-          entry =>
-            entry.race &&
-            !entry.withdrawn &&
-            entry.race.status !== 'cancelled' &&
-            State.feedback.entries?.[entry.id]?.status !== 'rejected',
-        );
+        .filter(entry => entry.race && !entry.withdrawn && !entryOver(entry.id, entry.race));
     const open = entries
       .filter(entry => {
         const day = days[entry.id];
@@ -215,15 +212,19 @@
   // The entries the panel shows, so that My entries does not show them twice.
   PLUG.nowIds = () => (State.route === 'enter' ? current().map(entry => entry.id) : []);
   // Whether the declaration is still to be signed and can be. Like the owner, they can sign after the start too, until
-  // declarations close.
-  const canSign = duty => !duty.signed && Rules.declOpen(duty.race, now());
+  // declarations close. A boat that is not starting needs no declaration.
+  const canSign = duty => !duty.signed && duty.day?.start?.v !== 'no' && Rules.declOpen(duty.race, now());
   // What the card says about the boat. Before the start: whether the declaration is signed, and whether the boat starts.
   // After it: the finish or retirement, and a declaration that can still be signed.
   const chargeState = duty => {
     const { race, day } = duty;
     if (!begun(race))
       return html`
-        ${duty.signed ? chip('ok', 'Start declaration signed') : chip('warn', 'Start declaration not signed')}
+        ${
+          duty.signed
+            ? chip('ok', 'Start declaration signed')
+            : canSign(duty) && chip('warn', 'Start declaration not signed')
+        }
         ${chip(...intent(day, race))}
       `;
     return html`
@@ -270,7 +271,7 @@
       if (!race || race.status === 'cancelled') return false;
       if (!begun(race)) return true;
       if (now() >= Rules.start(race) + OPEN_FOR || day?.start?.v === 'no') return false;
-      return (!day?.finish && !day?.retired) || canSign({ ...duty, race });
+      return (!day?.finish && !day?.retired) || canSign({ ...duty, race, day });
     };
     return charge
       .map(duty => ({ ...duty, race: raceOf(duty) }))

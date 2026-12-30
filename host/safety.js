@@ -73,9 +73,11 @@
     `;
 
   // ---------- The race office's safety list for one race ----------
-  // data: the list as the server sent it (safetyList in host/inc/safety.php), and askedFor: the race it was asked for.
+  // data: the list as the server sent it (safetyList in host/inc/safety.php), askedFor: the race it was asked for, and
+  // failed: why it could not be loaded.
   let data = null,
-    askedFor = '';
+    askedFor = '',
+    failed = '';
   const formerTools = PLUG.raceTools;
   // The "Safety list" button on the pages Entries and Race day.
   PLUG.raceTools = rid => html`${formerTools?.(rid)}${link('admin-safety-' + rid, 'Safety list', 'cta ghost')}`;
@@ -142,6 +144,7 @@
     if (State.admin && askedFor !== rid) {
       askedFor = rid;
       data = null;
+      failed = '';
       Host.api('safety&race=' + encodeURIComponent(rid)).then(
         reply => {
           if (askedFor === rid) {
@@ -150,14 +153,21 @@
           }
         },
         error => {
-          toast(error.text || why(error), true);
+          if (askedFor === rid) {
+            failed = error.text || why(error);
+            render();
+          }
         },
       );
     }
     return desk(
       'Safety list',
       !data
-        ? html`<p class="none">Loading the list.</p>`
+        ? html`
+          <p class="none">
+            ${failed ? `The list could not be loaded. ${failed} Press Refresh to try again.` : 'Loading the list.'}
+          </p>
+        `
         : html`
           <p>${link('admin-day-' + rid, 'Race day')}</p>
           <h2>${title(data)}</h2>

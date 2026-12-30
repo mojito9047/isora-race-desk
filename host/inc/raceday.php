@@ -82,6 +82,17 @@ trait RaceDay
             : null;
     }
 
+    /** Whether the race office declined an owner's entry or took it out, so that the boat is not in the race. */
+    private function officeTookOut(string $owner, string $eid): bool
+    {
+        foreach ($this->all('entries') as $entry) {
+            if (($entry->portal->uid ?? '') === $owner && ($entry->portal->eid ?? '') === $eid) {
+                return in_array($entry->status, ['rejected', 'withdrawn'], true);
+            }
+        }
+        return false;
+    }
+
     /** The races in which this person is the Person In Charge of someone else's boat, with what they need to act for it. */
     private function inCharge(string $myId): array
     {
@@ -99,17 +110,11 @@ trait RaceDay
             }
             $portal = $this->doc('portal', $crewList->owner);
             $sent = $portal->entries->{$crewList->eid} ?? null;
-            // the race office's record of this entry, which says whether it was declined
-            $entry = null;
-            foreach ($this->all('entries') as $onFile) {
-                if (
-                    ($onFile->portal->uid ?? '') === $crewList->owner &&
-                    ($onFile->portal->eid ?? '') === $crewList->eid
-                ) {
-                    $entry = $onFile;
-                }
-            }
-            if (!($sent instanceof stdClass) || ($sent->withdrawn ?? false) || ($entry->status ?? '') === 'rejected') {
+            if (
+                !($sent instanceof stdClass) ||
+                ($sent->withdrawn ?? false) ||
+                $this->officeTookOut($crewList->owner, $crewList->eid)
+            ) {
                 continue;
             }
             $day = $this->doc('raceday', "{$crewList->owner}~{$crewList->eid}") ?? new stdClass();
@@ -184,15 +189,16 @@ trait RaceDay
     }
 
     /**
-     * The race office speaks for any boat. Gives { office, uid, owner, key, raceId, name }: whether it is the race
-     * office, the account that speaks, the owner's account (empty here), the id of the race day record, the race, and
-     * the name for the history.
+     * The race office speaks for any boat. Gives { office, pic, uid, owner, key, raceId, name }: whether it is the race
+     * office, whether it is a Person In Charge who is not the owner, the account that speaks, the owner's account (empty
+     * here), the id of the race day record, the race, and the name for the history.
      */
     private function officeSpeaks(array $user, string $id): stdClass
     {
         $entry = $this->doc('entries', $id) ?? throw new Refused('entry', 404, 'That entry is not on file.');
         return (object) [
             'office' => true,
+            'pic' => false,
             'uid' => $user['id'],
             'owner' => '',
             'key' => self::raceDayKey($entry, $id),
@@ -218,8 +224,12 @@ trait RaceDay
         if (!($entry instanceof stdClass) || ($entry->withdrawn ?? false)) {
             throw new Refused('entry', 404, 'That entry has been withdrawn.');
         }
+        if ($this->officeTookOut($owner, $eid)) {
+            throw new Refused('entry', 409, 'This boat is not in the race any more. Contact the race office.');
+        }
         return (object) [
             'office' => false,
+            'pic' => $pic,
             'uid' => $user['id'],
             'owner' => $owner,
             'key' => "$owner~$eid",
@@ -254,9 +264,25 @@ trait RaceDay
         return 'Start declaration signed by ' . mb_substr($text('name'), 0, 190) . ', Person In Charge';
     }
 
+    /**
+     * A Person In Charge declares how the race ended once. After that, only the owner or the race office can correct it,
+     * so that an old page cannot undo a correction.
+     */
+    private function endedOnce(stdClass $day, stdClass $speaker): void
+    {
+        if ($speaker->pic && (isset($day->finish) || isset($day->retired))) {
+            throw new Refused(
+                'done',
+                409,
+                'The finish or retirement is already declared. Ask the owner or the race office to correct it.',
+            );
+        }
+    }
+
     /** The boat retired. Takes the place of a finish given by mistake. */
     private function sayRetired(stdClass $day, stdClass $race, stdClass $speaker, callable $text): string
     {
+        $this->endedOnce($day, $speaker);
         $now = $this->now();
         $start = $this->startOrMidnight($race);
         if ($now < $start) {
@@ -277,6 +303,7 @@ trait RaceDay
         callable $text,
         stdClass $input,
     ): string {
+        $this->endedOnce($day, $speaker);
         $now = $this->now();
         $start = $this->startOrMidnight($race);
         if ($now < $start) {
@@ -357,6 +384,7 @@ trait RaceDay
             'pic' => $pic,
         ];
         $this->keep($rev, 'portal', $owner, $portal);
+        $this->publishFor($rev, $owner, []); // the public entry list says who has signed
     }
 
     /**

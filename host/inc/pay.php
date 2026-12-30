@@ -178,8 +178,8 @@ trait Pay
     {
         $entered = array_filter($status, fn($state) => in_array($state, ['pending', 'accepted'], true));
         if ($cat !== 'single') {
-            // one amount, unless the race office declined the boat's entries and none is left
-            $turned = !$entered && in_array('rejected', $status, true);
+            // one amount, unless the race office declined the boat's entries or took them out and none is left
+            $turned = !$entered && array_intersect($status, ['rejected', 'withdrawn']);
             return [$turned ? 0.0 : (float) ($season->fees->$cat ?? 0), false];
         }
         // a race can have a fee of its own, otherwise it is the season's fee for offshore or coastal races
@@ -311,6 +311,8 @@ trait Pay
     /**
      * One call to PayPal's API, on its test or its live site as the settings say. Every call first gets a
      * short-lived access token. $once names the request, so that PayPal carries out a repeated one only once.
+     * Gives [the answer's code, the answer]. The code is 0 when PayPal could not be reached or did not let us sign in:
+     * only the caller knows whether money may have been taken by then.
      */
     private function paypal(string $method, string $path, ?array $body = null, string $once = ''): array
     {
@@ -329,11 +331,7 @@ trait Pay
         );
         if ($code !== 200 || !isset($access->access_token)) {
             error_log("ISORA Race Desk: PayPal sign-in failed ($code). Check the paypal settings in inc/config.php.");
-            throw new Refused(
-                'paypal',
-                502,
-                'PayPal could not be reached, so nothing has been charged. Try again later.',
-            );
+            return [0, null];
         }
         $headers = [
             'Authorization: Bearer ' . $access->access_token,
@@ -420,6 +418,13 @@ trait Pay
             ],
             bin2hex(random_bytes(16)),
         );
+        if ($code === 0) {
+            throw new Refused(
+                'paypal',
+                502,
+                'PayPal could not be reached, so nothing has been charged. Try again later.',
+            );
+        }
         // PayPal's answer holds the address of the page where the person pays
         $payAt = '';
         foreach ($order->links ?? [] as $link) {
@@ -497,9 +502,16 @@ trait Pay
         $id = $payment['id'];
         [$code, $order] = $this->paypal('GET', "/v2/checkout/orders/$id");
         if ($code !== 200) {
-            throw $payment['status'] === 'capturing'
-                ? self::payUnconfirmed()
-                : new Refused('paypal', 502, 'PayPal could not be reached. Nothing has been charged.');
+            throw match ($payment['status']) {
+                'capturing' => self::payUnconfirmed(),
+                'created', 'dropped' => new Refused(
+                    'paypal',
+                    502,
+                    'PayPal could not be reached. Nothing has been charged.',
+                ),
+                // paid already, or being cleared
+                default => new Refused('paypal', 502, 'PayPal could not be reached. Try again later.'),
+            };
         }
         // Approved, and not collected yet.
         if ($order->status === 'APPROVED' && $collect) {
@@ -577,6 +589,9 @@ trait Pay
             );
         }
         [$code, $known] = $this->paypal('GET', '/v1/notifications/webhooks');
+        if ($code === 0) {
+            throw new Refused('paypal', 502, 'PayPal could not be reached. Try again later.');
+        }
         $same = array_filter($code === 200 ? $known->webhooks ?? [] : [], fn($hook) => ($hook->url ?? '') === $url);
         $hook = reset($same) ?: null;
         if (!$hook) {
@@ -754,6 +769,7 @@ trait Pay
                 );
                 $done = $this->autoAccept($rev, $payment['owner']);
                 if ($done) {
+                    $this->ratingsSoon();
                     $this->publishFor($rev, $payment['owner'], $done);
                 }
             });

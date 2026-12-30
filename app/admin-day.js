@@ -53,7 +53,7 @@
       name: boat.name || 'Unknown boat',
       sail: boat.sail,
       owner: (entry.sent ? get('portal', entry.portal.uid)?.profile : skipperOf(entry)) || {},
-      out: race.status === 'cancelled' || !!PLUG.officeOut?.(entry),
+      out: need.out,
     };
   };
 

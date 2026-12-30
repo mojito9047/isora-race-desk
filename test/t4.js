@@ -178,10 +178,88 @@ const H = require('./harness'),
   ok('a declined entry brings no fee and says so');
   await officeAgain.evaluate(() => (location.hash = '#admin-inbox'));
   await wait(officeAgain, 300);
+
+  // A boat entered in two races of one season and one of another season of the same year, with a second certificate.
+  harness.store.set('seasons/2027w', { ...harness.store.get('seasons/2027'), name: 'Winter 2027' });
+  harness.store.set('races/w1', { ...race, id: 'w1', seasonId: '2027w', code: '01W1', date: '2027-11-13' });
+  const boat = { design: 'J/80', cls: 'IRC', tcc: 0.95, tcc2: 0.93, at: 1 },
+    sent = raceId => ({ raceId, bid: 'b4', skipper: 'Mo Test', certs: [], withdrawn: false, at: 3 });
+  harness.store.set('portal/comp4', {
+    profile: { name: 'Mo Test', at: 1 },
+    boats: { b4: { ...boat, name: 'Fourth', sail: 'IRL 6666' } },
+    entries: { r1__b4: sent('r1'), r2__b4: sent('r2'), w1__b4: sent('w1') },
+    cats: { '2027_b4': 'block' },
+  });
+  const officeLast = await harness.open({ id: 'admin1', level: 'admin' }, { hash: '#admin-inbox', clock });
+  await wait(officeLast, 1200);
+  const idOf = name =>
+      [...harness.store].find(([key, value]) => key.startsWith('boats/') && value.name === name)[0].slice(6),
+    entriesOf = name =>
+      [...harness.store].filter(([key, value]) => key.startsWith('entries/') && value.boatId === idOf(name));
+  // The first press accepts the entry, and the second comes from the same button before the page is drawn again.
+  await officeLast.click('main li:has-text("New boat: Fourth") [data-act=accept]');
+  await wait(officeLast, 1500);
+  await officeLast.evaluate(async () => {
+    const button = document.querySelector('main [data-act=accept]').cloneNode(true);
+    await ACT.accept(button.dataset, button);
+    await ACT.accept(button.dataset, button);
+    await ACT.decline(button.dataset, button);
+  });
+  await wait(officeLast, 1500);
   assert.deepEqual(
-    [office.errors, officeAgain.errors, officeLater.errors, owner.errors, harness.refused],
-    [[], [], [], [], []],
+    entriesOf('Fourth').map(([, entry]) => entry.status),
+    ['accepted'],
   );
+  assert(/dealt with already/.test(await officeLast.innerText('#toast')));
+  ok('a second press on the same button never reaches the next submission');
+
+  await officeLast.click('text=Accept all');
+  await wait(officeLast, 1500);
+  assert.equal(entriesOf('Fourth').length, 3);
+  const fourth = { id: 'comp4', level: 'interact' },
+    signer = await harness.open(fourth, { hash: '#enter', clock });
+  await wait(signer);
+  await signer.locator('.entry', { hasText: '01CI1' }).locator('[data-dialog=sign]').click();
+  assert(/my other 1 unsigned race this season/.test(await signer.innerText('#dlg-body')));
+  ok('signing for the other races stays in the season');
+
+  // After the rating deadline an owner who chose nothing sees what the race office sees, with nothing to do.
+  const later = await harness.open(fourth, { hash: '#enter', clock: Date.UTC(2027, 4, 2, 12) });
+  await wait(later);
+  const card = later.locator('.entry', { hasText: '01CI1' });
+  assert(/Certificate in use\s+Primary, by default/.test(await card.innerText()), await card.innerText());
+  ok('the primary certificate by default is nothing to do');
+
+  // A cancelled race leaves only the fee.
+  harness.store.set('races/r2', { ...harness.store.get('races/r2'), status: 'cancelled' });
+  await officeLast.reload();
+  await wait(officeLast, 2500);
+  const afterwards = await harness.open(fourth, { hash: '#enter', clock });
+  await wait(afterwards);
+  const cancelled = afterwards.locator('.entry', { hasText: '02CI2' });
+  assert.equal(await cancelled.locator('header .chip').innerText(), 'Race cancelled');
+  assert.equal(await cancelled.locator('button').count(), 0);
+  assert(!/Start declaration|Rating/.test(await cancelled.innerText()));
+  ok('nothing but the fee is asked for in a cancelled race');
+
+  // The race office takes all the boat's entries out: the block entry is not charged any more.
+  const fees = async () => {
+    await officeLast.evaluate(() => (location.hash = '#admin-fees'));
+    await wait(officeLast, 300);
+    return officeLast.evaluate(boatId => Admin.account('2027', boatId).due, idOf('Fourth'));
+  };
+  assert.equal(await fees(), 650);
+  for (const [key, entry] of entriesOf('Fourth')) harness.store.set(key, { ...entry, status: 'withdrawn' });
+  await officeLast.reload();
+  await wait(officeLast, 2500);
+  assert.equal(await fees(), 0);
+  ok('a block entry is not charged once every entry was taken out');
+
+  assert.deepEqual(
+    [office, officeAgain, officeLater, officeLast, owner, signer, later, afterwards].flatMap(page => page.errors),
+    [],
+  );
+  assert.deepEqual(harness.refused, []);
   await harness.stop();
   ok('no page errors');
 })().catch(error => {

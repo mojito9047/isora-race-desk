@@ -196,6 +196,13 @@ Lists.start({ irc: Lists.SEABHAC });
   assert.deepEqual(await captured('NOTOURS'), DONE);
   await paypal('/set', { mode: 'down' });
   assert.equal((await captured(first))[0], 502);
+  // Without PayPal nobody is told that nothing was charged for an order that was paid, only for a new one.
+  await paypal('/set', { mode: 'locked' });
+  const paidBefore = await ownerApi('paid', { order: first }),
+    fresh = await ownerApi('pay', { sid: '2027', bid: 'b1' });
+  assert.deepEqual([paidBefore.s, fresh.s], [502, 502]);
+  assert(!/charged/.test(JSON.stringify(paidBefore.j)), JSON.stringify(paidBefore.j));
+  assert(/nothing has been charged/.test(JSON.stringify(fresh.j)), JSON.stringify(fresh.j));
   await paypal('/set', { mode: '' });
   assert.deepEqual([await collected(), (await fee()).paid], [3, 20]);
   ok('a false notice changes nothing, and PayPal is told to try again when it could not be asked');

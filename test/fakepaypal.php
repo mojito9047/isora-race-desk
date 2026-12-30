@@ -6,7 +6,8 @@
  * Everything it knows is in /tmp/fakepp.json: `o`, the orders by id; `caps`, how many payments were taken; `hooks`, where
  * notices should go; and `mode`,
  * how it should behave: '' (normal), 'pending' (the payment is not cleared yet), 'decline' (the card is refused),
- * 'lost' (the payment is taken but the answer never arrives, and then PayPal is down) or 'down'. A test changes these
+ * 'lost' (the payment is taken but the answer never arrives, and then PayPal is down), 'down' or 'locked' (the race desk
+ * cannot sign in). A test changes these
  * with /set and reads them with /dump, which the real PayPal does not have.
  *
  * @copyright  Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association).
@@ -50,6 +51,7 @@ if ($path === '/approve') {
 }
 // The race desk's server signs in with its keys and gets a token, which every other request has to carry.
 if ($path === '/v1/oauth2/token') {
+    ($state['mode'] ?? '') !== 'locked' &&
     ($_SERVER['HTTP_AUTHORIZATION'] ?? '') === 'Basic ' . base64_encode('id:secret')
         ? $answer(['access_token' => 'T'])
         : $answer(['name' => 'x'], 401);

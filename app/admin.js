@@ -80,17 +80,17 @@ Admin.paysAs = (account, wants) =>
 // The fee is due once an entry is sent, so entries that wait under Submissions count as well. The server works out the
 // same for the owner in feesOf (host/inc/pay.php).
 // Gives the saved account (cat, payments, asked) and with it: races (the ones that count), sent (how many of them
-// still wait), pays (the way of paying that counts: cat, or what the owner asked for with an entry that waits), due,
-// paid (recorded by hand and through PayPal), capped (it has reached the price of a block entry), and refund (paid too
-// much after an entry was declined).
+// still wait), pays (the way of paying that counts: cat, or what the owner has asked for since), due, paid (recorded by
+// hand and through PayPal), capped (it has reached the price of a block entry), and refund (paid too much after an entry
+// was declined or taken out).
 Admin.account = (sid, bid) => {
   const id = sid + '__' + bid,
     account = get('accounts', id) || { cat: 'single', payments: [] };
   const boat = get('boats', bid),
     owner = boat?.portal,
     sent = owner ? Admin.sentRaces(owner.uid, owner.bid, sid, bid) : [],
-    // Accepting what was sent also brings the way of paying the owner asked for, so that is what counts then.
-    wants = sent.length ? get('portal', owner.uid).cats?.[sid + '_' + owner.bid] : '',
+    // What the owner asked for counts at once, as it does on the owner's own page.
+    wants = owner ? get('portal', owner.uid)?.cats?.[sid + '_' + owner.bid] : '',
     pays = Admin.paysAs(get('accounts', id), wants);
   const races = [
     ...Admin.entries(entry => entry.seasonId === sid && entry.boatId === bid)
@@ -99,9 +99,9 @@ Admin.account = (sid, bid) => {
       .filter(Boolean),
     ...sent,
   ];
-  // A boat whose every entry was declined owes nothing, also with a block entry.
-  const turned = list('entries').some(
-    entry => entry.seasonId === sid && entry.boatId === bid && entry.status === 'rejected',
+  // A boat whose every entry was declined or taken out owes nothing, also with a block entry.
+  const turned = Admin.entries(entry => entry.seasonId === sid && entry.boatId === bid).some(entry =>
+    ['rejected', 'withdrawn'].includes(entry.status),
   );
   const due = !races.length && turned ? 0 : Rules.feeDue(get('seasons', sid), pays, races),
     paid =
@@ -122,8 +122,9 @@ Admin.account = (sid, bid) => {
 };
 // What is outstanding for an entry, for the race office. The owner's own page has the same idea in mustDo
 // (app/public.js).
-// Gives rating, cert, decl, fee and crew, each as [colour, words]; open, how many are red or amber; and rate, the
-// rating itself from Rules.ratingState.
+// Gives rating, cert, decl, fee and crew, each as [colour, words]; open, how many are red or amber; rate, the rating
+// itself from Rules.ratingState; and out, true when only the fee is left to do, because the boat is not starting or the
+// race is cancelled.
 Admin.need = entry => {
   const race = get('races', entry.raceId),
     boat = get('boats', entry.boatId),
@@ -166,16 +167,13 @@ Admin.need = entry => {
     account.paid >= account.due
       ? ['ok', account.due ? 'Paid' : 'Nothing due']
       : ['warn', Rules.money(account.due - account.paid, get('seasons', entry.seasonId)?.currency) + ' due'];
-  const crew = PLUG.officeNeed?.(entry, race);
-  return {
-    rating,
-    cert,
-    decl,
-    fee,
-    crew,
-    open: [rating, cert, decl, fee, crew || []].filter(x => x[0] === 'bad' || x[0] === 'warn').length,
-    rate,
-  };
+  const out = race.status === 'cancelled' || !!PLUG.officeOut?.(entry),
+    crew = out ? null : PLUG.officeNeed?.(entry, race);
+  // What is done stays as it is. What is not done need not be any more when the boat is out.
+  const isOpen = state => ['bad', 'warn'].includes(state?.[0]),
+    unlessOut = state => (out && isOpen(state) ? ['', 'Not needed'] : state);
+  const need = { rating: unlessOut(rating), cert: unlessOut(cert), decl: unlessOut(decl), fee, crew };
+  return { ...need, open: Object.values(need).filter(isOpen).length, rate, out };
 };
 
 // ---------- Submissions waiting for the race office ----------
@@ -225,9 +223,12 @@ const KEY_LABEL = {
 Admin.boatFor = (uid, bid, sail) =>
   list('boats').find(boat => boat.portal?.uid === uid && boat.portal.bid === bid) ||
   list('boats').find(boat => !boat.portal && Rules.normSail(boat.sail) === Rules.normSail(sail));
+// The name of a submission, for the buttons beside it. The moment it was sent is part of it, so that a button on a page
+// that has not caught up yet cannot accept something the race office has not seen.
+const inboxKey = (kind, uid, id, at) => [kind, uid, id, at].join('~');
 // Everything competitors sent that still needs a decision. Nothing marks a submission as "waiting": this compares
 // every owner's record with the race office's records each time, and what is not there yet is waiting. Each item
-// has kind and uid (the owner's account), and:
+// has kind, uid (the owner's account) and key (see inboxKey), and:
 // - kind 'boat', a new or changed boat: bid and boat as sent, cur (the boat on file, if any), diff (the fields that
 //   differ);
 // - kind 'entry': eid and entry as sent, its boat and race;
@@ -243,12 +244,23 @@ Admin.inbox = () => {
       if (linked && (cur.portalAt || 0) >= boat.at) continue;
       const was = cur && { ...cur, ...currentRating(cur) },
         diff = BOAT_KEYS.filter(key => cur && String(was[key] ?? '') !== String(boat[key] ?? ''));
-      out.push({ kind: 'boat', uid: portal.id, bid, boat, cur, diff, at: boat.at, who: portal.profile?.name });
+      out.push({
+        key: inboxKey('boat', portal.id, bid, boat.at),
+        kind: 'boat',
+        uid: portal.id,
+        bid,
+        boat,
+        cur,
+        diff,
+        at: boat.at,
+        who: portal.profile?.name,
+      });
     }
     for (const [eid, entry] of Object.entries(portal.entries || {})) {
       if (entry.withdrawn || !portal.boats?.[entry.bid] || !get('races', entry.raceId)) continue;
       if (list('entries').some(x => x.portal?.uid === portal.id && x.portal.eid === eid)) continue;
       out.push({
+        key: inboxKey('entry', portal.id, eid, entry.at),
         kind: 'entry',
         uid: portal.id,
         eid,
@@ -279,7 +291,18 @@ Admin.inbox = () => {
         was = account?.cat || 'single';
       // Only when it is not what was asked for last time, whether that was agreed to or not.
       if (cat !== (account?.asked || was))
-        out.push({ kind: 'cat', uid: portal.id, bid, boat, sid, cat, was, at: 0, who: portal.profile?.name });
+        out.push({
+          key: inboxKey('cat', portal.id, key, cat),
+          kind: 'cat',
+          uid: portal.id,
+          bid,
+          boat,
+          sid,
+          cat,
+          was,
+          at: 0,
+          who: portal.profile?.name,
+        });
     }
   const ORDER = { boat: 0, entry: 1, cat: 2 };
   return out.sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || a.at - b.at);
@@ -398,6 +421,14 @@ Admin.skipper = async (name, prof, uid, batch) => {
 const note = (entry, msg) => [...(entry?.log || []), { at: now(), msg }].slice(-30);
 
 // ---------- Publishing ----------
+// The order of a published entry list: by boat name, and boats of the same name by the entry's id. The server has to
+// arrive at the same order (publishRaces in host/inc/accept.php), or the two would keep replacing each other's list. So
+// this is not the reader's alphabetical order, which the pages make themselves: only A to Z are taken as a to z.
+const listOrder = (one, other) => {
+  const plain = name => name.replace(/[A-Z]/g, letter => letter.toLowerCase());
+  const [a, b] = [plain(one.boat), plain(other.boat)];
+  return a === b ? (one.id < other.id ? -1 : 1) : a < b ? -1 : 1;
+};
 // Makes the public records from the race office's records: exactly what anyone may see and nothing more. Fields are
 // named one by one, so a new private field cannot slip out by itself.
 // Gives { site, e_<race id>: ... }: the season and race list, and an entry list for each race that has entries. The
@@ -456,7 +487,7 @@ Admin.projection = () => {
           ...(entry.src === 'results' ? { old: true } : {}),
         };
       })
-      .sort((a, b) => a.boat.localeCompare(b.boat));
+      .sort(listOrder);
     if (items.length) pub['e_' + race.id] = { raceId: race.id, items };
   }
   return pub;

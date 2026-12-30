@@ -73,7 +73,9 @@ Lists.start({ irc: Lists.SEABHAC });
     ownerApi = client(),
     sam = client(),
     kim = client(),
-    anon = client();
+    anon = client(),
+    // the first boat on a race's public entry list
+    listed = async id => (await anon('sync&since=0')).j.docs.find(doc => doc[1] === 'e_' + id)[2].items[0];
   assert.equal(
     (
       await adm('setup', {
@@ -472,11 +474,19 @@ Lists.start({ irc: Lists.SEABHAC });
     await crewPage.click('#dlg-foot button:not(.primary)');
     assert.equal((await sam('day', { ...as, do: 'sign', agree: true, privacy: true, name: 'Sam Crew' })).s, 200);
     assert.equal(signed().r0__b1.decl.name, 'Sam Crew');
+    assert.equal((await listed('r0')).decl, true, 'the public list says so at once');
     await crewPage.reload();
     await wait(crewPage, 2500);
     assert.equal(await crewPage.locator('[data-dialog=picsign][data-eid=r0__b1]').count(), 0);
     assert(await crewPage.locator('[data-dialog=dayfinish]').count());
     ok('the Person In Charge can sign after the start as well');
+    // They declare the end once. The owner can correct it, and an old page of theirs cannot undo that.
+    const ended = { ...as, time: day(-1) + 'T18:00:00' };
+    assert.equal((await sam('day', { ...ended, do: 'retire' })).s, 200);
+    assert.equal((await ownerApi('day', { ...ended, do: 'retire', note: 'Torn sail' })).s, 200);
+    const again = { ...ended, do: 'finish', correct: true, name: 'Sam Crew', pen: 'none', told: 'no' };
+    assert.equal((await sam('day', again)).j.error, 'done');
+    ok('the Person In Charge cannot undo a correction');
   }
   // moving a race: every deadline keeps its gap to the start, and one that has passed is asked about
   {
@@ -569,6 +579,7 @@ Lists.start({ irc: Lists.SEABHAC });
       200,
     );
     assert.equal(doc().two, true);
+    assert.equal((await listed('r1')).two, true, 'the public list says so at once');
     assert.equal((await ownerApi('crew')).j.lists.r1__b1.two, true);
     assert.equal((await crew(ownerApi, { do: 'list', eid: 'r1__b1', people: ['me', samc, kimc], pic: 'me' })).s, 400);
     assert.equal(doc().people.length, 2);

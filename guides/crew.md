@@ -89,7 +89,7 @@ A gold panel at the top of **Schedule** and **My entries** says “You are Perso
 
 - **Sign the start declaration:** press **Sign start declaration**, read it in full, tick both statements and type your full name. You can still do this after the start, until the race office closes start declarations.
 - **Say whether the boat will start:** press **Going to start?** You can change the answer until the start.
-- **Report how the race ended:** after the start, press **Declare finish** or **We have retired**. The owner guide explains what the finish declaration asks.
+- **Report how the race ended:** after the start, press **Declare finish** or **We have retired**. You can send this once. To correct it, ask the owner or the race office. The owner guide explains what the finish declaration asks.
 
 The panel stays until the start declaration is signed and the finish or retirement is declared. If start declarations close first, it goes once the finish or retirement is in. It also goes 14 days after the start, or if the boat is marked as not starting.
 

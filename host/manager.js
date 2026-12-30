@@ -78,17 +78,18 @@
         : entry.status === 'withdrawn'
           ? ['', 'Taken out by the race office']
           : ['', PLUG.waiting?.(race) || 'With the race office'];
-  // Everything one entry still needs, as needList (app/public.js) shows it. A boat that is not starting needs no crew
-  // list. The fee is not here, because that is between the owner and ISORA.
+  // Everything one entry still needs, as needList (app/public.js) shows it. A boat that is not starting has nothing else
+  // to do. The fee is not here, because that is between the owner and ISORA.
   const needs = (boat, entry, race) => {
     const entryLine = ['Entry', entryState(entry, race), race.entryBy];
-    if (isOut(entry)) return [entryLine];
+    if (isOut(entry) || race.status === 'cancelled') return [entryLine];
+    if (entry.day.start?.v === 'no') return [entryLine, PLUG.startNeed(entry.day, race)];
     const pic = entry.crewList?.people.find(person => person.id === entry.crewList.pic)?.name;
     return [
       entryLine,
       ...ratingNeeds(entry, race, boat, entry, boat.listed),
       PLUG.startNeed(entry.day, race),
-      ...(entry.day.start?.v === 'no' ? [] : PLUG.crewNeed(entry.crewList, race)),
+      ...PLUG.crewNeed(entry.crewList, race),
       ...(pic ? [['Person In Charge', ['', pic]]] : []),
       [
         'Start declaration',
@@ -101,7 +102,8 @@
   const entryPart = (boat, eid, entry, race) => {
     const items = needs(boat, entry, race),
       to = { owner: boat.owner, eid },
-      certOpen = !entry.lock && Rules.toMs(race.ratingBy) > now() && has2(boat, boat.listed);
+      staysOut = entry.day.start?.v === 'no',
+      certOpen = !staysOut && !entry.lock && Rules.toMs(race.ratingBy) > now() && has2(boat, boat.listed);
     return html`
       <section class="managed">
         <h4>${link('race-' + race.id, raceName(race))} <span class="sub">${Rules.fFull(race.date)}</span></h4>
@@ -109,6 +111,7 @@
         ${needList(items)}
         ${
           !isOut(entry) &&
+          race.status !== 'cancelled' &&
           html`
             <footer>
               ${btn('open', entry.day.start ? 'Change start' : 'Going to start?', { dialog: 'daystart', ...to })}
@@ -214,7 +217,6 @@
         const picked = formData.getAll('races');
         if (!picked.length) return 'Choose at least one race.';
         if (!values.agree) return 'Tick to say that the owner knows the fee is due.';
-        $('#dlg-form').onchange = null;
         return send(
           { do: 'enter', owner: args.owner, bid: args.bid, races: picked, agree: true },
           'Entry sent to the race office',
