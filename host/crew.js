@@ -20,7 +20,10 @@
 //   plb, mob, manager };
 // - lists: the crew list of each of their entries, by entry id: { people, confirmed, off, pic, two, at }. off has the
 //   names of those who came off since it was last confirmed. In these lists the owner's own id is 'me';
-// - aboard: the boats they sail on as crew, with the races they are listed for;
+// - drafts: the drafts of crew lists, by entry id: { people, pic, two, off, told, at }. told is how many of the people
+//   were emailed about it (host/inc/crewdraft.php);
+// - aboard: the boats they sail on as crew, with the races they are listed for. A race with draft is one for which they
+//   were emailed that they are down to sail, on a list that is not confirmed;
 // - invites: invitations waiting for their answer.
 // The race office reads the lists as saved, from State.all.crewlists, where people are named by account id (uid).
 //
@@ -29,7 +32,7 @@
 // joined, so that My entries says so until the page is opened afresh.
 {
   const KEY = 'rd-invite';
-  const NONE = { ready: true, boats: {}, lists: {}, aboard: [], invites: [] };
+  const NONE = { ready: true, boats: {}, lists: {}, drafts: {}, aboard: [], invites: [] };
   let crewData = NONE,
     openedInvite = null,
     joinedBoat = '';
@@ -150,27 +153,36 @@
   // Whether this person is here as crew, so that My entries does not ask them for a boat.
   PLUG.crewOnly = () => crewData.aboard.length || crewData.invites.length || !!openedInvite;
 
+  // The words for people who dropped out of a list or draft, or nothing.
+  const offWords = off => (off?.length ? `: ${off.join(', ')} off the list` : '');
+  // How things stand while a draft waits to be confirmed. A list that was confirmed before counts until then.
+  const draftState = (crewList, draft, late) =>
+    crewList?.confirmed
+      ? ['warn', `Confirmed, changes in draft${offWords(draft.off)}`]
+      : [late ? 'bad' : 'warn', `${late ? 'Overdue, draft' : 'Draft'} not confirmed${offWords(draft.off)}`];
   // How a crew list stands, as [colour, words]. crewList is null when there is none; each of its people has ready.
   // A confirmed list is still amber while somebody's details are missing. The server takes the confirmation away
-  // when somebody comes off the list, and then it has to be confirmed again. crewList.off names those who did.
-  const listState = (crewList, race, time) => {
+  // when somebody comes off the list, and then it has to be confirmed again. crewList.off names those who did. draft is
+  // the draft that waits to be confirmed, for the owner and the crew manager: the race office does not get it.
+  const listState = (crewList, race, time, draft) => {
     const shut = time >= Rules.crewShut(race);
+    if (draft && !shut) return draftState(crewList, draft, Rules.toMs(due(race)) <= time);
     if (crewList?.confirmed)
       return crewList.people.every(person => person.ready) ? ['ok', 'Confirmed'] : ['warn', 'Some details missing'];
     if (shut) return ['bad', 'Not confirmed'];
     return crewList
-      ? ['bad', `Changed, confirm again${crewList.off?.length ? `: ${crewList.off.join(', ')} off the list` : ''}`]
+      ? ['bad', `Changed, confirm again${offWords(crewList.off)}`]
       : Rules.toMs(due(race)) <= time
         ? ['bad', 'Overdue']
         : ['warn', 'Not confirmed'];
   };
   // The crew list line in what an entry still needs.
-  PLUG.need = (entry, race) => PLUG.crewNeed(crewData.lists[entry.id], race);
+  PLUG.need = (entry, race) => PLUG.crewNeed(crewData.lists[entry.id], race, crewData.drafts[entry.id]);
   // The same for any crew list. Nothing when the season does not collect them.
-  PLUG.crewNeed = (crewList, race) => {
+  PLUG.crewNeed = (crewList, race, draft) => {
     if (off(race)) return [];
-    const [colour, words] = listState(crewList, race, now());
-    return [['Crew list', [colour, crewList?.two ? words + ', double-handed' : words], due(race)]];
+    const [colour, words] = listState(crewList, race, now(), draft);
+    return [['Crew list', [colour, (draft || crewList)?.two ? words + ', double-handed' : words], due(race)]];
   };
   // The "Crew list" button on an entry.
   PLUG.act = entry => !off(entry.race) && btn('open', 'Crew list', { dialog: 'crewlist', eid: entry.id });
@@ -270,8 +282,11 @@
                     ${up.map(
                       trip => html`
                         <li>
-                          <b>${link('race-' + trip.race.id, raceName(trip.race))}</b> ${Rules.fDay(trip.race.date)}. You are on the crew list
-                          ${trip.pic ? html`, as <b>Person In Charge</b>` : ''}. ${btn(
+                          <b>${link('race-' + trip.race.id, raceName(trip.race))}</b> ${Rules.fDay(trip.race.date)}. ${
+                            trip.draft ? 'You are down to sail' : 'You are on the crew list'
+                          }
+                          ${trip.pic ? html`, as <b>Person In Charge</b>` : ''}
+                          ${trip.draft && ', but the crew list is not confirmed yet'}. ${btn(
                             'crewoff',
                             'I am not sailing',
                             { id: boat.id, eid: trip.eid },
@@ -546,13 +561,14 @@
       }
     `;
   // What the crew list dialog needs, for the owner or their crew manager: the race and boat, the crew, the list so far,
-  // and the owner as the first person to choose from.
+  // the draft if there is one, and the owner as the first person to choose from.
   const listAsked = args => {
     if (args.owner) {
-      const { raceId, crewList, boat } = PLUG.managedEntry(args.owner, args.eid);
+      const { raceId, crewList, draft, boat } = PLUG.managedEntry(args.owner, args.eid);
       return {
         raceId,
         crewList,
+        draft,
         bid: boat.bid,
         boat: boat.boat,
         crew: boat.crew,
@@ -563,20 +579,23 @@
     return {
       raceId: entry.raceId,
       crewList: crewData.lists[args.eid],
+      draft: crewData.drafts[args.eid],
       bid: entry.bid,
       ...crewOf({ bid: entry.bid }),
       owner: { id: 'me', me: 1, name: State.mine.profile?.name || 'You', ready: crewData.ready },
     };
   };
   // The crew list for one race. The owner is on it to begin with. From the start of the race it can only be read,
-  // because a change then has to go through the race office (Rules.crewShut).
+  // because a change then has to go through the race office (Rules.crewShut). It opens with the draft if there is one, or
+  // with args.picked, the choices to go back to from the dialog "crewdraft".
   DLG.crewlist = args => {
-    const { raceId, bid, boat, crew, crewList, owner } = listAsked(args),
+    const { raceId, bid, boat, crew, crewList, draft, owner } = listAsked(args),
       race = site().races.find(x => x.id === raceId),
       dueAt = due(race),
       time = now();
     const all = [owner, ...crew.filter(person => person.joined)],
-      on = crewList ? crewList.people.map(person => person.id) : ['me'];
+      chosen = args.picked || draft || crewList,
+      on = chosen ? chosen.people.map(person => person.id) : ['me'];
     if (time >= Rules.crewShut(race))
       return {
         title: 'Crew list',
@@ -600,7 +619,10 @@
     return {
       title: 'Crew list',
       cta: 'Confirm crew list',
-      extra: btn('open', 'Invite crew', { dialog: 'crew', bid, ...whose(args) }),
+      extra: html`
+        ${btn('open', 'Invite crew', { dialog: 'crew', bid, ...whose(args) })}
+        ${btn('crewdraft', 'Save draft', { eid: args.eid, ...whose(args) })}
+      `,
       body: html`
         <p><b>${boat}</b>, ${raceName(race)}, ${Rules.fFull(race.date)}.</p>
         <p>
@@ -615,13 +637,23 @@
             </p>
           `
         }
+        ${
+          draft &&
+          html`
+            <p class="note">
+              This is the draft of ${Rules.fDT(draft.at)}. The race office does not see it until you confirm it.
+              ${crewList && ' The list you confirmed before counts until then.'}
+            </p>
+          `
+        }
         ${pick(
           all,
           on,
           crew.filter(person => !person.joined),
-          crewList?.pic,
-          crewList?.two,
+          chosen?.pic,
+          chosen?.two,
         )}
+        ${check('mail', 'Email the crew I have added or taken off.', true)}
         ${check('agree', 'These are all the people who will be aboard.')}
       `,
       save: async (values, formData) => {
@@ -632,17 +664,64 @@
             return 'A boat sailing double-handed has two people aboard. Untick it, or choose the two who are sailing.';
           if (!formData.getAll('who').includes(values.pic))
             return 'The Person In Charge has to be one of the people sailing.';
-          await act(
-            {
-              do: 'list',
-              ...whose(args),
-              eid: args.eid,
-              people: formData.getAll('who'),
-              pic: values.pic,
-              two: !!values.two,
-            },
-            'Crew list confirmed',
-          );
+          const reply = await act({
+            do: 'list',
+            ...whose(args),
+            eid: args.eid,
+            people: formData.getAll('who'),
+            pic: values.pic,
+            two: !!values.two,
+            mail: !!values.mail,
+          });
+          toast('Crew list confirmed.' + mailWords(reply), reply.missed);
+        } catch (error) {
+          return error.text || why(error);
+        }
+      },
+    };
+  };
+  // What to add to a message about whom the server has emailed.
+  const mailWords = ({ mailed, missed }) =>
+    (mailed ? ` ${mailed} ${mailed === 1 ? 'person' : 'people'} emailed.` : '') +
+    (missed ? ` ${missed} could not be emailed, so tell them yourself.` : '');
+  // "Save draft" in the crew list dialog: takes the choices as they are to the dialog "crewdraft".
+  ACT.crewdraft = data => {
+    const formData = new FormData($('#dlg-form')),
+      people = formData.getAll('who').map(id => ({ id }));
+    if (!people.length) return ($('#dlg-err').textContent = 'Choose who is sailing.');
+    const picked = { people, pic: formData.get('pic'), two: !!formData.get('two') };
+    openDlg('crewdraft', { eid: data.eid, ...whose(data), picked });
+  };
+  // Saves a draft, and asks whether the crew should hear about it. args.picked has the choices: { people, pic, two }.
+  DLG.crewdraft = args => {
+    const { boat, raceId, crew, owner } = listAsked(args),
+      ids = args.picked.people.map(person => person.id),
+      names = people([owner, ...crew].filter(person => ids.includes(person.id)));
+    return {
+      title: 'Save as a draft?',
+      cta: 'Save draft',
+      back: ['crewlist', args],
+      closes: true,
+      body: html`
+        <p><b>${boat}</b>, ${raceName(site().races.find(race => race.id === raceId))}: ${names}.</p>
+        <p>A draft is not a confirmed crew list. The race office does not see it, so confirm it when you are sure.</p>
+        ${check('mail', 'Email the crew now, to say that they are provisionally down to sail.', false)}
+        <p class="sub">
+          Only people who have not had this email yet get it, and anyone you have taken off since. They can then answer that they are not sailing. Without the email, your crew do not see the draft.
+        </p>
+      `,
+      save: async values => {
+        try {
+          const reply = await act({
+            do: 'draft',
+            ...whose(args),
+            eid: args.eid,
+            people: ids,
+            pic: args.picked.pic,
+            two: args.picked.two,
+            mail: !!values.mail,
+          });
+          toast('Draft saved.' + mailWords(reply), reply.missed);
         } catch (error) {
           return error.text || why(error);
         }

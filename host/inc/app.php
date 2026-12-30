@@ -29,6 +29,7 @@ require_once __DIR__ . '/safety.php';
 require_once __DIR__ . '/details.php';
 require_once __DIR__ . '/entrymail.php';
 require_once __DIR__ . '/crewmail.php';
+require_once __DIR__ . '/crewdraft.php';
 require_once __DIR__ . '/guard.php';
 require_once __DIR__ . '/boats.php';
 
@@ -90,6 +91,7 @@ class App
     use Details;
     use EntryMail;
     use CrewMail;
+    use CrewDraft;
     use Guard;
     use Boats;
 
@@ -551,7 +553,7 @@ class App
         // does not get them here. Photos and files have addresses of their own.
         [$who, $args] = match (true) {
             ($user['role'] ?? '') === 'admin' => [
-                "col NOT IN ('asks', 'seekers', 'places', 'photos', 'files', 'reminders', 'leftboats')",
+                "col NOT IN ('asks', 'seekers', 'places', 'photos', 'files', 'reminders', 'leftboats', 'crewdrafts')",
                 [],
             ],
             $user !== null => ["(col = 'public' OR (col IN ('portal', 'feedback') AND id = ?))", [$user['id']]],

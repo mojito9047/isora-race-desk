@@ -276,6 +276,37 @@ Lists.start({ irc: Lists.SEABHAC });
   assert(/confirm again: Sam Crew off the list/.test(await card.innerText()));
   await owner.screenshot({ path: '/tmp/k5b.png', fullPage: true });
   ok('crew can come off a list, and the skipper has to confirm again');
+  // a draft for the other race, emailed to the crew
+  const second = owner.locator('.entry', { hasText: '02O2' });
+  await second.locator('[data-dialog=crewlist]').click();
+  await owner.locator('label.check', { hasText: 'Sam Crew' }).click();
+  await owner.screenshot({ path: '/tmp/d1.png' });
+  await owner.click('[data-act=crewdraft]');
+  await owner.screenshot({ path: '/tmp/d2.png' });
+  await owner.click('#dlg-foot >> text=Cancel');
+  assert(await owner.locator('label.check', { hasText: 'Sam Crew' }).locator('input').isChecked(), 'the choices stay');
+  await owner.click('[data-act=crewdraft]');
+  await owner.check('#d-mail-on');
+  await owner.click('#dlg-save');
+  await wait(owner);
+  assert.equal(await owner.locator('#dlg[open]').count(), 0);
+  assert(/Draft saved. 1 person emailed/.test(await owner.innerText('#toast')));
+  assert(/Draft not confirmed/.test(await second.innerText()));
+  await second.locator('[data-dialog=crewlist]').click();
+  assert(/This is the draft of/.test(await owner.innerText('#dlg-body')));
+  await owner.screenshot({ path: '/tmp/d3.png' });
+  await owner.click('#dlg-foot >> text=Cancel');
+  await poke(crewPage);
+  assert(
+    /02O2[\s\S]*You are down to sail, but the crew list is not confirmed yet/.test(await crewPage.innerText('main')),
+  );
+  await crewPage.screenshot({ path: '/tmp/d4.png', fullPage: true });
+  await crewPage.click('text=I am not sailing');
+  await crewPage.click('text=Press again');
+  await wait(crewPage);
+  await poke(owner);
+  assert(/Draft not confirmed: Sam Crew off the list/.test(await second.innerText()));
+  ok('a draft crew list, emailed to the crew, who can say they are not sailing');
   await card.locator('[data-dialog=crewlist]').click();
   await owner.locator('label.check', { hasText: 'Sam Crew' }).click();
   await owner.locator('label.check', { hasText: 'Lee New' }).click();

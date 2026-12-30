@@ -161,7 +161,7 @@ trait Crew
      * Takes somebody ($uid) off an owner's lists for races that have not started, and so the owner has to confirm
      * those lists again. With $bid only lists of that boat, with $eid only that entry's list. Gives the lists they came
      * off that still matter, because the boat is entered and the race is on: the race of each, and whether they were its
-     * Person In Charge.
+     * Person In Charge. They come off the drafts as well, and a list with 'draft' is one that was never confirmed.
      */
     private function takeOff(
         int $rev,
@@ -196,10 +196,10 @@ trait Crew
             $this->saveList($rev, $id, $crewList, $who, $msg);
             $entry = $this->doc('portal', $owner)->entries->{$crewList->eid} ?? null;
             if (($race->status ?? '') !== 'cancelled' && !($entry->withdrawn ?? true)) {
-                $out[] = ['race' => $race, 'pic' => $wasPic];
+                $out[$crewList->eid] = ['race' => $race, 'pic' => $wasPic, 'draft' => false];
             }
         }
-        return $out;
+        return array_values($out + $this->takeOffDrafts($rev, $owner, $uid, $bid, $eid));
     }
 
     /**
@@ -285,6 +285,7 @@ trait Crew
         }
         // the crew lists of my entries
         $out['lists'] = (object) $this->listsFor($myId);
+        $out['drafts'] = (object) $this->draftsFor($myId);
         // the boats I am crew on, and the races I am listed for
         foreach ($this->q('SELECT * FROM {crew} WHERE user_id = ?', [$myId]) as $member) {
             $boat = $this->doc('portal', $member['owner'])->boats->{$member['bid']} ?? null;
@@ -314,7 +315,7 @@ trait Crew
                     ($manager = $this->managerOf($member['owner'], $member['bid'])) === ''
                         ? ''
                         : $this->personName($manager),
-                'races' => $races,
+                'races' => [...$races, ...$this->draftRaces($member['owner'], $member['bid'], $myId)],
             ];
         }
         foreach (
@@ -403,16 +404,23 @@ trait Crew
             'leave' => $this->crewLeave($user, $text('id')),
             'off' => $this->crewOff($user, $text('id'), $text('eid')),
             // two is null when the page did not say, which leaves it as it was
-            'list' => $this->change(
-                fn(int $rev) => $this->putList(
-                    $rev,
-                    $user,
-                    $text('owner'),
-                    $text('eid'),
-                    $input->people ?? null,
-                    $text('pic'),
-                    isset($input->two) ? (bool) $input->two : null,
-                ),
+            'list' => $this->listConfirm(
+                $user,
+                $text('owner'),
+                $text('eid'),
+                $input->people ?? null,
+                $text('pic'),
+                isset($input->two) ? (bool) $input->two : null,
+                ($input->mail ?? false) === true,
+            ),
+            'draft' => $this->draftSave(
+                $user,
+                $text('owner'),
+                $text('eid'),
+                $input->people ?? null,
+                $text('pic'),
+                ($input->two ?? false) === true,
+                ($input->mail ?? false) === true,
             ),
             default => throw new Refused('invalid_argument'),
         };
@@ -561,7 +569,8 @@ trait Crew
             if ($member['user_id'] !== $myId) {
                 throw new Refused('crew', 404, 'That person is no longer on this list.');
             }
-            $crewList = $this->doc('crewlists', $member['owner'] . '~' . $eid);
+            $key = "{$member['owner']}~$eid";
+            $crewList = $this->doc('crewlists', $key) ?? $this->doc('crewdrafts', $key);
             if (!$crewList || $this->started($this->doc('races', $crewList->raceId))) {
                 throw new Refused('closed', 400, 'The race has started. Contact the race office.');
             }
@@ -629,44 +638,70 @@ trait Crew
     }
 
     /**
-     * Saves who is sailing in one race: the people, the Person In Charge and whether the boat sails double-handed.
-     * Used by the owner, by their crew manager, and by the race office for any boat. The last two name the $owner.
-     *
-     * $ids are the people as the page knows them ('me' or a {crew} id), $pic one of those, and $two null when the
-     * page did not say.
+     * Confirms a crew list, and with $mail emails those whom it changes something for: people added or taken off, a new
+     * Person In Charge, and people who only know the draft. Gives how many were emailed and how many could not be.
      */
-    private function putList(
-        int $rev,
+    private function listConfirm(
         array $user,
         string $owner,
         string $eid,
         mixed $ids,
-        string $pic = '',
-        ?bool $two = null,
+        string $pic,
+        ?bool $two,
+        bool $mail,
     ): array {
-        // May this person change this list now? An owner and their crew manager may until the start.
-        $owner = $owner ?: $user['id'];
+        $key = ($owner ?: $user['id']) . "~$eid";
+        [$was, $crewList, $told] = $this->change(function (int $rev) use ($user, $owner, $eid, $ids, $pic, $two, $key) {
+            $was = $this->doc('crewlists', $key);
+            $told = $this->doc('crewdrafts', $key)->told ?? [];
+            $crewList = $this->putList($rev, $user, $owner, $eid, $ids, $pic, $two);
+            $this->store($rev, 'crewdrafts', $key, null);
+            return [$was, $crewList, $told];
+        });
+        if (!$mail) {
+            return ['mailed' => 0, 'missed' => 0];
+        }
+        $on = array_column($crewList->people, 'uid');
+        $before = array_column($was->people ?? [], 'uid');
+        $news =
+            array_fill_keys([...array_diff($on, $before), ...array_intersect($on, $told)], 'on') +
+            array_fill_keys(array_diff([...$before, ...$told], $on), 'off') +
+            ($was && ($was->pic ?? '') !== $crewList->pic ? [$crewList->pic => 'pic'] : []);
+        $sent = $this->mailCrew($user, $crewList, $news);
+        return ['mailed' => count($sent), 'missed' => $this->missed($news, $user, $crewList->owner, $sent)];
+    }
+
+    /**
+     * An owner's entry whose crew list this person may change now, or a refusal. An owner and their crew manager may until
+     * the start, the race office ($office) also after it.
+     */
+    private function listEntry(array $user, string $owner, string $eid, bool $office): stdClass
+    {
         $entry = $this->doc('portal', $owner)->entries->$eid ?? null;
         if (!($entry instanceof stdClass) || ($entry->withdrawn ?? false)) {
             throw new Refused('entry', 404, 'That entry has been withdrawn.');
         }
-        $manager = $owner !== $user['id'] && $this->managerOf($owner, $entry->bid) === $user['id'];
-        $office = !$manager && $user['role'] === 'admin' && $owner !== $user['id'];
-        if (!$office) {
-            $this->forBoat($user, $owner, $entry->bid);
+        if ($office) {
+            return $entry;
         }
-        if (!$office && $this->started($this->doc('races', $entry->raceId))) {
+        $this->forBoat($user, $owner, $entry->bid);
+        if ($this->started($this->doc('races', $entry->raceId))) {
             throw new Refused(
                 'closed',
                 400,
                 'The race has started, so only the race office can change this list. Contact them now if it is wrong.',
             );
         }
-        // Turn the page's ids into accounts. Only the owner and people who have joined this boat's crew can be on
-        // the list.
-        $known = array_column($this->crewOf($owner, $entry->bid), null, 'id');
-        $key = "$owner~$eid";
-        $was = $this->doc('crewlists', $key);
+        return $entry;
+    }
+
+    /**
+     * The people whom a page chose, as account => { uid, name }. Only the owner and people who have joined this boat's crew
+     * can be on a list.
+     */
+    private function listPeople(string $owner, string $bid, mixed $ids): array
+    {
+        $known = array_column($this->crewOf($owner, $bid), null, 'id');
         $people = [];
         foreach (is_array($ids) ? array_unique(array_filter($ids, 'is_string')) : [] as $id) {
             $member =
@@ -677,6 +712,34 @@ trait Crew
         if (!$people) {
             throw new Refused('crew', 400, 'Choose who is sailing.');
         }
+        return $people;
+    }
+
+    /**
+     * Saves who is sailing in one race: the people, the Person In Charge and whether the boat sails double-handed.
+     * Used by the owner, by their crew manager, and by the race office for any boat. The last two name the $owner.
+     *
+     * $ids are the people as the page knows them ('me' or a {crew} id), $pic one of those, and $two null when the
+     * page did not say. Gives the list as saved.
+     */
+    private function putList(
+        int $rev,
+        array $user,
+        string $owner,
+        string $eid,
+        mixed $ids,
+        string $pic = '',
+        ?bool $two = null,
+    ): stdClass {
+        $owner = $owner ?: $user['id'];
+        $bid = $this->doc('portal', $owner)->entries->$eid->bid ?? '';
+        $manager = $owner !== $user['id'] && $this->managerOf($owner, $bid) === $user['id'];
+        $office = !$manager && $user['role'] === 'admin' && $owner !== $user['id'];
+        $entry = $this->listEntry($user, $owner, $eid, $office);
+        $people = $this->listPeople($owner, $entry->bid, $ids);
+        $known = array_column($this->crewOf($owner, $entry->bid), null, 'id');
+        $key = "$owner~$eid";
+        $was = $this->doc('crewlists', $key);
         // What changed, for the list's history.
         $old = array_column($was->people ?? [], 'name', 'uid');
         $new = array_column($people, 'name', 'uid');
@@ -716,7 +779,7 @@ trait Crew
             $diff ? ucfirst(implode('; ', $diff)) : 'Confirmed again, no change',
         );
         $this->publishFor($rev, $owner, []); // the public entry list says who sails double-handed
-        return [];
+        return $crewList;
     }
 
     /**
@@ -757,6 +820,7 @@ trait Crew
             $this->clearRaceRecords($rev, fn(string $owner) => $owner === $uid);
             $this->q('DELETE FROM {crew} WHERE owner = ? OR user_id = ?', [$uid, $uid]);
             $this->managerForget($rev, $uid);
+            $this->draftForget($rev, $uid);
             $this->finderForget($rev, $uid);
             $this->photoForget($rev, $uid);
         });

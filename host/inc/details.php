@@ -369,7 +369,7 @@ trait Details
 
     /**
      * Everyone in a race that starts later or started less than two weeks ago: owners with an entry and people on a crew
-     * list, as account => true. Their shore contacts may still be needed.
+     * list or a draft of one, as account => true. Their shore contacts may still be needed.
      */
     private function peopleRacing(int $now): array
     {
@@ -382,7 +382,7 @@ trait Details
                 }
             }
         }
-        foreach ($this->all('crewlists') as $crewList) {
+        foreach ([...array_values($this->all('crewlists')), ...array_values($this->all('crewdrafts'))] as $crewList) {
             foreach (isset($ahead[$crewList->raceId]) ? $crewList->people : [] as $person) {
                 $out[$person->uid] = true;
             }

@@ -132,8 +132,11 @@ Do this for each race, once your crew have joined.
 2. If only two of you are racing, tick **Sailing double-handed in this race: two people aboard**.
 3. Tick everyone who is sailing, including yourself. People who have not accepted their invitation cannot be chosen yet.
 4. Choose the **Person In Charge**. This is the one person responsible for the boat and crew in this race. They must be one of the people sailing.
-5. Tick **These are all the people who will be aboard**.
-6. Press **Confirm crew list**.
+5. Leave **Email the crew I have added or taken off** ticked to let them know. Correcting a list later does not email everyone again.
+6. Tick **These are all the people who will be aboard**.
+7. Press **Confirm crew list**.
+
+**If you are not sure yet, save a draft.** Press **Save draft** instead of confirming, then **Save draft** again. Before the second press you can tick the box to email the crew that they are provisionally down to sail. They then see the race on their own **My entries** page and can answer that they are not sailing. Without the email they do not see the draft. The race office does not see a draft either, so confirm the list when you are sure. If you confirmed a list before, that one counts until then.
 
 A double-handed list can have two people at most, and that includes you if you are sailing. You choose this for each race. It is shown on the public entry list, and it does not change your class or rating.
 
@@ -224,7 +227,7 @@ One person in your crew can look after the crew and enter races for you, from th
 They can then:
 
 - Invite and remove crew.
-- Confirm the crew list for each race, and name the Person In Charge.
+- Save a draft crew list for each race, confirm it, and name the Person In Charge.
 - Choose the certificate, until the rating deadline.
 - Say whether the boat will start.
 - Enter the boat in more races.

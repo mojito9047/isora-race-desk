@@ -6,7 +6,7 @@
 	<creationDate>2026-12</creationDate>
 	<copyright>(C) 2026 ISORA (Irish Sea Offshore Racing Association)</copyright>
 	<license>GPL-2.0-or-later</license>
-	<version>0.21.0</version>
+	<version>0.22.0</version>
 	<description>ISORA Race Desk: race entries, crew lists, ratings, declarations, fees and results. After installing, open Components, ISORA Race Desk, to finish setting up.</description>
 	<scriptfile>script.php</scriptfile>
 	<files folder="packages">

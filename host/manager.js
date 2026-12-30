@@ -14,7 +14,7 @@
 // - listed: what the published rating lists say about the boat (see Rules.listed);
 // - kinds: how the boat pays in each season, by season id;
 // - crew: the same as an owner gets for their own boat (see host/crew.js);
-// - entries, by the owner's entry id: { raceId, by, certs, signed, status, lock, look, crewList, day }.
+// - entries, by the owner's entry id: { raceId, by, certs, signed, status, lock, look, crewList, draft, day }.
 {
   let managed = [];
   State.all.managers = new Map();
@@ -89,7 +89,7 @@
       entryLine,
       ...ratingNeeds(entry, race, boat, entry, boat.listed),
       PLUG.startNeed(entry.day, race),
-      ...PLUG.crewNeed(entry.crewList, race),
+      ...PLUG.crewNeed(entry.crewList, race, entry.draft),
       ...(pic ? [['Person In Charge', ['', pic]]] : []),
       [
         'Start declaration',
@@ -116,7 +116,7 @@
             <footer>
               ${btn('open', entry.day.start ? 'Change start' : 'Going to start?', { dialog: 'daystart', ...to })}
               ${
-                PLUG.crewNeed(entry.crewList, race).length > 0 &&
+                PLUG.crewNeed(entry.crewList, race, entry.draft).length > 0 &&
                 btn('open', 'Crew list', { dialog: 'crewlist', ...to })
               }
               ${certOpen && btn('open', 'Certificate in use', { dialog: 'managecert', ...to })}

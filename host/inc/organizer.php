@@ -19,7 +19,7 @@ The Race Desk runs an ISORA season in one place: the schedule, entries, ratings,
 - **Crew member** (website account): Find a boat, join its crew, keep their own contact details, say they are not sailing.
 - **Race office** (website account with permission): Everything in this guide, from the **Race office** tab.
 
-The app does not score races, which you still do in Sailwave. Its only emails are confirmations of entries to owners, crew invitations, messages to owners when crew drop out, crew finder messages and, if you switch them on, yearly reminders to check details. So you need to tell competitors about deadlines and decisions yourself.
+The app does not score races, which you still do in Sailwave. Its only emails are confirmations of entries to owners, crew invitations, messages to owners when crew drop out, messages to crew about the crew list, crew finder messages and, if you switch them on, yearly reminders to check details. So you need to tell competitors about deadlines and decisions yourself.
 
 The rules it applies to entries, classes, ratings, fees, crew lists and declarations are set out in one page, [The rules the race desk applies](https://github.com/mojito9047/isora-race-desk/blob/main/docs/RULES.md).
 
@@ -221,7 +221,7 @@ Each list names one **Person In Charge**, who is responsible for the boat and cr
 
 What each crew list status means:
 
-- **Not confirmed:** The owner has not confirmed a list.
+- **Not confirmed:** The owner has not confirmed a list. They may have saved a draft, which you do not see.
 - **Overdue:** Still not confirmed, and the due time has passed.
 - **Some details missing:** The list is confirmed, but someone has not completed their details.
 - **Changed, confirm again:** Someone on the list has dropped out, and it says who. The owner and the crew manager have been emailed, and need to confirm it again.

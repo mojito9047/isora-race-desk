@@ -675,11 +675,12 @@ let dlg = null;
 // - extra: another button beside it;
 // - back: [name, args] of the dialog that this one was opened from. Cancel and a finished save go back to it, where they
 //   would otherwise close the dialog;
+// - closes: true if a finished save closes the dialog even though it has a back;
 // - after(): runs once the dialog is on the screen.
 function openDlg(name, args = {}) {
   const dialog = DLG[name](args);
   if (!dialog) return;
-  dlg = { save: dialog.save, back: dialog.back };
+  dlg = { save: dialog.save, back: dialog.back, closes: dialog.closes };
   $('#dlg-title').textContent = dialog.title;
   $('#dlg-body').innerHTML = esc(dialog.body);
   $('#dlg-foot').innerHTML = esc(
@@ -881,7 +882,7 @@ addEventListener('DOMContentLoaded', () => {
   $('#dlg-form').addEventListener('submit', async event => {
     event.preventDefault();
     if (!dlg?.save) return;
-    const { back } = dlg,
+    const { back, closes } = dlg,
       saveButton = $('#dlg-save'),
       formData = new FormData(event.target),
       values = Object.fromEntries(
@@ -900,7 +901,7 @@ addEventListener('DOMContentLoaded', () => {
     try {
       const err = await dlg.save(values, formData);
       if (err) $('#dlg-err').textContent = err;
-      else if (back) openDlg(...back);
+      else if (back && !closes) openDlg(...back);
       else $('#dlg').close();
     } catch (error) {
       console.error(error);

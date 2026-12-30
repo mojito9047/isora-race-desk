@@ -262,6 +262,7 @@ trait Manager
     {
         $out = [];
         $lists = $this->listsFor($named->owner);
+        $drafts = $this->draftsFor($named->owner);
         foreach ((array) ($portal->entries ?? []) as $eid => $sent) {
             if ($sent->bid !== $named->bid || ($sent->withdrawn ?? false)) {
                 continue;
@@ -285,6 +286,7 @@ trait Manager
                     : null,
                 'look' => isset($office->look),
                 'crewList' => $lists[$eid] ?? null,
+                'draft' => $drafts[$eid] ?? null,
                 'day' => $day,
             ];
         }

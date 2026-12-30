@@ -82,6 +82,8 @@ To stop sharing, press **Stop sharing my details**, then press it again.
 
 **Sailing as crew** on My entries shows the races where you are on the crew list. The owner or the crew manager chooses who sails in each one.
 
+If the owner emails you about a draft crew list, the race shows as “You are down to sail, but the crew list is not confirmed yet”. It can still change. You may also get an email when the list is confirmed, or when you are taken off it.
+
 - **A race is missing:** ask the owner to add you to the crew list.
 - **You cannot make a race:** press **I am not sailing**, then press it again. You can do this until the start. The owner and the crew manager get an email. The page tells you if it could not be sent, and then you need to tell the owner yourself. Phone them as well if the race is soon.
 - **You no longer sail with the boat:** press **Leave this crew**, then press it again. You come off its lists for races that have not started, and the owner and the crew manager get an email.

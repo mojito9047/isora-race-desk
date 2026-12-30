@@ -408,6 +408,51 @@ Lists.start({ irc: Lists.SEABHAC });
   sent = await newMail(() => sam('crew', { do: 'off', id: samInCrew, eid: 'r1__b1' }));
   assert(!sent.told && !sent.mail, 'nothing more after a second press');
   assert.deepEqual((await alex('crew')).j.lists.r1__b1.off, ['Sam Crew']);
+  // drafts: nobody but the owner and the crew manager knows, until the crew are emailed
+  const saveList = (what, people, mail) => () =>
+      alex('crew', { do: what, eid: 'r1__b1', people, pic: people.at(-1), mail }),
+    samsRaces = async () => (await sam('crew')).j.aboard[0].races.filter(race => race.eid === 'r1__b1'),
+    drafts = async () => (await alex('crew')).j.drafts;
+  assert.equal(await forAlex(max, { do: 'draft', eid: 'r1__b1', people: ['me'] }), 404);
+  sent = await newMail(saveList('draft', ['me', samInCrew], false));
+  assert(!sent.mail);
+  assert.deepEqual(await samsRaces(), []);
+  assert.equal((await managedBy(kim))[0].entries.r1__b1.draft.people.length, 2);
+  assert.equal((await alex('crew')).j.lists.r1__b1.people.length, 1, 'the list itself is as it was');
+  assert(!/crewdrafts/.test(JSON.stringify((await adm('sync&since=0')).j)), 'the race office does not get drafts');
+  sent = await newMail(saveList('draft', ['me', samInCrew], true));
+  assert(
+    /To: sam@/.test(sent.mail) &&
+      /This is provisional/.test(sent.mail) &&
+      /You are the Person In Charge/.test(sent.mail),
+  );
+  fs.writeFileSync('/tmp/draft-mail.txt', sent.mail);
+  assert.deepEqual(await samsRaces(), [{ eid: 'r1__b1', raceId: 'r1', draft: true, pic: true }]);
+  assert.equal((await sam('day', { do: 'start', owner: alexId, eid: 'r1__b1', v: 'yes' })).s, 404);
+  sent = await newMail(saveList('draft', ['me', samInCrew], true));
+  assert(!sent.mail, 'told once');
+  ok('a draft crew list, which the crew see once they are emailed, and which gives no rights');
+  sent = await newMail(() => sam('crew', { do: 'off', id: samInCrew, eid: 'r1__b1' }));
+  assert(sent.told && /To: kim@/.test(sent.mail) && /\(draft\)/.test(sent.mail));
+  assert.deepEqual((await drafts()).r1__b1.off, ['Sam Crew']);
+  assert.deepEqual(await samsRaces(), []);
+  await newMail(saveList('draft', ['me', samInCrew], true));
+  sent = await newMail(saveList('draft', ['me'], true));
+  assert(/no longer down to sail/.test(sent.mail));
+  await newMail(saveList('draft', ['me', samInCrew], true));
+  sent = await newMail(saveList('list', ['me', samInCrew], true));
+  assert(/You are in the crew/.test(sent.mail) && /has confirmed the crew list/.test(sent.mail));
+  assert.equal(sent.mail.match(/^To: /gm).length, 1);
+  fs.appendFileSync('/tmp/draft-mail.txt', sent.mail);
+  assert.equal(JSON.stringify(await drafts()), '{}');
+  sent = await newMail(saveList('list', ['me', samInCrew], true));
+  assert(!sent.mail, 'a list confirmed again emails nobody');
+  sent = await newMail(saveList('list', ['me'], true));
+  assert(/To: sam@/.test(sent.mail) && /Not in the crew/.test(sent.mail));
+  fs.appendFileSync('/tmp/draft-mail.txt', sent.mail);
+  sent = await newMail(saveList('list', ['me', samInCrew], false));
+  assert(!sent.mail, 'and nobody without the tick');
+  ok('confirming emails those it changes something for, when that is ticked');
   await invite(alex, 'Lou');
   sent = await newMail(async () => alex('crew', { do: 'leave', id: await crewId('Lou') }));
   assert(!sent.told && !sent.mail, 'nothing when the owner takes somebody out');
@@ -422,7 +467,11 @@ Lists.start({ irc: Lists.SEABHAC });
   assert.equal(managers(), '');
   await invite(alex, 'Kim', kim);
   await alex('crew', { do: 'manager', id: await crewId('Kim Young') });
+  await saveList('draft', ['me'], false)();
+  const draftRows = () => +sql("SELECT COUNT(*) FROM racedesk_docs WHERE col='crewdrafts' AND gone=0");
+  assert.equal(draftRows(), 1);
   assert.equal((await adm('manage', { id: alexId, do: 'delete' })).s, 200);
+  assert.equal(draftRows(), 0);
   assert.equal(managers(), '');
   assert.deepEqual(await managedBy(kim), []);
   ok('and when either account is deleted');
