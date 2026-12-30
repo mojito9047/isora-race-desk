@@ -30,7 +30,7 @@ Status: under test on a copy of the ISORA website. It has not been installed on 
 **For crew**
 
 - An account of their own with contact and emergency details, which only they and the race office can see.
-- A crew finder: people looking for a boat, and boats looking for crew. Contact details are shown only after both sides agree.
+- Crew Match: people looking for a boat, and boats looking for crew. Contact details are shown only after both sides agree.
 
 **For the race office**
 
@@ -53,8 +53,8 @@ Status: under test on a copy of the ISORA website. It has not been installed on 
 | Here | What it is |
 | --- | --- |
 | `app/` | The pages, in plain JavaScript and CSS with no framework and no build step |
-| `host/inc/` | The rules, in PHP: entries, acceptance, crew, payments, race day, ratings, crew finder, photos, race documents, safety list, fleet sheet |
-| `host/*.js` | Page parts that talk to the server: sync, crew, payments, race day, ratings, crew finder, photos, race documents, safety, guides |
+| `host/inc/` | The rules, in PHP: entries, acceptance, crew, payments, race day, ratings, Crew Match, photos, race documents, safety list, fleet sheet |
+| `host/*.js` | Page parts that talk to the server: sync, crew, payments, race day, ratings, Crew Match, photos, race documents, safety, guides |
 | `host/api.php`, `host/host.js`, `host/index.php` | Only for the build without Joomla: its own sign-in and accounts |
 | `joomla/` | The Joomla package: a component, a user plugin, a sign-in plugin and a scheduled task plugin. They wrap the same `app/` and `host/inc/` files |
 | `guides/` | The text of the owner (`skipper.md`), crew and organizers' guides, in Markdown |
@@ -109,7 +109,7 @@ The system holds names, contact details, emergency contacts, dates of birth and 
 - Never commit a filled-in `config.php`, a database dump or a backup. `config.php` holds the database password and is in `.gitignore`.
 - PayPal keys go in the extension's Options in Joomla, or in `inc/config.php`. They never go in the repository.
 - The public pages show boat, sail number, design, owner's name, club, class, rating, certificate in use, entry status, and whether the boat sails double-handed and has signed its start declaration.
-- Contact details are shown only to the person and the race office. A boat's owner and crew manager see of each crew member only the name, whether their details are complete, and their PLB and AIS MOB numbers. Two people in the crew finder see each other's mobile and email once one asks and the other agrees.
+- Contact details are shown only to the person and the race office. A boat's owner and crew manager see of each crew member only the name, whether their details are complete, and their PLB and AIS MOB numbers. Two people in Crew Match see each other's mobile and email once one asks and the other agrees.
 - The entries feed carries no contact or crew details.
 - The data in `seed.json` comes from ISORA's published 2026 schedule and results. It has no contact details.
 

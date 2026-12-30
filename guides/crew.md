@@ -34,7 +34,7 @@ If the link was sent to you by mistake, press **This is not for me**. The link s
 1. Open **Register** and press **Register as crew**. If you already have an account, press **Sign in** instead.
 2. Give your name, your email address and a password, then send the form.
 3. If you are emailed a link to confirm your address, open it.
-4. Sign in with your email address and password. If you chose a username in the past, that still works too. The first time, this opens **Crew finder**, where you can look for a boat.
+4. Sign in with your email address and password. If you chose a username in the past, that still works too. The first time, this opens **Crew Match**, where you can look for a boat.
 
 One account does for everything. You can crew on several boats, and enter a boat of your own.
 
@@ -56,7 +56,7 @@ Once a year, from 1 November, a gold panel shows your details and asks whether t
 
 ## Find a boat
 
-**Crew finder** is in the menu once you are signed in. Fill in your details first. It is for people of 18 and over.
+**Crew Match** is in the menu once you are signed in. Fill in your details first. It is for people of 18 and over.
 
 **To ask about a place:** look under **Boats with a place**, press **Ask about this place** and write a short message to the owner.
 
@@ -71,7 +71,7 @@ Only the race office and owners with an accepted entry see your listing. It come
 
 **When an owner asks to get in touch:**
 
-1. Their message appears at the top of **Crew finder**. Check there, even if you get no email.
+1. Their message appears at the top of **Crew Match**. Check there, even if you get no email.
 2. Press **Yes, share my number and email**, or **No thanks**. You see each other’s mobile and email only after a yes.
 3. Talk to the owner and agree the arrangements.
 4. When the owner invites you to the crew, press **Join the crew** on **My entries**.

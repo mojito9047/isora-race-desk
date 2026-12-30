@@ -66,7 +66,7 @@ Who can read what is decided on the server, never in the page:
 - **Race office users** get the working records: every season, race, boat, owner and entry.
 - **Signed-in competitors** get their own `portal` document (their details, boats and what they have sent) and their own `feedback` document (what the race office decided).
 - **Visitors** get only `public` documents: the published schedule, entry lists and results.
-- Crew finder listings, requests between crew and boats, and photos are kept out of the general sync and served by their own requests with their own checks.
+- Crew Match listings, requests between crew and boats, and photos are kept out of the general sync and served by their own requests with their own checks.
 
 Records worth knowing by name:
 
@@ -89,7 +89,7 @@ Crew, payments and the rating lists have tables of their own (`racedesk_crew`, `
 | `manager.php` | The crew manager: naming one, and what they may do for an owner |
 | `raceday.php` | Going to start, retirements, finish times, start and finish declarations, the entries feed |
 | `ratings.php` | Reading the IRC and YTC lists and fixing each race's ratings after its deadline |
-| `finder.php` | The crew finder |
+| `finder.php` | Crew Match |
 | `photo.php` | Boat photos |
 | `papers.php` | Race documents: sailing instructions and risk assessment as uploaded PDFs |
 | `safety.php` | EPIRB, PLB and AIS MOB device numbers, and the race office's safety list |
@@ -117,7 +117,7 @@ Every request about records goes through `App::serve`. Answered before it, in `h
 - **Double-handed**: a tick on the crew list for one race; the server then refuses a list of more than two. It does not change the IRC class.
 - **Start declarations** stay open until the race office closes the race, unless a cut-off is set. Missing ones are flagged, not penalised automatically.
 - **Automatic acceptance** never applies to late entries, declined entries, or a boat or owner that is already on file but not linked to the account.
-- **Crew finder**: signed-in people only, 18 and over, contact details shown only after one side asks and the other agrees.
+- **Crew Match**: signed-in people only, 18 and over, contact details shown only after one side asks and the other agrees.
 - **Photos** are made small in the browser, stored as JPEG, and served at a long random address so that the tracking provider can fetch them. The fleet sheet uses the photo on the race office's boat record.
 - **Organizers' guide**: served only to race office users and never placed in a script file.
 - **Server limits**: the pages send at most two requests a second and group saves, because some hosts refuse faster clients.

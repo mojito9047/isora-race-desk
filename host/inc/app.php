@@ -66,7 +66,7 @@ final class Refused extends Exception
  *   guard.php;
  * - everybody signed in: their own portal/<id>, checked by stamp(), and reading their own feedback/<id>;
  * - visitors: reading 'public', the published copy without contact details.
- * Crew lists, race day, payments and the crew finder are not written that way: each has methods of its own that
+ * Crew lists, race day, payments and Crew Match are not written that way: each has methods of its own that
  * check every change.
  *
  * The rest of the server's work is in the traits, one file each in this folder. Small helpers that several of
@@ -549,7 +549,7 @@ class App
         if ($since > $top) {
             $since = 0; // the database was restored from an older copy
         }
-        // What this person may read, as part of the query. Crew finder messages are private, so the race office
+        // What this person may read, as part of the query. Crew Match messages are private, so the race office
         // does not get them here. Photos and files have addresses of their own.
         [$who, $args] = match (true) {
             ($user['role'] ?? '') === 'admin' => [
@@ -625,7 +625,7 @@ class App
 
     /**
      * All that a page needs in one answer: who this is, what has changed after $since, and their crew, fees, race
-     * days and crew finder. Many web servers refuse a browser that asks several times in a second, so the app asks
+     * days and Crew Match. Many web servers refuse a browser that asks several times in a second, so the app asks
      * once.
      */
     public function everything(?array $user, int $since): string
@@ -1009,7 +1009,7 @@ class App
     }
 
     /**
-     * Everything that has to go once an account is deleted: crew places, crew finder listings and photos (see
+     * Everything that has to go once an account is deleted: crew places, Crew Match listings and photos (see
      * crewForget), the person's own record and what they were told, and the contact details in the race office's copy.
      * What stays: accepted entries with their boat, certificate choices and signed declaration, payments, and names on
      * past lists. Crew lists, race day records and boats that still wait to be accepted (keepWaitingBoats) stay until two

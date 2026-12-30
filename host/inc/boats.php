@@ -74,7 +74,7 @@ trait Boats
         $this->follow($rev, ["portal/$owner"]);
     }
 
-    /** Hides a boat whose races are over. What it offers in the crew finder is taken down. */
+    /** Hides a boat whose races are over. What it offers in Crew Match is taken down. */
     private function boatHide(int $rev, string $owner, string $bid): void
     {
         $portal = $this->doc('portal', $owner);

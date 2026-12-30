@@ -50,7 +50,7 @@ Have your rating certificates to hand, and the name and phone number of a shore 
 2. Fill in your name, email, mobile, age group and shore contact. If you are under 25, add your date of birth.
 3. If you carry your own PLB or AIS MOB device, add its number under **Your own safety devices**. Then press **Save**.
 
-The shore contact must be someone who is not sailing and can be reached during the race. Contact details go to the race office and are never on the public pages. Nobody else sees them, unless you agree to share your mobile and email with someone in the crew finder.
+The shore contact must be someone who is not sailing and can be reached during the race. Contact details go to the race office and are never on the public pages. Nobody else sees them, unless you agree to share your mobile and email with someone in Crew Match.
 
 Once a year, from 1 November, a gold panel shows your details and asks whether they are still right. Press **These are still right**, or **Change them**. You do not have to type them again.
 
@@ -122,7 +122,7 @@ You do this once for each person, not for every race.
 
 You see each person’s name, whether their details are complete, and any PLB or AIS MOB number they have given. You do not see their other details.
 
-If you are short of crew, offer a place in the crew finder. See “Find crew” below. Someone in your crew can also look after all this for you. See “Name a crew manager” below.
+If you are short of crew, offer a place in Crew Match. See “Find crew” below. Someone in your crew can also look after all this for you. See “Name a crew manager” below.
 
 ### 9. Confirm your crew list
 
@@ -240,13 +240,13 @@ To choose someone else, press **Make crew manager** beside their name. They repl
 
 ## Find crew
 
-**Crew finder** is in the menu once you are signed in. Complete your own details first. It is for people of 18 and over.
+**Crew Match** is in the menu once you are signed in. Complete your own details first. It is for people of 18 and over.
 
 ### Offer a place
 
 You can do this once the race office has accepted an entry for your boat.
 
-1. On **Crew finder**, press **Offer a place** under your boat.
+1. On **Crew Match**, press **Offer a place** under your boat.
 2. Give the number of places and what you are looking for.
 3. Tick at least one race and press **Show this**.
 
@@ -254,7 +254,7 @@ Everyone signed in sees the boat, your name and what you wrote. You can also loo
 
 ### Get in touch
 
-1. When someone asks, their message appears at the top of **Crew finder**. Check there, even if you get no email.
+1. When someone asks, their message appears at the top of **Crew Match**. Check there, even if you get no email.
 2. Press **Yes, share my number and email**, or **No thanks**. Only after a yes do you see each other’s mobile and email.
 3. Talk to each other and agree the arrangements.
 4. Press the button to invite them to your boat’s crew. They accept on their own My entries page. Then add them to the crew list for each race.

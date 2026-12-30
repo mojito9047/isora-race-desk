@@ -1,5 +1,5 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-// Registering and the crew finder on the self-hosted version. Needs the same test database as t3.js. Pictures go in /tmp/finder.
+// Registering and Crew Match on the self-hosted version. Needs the same test database as t3.js. Pictures go in /tmp/finder.
 const { chromium } = require('/opt/node-tools/node_modules/playwright-core'),
   { spawn, execSync } = require('child_process'),
   fs = require('fs'),
@@ -236,10 +236,10 @@ Lists.start({ irc: Lists.SEABHAC });
   await wait(crewPage, 2200);
   assert(/#finder$/.test(crewPage.url()), crewPage.url());
   assert(
-    /My entries[\s\S]*Crew finder/.test(await crewPage.innerText('#nav')) &&
+    /My entries[\s\S]*Crew Match/.test(await crewPage.innerText('#nav')) &&
       !/Register/.test(await crewPage.innerText('#nav')),
   );
-  ok('visitors see Register, and someone who registers as crew lands on the crew finder');
+  ok('visitors see Register, and someone who registers as crew lands on Crew Match');
   await sam('login', { email: 'sam@example.com', pass: PASSWORD });
   const samid = (await sam('me')).j.id;
 
@@ -317,9 +317,9 @@ Lists.start({ irc: Lists.SEABHAC });
   assert(/They have not answered yet/.test(await main(owner)));
   await shot(owner, 'skipper-1200');
   assert(!secret((await ownerApi('finder')).j));
-  assert(/alex@example|To: sam@example.com[\s\S]*crew finder/i.test(mails()) && !/bowman/.test(mails()));
+  assert(/alex@example|To: sam@example.com[\s\S]*Crew Match/i.test(mails()) && !/bowman/.test(mails()));
   await poke(crewPage);
-  assert(/Crew finder\s*1/.test(await crewPage.innerText('#nav')));
+  assert(/Crew Match\s*1/.test(await crewPage.innerText('#nav')));
   assert(/<b>now<\/b>/.test(await main(crewPage)));
   await shot(crewPage, 'asked-360');
   assert.equal((await sam('finder', { do: 'ask', ref: (await sam('finder')).j.places[0].ref })).j.error, 'again');

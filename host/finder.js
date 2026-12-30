@@ -1,8 +1,8 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
 
-// The Register page, and the crew finder: crew looking for a boat, and boats with places to offer.
+// The Register page, and Crew Match: crew looking for a boat, and boats with places to offer.
 //
-// How the crew finder works:
+// How Crew Match works:
 // - somebody looking for a boat lists themselves (dialog "seek"), and an owner with an accepted entry offers places
 //   (dialog "offer");
 // - one side asks the other to get in touch (dialog "fask"), and the other says yes or no;
@@ -60,19 +60,19 @@
 
   // ---------- The menu and the first page ----------
   // The menu's pages. A visitor gets "Register" in place of "My entries", because people who have no account yet
-  // did not see that My entries was where to start. Signed-in people also get the crew finder, with the number of
+  // did not see that My entries was where to start. Signed-in people also get Crew Match, with the number of
   // requests to answer.
   PLUG.tabs = all =>
     me()
       ? [
           ...all,
-          ['finder', html`Crew finder${waiting().length > 0 && html` <span class="n">${waiting().length}</span>`}`],
+          ['finder', html`Crew Match${waiting().length > 0 && html` <span class="n">${waiting().length}</span>`}`],
         ]
       : [...all.filter(tab => tab[0] !== 'enter'), ['register', 'Register']];
   // These pages can be linked to from the website's own menu: they are offered on the race office's page Website links.
   PLUG.pages = [
     ['Register', 'register'],
-    ['Crew finder', 'finder'],
+    ['Crew Match', 'finder'],
   ];
   // A visitor's button at the top of the schedule.
   PLUG.hero = () => !me() && html`<p>${link('register', 'Register to race', 'cta')}</p>`;
@@ -88,7 +88,7 @@
     localStorage.setItem(ACCOUNT_KEY, data.as);
     globalThis.RACEDESK ? location.assign(RACEDESK.register) : Host.join();
   };
-  // Back with a new account: crew go to the crew finder, unless they came to answer an invitation.
+  // Back with a new account: crew go to Crew Match, unless they came to answer an invitation.
   const start = Host.start;
   Host.start = async sign => {
     await start(sign);
@@ -102,11 +102,7 @@
     // The button for one of the two: to that person's page when signed in, otherwise to registering.
     const joinButton = (role, label) =>
       me()
-        ? link(
-            role === 'crew' ? 'finder' : 'enter',
-            role === 'crew' ? 'Go to the crew finder' : 'Go to my entries',
-            'cta',
-          )
+        ? link(role === 'crew' ? 'finder' : 'enter', role === 'crew' ? 'Go to Crew Match' : 'Go to my entries', 'cta')
         : !closed() && btn('join', label, { as: role }, 'primary');
     return html`
       <section class="band hero slim">
@@ -147,7 +143,7 @@
             <ol>
               <li>Create your account.</li>
               <li>Add your contact details and someone ashore.</li>
-              <li>Say which races you can do, and find a boat in the crew finder.</li>
+              <li>Say which races you can do, and find a boat in Crew Match.</li>
             </ol>
             <p>Has an owner sent you an invitation? Open the link in it instead.</p>
             <div class="act">${joinButton('crew', 'Register as crew')}</div>
@@ -158,7 +154,7 @@
     `;
   };
 
-  // ---------- The crew finder ----------
+  // ---------- Crew Match ----------
   const raceOf = id => site().races.find(race => race.id === id);
   // Races as list items with their dates, in date order.
   const when = ids => {
@@ -377,7 +373,7 @@
   VIEW.finder = () => {
     const head = html`
       <section class="band hero slim">
-        <div class="wrap"><h1>Crew finder</h1><p>For crew looking for a boat, and owners with a place to fill.</p></div>
+        <div class="wrap"><h1>Crew Match</h1><p>For crew looking for a boat, and owners with a place to fill.</p></div>
       </section>
     `;
     if (!me())

@@ -804,7 +804,7 @@ trait Crew
     }
 
     /**
-     * Somebody's account is going: their invitations and places go with it, and so do their crew finder listings and
+     * Somebody's account is going: their invitations and places go with it, and so do their Crew Match listings and
      * photos. Their boats' crew lists and race day records go too, but not before two weeks after the race: while a race
      * is on, the race office has to know who is aboard and how it ended (clearLeftRecords in details.php).
      */

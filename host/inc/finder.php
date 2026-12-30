@@ -10,7 +10,7 @@ namespace Isora\RaceDesk;
 use stdClass;
 
 /**
- * Crew finder: crew looking for a boat, and boats with places to offer. The pages for it are in host/finder.js.
+ * Crew Match: crew looking for a boat, and boats with places to offer. The pages for it are in host/finder.js.
  *
  * Anybody can make an account, so:
  * - who is looking is shown only to owners with an accepted entry and to the race office, and a boat can only offer
@@ -251,13 +251,13 @@ trait Finder
             throw new Refused(
                 'age',
                 400,
-                'The crew finder is for people of 18 and over. A parent or guardian can contact the race office.',
+                'Crew Match is for people of 18 and over. A parent or guardian can contact the race office.',
             );
         }
     }
 
     /**
-     * Everything a page can do with the crew finder; $input->do says what. 'seek' and 'offer' put a listing up,
+     * Everything a page can do with Crew Match; $input->do says what. 'seek' and 'offer' put a listing up,
      * 'unseek' and 'unoffer' take it down, 'ask' asks to get in touch, 'yes', 'no' and 'drop' answer or end that,
      * 'invite' goes from a yes to the boat's crew, and 'remove' is the race office taking a listing down.
      */
@@ -488,7 +488,7 @@ trait Finder
             $this->limit("mail $to", 5, 3600);
             $this->mail(
                 $to,
-                "ISORA crew finder: $subject",
+                "ISORA Crew Match: $subject",
                 "Hello {$this->personName($uid)},\n\n$text\n\n{$this->page('finder=1')}\n",
             );
         } catch (Refused) {

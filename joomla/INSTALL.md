@@ -31,7 +31,7 @@ You do not need to build anything. The race desk comes as one file, `pkg_racedes
    | Results | Everyone | Public |
    | Register | Visitors who have no account yet | Guest |
    | My entries | Owners and crew, once signed in | Registered |
-   | Crew finder | Everyone | Public |
+   | Crew Match | Everyone | Public |
    | Race office | The race office | Special, or a level of your own |
 
    The Race office page only works for people with permission, whatever the menu shows.
@@ -104,7 +104,7 @@ After registering, Joomla shows the website's first published Login menu item, w
 
 ## Sending email
 
-The race desk sends its emails with Joomla's own mail settings: crew invitations, crew finder messages, the owner's confirmation after entering races, a message to the owner when crew drop out, messages to crew about the crew list, and yearly reminders if they are switched on. Joomla uses the same settings for new accounts and lost passwords. If the website already sends email that arrives, change nothing and only do steps 3 to 5.
+The race desk sends its emails with Joomla's own mail settings: crew invitations, Crew Match messages, the owner's confirmation after entering races, a message to the owner when crew drop out, messages to crew about the crew list, and yearly reminders if they are switched on. Joomla uses the same settings for new accounts and lost passwords. If the website already sends email that arrives, change nothing and only do steps 3 to 5.
 
 1. At your web host, make a mailbox just for the website, on the website's own domain. Note its address, its password, and the outgoing (SMTP) mail server with its port and security.
 2. In the administrator area open **System**, **Global Configuration**, the **Server** tab, and find **Mail**:
@@ -161,7 +161,7 @@ Installing adds a scheduled task, "ISORA Race Desk: look up ratings", every 15 m
 ## Good to know
 
 - **ISORA Race Office extension.** The race desk does not need `com_isorairc` and does not touch it. The two keep separate races and entries, so decide which one takes entries for a season.
-- **Deleting a user** in Joomla also removes their contact details, crew places, crew lists, race day records and crew finder listings here. Accepted entries stay, with the owner's name, their certificate choices and their signed start declarations. So do payments.
+- **Deleting a user** in Joomla also removes their contact details, crew places, crew lists, race day records and Crew Match listings here. Accepted entries stay, with the owner's name, their certificate choices and their signed start declarations. So do payments.
 - **Uninstalling** leaves the tables, whose names contain `racedesk_`, so nothing is lost by accident. Installing again picks the data up.
 - **Accepting entries automatically.** Off to begin with. Edit the season in the race office and choose: as soon as they are sent, or once the fees are paid. The server does it, so no race office page has to be open. Late entries, declined ones, and a boat or owner already on file still wait for the race office.
 - **Without PayPal** owners see what they owe and the note written under Fees, "Say how to pay".

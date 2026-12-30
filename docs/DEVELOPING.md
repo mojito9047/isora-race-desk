@@ -76,7 +76,7 @@ What they share: `harness.js` (pages on an in-memory store, for `t1.js`, `t2.js`
 | `t8.js` | Behaviour under a host that limits requests. Run it straight after `t7.js` on a fresh site |
 | `t9.js` | Entries accepted automatically with no race office page open, paying without PayPal, and the email that confirms an entry |
 | `t10.js` | Rating look-up, with `lists.js` standing in for the published lists |
-| `t11.js` | Register, crew finder, guides, fleet sheet and IRC classes, photos, race documents, safety list |
+| `t11.js` | Register, Crew Match, guides, fleet sheet and IRC classes, photos, race documents, safety list |
 | `t12.js` | The crew manager: what they can do for an owner, and what they cannot |
 | `t13.js` | Race day: every boat in a race, what it still has to do, and recording what the office was told |
 | `t14.js` | PayPal's notices (against `fakepaypal.php`): payments settled without the payer coming back, two answers at once, false notices |

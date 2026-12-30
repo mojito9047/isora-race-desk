@@ -19,7 +19,7 @@ The Race Desk runs an ISORA season in one place: the schedule, entries, ratings,
 - **Crew member** (website account): Find a boat, join its crew, keep their own contact details, say they are not sailing.
 - **Race office** (website account with permission): Everything in this guide, from the **Race office** tab.
 
-The app does not score races, which you still do in Sailwave. Its only emails are confirmations of entries to owners, crew invitations, messages to owners when crew drop out, messages to crew about the crew list, crew finder messages and, if you switch them on, yearly reminders to check details. So you need to tell competitors about deadlines and decisions yourself.
+The app does not score races, which you still do in Sailwave. Its only emails are confirmations of entries to owners, crew invitations, messages to owners when crew drop out, messages to crew about the crew list, Crew Match messages and, if you switch them on, yearly reminders to check details. So you need to tell competitors about deadlines and decisions yourself.
 
 The rules it applies to entries, classes, ratings, fees, crew lists and declarations are set out in one page, [The rules the race desk applies](https://github.com/mojito9047/isora-race-desk/blob/main/docs/RULES.md).
 
@@ -250,15 +250,15 @@ The EPIRB comes from the boat’s page under **Boats**. A number the owner adds 
 
 The list holds personal details, so give it only to people who need it and destroy printed copies after the race.
 
-## Look after the crew finder
+## Look after Crew Match
 
-**Crew finder** puts crew who want a boat in touch with owners who have a place. People arrange it between themselves, so you only need to watch the listings.
+**Crew Match** puts crew who want a boat in touch with owners who have a place. People arrange it between themselves, so you only need to watch the listings.
 
 - **Who sees what:** everyone signed in sees the boats with a place. Only the race office and owners with an accepted entry see the crew who are looking.
 - **Phone numbers and emails:** two people see each other’s only after one asks and the other says yes. Listings do not show them, but people can type anything in their own description, so look out for that.
 - **Races to choose from:** these appear only when a season is open for entry and its races are published.
 - **Age:** it is for people of 18 and over.
-- **Remove a listing:** on **Crew finder**, press **Remove listing**, then press it again. The person is not told, and can list again.
+- **Remove a listing:** on **Crew Match**, press **Remove listing**, then press it again. The person is not told, and can list again.
 
 Listings come down by themselves after the last race chosen. A crew listing with no race chosen comes down after 90 days.
 
@@ -380,13 +380,13 @@ Owners and crew create their own website accounts from the **Register** page, wh
 - **Give someone race office access:** in Joomla, open Users, Manage, open the person and tick the “Race office” group. They can then see every competitor’s contact details and fees. If there is no such group yet, make it under Users, Groups, with Registered as its parent. Then open Components, ISORA Race Desk, Options, Permissions, and allow “Work in the race office” for it. Super Users always have access.
 - **See who has race office access, or take it away:** in Users, Manage, filter the list by the “Race office” group, then by “Super Users”. To take access away, open the person and untick the group.
 - **Change how long people stay signed in:** open System, Plugins, Authentication - Cookie, and set the number of days. The guides for owners and crew say 180 days, so set the live website to the same.
-- **Delete a person:** delete their account in Joomla. This happens at once and cannot be undone. Do not do it while they are racing or about to race, because you would lose their mobile number and shore contact. Deleting removes their contact details, shore contact, date of birth and beacon numbers, including those under **Owners**, where only the name stays. It also removes their crew places, crew finder listings, and any start declaration signed for an entry that was declined or still waiting under **Submissions**. Their boats’ crew lists (names only) and race day records are removed two weeks after each race, so you still have them during it. A boat still waiting under **Submissions** stays on the safety list for as long. Accepted entries stay, with the boat, its MMSI and EPIRB numbers and the owner’s name. Each keeps the owner’s choice of primary or secondary certificate, so the race still uses it. Each also keeps its signed start declaration: who signed, when, and which version of the wording. Open the entry under **Entries** to see it, and press the wording version to read the text that was signed. Payments stay too, and so does their name on other boats’ past crew lists.
+- **Delete a person:** delete their account in Joomla. This happens at once and cannot be undone. Do not do it while they are racing or about to race, because you would lose their mobile number and shore contact. Deleting removes their contact details, shore contact, date of birth and beacon numbers, including those under **Owners**, where only the name stays. It also removes their crew places, Crew Match listings, and any start declaration signed for an entry that was declined or still waiting under **Submissions**. Their boats’ crew lists (names only) and race day records are removed two weeks after each race, so you still have them during it. A boat still waiting under **Submissions** stays on the safety list for as long. Accepted entries stay, with the boat, its MMSI and EPIRB numbers and the owner’s name. Each keeps the owner’s choice of primary or secondary certificate, so the race still uses it. Each also keeps its signed start declaration: who signed, when, and which version of the wording. Open the entry under **Entries** to see it, and press the wording version to read the text that was signed. Payments stay too, and so does their name on other boats’ past crew lists.
 
 Competitors should use one account per boat. If a second account adds the same boat, you get a duplicate.
 
 ## Link from the ISORA website
 
-**For the website menu,** add a menu item in Joomla of type ISORA Race Desk, Race desk, and choose the page it opens. Register and Crew finder can each have their own menu item.
+**For the website menu,** add a menu item in Joomla of type ISORA Race Desk, Race desk, and choose the page it opens. Register and Crew Match can each have their own menu item.
 
 **For articles and emails,** open **Website links** to copy the address of any page or single race. The same page gives tables to paste into an article, which you need to paste again after a change.
 
