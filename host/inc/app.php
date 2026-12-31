@@ -20,6 +20,7 @@ require_once __DIR__ . '/manager.php';
 require_once __DIR__ . '/pay.php';
 require_once __DIR__ . '/raceday.php';
 require_once __DIR__ . '/accept.php';
+require_once __DIR__ . '/decide.php';
 require_once __DIR__ . '/publish.php';
 require_once __DIR__ . '/answers.php';
 require_once __DIR__ . '/ratings.php';
@@ -85,6 +86,7 @@ class App
     use Pay;
     use RaceDay;
     use Accept;
+    use Decide;
     use Publish;
     use Answers;
     use Ratings;
@@ -737,6 +739,7 @@ class App
             $action === 'crew' => $this->crewDo($user, $input) + ['ok' => true],
             $action === 'pay' => $this->payStart($user, $text('sid'), $text('bid')),
             $action === 'paid' => $this->payFinish($user, $text('order')),
+            $action === 'decide' && $office => $this->decide($input) + ['ok' => true],
             $action === 'paytell' && $office => $this->payTell(($input->secure ?? false) === true) + ['ok' => true],
             $action === 'day' => $this->dayDo($user, $input) + ['ok' => true],
             $action === 'boat' => $this->boatDo($user, $input) + ['ok' => true],

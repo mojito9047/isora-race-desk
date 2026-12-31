@@ -219,10 +219,13 @@ const KEY_LABEL = {
   epirb: 'EPIRB',
 };
 // Finds the race office's record of a boat that an owner sent: the one linked to this owner's boat already, else a
-// boat on file with the same sail number that no account is linked to yet.
+// boat on file with the same sail number that no account is linked to yet (the lowest id, if there are several). The server
+// finds the same one in unlinkedBoat (host/inc/decide.php).
 Admin.boatFor = (uid, bid, sail) =>
   list('boats').find(boat => boat.portal?.uid === uid && boat.portal.bid === bid) ||
-  list('boats').find(boat => !boat.portal && Rules.normSail(boat.sail) === Rules.normSail(sail));
+  list('boats')
+    .filter(boat => !boat.portal && Rules.normSail(sail) && Rules.normSail(boat.sail) === Rules.normSail(sail))
+    .sort((one, other) => (one.id < other.id ? -1 : 1))[0];
 // Another account's boat with this sail number, for a boat that the owner uid sent: { name, owner, hidden }, where hidden
 // says that its owner has hidden it. Usually the boat was sold. Null when there is none.
 Admin.sameSail = (uid, sail) => {
@@ -239,9 +242,9 @@ Admin.sameSail = (uid, sail) => {
   }
   return null;
 };
-// The name of a submission, for the buttons beside it. The moment it was sent is part of it, so that a button on a page
-// that has not caught up yet cannot accept something the race office has not seen.
-const inboxKey = (kind, uid, id, at) => [kind, uid, id, at].join('~');
+// The name of a submission, for the buttons beside it and for the server (waitingItem in host/inc/decide.php). version is
+// made from when it and its boat were sent, so that nobody can accept something they have not seen.
+const inboxKey = (kind, uid, id, version) => [kind, uid, id, version].join('~');
 // Everything competitors sent that still needs a decision. Nothing marks a submission as "waiting": this compares
 // every owner's record with the race office's records each time, and what is not there yet is waiting. Each item
 // has kind, uid (the owner's account) and key (see inboxKey), and:
@@ -276,7 +279,7 @@ Admin.inbox = () => {
       if (entry.withdrawn || !portal.boats?.[entry.bid] || !get('races', entry.raceId)) continue;
       if (list('entries').some(x => x.portal?.uid === portal.id && x.portal.eid === eid)) continue;
       out.push({
-        key: inboxKey('entry', portal.id, eid, entry.at),
+        key: inboxKey('entry', portal.id, eid, `${entry.at}-${portal.boats[entry.bid].at}`),
         kind: 'entry',
         uid: portal.id,
         eid,
@@ -308,7 +311,7 @@ Admin.inbox = () => {
       // Only when it is not what was asked for last time, whether that was agreed to or not.
       if (cat !== (account?.asked || was))
         out.push({
-          key: inboxKey('cat', portal.id, key, cat),
+          key: inboxKey('cat', portal.id, key, `${cat}-${boat.at}`),
           kind: 'cat',
           uid: portal.id,
           bid,

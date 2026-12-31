@@ -279,6 +279,10 @@ const Store = {
     if (this.queue) return this.later(col, id);
     return this.run(() => this.db.doc(col + '/' + id).delete());
   },
+  // Accepts submissions, by their keys (inboxKey in app/admin.js). The server does it.
+  decide(keys) {
+    return this.run(() => this.db.decide({ answer: 'accept', keys }));
+  },
   // Changes the signed-in owner's own record, for example setMine({ boats }). Refused until that record has
   // arrived, because saving before then would wipe what is already in it. The page shows the change at once, and
   // goes back to what it was if the save fails.

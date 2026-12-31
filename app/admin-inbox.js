@@ -118,12 +118,12 @@ const pressedItem = data => {
   }
   return item;
 };
-// Accepts one submission. Store.batch sends everything that changes as one save.
+// Accepts one submission.
 ACT.accept = async (data, element) => {
   const item = pressedItem(data);
   if (!item) return;
   element.disabled = true;
-  await Store.batch(() => Admin.accept(item));
+  await Store.decide([item.key]);
   toast('Accepted');
 };
 // Accepts everything on the page, in the order shown, as one save.

@@ -177,10 +177,10 @@ const Host = {}; // for the other scripts of these versions
       }
     })());
   // Saves, and says so when the person has been signed out in the meantime. When somebody else had dealt with it already
-  // (refuseSecondCopy in host/inc/guard.php), the page is brought up to date, so that it shows what is left.
-  const saveChange = async body => {
+  // (refuseSecondCopy in host/inc/guard.php, waitingItem in decide.php), the page is brought up to date, so that it shows what is left.
+  const saveChange = async (body, action = 'write') => {
     try {
-      await api('write', body);
+      await api(action, body);
     } catch (error) {
       if (error.code === 'signed_out') {
         toast('You have been signed out. Sign in again to save.', true);
@@ -220,6 +220,7 @@ const Host = {}; // for the other scripts of these versions
   // The three things the pages ask `claude` for.
   const db = {
     many,
+    decide: body => saveChange(body, 'decide'),
     doc: path => ({
       set: data => write(path, { data }),
       delete: () => write(path, { delete: true }),

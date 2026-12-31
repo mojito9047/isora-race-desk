@@ -18,7 +18,7 @@ use stdClass;
  * somebody on file. Such entries wait under Submissions, and so do late ones. If the owner typed on the entry is
  * somebody other than the account's own person, a person of that name on file is used.
  *
- * The race office accepts entries by hand in app/admin.js (accept), which makes the same records.
+ * The records themselves are made in decide.php, as when the race office accepts an entry.
  */
 trait Accept
 {
@@ -70,160 +70,92 @@ trait Accept
         if (!$portal || !$seasons || !isset($portal->profile)) {
             return false;
         }
-        $now = $this->now();
         $races = $this->all('races');
-        // entries the race office already has a record of
-        $dealt = [];
-        foreach ($this->all('entries') as $entry) {
-            if (($entry->portal->uid ?? '') === $uid) {
-                $dealt[$entry->portal->eid] = true;
-            }
-        }
         $fees = $this->feesOf($uid);
         $isAnyAccepted = false;
-        foreach ((array) ($portal->entries ?? []) as $eid => $entry) {
-            $eid = (string) $eid;
-            $race = $races[$entry->raceId] ?? null;
+        foreach ((array) ($portal->entries ?? []) as $eid => $sent) {
+            $race = $races[$sent->raceId] ?? null;
             $season = $race ? $seasons[$race->seasonId] ?? null : null;
-            $boat = $portal->boats->{$entry->bid} ?? null;
             if (
-                !$season ||
-                !($boat instanceof stdClass) ||
-                isset($dealt[$eid]) ||
-                ($entry->withdrawn ?? false) ||
-                !($race->published ?? false) ||
-                $race->status === 'cancelled'
+                $season &&
+                $this->waitingEntry($uid, $portal, (string) $eid) !== null &&
+                $this->isInTime($sent, $race) &&
+                ($season->auto === 'now' || self::isPaid($fees["{$race->seasonId}_{$sent->bid}"] ?? null)) &&
+                $this->needsNobody($uid, $portal, $sent)
             ) {
-                continue;
+                $this->acceptByItself($rev, $uid, (string) $eid, $season->auto === 'paid');
+                $isAnyAccepted = true;
             }
-            // Sent in time, and complete in time: anything later is for the race office. With no deadline the
-            // race's start counts.
-            $shut = empty($race->entryBy) ? $this->startOrMidnight($race) : $this->irish($race->entryBy);
-            $fee = $fees["{$race->seasonId}_{$entry->bid}"] ?? null;
-            if (
-                $entry->at > $shut ||
-                $now > $shut ||
-                ($season->auto === 'paid' && $fee && ($fee['waiting'] || round($fee['due'] - $fee['paid'], 2) > 0))
-            ) {
-                continue;
-            }
-            $boatId = $this->autoBoat($rev, $uid, (string) $entry->bid, $boat, $portal->profile);
-            if ($boatId === null) {
-                continue;
-            }
-            $id = "{$entry->raceId}__$boatId";
-            if ($this->q("SELECT id FROM {docs} WHERE col = 'entries' AND id = ?", [$id])->fetch()) {
-                continue; // the office added, declined or deleted this boat's entry itself
-            }
-            $sid = (string) $race->seasonId;
-            // the boat's account for the season, with the kind of entry the owner chose
-            $cat = $portal->cats->{"{$sid}_{$entry->bid}"} ?? null;
-            if ($cat && !$this->doc('accounts', "{$sid}__$boatId")) {
-                $this->keep($rev, 'accounts', "{$sid}__$boatId", ['payments' => [], 'cat' => $cat, 'asked' => $cat]);
-            }
-            // the entry itself, as app/admin.js would make it
-            $this->keep($rev, 'entries', $id, [
-                'raceId' => $entry->raceId,
-                'boatId' => $boatId,
-                'seasonId' => $sid,
-                'cls' => $this->doc('boats', $boatId)->cls ?? 'IRC',
-                'skipperId' =>
-                    $this->autoSkipper($rev, self::word($entry->skipper ?? null), $uid, $portal->profile) ??
-                    ($this->doc('boats', $boatId)->skipperId ?? ''),
-                'status' => 'accepted',
-                'certs' => [],
-                'decl' => null,
-                'portal' => ['uid' => $uid, 'eid' => $eid],
-                'log' => [
-                    [
-                        'at' => $now,
-                        'msg' =>
-                            $season->auto === 'paid'
-                                ? 'Entry accepted automatically, with nothing left to pay'
-                                : 'Entry accepted automatically',
-                    ],
-                ],
-            ]);
-            $isAnyAccepted = true;
         }
         return $isAnyAccepted;
     }
 
     /**
-     * The race office's record of this person's boat: the one linked to it, or a new one. Null when the race office
-     * has to look at it, because the boat is incomplete or its sail number is already on file.
+     * Whether an entry was sent in time and is complete in time: anything later is for the race office. With no entry
+     * deadline the race's start counts. Nothing is accepted for a race that is not published, or cancelled.
      */
-    private function autoBoat(int $rev, string $uid, string $bid, stdClass $boat, stdClass $profile): ?string
+    private function isInTime(stdClass $sent, stdClass $race): bool
     {
-        $plain = fn($text): string => preg_replace('/[^A-Z0-9]/', '', strtoupper(self::word($text)));
-        $sail = $plain($boat->sail ?? null);
-        $known = false;
-        foreach ($this->all('boats') as $id => $onFile) {
-            if (($onFile->portal->uid ?? '') === $uid && ($onFile->portal->bid ?? '') === $bid) {
-                return (string) $id;
-            }
-            $known = $known || $plain($onFile->sail ?? null) === $sail;
-        }
-        if (
-            $known ||
-            $sail === '' ||
-            self::word($boat->name ?? null) === '' ||
-            !in_array($boat->cls ?? null, self::CLASSES, true)
-        ) {
-            return null;
-        }
-        $skipperId = $this->autoSkipper($rev, self::word($profile->name ?? null), $uid, $profile);
-        if ($skipperId === null) {
-            return null;
-        }
-        // a new boat, with the ratings the owner typed as the first in its list
-        $doc = (array) self::cleanBoat($boat);
-        ['tcc' => $primary, 'tcc2' => $secondary] = $doc;
-        unset($doc['tcc'], $doc['tcc2']);
-        $doc += [
-            'skipperId' => $skipperId,
-            'ratings' => [],
-            'portal' => ['uid' => $uid, 'bid' => $bid],
-            'portalAt' => $boat->at,
-        ];
-        if ($primary !== null || $secondary !== null) {
-            $doc['ratings'][] = ['p' => $primary, 's' => $secondary, 'at' => $boat->at, 'src' => 'portal'];
-        }
-        $id = bin2hex(random_bytes(6));
-        $this->keep($rev, 'boats', $id, $doc);
-        return $id;
+        $shut = empty($race->entryBy) ? $this->startOrMidnight($race) : $this->irish($race->entryBy);
+        return ($race->published ?? false) &&
+            $race->status !== 'cancelled' &&
+            $sent->at <= $shut &&
+            $this->now() <= $shut;
+    }
+
+    /** Whether nothing is left to pay. $fee is what feesOf() says about the boat and season, null when nothing is due. */
+    private static function isPaid(?array $fee): bool
+    {
+        return !$fee || (!$fee['waiting'] && round($fee['due'] - $fee['paid'], 2) <= 0);
     }
 
     /**
-     * The race office's record of a person, in the collection that is still called skippers: the one on file, or a
-     * new one. '' when there is no name. For the account's own person it is null when somebody of the same name is on file without this
-     * account, because it may be somebody else.
+     * Whether an entry can be accepted without anybody looking at it. The race office has to look when a new boat is
+     * incomplete or its sail number is on file, when somebody of the owner's name is on file but not with this account, and
+     * when it has added, declined or deleted this boat's entry in the race itself.
      */
-    private function autoSkipper(int $rev, string $name, string $uid, stdClass $profile): ?string
+    private function needsNobody(string $uid, stdClass $portal, stdClass $sent): bool
     {
-        $self = $this->sameName($name, self::word($profile->name ?? null));
-        $found = null;
-        foreach ($this->all('skippers') as $id => $skipper) {
-            if ($self && ($skipper->uid ?? '') === $uid) {
-                return (string) $id;
+        $name = self::word($portal->profile->name ?? null);
+        if ($this->officeOwner($uid) === null && $name !== '' && $this->ownerNamed($name) !== null) {
+            return false;
+        }
+        $boatId = $this->officeBoat($uid, (string) $sent->bid);
+        if ($boatId === null) {
+            return $this->isNewBoat(self::sentBoat($portal, (string) $sent->bid));
+        }
+        // a deleted entry still has its row, so this finds it too
+        $id = "{$sent->raceId}__$boatId";
+        return !$this->q("SELECT id FROM {docs} WHERE col = 'entries' AND id = ?", [$id])->fetch();
+    }
+
+    /** Whether a boat is complete, and its sail number is not on file yet. */
+    private function isNewBoat(stdClass $boat): bool
+    {
+        $sail = self::plainSail($boat->sail ?? null);
+        foreach ($this->all('boats') as $onFile) {
+            if (self::plainSail($onFile->sail ?? null) === $sail) {
+                return false;
             }
-            if ($this->sameName($skipper->name ?? '', $name)) {
-                $found = (string) $id;
-            }
         }
-        if ($name === '') {
-            return '';
+        return $sail !== '' &&
+            self::word($boat->name ?? null) !== '' &&
+            in_array($boat->cls ?? null, self::CLASSES, true);
+    }
+
+    /**
+     * Accepts one entry, with the way of paying the owner chose if the boat has no account for the season yet. A later
+     * change of that waits for the race office.
+     */
+    private function acceptByItself(int $rev, string $uid, string $eid, bool $isPaid): void
+    {
+        $msg = 'Entry accepted automatically' . ($isPaid ? ', with nothing left to pay' : '');
+        $entry = $this->doc('entries', $this->recordEntry($rev, $uid, $eid, 'accepted', $msg));
+        $sent = $this->doc('portal', $uid);
+        $wants = $sent->cats->{$entry->seasonId . '_' . $sent->entries->$eid->bid} ?? null;
+        if ($wants && !$this->doc('accounts', "{$entry->seasonId}__{$entry->boatId}")) {
+            $this->recordEntryType($rev, $entry->seasonId, $entry->boatId, $wants);
         }
-        if ($found !== null) {
-            return $self ? null : $found;
-        }
-        $doc = ['name' => mb_substr($name, 0, 190)];
-        if ($self) {
-            $doc += (array) self::cleanOwner($profile) + ['uid' => $uid];
-        }
-        $id = bin2hex(random_bytes(6));
-        $this->keep($rev, 'skippers', $id, $doc);
-        return $id;
     }
 
     /** Whether two names are the same once case, accents, spaces and punctuation are ignored. */
