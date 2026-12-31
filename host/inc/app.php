@@ -35,6 +35,7 @@ require_once __DIR__ . '/crewmail.php';
 require_once __DIR__ . '/crewdraft.php';
 require_once __DIR__ . '/guard.php';
 require_once __DIR__ . '/merge.php';
+require_once __DIR__ . '/results.php';
 require_once __DIR__ . '/boats.php';
 require_once __DIR__ . '/sent.php';
 
@@ -67,7 +68,7 @@ final class Refused extends Exception
  *
  * Who may read and write what:
  * - the race office (role 'admin'): the collections in OFFICE, and also 'public', which holds what others see, but for
- *   the parts that the server writes itself (publish.php). It also reads every portal record, crew list, race day and payment. What its saves may not do is in
+ *   the parts that the server writes itself (publish.php, results.php). It also reads every portal record, crew list, race day and payment. What its saves may not do is in
  *   guard.php, and what happens when two people change the same record in merge.php;
  * - everybody signed in: their own portal/<id>, checked by stamp(), and reading their own feedback/<id>;
  * - visitors: reading 'public', the published copy without contact details.
@@ -102,6 +103,7 @@ class App
     use CrewDraft;
     use Guard;
     use Merge;
+    use Results;
     use Boats;
     use Sent;
 
@@ -361,6 +363,10 @@ class App
         }
         if (self::isServersOwn($path)) {
             return;
+        }
+        if (preg_match('#^public/[rs]_#', $path)) {
+            // a page from before 0.27.1: results are published by resultsDo()
+            throw new Refused('dealt', 409, 'The race desk has been updated. Load this page again, then try again.');
         }
         // an owner's own record is not taken as sent: see stamp()
         if ($own) {
@@ -747,6 +753,8 @@ class App
             $action === 'crew' => $this->crewDo($user, $input) + ['ok' => true],
             $action === 'pay' => $this->payStart($user, $text('sid'), $text('bid')),
             $action === 'paid' => $this->payFinish($user, $text('order')),
+            $action === 'import' && $office => $this->importResults($input) + ['ok' => true],
+            $action === 'results' && $office => $this->resultsDo($input) + ['ok' => true],
             $action === 'decide' && $office => $this->decide($input) + ['ok' => true],
             $action === 'paytell' && $office => $this->payTell(($input->secure ?? false) === true) + ['ok' => true],
             $action === 'day' => $this->dayDo($user, $input) + ['ok' => true],

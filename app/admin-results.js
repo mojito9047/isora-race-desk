@@ -4,10 +4,11 @@
 // 1. a file is chosen, dropped or pasted, and Admin.take reads it into State.importing. Nothing is saved yet;
 // 2. review() shows what was found, with everything that looks wrong (Admin.warnings), and lets the race office say
 //    which race and which boat each part belongs to;
-// 3. ACT.impsave saves it as a draft: a results record for each race, one standings record for the file, named by
-//    its title, and boats that were not on file;
+// 3. ACT.impsave has the server save it as a draft: a results record for each race, one standings record for the file,
+//    named by its title, and boats that were not on file;
 // 4. publishing copies a draft to the public records, r_<race id> and s_<standings id>. Until then competitors see
 //    nothing, and a changed draft shows as "Changed since publishing".
+// Saving and publishing are done by the server, each in one go: host/inc/results.php.
 
 // ---------- Reading and checking ----------
 // A result as competitors get it: without its id, the name of the file and when it was brought in.
@@ -165,11 +166,11 @@ const setCols = [
       html`
         ${
           !Admin.isPublished(row.pid, row.doc) &&
-          btn('pubset', 'Publish', { collection: row.collection, id: row.doc.id, pid: row.pid }, 'primary')
+          btn('pubset', 'Publish', { collection: row.collection, id: row.doc.id }, 'primary')
         }
         ${
           get('public', row.pid)
-            ? btn('unpub', 'Take down', { pid: row.pid })
+            ? btn('unpub', 'Take down', { collection: row.collection, id: row.doc.id })
             : btn('delset', 'Delete', { collection: row.collection, id: row.doc.id })
         }
       `,
@@ -420,132 +421,114 @@ ACT.impcancel = () => {
   State.importing = null;
   render();
 };
-// Saves the checked file as drafts. First the boats, then the results. Results are kept as the text Sailwave
-// gave, so they are not tied to the boats on file.
+// What the server records about the boats in a file (importBoat in host/inc/results.php). Boats on file are left alone,
+// except that a list of boats (kind 'boats') brings new ratings for them. Boats that are not on file are added, with
+// their owner; the Sailwave fleet tells their class. A two-handed fleet still gives the old class "IRC 2-Handed", because
+// results say nothing about a crew list.
+const boatsToSave = imported => {
+  const isWanted = boat =>
+      boat.to === 'new' || (boat.to !== 'skip' && imported.kind === 'boats' && boat.rating != null),
+    classOf = fleet =>
+      /ytc/i.test(fleet) ? 'YTC' : /2|two/i.test(fleet) && /hand/i.test(fleet) ? 'IRC 2-Handed' : 'IRC',
+    sameNumber = boat => list('boats').filter(other => Rules.normSail(other.sail) === Rules.normSail(boat.sail));
+  return imported.boats.filter(isWanted).map(boat => ({
+    to: boat.to,
+    id: boat.id,
+    known: sameNumber(boat).map(other => other.id),
+    name: boat.name || boat.sail,
+    sail: boat.sail,
+    design: boat.design,
+    club: clubName(boat.club),
+    cls: classOf(boat.fleet),
+    skipper: boat.skipper,
+    tcc: boat.rating,
+    tcc2: boat.rating2,
+  }));
+};
+// The checked file as the server gets it. Results are kept as the text Sailwave gave, so they are not tied to the boats
+// on file.
+const fileToSave = imported => {
+  // only the parts of a table that are saved
+  const strip = table => ({ title: table.title, caption: table.caption, cols: table.cols, rows: table.rows });
+  return {
+    seasonId: currentSeason().id,
+    provisional: imported.provisional,
+    note: imported.note,
+    source: imported.source,
+    boats: boatsToSave(imported),
+    races: imported.races
+      .filter(race => get('races', race.raceId))
+      .map(race => ({ raceId: race.raceId, tables: race.tables.map(strip) })),
+    ...(imported.standings.length && {
+      standings: {
+        slug: Rules.slug(imported.stTitle),
+        title: imported.stTitle,
+        tables: imported.standings.map(strip),
+      },
+    }),
+  };
+};
+// The most that is sent at once, in bytes: a little under the server's limit for one request (MAX_DOC in
+// host/inc/app.php). A whole season takes about a third of it.
+const IMPORT_MAX = 250000;
+// Saves the checked file as drafts, with the new boats, all in one go.
 ACT.impsave = async (data, element) => {
-  const imported = State.importing,
-    season = currentSeason();
+  const imported = State.importing;
   if (imported.saving) return;
+  // A new boat keeps its id when the save is tried again, so that it cannot be added twice.
+  for (const boat of imported.boats) boat.id ||= Rules.uid();
+  const file = fileToSave(imported),
+    added = file.boats.filter(boat => boat.to === 'new').length;
+  if (new Blob([JSON.stringify(file)]).size > IMPORT_MAX)
+    return toast('This file is too large to bring in at once. Publish fewer races at a time from Sailwave.', true);
   imported.saving = true;
   element.disabled = true;
-  let added = 0;
-  const batch = [],
-    placed = [];
   try {
-    // Boats on file are left alone, except that a list of boats (kind 'boats') brings new ratings for them. Boats
-    // that are not on file are added, with their owner; the Sailwave fleet tells their class. A two-handed fleet
-    // still gives the old class "IRC 2-Handed", because results say nothing about a crew list. All of it is
-    // collected in batch and saved in one go.
-    for (const boat of imported.boats) {
-      if (boat.to === 'skip') continue;
-      const cur = get('boats', boat.to);
-      if (cur && imported.kind !== 'boats') continue;
-      if (cur) {
-        if (boat.rating != null) {
-          const current = currentRating(cur),
-            ratings = addRating(cur, boat.rating, boat.rating2 ?? current.tcc2, now(), 'import');
-          if (ratings !== cur.ratings) batch.push(['boats', cur.id, { ...cur, ratings }, cur]);
-        }
-        continue;
-      }
-      const id = Rules.uid(),
-        owner = Admin.ownerNamed(boat.skipper, batch),
-        cls = /ytc/i.test(boat.fleet)
-          ? 'YTC'
-          : /2|two/i.test(boat.fleet) && /hand/i.test(boat.fleet)
-            ? 'IRC 2-Handed'
-            : 'IRC';
-      const doc = {
-        name: boat.name || boat.sail,
-        sail: boat.sail,
-        design: boat.design,
-        club: clubName(boat.club),
-        cls,
-        skipperId: owner,
-        ratings:
-          boat.rating != null || boat.rating2 != null
-            ? [{ p: boat.rating, s: boat.rating2, at: now(), src: 'import' }]
-            : [],
-      };
-      State.all.boats.set(id, { ...doc, id });
-      batch.push(['boats', id, doc]);
-      placed.push([boat, id]);
-      added++;
-    }
-    if (batch.length) {
-      toast('Saving boats');
-      await Store.many(batch);
-    }
-    // If saving the results fails and is tried again, these boats are on file by now and are not added a second
-    // time.
-    for (const [boat, id] of placed) boat.to = id;
-    // strip keeps only the parts of a table that are saved.
-    const base = { provisional: imported.provisional, note: imported.note, source: imported.source, at: now() },
-      strip = table => ({ title: table.title, caption: table.caption, cols: table.cols, rows: table.rows });
-    await Store.many(
-      imported.races
-        .filter(race => get('races', race.raceId))
-        .map(race => [
-          'results',
-          race.raceId,
-          { ...base, seasonId: season.id, raceId: race.raceId, tables: race.tables.map(strip) },
-        ])
-        .concat(
-          imported.standings.length
-            ? [
-                [
-                  'standings',
-                  season.id + '-' + Rules.slug(imported.stTitle),
-                  { ...base, seasonId: season.id, title: imported.stTitle, tables: imported.standings.map(strip) },
-                ],
-              ]
-            : [],
-        ),
-    );
+    await Store.importResults(file);
     State.importing = null;
     toast(imported.kind === 'boats' ? `${added} boats added` : 'Saved as draft. Publish when you are happy with it.');
     render();
   } catch (error) {
     imported.saving = false;
+    // Somebody else may have added one of the boats meanwhile: match them again.
+    for (const boat of imported.boats)
+      if (boat.to === 'new' && !boat.touched) boat.to = Admin.findBoat(boat.sail)?.id || 'new';
     render();
     throw error;
   }
 };
+// A set of results as Store.results names it.
+const resultSet = (collection, id) => ({ collection, id, at: get(collection, id)?.at });
 // Publishes one set of results.
 ACT.pubset = async data => {
-  await Store.set('public', data.pid, Admin.pubDoc(get(data.collection, data.id)));
+  await Store.results('publish', [resultSet(data.collection, data.id)]);
   toast('Published');
 };
 // Takes a set of results off the public pages. The draft stays.
 ACT.unpub = async (data, element) => {
   if (!twice(element, 'Press again to take down')) return;
-  await Store.del('public', data.pid);
+  await Store.results('takedown', [resultSet(data.collection, data.id)]);
   toast('Taken down');
 };
 // Deletes a draft.
 ACT.delset = async (data, element) => {
   if (!twice(element, 'Press again to delete')) return;
-  await Store.del(data.collection, data.id);
+  await Store.results('remove', [resultSet(data.collection, data.id)]);
   toast('Deleted');
 };
 // Turns "Provisional" into "Final" and back. Publish again to show it.
 ACT.provis = async data => {
-  const draft = get(data.collection, data.id);
-  await Store.set(data.collection, data.id, { ...draft, provisional: !draft.provisional });
+  const provisional = !get(data.collection, data.id).provisional;
+  await Store.results('standing', [resultSet(data.collection, data.id)], { provisional });
 };
 // Publishes everything in this season that is not public yet or has changed.
 ACT.puball = async (data, element) => {
   element.disabled = true;
-  const season = currentSeason();
-  await Store.many(
-    [
-      ['standings', 's_'],
-      ['results', 'r_'],
-    ].flatMap(([collection, prefix]) =>
+  const season = currentSeason(),
+    drafts = (collection, prefix) =>
       list(collection)
-        .filter(result => result.seasonId === season.id && !Admin.isPublished(prefix + result.id, result))
-        .map(doc => ['public', prefix + doc.id, Admin.pubDoc(doc)]),
-    ),
-  );
+        .filter(draft => draft.seasonId === season.id && !Admin.isPublished(prefix + draft.id, draft))
+        .map(draft => resultSet(collection, draft.id));
+  await Store.results('publish', [...drafts('standings', 's_'), ...drafts('results', 'r_')]);
   toast('Published');
 };

@@ -344,18 +344,6 @@ const addRating = (boat, primary, secondary, at, src) => {
     ? boat?.ratings || []
     : [...(boat?.ratings || []), { p: primary ?? null, s: secondary ?? null, at, src }];
 };
-// The id of the owner with this name in the race office's records, or '' without a name. One who is not there yet is
-// added, and the save goes into batch, a list for Store.many. Owners who sent something themselves are recorded by the
-// server (recordOwner in host/inc/decide.php).
-Admin.ownerNamed = (name, batch) => {
-  if (!name) return '';
-  const onFile = list('skippers').find(owner => Rules.sameName(owner.name, name));
-  if (onFile) return onFile.id;
-  const owner = { id: Rules.uid(), name };
-  State.all.skippers.set(owner.id, owner);
-  batch.push(['skippers', owner.id, owner]);
-  return owner.id;
-};
 // An entry's history with a line added. Only the last thirty lines are kept.
 const note = (entry, msg) => [...(entry?.log || []), { at: now(), msg }].slice(-30);
 

@@ -344,7 +344,7 @@ The sheet lists the entries you have accepted, by boat name. Entries still under
 2. Open **Sailwave results** and press **Choose a file**.
 3. Read the list of things to check. It covers boats with a result but no entry, entries with no result, ratings that differ from the race’s own, and dates that do not match.
 4. Check which race each result goes to. Match any unknown boat to one on file, add it or skip it.
-5. Press **Save as draft**. Competitors see nothing yet.
+5. Press **Save as draft**. The boats and results are saved together, or not at all if something goes wrong. Competitors see nothing yet.
 6. Press **Publish**.
 
 Results count as provisional unless the Sailwave file says they are final. To switch, press **Provisional** or **Final** beside the result set, then **Publish** again. **Take down** removes results from the public pages.

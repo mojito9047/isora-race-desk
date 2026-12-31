@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.27.0. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.27.1. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -177,6 +177,7 @@ The Person In Charge named for a race can do four things for that boat in that r
 
 - **Start declaration.** The owner or the Person In Charge reads the season's declaration text, ticks two statements and types their full name. The first says they agree to be bound by it. The second says they consent to ISORA holding their details, until the race office publishes a privacy notice; from then on it says they have read that notice, with a link to it (*Peter's decision, December 2026*). The text's version is kept with the signature, and the race desk keeps the text of every version, so changing the wording later does not change what was signed. It can be signed until the race office closes the race, or until a cut-off if one is set. *Peter chose to keep it open after the start for now. The wording and the time limit will follow the 2027 Notice of Race once it is published. Open.*
 - **Finish declaration.** With the finish time the boat says whether it took any penalties and what they were, and whether it was given instructions by the Coastguard, a harbour authority or similar, including any use of the engine. *ISORA.*
+- Results from Sailwave are saved as drafts, all of a file or nothing, together with the boats that were not on file. Nobody else sees them until the race office publishes them. Results that somebody brought in again meanwhile are not published by a person who has not seen them. *Race Desk.* Code: `host/inc/results.php`.
 - A missing declaration is only flagged to the race office. The race desk never removes a result by itself. *What a missing declaration costs is for ISORA to decide. Open.*
 - Code: `host/inc/raceday.php`, `host/raceday.js`.
 

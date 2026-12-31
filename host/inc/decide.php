@@ -253,12 +253,21 @@ trait Decide
         return preg_replace('/[^A-Z0-9]/', '', strtoupper(self::word($sail)));
     }
 
-    /** A boat's list of typed ratings with a new pair added, unless the newest pair is the same already. */
-    private static function withRating(array $ratings, ?float $primary, ?float $secondary, int $at): array
+    /**
+     * A boat's list of ratings with a new pair added, unless the newest pair is the same already. $src says where the pair
+     * came from: `portal` for the owner, `import` for a Sailwave file.
+     */
+    private static function withRating(
+        array $ratings,
+        ?float $primary,
+        ?float $secondary,
+        int $at,
+        string $src = 'portal',
+    ): array
     {
         $newest = self::latest($ratings, PHP_INT_MAX);
         if (($newest->p ?? null) != $primary || ($newest->s ?? null) != $secondary) {
-            $ratings[] = ['p' => $primary, 's' => $secondary, 'at' => $at, 'src' => 'portal'];
+            $ratings[] = ['p' => $primary, 's' => $secondary, 'at' => $at, 'src' => $src];
         }
         return $ratings;
     }

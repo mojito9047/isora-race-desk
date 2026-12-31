@@ -220,7 +220,8 @@ const PNG = Buffer.from(
       removed++;
     }
     for (const key of ['siFile', 'raFile']) if (race?.[key]) await api(office, 'paperdrop', { id: race[key] });
-    for (const col of ['entries', 'public', 'races', 'boats', 'skippers'])
+    await api(office, 'results', { do: 'takedown', items: [{ collection: 'results', id: RID }] });
+    for (const col of ['entries', 'races', 'boats', 'skippers'])
       for (const doc of all.filter(doc => doc[0] === col && doc[2] && mineOf(doc))) {
         assert.equal((await api(office, 'write', { path: `${doc[0]}/${doc[1]}`, delete: true })).s, 200);
         removed++;

@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.." || exit 1
 sh host/build.sh >/dev/null && python3 joomla/build.py >/dev/null || exit 1
 
 # t2 works on what t1 has brought in, and t8 on the Joomla site as t7 leaves it.
-tests=${*:-t1 t2 t3 t4 t5 t6 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t7 t8}
+tests=${*:-t1 t2 t3 t4 t5 t6 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22 t7 t8}
 failed=0
 for name in $tests; do
   result=passed

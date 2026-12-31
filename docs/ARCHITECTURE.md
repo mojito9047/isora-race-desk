@@ -23,7 +23,7 @@ The pages are one small single-page app with no framework and no bundler.
   - `app/admin-season.js`: seasons and races, and importing a calendar
   - `app/admin-people.js`: boats, owners and clubs
   - `app/admin-fees.js`: what each boat owes and has paid
-  - `app/admin-results.js`: reading Sailwave results and publishing them
+  - `app/admin-results.js`: reading Sailwave results and having them checked; saving and publishing is in `host/inc/results.php`
   - `app/admin-share.js`: links, website menu, embedding and exports
 - `app/app.css` and `host/host.css`: the look of the pages. `joomla/css/` holds what only Joomla needs, and `joomla/build.py` joins them.
 - `host/*.js`: parts that need the server. Each adds itself through hooks rather than editing the pages:
@@ -123,6 +123,7 @@ Crew, payments and the rating lists have tables of their own (`racedesk_crew`, `
 | `crewdraft.php` | Drafts of crew lists |
 | `guard.php` | What the race office's own saves may not do: delete a race that is used, lose a payment, change the currency once somebody has paid, accept the same boat or entry twice, delete a boat with money recorded for it |
 | `merge.php` | Two people in the race office who change the same season, race, boat, owner or entry: keeps what each changed, and refuses the second save where both changed the same thing |
+| `results.php` | Results from Sailwave: saving a checked file in one go, and publishing, taking down and deleting results |
 | `boats.php` | Taking a boat out of an owner's account: removing or hiding it |
 | `sent.php` | The fields an owner's own record may hold, and tidying what was sent to fit them |
 | `fleetsheet.php` | The YB Tracking fleet sheet |

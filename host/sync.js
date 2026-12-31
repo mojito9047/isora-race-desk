@@ -223,6 +223,8 @@ const Host = {}; // for the other scripts of these versions
   const db = {
     many,
     decide: body => saveChange(body, 'decide'),
+    importResults: body => saveChange(body, 'import'),
+    results: body => saveChange(body, 'results'),
     doc: path => ({
       set: (data, was) => write(path, { data, was }),
       delete: () => write(path, { delete: true }),

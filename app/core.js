@@ -290,6 +290,16 @@ const Store = {
   decide(answer, keys) {
     return this.run(() => this.db.decide({ answer, keys }));
   },
+  // Saves a checked Sailwave file: its results as drafts, and the boats that are new. See importResults in
+  // host/inc/results.php for what file holds.
+  importResults(file) {
+    return this.run(() => this.db.importResults(file));
+  },
+  // Does one thing to sets of results: 'publish', 'takedown', 'remove' or 'standing' (resultsDo in
+  // host/inc/results.php). sets holds { collection, id, at } for each, and more what else the server has to know.
+  results(what, sets, more = {}) {
+    return this.run(() => this.db.results({ do: what, items: sets, ...more }));
+  },
   // Changes the signed-in owner's own record, for example setMine({ boats }). Refused until that record has
   // arrived, because saving before then would wipe what is already in it. The page shows the change at once, and
   // goes back to what it was if the save fails.

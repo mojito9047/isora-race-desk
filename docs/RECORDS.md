@@ -19,7 +19,7 @@ Things that hold for all of them:
 | Collections | Read by | Written by |
 | --- | --- | --- |
 | `seasons` `races` `clubs` `boats` `skippers` `entries` `accounts` `results` `standings` `settings` | the race office | the race office; the server, for ratings and automatic acceptance |
-| `public` | everyone | the server: the schedule and the entry lists. The race office's pages: results, standings and the privacy notice |
+| `public` | everyone | the server: the schedule, the entry lists, and results and standings when the race office publishes them. The race office's page: the privacy notice |
 | `portal/<account>` | that person and the race office | that person, through `App::stamp`, which checks what they sent and keeps only the fields in `host/inc/sent.php`. Two exceptions: a Person In Charge's signature is added by `signForOwner` in `host/inc/raceday.php`, and a crew manager's entries and certificate choices by `saveForOwner` in `host/inc/manager.php` |
 | `feedback/<account>` | that person and the race office | the server only |
 | `crewlists` `raceday` `payments` `managers` | the race office. A page gets its own person's part from the server | the server only |
@@ -178,7 +178,7 @@ Written by `host/inc/answers.php` with every change that concerns the owner.
 - `public/site`: `{ seasons, races, clubs }`, for seasons that are not drafts and races that are published. `clubs` holds only names.
 - `public/e_<race>`: `{ raceId, items }`, a race's entry list. Each item has `id`, `boat`, `sail`, `design`, `club`, `cls`, `skipper` (the owner's name), `rating` and `cert` (the rating used, and from which certificate; no `cert` when old results do not say), `band` ("IRC Class 0", 1 or 2), `decl` (signed or not), `status`, `ref` (`<account>/<eid>`, so owners recognise their own), `photo` (the id of the boat's photo, if it has one), `two` (sailing double-handed) and `old` (worked out from results).
 - `public/privacy`: `{ text, at }`, the privacy notice, written like the guides. Missing until the race office adds one.
-- `public/r_<race>` and `public/s_<standings id>`: a copy of a published result or standings.
+- `public/r_<race>` and `public/s_<standings id>`: a copy of a published result or standings, without `source` and `at`. Written by `host/inc/results.php` when the race office presses Publish.
 
 The server writes `public/site` and the entry lists (`host/inc/publish.php`), as part of every change to a record they are made from, whoever made it. Pages only read them.
 
