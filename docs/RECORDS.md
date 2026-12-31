@@ -4,7 +4,7 @@ Every record ISORA Race Desk keeps, and what each field means. The short field n
 
 ## How records are kept
 
-A record is one JSON object with a **collection** and an **id**. All of them live in one database table, `racedesk_docs`. In the browser, `get('races', id)` gives one record, `list('races')` gives all of a collection, and `Store.set('races', id, record)` saves one. On the server, `doc('races', $id)`, `all('races')` and `keep(...)` do the same. The id is not inside the saved record. The browser adds it as `id` when it reads one.
+A record is one JSON object with a **collection** and an **id**. All of them live in one database table, `racedesk_docs`. In the browser, `get('races', id)` gives one record, `list('races')` gives all of a collection, and `Store.set('races', id, record, was)` saves one, `was` being the record as the person opened it (`host/inc/merge.php`). On the server, `doc('races', $id)`, `all('races')` and `keep(...)` do the same. The id is not inside the saved record. The browser adds it as `id` when it reads one.
 
 Things that hold for all of them:
 

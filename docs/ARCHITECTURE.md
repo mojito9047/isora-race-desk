@@ -122,6 +122,7 @@ Crew, payments and the rating lists have tables of their own (`racedesk_crew`, `
 | `crewmail.php` | The emails about crew lists: to the owner and crew manager when somebody drops out, and to the crew |
 | `crewdraft.php` | Drafts of crew lists |
 | `guard.php` | What the race office's own saves may not do: delete a race that is used, lose a payment, change the currency once somebody has paid, accept the same boat or entry twice, delete a boat with money recorded for it |
+| `merge.php` | Two people in the race office who change the same season, race, boat, owner or entry: keeps what each changed, and refuses the second save where both changed the same thing |
 | `boats.php` | Taking a boat out of an owner's account: removing or hiding it |
 | `sent.php` | The fields an owner's own record may hold, and tidying what was sent to fit them |
 | `fleetsheet.php` | The YB Tracking fleet sheet |

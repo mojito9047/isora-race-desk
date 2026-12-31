@@ -126,7 +126,7 @@ ACT.pubraces = async (data, element) => {
   await Store.many(
     seasonRaces(data.sid)
       .filter(race => !race.published)
-      .map(race => ['races', race.id, { ...race, published: true }]),
+      .map(race => ['races', race.id, { ...race, published: true }, race]),
   );
   toast('Races published');
 };
@@ -369,8 +369,8 @@ DLG.season = args => {
       const moved = movedRaces(moves, answers);
       // All of it is one save, so that the season never has other defaults than its races.
       await Store.batch(async () => {
-        await Store.set('seasons', id, seasonRecord(season, !!args.id, values, hours));
-        await Store.many([...moved].map(([raceId, race]) => ['races', raceId, race]));
+        await Store.set('seasons', id, seasonRecord(season, !!args.id, values, hours), args.id && season);
+        await Store.many([...moved].map(([raceId, race]) => ['races', raceId, race, get('races', raceId)]));
       });
       State.season = id;
       const count = moved.size;
@@ -696,7 +696,7 @@ DLG.race = args => {
       // The deadlines are as the form shows them: followRace has moved them with the race. One left empty gets the
       // season's default.
       const byDefault = deadlines(values, season.hours);
-      await Store.set('races', id, {
+      const changed = {
         ...race,
         ...values,
         fee: Rules.num(values.fee),
@@ -707,7 +707,8 @@ DLG.race = args => {
         declBy: values.declBy || byDefault.declBy,
         declClosed: !!values.declClosed,
         published: !!values.published,
-      });
+      };
+      await Store.set('races', id, changed, args.id && race);
       PLUG.raceSaved?.(race, values);
       toast('Race saved');
     },

@@ -192,7 +192,8 @@ const Host = {}; // for the other scripts of these versions
   };
   // Saves or deletes one record.
   const write = (path, change) => saveChange({ path, ...change });
-  // Saves several records at once. list holds [path, data], or [path] to delete. They go in as few requests as
+  // Saves several records at once. list holds [path, data, was], or [path] to delete, was being the record as it was
+  // when the person opened it, or null for a new one (host/inc/merge.php). They go in as few requests as
   // fit under the server's limit for one request (MAX_DOC in host/inc/app.php), with room to spare.
   const many = async list => {
     let part = [],
@@ -202,8 +203,8 @@ const Host = {}; // for the other scripts of these versions
       part = [];
       size = 0;
     };
-    for (const [path, data] of list) {
-      const change = data ? { path, data } : { path, delete: true },
+    for (const [path, data, was] of list) {
+      const change = data ? { path, data, was } : { path, delete: true },
         length = new Blob([JSON.stringify(change)]).size;
       if (size + length > 200000) await flush();
       part.push(change);
@@ -223,7 +224,7 @@ const Host = {}; // for the other scripts of these versions
     many,
     decide: body => saveChange(body, 'decide'),
     doc: path => ({
-      set: data => write(path, { data }),
+      set: (data, was) => write(path, { data, was }),
       delete: () => write(path, { delete: true }),
       onSnapshot: callback => watch(path, callback),
     }),

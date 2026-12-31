@@ -197,6 +197,8 @@ After you correct a boat, the app looks it up again by itself, even after the de
 
 Everything you save reaches the public pages, and the owners it concerns, straight away. You can close the page as soon as it is saved.
 
+**Two of you can work at the same time.** If you both change the same race, boat, owner, entry or season, both changes are kept. If you both change the same thing in it, such as a race’s fee, the second to save is told what the other one changed, and nothing is lost. Press **Cancel**, open it again and make your change.
+
 **If you see “The website is busy”,** wait. The server has briefly refused a request, and the page tries again after about ten seconds. Everyone on one club Wi-Fi counts together, so if it happens often, ask the hosting company to raise the limit.
 
 ## Check crew lists

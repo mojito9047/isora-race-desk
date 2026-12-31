@@ -231,13 +231,16 @@ const owner = (name, boats, more = {}) => ({
   assert.equal(madeFrom('boats', 'comp4').length, 1);
   // also in a season that accepts by itself, the boat's other entry waits for the race office
   const season = store.get('seasons/2027');
-  await office.evaluate(season => Store.set('seasons', '2027', season), { ...season, auto: 'now' });
+  await office.evaluate(season => Store.set('seasons', '2027', season, get('seasons', '2027')), {
+    ...season,
+    auto: 'now',
+  });
   assert.deepEqual(
     madeFrom('entries', 'comp4').map(([, entry]) => entry.status),
     ['rejected'],
   );
   assert.equal(await decide(office, 'decline', await waiting()), 'ok');
-  await office.evaluate(season => Store.set('seasons', '2027', season), season);
+  await office.evaluate(season => Store.set('seasons', '2027', season, get('seasons', '2027')), season);
   assert.equal(await decide(office, 'decline', await waiting()), 'ok');
   assert.deepEqual(await waiting(), []);
   ok('declining links nobody to a boat or an owner on file');

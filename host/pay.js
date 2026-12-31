@@ -344,7 +344,7 @@
         hint: 'Such as bank details and the reference to use. Shown with the amount due when an entry is sent, and in My entries. Only people signed in to the website see it.',
       })}`,
       save: values =>
-        Store.patch('seasons', season.id, { payNote: values.payNote.trim() }).then(() => {
+        Store.patch('seasons', season.id, { payNote: values.payNote.trim() }, season).then(() => {
           toast('Saved');
         }),
     };

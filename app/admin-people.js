@@ -131,11 +131,8 @@ DLG.boat = args => {
             !inOtherAccounts(boat, other),
         );
       if (dup) return `${dup.name} already has that sail number.`;
-      await Store.set('boats', args.id || Rules.uid(), {
-        ...boat,
-        ...boatBody,
-        ratings: addRating(boat, tcc, tcc2, now(), 'race office'),
-      });
+      const changed = { ...boat, ...boatBody, ratings: addRating(boat, tcc, tcc2, now(), 'race office') };
+      await Store.set('boats', args.id || Rules.uid(), changed, args.id && boat);
       toast('Boat saved');
     },
   };
@@ -205,7 +202,7 @@ DLG.skipper = args => {
       </div>
     `,
     save: async values => {
-      await Store.set('skippers', args.id || Rules.uid(), { ...owner, ...values });
+      await Store.set('skippers', args.id || Rules.uid(), { ...owner, ...values }, args.id && owner);
       toast('Owner saved');
     },
   };
@@ -268,7 +265,7 @@ DLG.club = args => {
         ...(args.id && club.name !== values.name
           ? list('boats')
               .filter(boat => boat.club === club.name)
-              .map(boat => ['boats', boat.id, { ...boat, club: values.name }])
+              .map(boat => ['boats', boat.id, { ...boat, club: values.name }, boat])
           : []),
       ]);
       toast('Club saved');

@@ -338,7 +338,7 @@ DLG.entry = args => {
         };
         say(`Start declaration by ${values.dname} recorded (${values.how})`);
       }
-      await Store.patch('entries', args.id, { ...changes, log: history.log || [] });
+      await Store.patch('entries', args.id, { ...changes, log: history.log || [] }, base);
       toast('Entry saved');
     },
   };

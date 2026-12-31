@@ -34,6 +34,7 @@ require_once __DIR__ . '/entrymail.php';
 require_once __DIR__ . '/crewmail.php';
 require_once __DIR__ . '/crewdraft.php';
 require_once __DIR__ . '/guard.php';
+require_once __DIR__ . '/merge.php';
 require_once __DIR__ . '/boats.php';
 require_once __DIR__ . '/sent.php';
 
@@ -67,7 +68,7 @@ final class Refused extends Exception
  * Who may read and write what:
  * - the race office (role 'admin'): the collections in OFFICE, and also 'public', which holds what others see, but for
  *   the parts that the server writes itself (publish.php). It also reads every portal record, crew list, race day and payment. What its saves may not do is in
- *   guard.php;
+ *   guard.php, and what happens when two people change the same record in merge.php;
  * - everybody signed in: their own portal/<id>, checked by stamp(), and reading their own feedback/<id>;
  * - visitors: reading 'public', the published copy without contact details.
  * Crew lists, race day, payments and Crew Match are not written that way: each has methods of its own that
@@ -100,6 +101,7 @@ class App
     use CrewMail;
     use CrewDraft;
     use Guard;
+    use Merge;
     use Boats;
     use Sent;
 
@@ -332,7 +334,7 @@ class App
                 if (!($write instanceof stdClass) || !is_string($write->path ?? null)) {
                     throw new Refused('invalid_argument');
                 }
-                $this->writeOne($rev, $user, $write->path, $write->data ?? null, ($write->delete ?? false) === true);
+                $this->writeOne($rev, $user, $write);
             }
             $this->follow($rev, array_map(fn($write) => $write->path, $list));
         });
@@ -343,8 +345,9 @@ class App
      * One record sent by a browser. This is where it is decided whether the person may write it. What the page
      * shows or hides is only for convenience.
      */
-    private function writeOne(int $rev, array $user, string $path, mixed $doc, bool $delete): void
+    private function writeOne(int $rev, array $user, stdClass $write): void
     {
+        [$path, $doc, $delete] = [$write->path, $write->data ?? null, ($write->delete ?? false) === true];
         [$collection, $id] = self::split($path);
         $office = in_array($collection, [...self::OFFICE, 'public', 'feedback'], true);
         // Nobody else writes a competitor's record, but for a Person In Charge's signature (signForOwner in raceday.php)
@@ -378,6 +381,11 @@ class App
                 }
             }
         } else {
+            // `was` is the record as the person opened it, see merge.php
+            if (!$delete && property_exists($write, 'was')) {
+                $was = $write->was instanceof stdClass ? $write->was : null;
+                $doc = $this->mergedWithOthers($collection, $id, $doc, $was);
+            }
             $doc = $this->officeMaySave($collection, $id, $delete ? null : $doc);
         }
         $body = $delete

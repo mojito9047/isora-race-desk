@@ -444,7 +444,7 @@ ACT.impsave = async (data, element) => {
         if (boat.rating != null) {
           const current = currentRating(cur),
             ratings = addRating(cur, boat.rating, boat.rating2 ?? current.tcc2, now(), 'import');
-          if (ratings !== cur.ratings) batch.push(['boats', cur.id, { ...cur, ratings }]);
+          if (ratings !== cur.ratings) batch.push(['boats', cur.id, { ...cur, ratings }, cur]);
         }
         continue;
       }
@@ -530,7 +530,8 @@ ACT.delset = async (data, element) => {
 };
 // Turns "Provisional" into "Final" and back. Publish again to show it.
 ACT.provis = async data => {
-  await Store.patch(data.collection, data.id, { provisional: !get(data.collection, data.id).provisional });
+  const draft = get(data.collection, data.id);
+  await Store.set(data.collection, data.id, { ...draft, provisional: !draft.provisional });
 };
 // Publishes everything in this season that is not public yet or has changed.
 ACT.puball = async (data, element) => {

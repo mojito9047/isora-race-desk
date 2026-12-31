@@ -1,6 +1,6 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
 // The version without Joomla on a new database, for the tests that need made-up records and another date
-// (t1.js, t2.js, t4.js and t20.js). Needs the test database of setup.sh and the build in dist/racedesk.
+// (t1.js, t2.js, t4.js, t20.js and t21.js). Needs the test database of setup.sh and the build in dist/racedesk.
 //
 // start({ records, lists }) begins with those records, by path, and those published rating lists (see lists.js). It gives:
 // - open(person, options): a page as somebody, { id, level } with level 'admin' for the race office or 'interact' for a

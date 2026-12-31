@@ -340,6 +340,8 @@ Lists.start({
       await office.locator('#d-' + key).blur();
     }
   };
+  // the page has to know first that a race was deleted above: a season is not saved together with a race that is gone
+  await poke(office);
   await giveTwoDays();
   const questions = office.locator('#d-moves select');
   assert.equal(await questions.count(), 2, 'one for each deadline of the one race where it matters');

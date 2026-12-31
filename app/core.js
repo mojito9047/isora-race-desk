@@ -241,38 +241,44 @@ const Store = {
   },
   // Collects one write during a batch. A second write to the same record replaces the first and moves to the end.
   // No data means delete.
-  later(col, id, data) {
+  later(col, id, data, was) {
     const path = col + '/' + id;
     this.queue.delete(path);
-    this.queue.set(path, [col, id, data]);
+    this.queue.set(path, [col, id, data, was]);
     return Promise.resolve();
   },
-  // Saves a whole record, replacing what was there. The id is left out of what is saved, because it is the record's
-  // name and not part of it. Going through JSON makes a separate copy and drops fields that are undefined.
+  // A record as it is saved. The id is left out, because it is the record's name and not part of it. Going through
+  // JSON makes a separate copy and drops fields that are undefined.
+  body(record) {
+    const { id: ignoredId, ...body } = JSON.parse(JSON.stringify(record));
+    return body;
+  },
+  // Saves a whole record. was is the record as it was when the person opened it, and is left out for a new one. The
+  // server compares the two with what is on file, keeps what a colleague changed meanwhile, and refuses the save when
+  // both changed the same thing (host/inc/merge.php).
   // State.all does not change here but when the server's answer comes in, so code that needs its own change
   // sooner puts it into State.all itself.
-  set(col, id, data) {
-    if (this.queue) return this.later(col, id, data);
-    const { id: ignoredId, ...body } = JSON.parse(JSON.stringify(data));
-    return this.run(() => this.db.doc(col + '/' + id).set(body));
+  set(col, id, data, was) {
+    if (this.queue) return this.later(col, id, data, was);
+    const body = this.body(data),
+      before = was ? this.body(was) : null;
+    return this.run(() => this.db.doc(col + '/' + id).set(body, before));
   },
-  // Saves a record with some fields changed.
-  patch(col, id, changes) {
-    return this.set(col, id, { ...get(col, id), ...changes });
+  // Saves a record with some fields changed. was is the record as the person opened it, if that was some time ago.
+  patch(col, id, changes, was = get(col, id)) {
+    return this.set(col, id, { ...was, ...changes }, was);
   },
-  // Saves or deletes several records at once: each is [collection, id, data], or without data to delete it.
+  // Saves or deletes several records at once: each is [collection, id, data, was], with was as in set, or
+  // [collection, id] to delete it.
   async many(list) {
     if (this.queue) {
       for (const write of list) this.later(...write);
       return;
     }
-    const all = list.map(([col, id, doc]) => {
-      const { id: ignoredId, ...body } = JSON.parse(JSON.stringify(doc || {}));
-      return [col + '/' + id, doc && body];
-    });
+    const all = list.map(([col, id, doc, was]) => [col + '/' + id, doc && this.body(doc), was ? this.body(was) : null]);
     if (this.db.many) return all.length && this.run(() => this.db.many(all));
-    for (const [path, doc] of all)
-      await this.run(() => (doc ? this.db.doc(path).set(doc) : this.db.doc(path).delete()));
+    for (const [path, doc, was] of all)
+      await this.run(() => (doc ? this.db.doc(path).set(doc, was) : this.db.doc(path).delete()));
   },
   // Deletes a record.
   del(col, id) {
