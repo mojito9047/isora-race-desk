@@ -23,8 +23,8 @@
 // - an entry's id: "<race id>__<race office's boat id>" in the race office's records, "<race id>__<owner's boat
 //   id>" (eid) in the owner's.
 //
-// What this file does, in order: works out how each entry stands, collects what waits for a decision, accepts it,
-// and publishes what competitors may see.
+// What this file does, in order: works out how each entry stands, collects what waits for a decision, and accepts
+// it. What competitors then see of it is written by the server (host/inc/publish.php and answers.php).
 
 // ---------- How an entry stands ----------
 const Admin = {};
@@ -450,137 +450,6 @@ Admin.skipper = async (name, prof, uid, batch) => {
 };
 // An entry's history with a line added. Only the last thirty lines are kept.
 const note = (entry, msg) => [...(entry?.log || []), { at: now(), msg }].slice(-30);
-
-// ---------- Publishing ----------
-// Makes public/site, the season and race list, from the race office's records: exactly what anyone may see and nothing
-// more. Fields are named one by one, so a new private field cannot slip out by itself. The entry lists are written by the
-// server (host/inc/publish.php).
-Admin.publicSite = () => {
-  const seasons = list('seasons').filter(season => season.status !== 'draft'),
-    ids = new Set(seasons.map(season => season.id)),
-    races = list('races').filter(race => race.published && ids.has(race.seasonId));
-  return {
-    seasons: seasons.map(
-      ({ id, name, year, status, fees, currency, declaration, declVer, norUrl, crew, auto, bands }) => ({
-        id,
-        name,
-        year,
-        status,
-        fees,
-        currency,
-        declaration,
-        declVer,
-        norUrl,
-        crew,
-        auto,
-        bands,
-      }),
-    ),
-    // `published` itself is left out, as every race here is
-    races: races.map(({ published, ...publicRace }) => publicRace).sort(byDate),
-    clubs: list('clubs')
-      .map(club => club.name)
-      .sort(),
-  };
-};
-// Runs after every change, and at least once a minute, in the browser of anyone signed in as race office,
-// whatever page they are on. It does three things:
-// 1. fixes the rating of every entry whose rating deadline has passed. Only without Rules.byList; otherwise the
-//    server does it from the published lists;
-// 2. publishes the season and race list if it changed;
-// 3. tells each owner what was decided about their boats and entries (feedback/<account id>).
-// Only what differs from what is there already is saved. For feedback that is judged by Admin.sent, what this
-// browser sent since it was opened, so opening the race desk writes it all once. busy keeps two runs from
-// overlapping.
-Admin.background = async () => {
-  if (Admin.busy || State.importing?.saving) return;
-  Admin.busy = true;
-  try {
-    if (!Rules.byList) await Store.many(ratingLocks());
-    const feedback = changedFeedback();
-    await Store.many([
-      ...publicChanges(),
-      ...Object.entries(feedback).map(([uid, answers]) => ['feedback', uid, answers]),
-    ]);
-    Admin.sent = { ...Admin.sent, ...feedback };
-  } catch (error) {
-    console.error(error);
-    toast('The public pages could not be updated. ' + why(error), true);
-  }
-  Admin.busy = false;
-};
-// The three parts of Admin.background, in its order. Each only works out what to save, as the lists that Store.many
-// takes: [collection, id, record], or without a record to delete.
-//
-// Entries whose rating deadline has passed, with the rating on file fixed in them. Only where ratings are typed and not
-// looked up (Rules.byList).
-const ratingLocks = () => {
-  const time = now(),
-    locks = [];
-  // Boats with a change waiting for a decision. Their rating is not fixed until that is decided, because the change
-  // may be the right rating, sent in time.
-  const undecided = new Set(
-    Admin.inbox()
-      .filter(item => item.kind === 'boat' && item.cur)
-      .map(item => item.cur.id),
-  );
-  for (const saved of list('entries')) {
-    const entry = Admin.full(saved),
-      race = get('races', entry.raceId),
-      boat = get('boats', entry.boatId);
-    if (entry.lock || !Rules.active(entry) || !race || !boat || undecided.has(boat.id)) continue;
-    const rating = Rules.ratingState(entry, boat, race, time);
-    if (!rating.passed || rating.tcc == null) continue;
-    const lock = { tcc: rating.tcc, cert: rating.cert, at: time, deadline: rating.deadline, by: 'deadline' },
-      log = note(saved, `Rating ${Rules.tcc(rating.tcc)} (${rating.cert}) captured as at the deadline`);
-    locks.push(['entries', entry.id, { ...saved, lock, log }]);
-  }
-  return locks;
-};
-// The season and race list, if it differs from the published one.
-const publicChanges = () => {
-  const wanted = Admin.publicSite(),
-    { id: ignoredId, ...current } = get('public', 'site') || {};
-  return Rules.canon(current) === Rules.canon(wanted) ? [] : [['public', 'site', wanted]];
-};
-// What one owner is told (the record feedback/<account id>, see docs/RECORDS.md): the decision on each entry and its
-// rating, by the owner's entry id; what each boat owes and has paid, by <season id>_<the owner's boat id>; what the
-// rating lists say about each boat; and how the race office has each boat on file.
-const feedbackFor = uid => {
-  const feedback = { entries: {}, accounts: {} };
-  for (const entry of list('entries').filter(entry => entry.portal?.uid === uid)) {
-    const { lock, look } = entry,
-      account = Admin.account(entry.seasonId, entry.boatId),
-      bid = entry.portal.eid.split('__').pop();
-    feedback.entries[entry.portal.eid] = {
-      status: entry.status,
-      note: entry.note || '',
-      ...(lock ? { lock: { tcc: lock.tcc, cert: lock.cert, by: lock.by } } : {}),
-      ...(look ? { look: look.st } : {}),
-    };
-    feedback.accounts[entry.seasonId + '_' + bid] = { due: account.due, paid: account.paid, cat: account.cat };
-  }
-  const linked = list('boats').filter(boat => boat.portal?.uid === uid),
-    listed = linked.filter(boat => boat.list);
-  if (linked.length)
-    feedback.onFile = Object.fromEntries(
-      linked.map(({ portal, name, sail, portalAt }) => [portal.bid, { name, sail, at: portalAt || 0 }]),
-    );
-  if (listed.length)
-    feedback.boats = Object.fromEntries(
-      listed.map(({ portal, list: { k, st, p, s } }) => [portal.bid, { k, st, p, s }]),
-    );
-  return feedback;
-};
-// What has changed for owners since this browser last told them, by account id.
-const changedFeedback = () => {
-  const changed = {};
-  for (const { id: uid } of State.all.portal.values()) {
-    const feedback = feedbackFor(uid);
-    if (Rules.canon(Admin.sent?.[uid]) !== Rules.canon(feedback)) changed[uid] = feedback;
-  }
-  return changed;
-};
 
 // ---------- The race office's pages ----------
 // How a boat pays, in words.

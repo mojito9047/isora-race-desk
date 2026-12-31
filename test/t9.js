@@ -228,25 +228,76 @@ Lists.start({ irc: Lists.SEABHAC });
     await changing('seasons', '2027', { bands: [1.01, 1.0] }, ([item]) => assert.equal(item.band, 'IRC Class 0'));
     assert.deepEqual(await anonList('r1'), before);
   };
+  // The schedule as visitors get it, and what the owner is told.
+  const schedule = async () =>
+    (await client()('sync&since=0')).j.docs.find(([col, id]) => col === 'public' && id === 'site')[2];
+  const answers = async () => (await ownerApi('sync&since=0')).j.docs.find(([col]) => col === 'feedback')[2];
+  // Changes the schedule as the race office would. Every change shows at once, and nothing private does.
+  const scheduleFollows = async () => {
+    const before = await schedule(),
+      race = (await docs(adm, 'races')).r1,
+      season = (await docs(adm, 'seasons'))['2027'],
+      raceNow = async () => (await schedule()).races.find(item => item.id === 'r1');
+    assert(!('published' in (await raceNow())));
+    await write('races/r1', { ...race, name: 'Renamed' });
+    assert.equal((await raceNow()).name, 'Renamed');
+    await write('races/r1', { ...race, published: false });
+    assert.equal(await raceNow(), undefined);
+    await write('races/r1', race);
+    await write('seasons/2027', { ...season, internal: 'for the office' });
+    assert(!JSON.stringify(await schedule()).includes('for the office'));
+    await write('seasons/2027', { ...season, status: 'draft' });
+    assert(!(await schedule()).races.some(item => item.id === 'r1'));
+    await write('seasons/2027', season);
+    await write('clubs/zz', { name: 'Zebra SC' });
+    assert.equal((await schedule()).clubs.at(-1), 'Zebra SC');
+    assert.equal((await adm('write', { path: 'clubs/zz', delete: true })).s, 200);
+    assert.deepEqual(await schedule(), before);
+  };
+  // Decides about the owner's entry and records a payment as the race office would. The owner is told at once.
+  const ownerIsTold = async () => {
+    const before = await answers(),
+      entry = Object.entries(await docs(adm, 'entries')).find(([, item]) => item.portal?.eid === 'r1__b1'),
+      { boatId } = entry[1];
+    await write('entries/' + entry[0], { ...entry[1], status: 'rejected', note: 'Sail number missing' });
+    const { status, note } = (await answers()).entries.r1__b1;
+    assert.deepEqual([status, note], ['rejected', 'Sail number missing']);
+    assert.equal((await adm('write', { path: 'entries/' + entry[0], delete: true })).s, 200);
+    assert(!('r1__b1' in (await answers()).entries));
+    await write('entries/' + entry[0], entry[1]);
+    assert.deepEqual(await answers(), before);
+    const account = { seasonId: '2027', boatId, cat: 'single', payments: [{ amt: 40, at: 1 }] };
+    await write('accounts/2027__' + boatId, account);
+    assert.equal((await answers()).accounts['2027_b1'].paid, before.accounts['2027_b1'].paid + 40);
+  };
   // an update that changes what a list holds rewrites the published lists by itself, with no race office page open
   sql(
     `UPDATE racedesk_docs SET body = REPLACE(body, '"band":"IRC Class 1",', '') WHERE col='public' AND id='e_r1'; UPDATE racedesk_meta SET v=1 WHERE k='listsfmt'`,
   );
   assert.equal((await anonList('r1'))[0].band, 'IRC Class 1');
-  assert.equal(+sql("SELECT v FROM racedesk_meta WHERE k='listsfmt'"), 7);
+  assert.equal(+sql("SELECT v FROM racedesk_meta WHERE k='listsfmt'"), 8);
   console.log('ok published lists are rewritten once after an update');
-  // Only the server writes the lists. What a page still open from before 0.26.0 sends for them is left aside.
+  // Only the server writes these records. What a page still open from before 0.26 sends for them is left aside.
   const LISTS = +/const LISTS = (\d+)/.exec(fs.readFileSync(__dirname + '/../host/sync.js', 'utf8'))[1],
     published = await anonList('r1');
-  assert.equal(LISTS, 7, 'the page and the server have to agree');
+  assert.equal(LISTS, 8, 'the page and the server have to agree');
   assert.equal((await adm('sync&since=0')).j.lists, LISTS);
   for (const change of [{ data: { raceId: 'r1', items: [{ ...published[0], boat: 'Old page' }] } }, { delete: true }]) {
     assert.equal((await adm('write', { path: 'public/e_r1', ...change })).s, 200);
     assert.deepEqual(await anonList('r1'), published);
   }
-  ok('a page cannot replace or delete a published list');
+  const shown = [await schedule(), await answers()],
+    ownerId = published[0].ref.split('/')[0];
+  for (const path of ['public/site', 'feedback/' + ownerId])
+    for (const change of [{ data: { seasons: [] } }, { delete: true }]) {
+      assert.equal((await adm('write', { path, ...change })).s, 200);
+      assert.deepEqual([await schedule(), await answers()], shown);
+    }
+  ok('a page cannot replace or delete a published list, the schedule or what an owner is told');
   await followsEveryChange();
-  ok('the list follows every change the race office makes, with no page of it open');
+  await scheduleFollows();
+  await ownerIsTold();
+  ok('lists, schedule and answers follow every change the race office makes, with no page of it open');
   // a rating taken from old results, with no certificate on record: the server says nothing about it
   const [oldId] = (await anonList('r1')).map(item => item.id),
     recorded = sql(`SELECT body FROM racedesk_docs WHERE col='entries' AND id='${oldId}'`).trim();

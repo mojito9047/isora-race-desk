@@ -229,7 +229,7 @@ trait Manager
             $listed = null; // what the rating lists say about the boat, once the race office has it
             foreach ($boats as $known) {
                 if (($known->portal->uid ?? '') === $named->owner && ($known->portal->bid ?? '') === $named->bid) {
-                    $listed = isset($known->list) ? self::shown($known->list) : null;
+                    $listed = isset($known->list) ? self::listAnswer($known->list) : null;
                 }
             }
             $kinds = []; // how the boat pays in each season

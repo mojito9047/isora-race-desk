@@ -171,7 +171,7 @@ Installing adds a scheduled task, "ISORA Race Desk: look up ratings", every 15 m
 - **Uninstalling** leaves the tables, whose names contain `racedesk_`, so nothing is lost by accident. Installing again picks the data up.
 - **Accepting entries automatically.** Off to begin with. Edit the season in the race office and choose: as soon as they are sent, or once the fees are paid. The server does it, so no race office page has to be open. Late entries, declined ones, and a boat or owner already on file still wait for the race office.
 - **Without PayPal** owners see what they owe and the note written under Fees, "Say how to pay".
-- **Keep a race office page open now and then.** What competitors send and the ratings looked up reach the public entry lists by themselves. Changes to seasons and races reach the public pages while a race office page is open.
+- **The public pages.** Every change reaches them as soon as it is saved. No race office page has to stay open for it.
 - **Backups** hold names, phone numbers, some dates of birth and shore contacts, so treat them as personal data.
 
 ## If the web server has anti-flood protection

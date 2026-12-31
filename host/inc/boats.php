@@ -57,11 +57,6 @@ trait Boats
         $portal->removed = self::obj($portal->removed ?? null);
         $portal->removed->$bid = $this->now();
         $this->keep($rev, 'portal', $owner, $portal);
-        $feedback = $this->doc('feedback', $owner);
-        if (isset($feedback->boats->$bid)) {
-            unset($feedback->boats->$bid);
-            $this->keep($rev, 'feedback', $owner, $feedback);
-        }
         if ($officeId !== null) {
             $this->store($rev, 'boats', $officeId, null);
         }

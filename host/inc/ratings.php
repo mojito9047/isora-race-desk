@@ -560,14 +560,10 @@ trait Ratings
         $races = $this->all('races');
         $entries = $this->all('entries');
         $portals = $this->all('portal');
-        $people = []; // accounts to tell, as keys
         $count = 0;
 
         // 1. every boat against the newest list, for the "on the list today" ratings
-        $touched = $this->refreshBoats($rev, $boats, $state);
-        foreach ($touched as $id) {
-            $people[$boats[$id]->portal->uid ?? ''] = true;
-        }
+        $this->refreshBoats($rev, $boats, $state);
 
         // 2. every entry whose deadline has passed, against the list as it was at the deadline
         foreach ($entries as $id => $entry) {
@@ -585,36 +581,26 @@ trait Ratings
                 !isset($entry->lock) &&
                 $this->startOrDayEnd($race) > $now - 30 * self::LIST_DAY
             ) {
-                $this->noteChange('races', (string) $entry->raceId);
+                $this->noteChange('entries', (string) $id);
             }
-            $found = $this->lookUpEntry($rev, (string) $id, $entry, $boat, $race, $portals, $now);
-            if ($found !== null) {
-                $count += $found;
-                $people[$entry->portal->uid ?? ''] = true;
-            }
+            $count += $this->lookUpEntry($rev, (string) $id, $entry, $boat, $race, $portals, $now);
         }
 
-        // 3. store the state of the lists and tell the owners
+        // 3. store the state of the lists
         $was = $this->doc('settings', 'ratings');
         if ((array) $state && json_encode($was) !== json_encode($state)) {
             // nothing on an empty site, which still waits for its starting data
             $this->keep($rev, 'settings', 'ratings', $state);
-        }
-        unset($people['']);
-        foreach (array_keys($people) as $uid) {
-            $this->tellRatings($rev, (string) $uid, $boats, $entries);
         }
         return $count;
     }
 
     /**
      * Compares every boat with the newest lists and stores what they say in its `list`. A boat is skipped when
-     * neither its name, sail number and class (`sig`) nor the list has changed. Gives the ids of boats that
-     * changed.
+     * neither its name, sail number and class (`sig`) nor the list has changed.
      */
-    private function refreshBoats(int $rev, array $boats, stdClass $state): array
+    private function refreshBoats(int $rev, array $boats, stdClass $state): void
     {
-        $touched = [];
         $newest = [];
         foreach (array_keys(self::LISTS) as $scheme) {
             $newest[$scheme] =
@@ -648,7 +634,6 @@ trait Ratings
             if (json_encode($boat->list ?? null) !== json_encode($new)) {
                 $boat->list = $new;
                 $this->keep($rev, 'boats', (string) $id, $boat);
-                $touched[] = (string) $id;
             }
         }
         foreach ($newest as $scheme => $latest) {
@@ -657,13 +642,11 @@ trait Ratings
                 $state->$scheme->used = $latest['hash'];
             }
         }
-        return $touched;
     }
 
     /**
      * Looks one entry up in the list as it was at its race's rating deadline, and stores what was found in its
-     * `look` and `lock`. Gives null when there was nothing to do, otherwise 1 if the entry has a rating from the
-     * list now, and 0 if not.
+     * `look` and `lock`. Gives 1 if the entry got a rating from the list now, otherwise 0.
      */
     private function lookUpEntry(
         int $rev,
@@ -673,7 +656,7 @@ trait Ratings
         stdClass $race,
         array $portals,
         int $now,
-    ): ?int {
+    ): int {
         $by = empty($race->ratingBy) ? null : $this->irish($race->ratingBy);
         $starts = $this->startOrDayEnd($race);
         $lock = $entry->lock ?? null;
@@ -685,7 +668,7 @@ trait Ratings
             $starts < $now - 30 * self::LIST_DAY ||
             ($lock && $lock->by !== 'office' && $starts < $now)
         ) {
-            return null;
+            return 0;
         }
         $sent = self::sentEntry($entry, $portals);
         if ($by === null || $by > $now) {
@@ -704,7 +687,7 @@ trait Ratings
                 );
                 return 0;
             }
-            return null;
+            return 0;
         }
         // Which certificate counts? The last one the owner chose before the deadline. For YTC there is only one.
         $scheme = self::schemeOf($entry->cls ?? '');
@@ -726,7 +709,7 @@ trait Ratings
             $this->listUrl($scheme) === '' ||
             !($list = $this->listFor($scheme, $by))
         ) {
-            return null;
+            return 0;
         }
         $match = self::matchBoat($boat->name ?? '', $boat->sail ?? '', $list['rows']);
         $brief = json_decode(json_encode(self::brief($match, $scheme)));
@@ -788,52 +771,6 @@ trait Ratings
     {
         $entry->log = array_slice([...$entry->log ?? [], (object) ['at' => $now, 'msg' => $msg]], -30);
         $this->keep($rev, 'entries', $id, $entry);
-    }
-
-    /**
-     * Writes to an owner's feedback record what their pages may know about ratings: today's list for each boat, and
-     * the rating and the outcome of the look-up for each entry. The race office's page sends the same
-     * (Admin.background in app/admin.js).
-     */
-    private function tellRatings(int $rev, string $uid, array $boats, array $entries): void
-    {
-        $feedback = $this->doc('feedback', $uid) ?? new stdClass();
-        $was = json_encode($feedback);
-        $feedback->entries = self::obj($feedback->entries ?? null);
-        $feedback->boats = self::obj($feedback->boats ?? null);
-        foreach ($boats as $boat) {
-            if (($boat->portal->uid ?? '') === $uid && isset($boat->list)) {
-                $feedback->boats->{$boat->portal->bid} = self::shown($boat->list);
-            }
-        }
-        foreach ($entries as $entry) {
-            if (($entry->portal->uid ?? '') === $uid) {
-                $told = $feedback->entries->{$entry->portal->eid} ??= (object) [
-                    'status' => $entry->status,
-                    'note' => $entry->note ?? '',
-                ];
-                unset($told->lock, $told->look);
-                if (isset($entry->lock)) {
-                    $told->lock = (object) [
-                        'tcc' => $entry->lock->tcc,
-                        'cert' => $entry->lock->cert,
-                        'by' => $entry->lock->by,
-                    ];
-                }
-                if (isset($entry->look)) {
-                    $told->look = $entry->look->st;
-                }
-            }
-        }
-        if (json_encode($feedback) !== $was) {
-            $this->keep($rev, 'feedback', $uid, $feedback);
-        }
-    }
-
-    /** The parts of a boat's list match that the owner's pages may see. */
-    private static function shown(stdClass $list): stdClass
-    {
-        return (object) ['k' => $list->k, 'st' => $list->st, 'p' => $list->p, 's' => $list->s];
     }
 
     /**

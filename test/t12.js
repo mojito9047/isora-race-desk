@@ -374,7 +374,7 @@ Lists.start({ irc: Lists.SEABHAC });
   await office.screenshot({ path: '/tmp/m6.png' });
   ok('the race office sees who manages the boat and who entered it');
   await poke(page);
-  assert(/Accepted/.test(await raceBox.innerText()));
+  assert(/Accepted/.test(await raceBox.innerText()), await raceBox.innerText());
 
   // ---------- The end of it ----------
   await alex('crew', { do: 'manager', id: await crewId('Kim Young') });

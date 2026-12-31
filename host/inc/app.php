@@ -21,6 +21,7 @@ require_once __DIR__ . '/pay.php';
 require_once __DIR__ . '/raceday.php';
 require_once __DIR__ . '/accept.php';
 require_once __DIR__ . '/publish.php';
+require_once __DIR__ . '/answers.php';
 require_once __DIR__ . '/ratings.php';
 require_once __DIR__ . '/finder.php';
 require_once __DIR__ . '/fleetsheet.php';
@@ -63,8 +64,8 @@ final class Refused extends Exception
  * marks its records with it. A browser says which revision it has, and is sent everything newer.
  *
  * Who may read and write what:
- * - the race office (role 'admin'): the collections in OFFICE, and also 'public' and 'feedback', which hold what
- *   others see. It also reads every portal record, crew list, race day and payment. What its saves may not do is in
+ * - the race office (role 'admin'): the collections in OFFICE, and also 'public', which holds what others see, but for
+ *   the parts that the server writes itself (publish.php). It also reads every portal record, crew list, race day and payment. What its saves may not do is in
  *   guard.php;
  * - everybody signed in: their own portal/<id>, checked by stamp(), and reading their own feedback/<id>;
  * - visitors: reading 'public', the published copy without contact details.
@@ -85,6 +86,7 @@ class App
     use RaceDay;
     use Accept;
     use Publish;
+    use Answers;
     use Ratings;
     use Finder;
     use Fleet;
@@ -161,7 +163,7 @@ class App
      * - tries: when somebody tried something that is limited, see limit();
      * - meta: single numbers. rev is the newest revision. ratenext is when ratings have to be looked at next
      *   (ratings.php), and detailsnext when people may have to be reminded of their details (details.php). listsfmt is
-     *   the LISTS_FORMAT the published entry lists were last written in (publish.php). crew and pay say that those
+     *   the LISTS_FORMAT the published records were last written in (publish.php). crew and pay say that those
      *   tables were made, and seeded, in Joomla only, that the starting data was loaded.
      * Crew, payments and rating lists add their own tables the first time they are needed.
      */
@@ -273,8 +275,8 @@ class App
     /**
      * Runs $work in a database transaction and hands it the next revision number. Every change to records goes
      * through here. The counter stays locked until the change is finished, so changes happen one after another, and
-     * a reader can never miss one that finishes late. If anything is thrown, nothing at all is saved. The published
-     * entry lists are brought up to date in the same transaction (publish.php).
+     * a reader can never miss one that finishes late. If anything is thrown, nothing at all is saved. What
+     * visitors and owners see is brought up to date in the same transaction (publish.php).
      */
     protected function change(callable $work): mixed
     {
@@ -328,9 +330,6 @@ class App
                 if (!($write instanceof stdClass) || !is_string($write->path ?? null)) {
                     throw new Refused('invalid_argument');
                 }
-                if (str_starts_with($write->path, 'public/e_')) {
-                    continue; // from a page of before 0.26.0. The server writes the entry lists: see publish.php
-                }
                 $this->writeOne($rev, $user, $write->path, $write->data ?? null, ($write->delete ?? false) === true);
             }
             $this->follow($rev, array_map(fn($write) => $write->path, $list));
@@ -354,6 +353,9 @@ class App
         }
         if (!$delete && !($doc instanceof stdClass)) {
             throw new Refused('invalid_argument');
+        }
+        if (self::isServersOwn($path)) {
+            return;
         }
         // an owner's own record is not taken as sent: see stamp()
         if ($own) {

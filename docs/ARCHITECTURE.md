@@ -16,7 +16,7 @@ The pages are one small single-page app with no framework and no bundler.
 - `app/lib.js`: pure rules shared by the browser and the tests, such as dates in Irish and UK time, deadlines, rating states and scoring helpers.
 - `app/core.js`: state, the local copy of the data, routing by `#hash`, dialogs and drawing helpers. HTML is built with the `html` tagged template, which escapes every value.
 - `app/public.js`: schedule, entry lists, results, My entries, Register. `entryCard` draws one entry with everything outstanding for it, and is used both under "Your races" and in the panel for the race under way or next.
-- `app/admin.js`: what the race office's pages share: reading an entry together with what its owner sent, publishing, the menu, the overview and what is waiting to be done. Each page is a file of its own:
+- `app/admin.js`: what the race office's pages share: reading an entry together with what its owner sent, accepting it, the menu, the overview and what is waiting to be done. Each page is a file of its own:
   - `app/admin-inbox.js`: Submissions, accepting and declining
   - `app/admin-entries.js`: the list of entries and the dialog for one entry
   - `app/admin-day.js`: Race day, one race with every boat in it, what each still has to do and how the race went; also the short form of a race on the overview
@@ -105,7 +105,8 @@ Crew, payments and the rating lists have tables of their own (`racedesk_crew`, `
 | File | Subject |
 | --- | --- |
 | `accept.php` | Accepting entries automatically when the season allows. (What an owner may send is decided in `App::stamp`, in `app.php`) |
-| `publish.php` | The public entry lists, rewritten with every change that affects them |
+| `publish.php` | The public schedule and entry lists, rewritten with every change that affects them |
+| `answers.php` | What each owner is told: decisions, fees and ratings, rewritten in the same way |
 | `crew.php` | Crew accounts, invitations, crew lists |
 | `pay.php` | Entry fees and PayPal |
 | `manager.php` | The crew manager: naming one, and what they may do for an owner |

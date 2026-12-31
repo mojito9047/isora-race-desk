@@ -10,57 +10,115 @@ namespace Isora\RaceDesk;
 use stdClass;
 
 /**
- * The published entry lists: public/e_<race>, what visitors see of each race's entries. They hold no contact details.
+ * What visitors see: the seasons and races (public/site) and each race's entry list (public/e_<race>). They hold no
+ * contact details.
  *
- * Nothing has to ask for a list to be rewritten. store() in app.php notes every record that is saved or deleted
- * (noteChange), whoever did it, and at the end of each change publishChanged() rewrites the lists of the races it
- * touches, as part of the same change. Only this file writes the lists: what a page sends for them is left aside
- * (write() in app.php).
+ * Nothing has to ask for them to be rewritten. store() in app.php notes every record that is saved or deleted
+ * (noteChange), whoever did it, and at the end of each change workAndPublish() rewrites what the change touches, as part
+ * of the same change. Owners are told what concerns them in the same go (answers.php). Only the server writes these
+ * records: what a page sends for them is left aside (isServersOwn).
  */
 trait Publish
 {
     /**
-     * Raise this when the published entry lists gain or change a field, so that every site rewrites them after the
-     * update. Raise LISTS in host/sync.js with it: a page that was open during the update has the lower number, and
+     * Raise this when the records written here or in answers.php gain or change a field, so that every site rewrites
+     * them after the update. Raise LISTS in host/sync.js with it: a page that was open during the update has the lower number, and
      * asks the person to reload.
      */
-    private const LISTS_FORMAT = 7;
+    private const LISTS_FORMAT = 8;
 
     /** The collections an entry list is made from. Those of owners and crew are noted by the owner's account. */
     private const LISTED_FROM = ['seasons', 'races', 'boats', 'skippers', 'entries', 'portal', 'crewlists'];
 
+    /** The other collections that visitors see something of, or that owners are told about. */
+    private const TOLD_FROM = ['clubs', 'accounts', 'payments'];
+
+    /** What visitors see of a season. A race is public whole. */
+    private const PUBLIC_SEASON = [
+        'name',
+        'year',
+        'status',
+        'fees',
+        'currency',
+        'declaration',
+        'declVer',
+        'norUrl',
+        'crew',
+        'auto',
+        'bands',
+    ];
+
     /** What the present change has saved or deleted, as "<collection>/<id>" => true. */
     private array $changed = [];
 
-    /** Notes a record that is being saved or deleted. A crew list, <owner>~<entry id>, counts as its owner's. */
+    /** Owners whose boat, entry or payment the present change has changed or deleted, as account id => true. */
+    private array $ownersBefore = [];
+
+    /** Whether a record is one that only the server writes. Pages of before 0.26 still send some of them. */
+    private static function isServersOwn(string $path): bool
+    {
+        return $path === 'public/site' || str_starts_with($path, 'public/e_') || str_starts_with($path, 'feedback/');
+    }
+
+    /**
+     * Notes a record that is being saved or deleted, while the old one is still there: a boat or an entry may be about
+     * to lose its owner. A crew list, <owner>~<entry id>, counts as its owner's.
+     */
     private function noteChange(string $collection, string $id): void
     {
         if ($collection === 'crewlists') {
             $collection = 'portal';
             $id = (string) strstr($id, '~', true);
         }
-        if (in_array($collection, self::LISTED_FROM, true)) {
+        if (in_array($collection, [...self::LISTED_FROM, ...self::TOLD_FROM], true)) {
             $this->changed["$collection/$id"] = true;
+        }
+        if (in_array($collection, ['boats', 'entries'], true)) {
+            $owner = $this->doc($collection, $id)->portal->uid ?? '';
+            $this->ownersBefore[$owner] = true;
         }
     }
 
-    /** Runs $work, a whole change, and then rewrites the entry lists it touches. change() calls it, in its transaction. */
+    /** Whether the present change has saved or deleted a record. */
+    private function isChanged(string $collection, string $id): bool
+    {
+        return isset($this->changed["$collection/$id"]);
+    }
+
+    /** Whether the present change has saved or deleted any record of these collections. */
+    private function anyChanged(string ...$collections): bool
+    {
+        foreach (array_keys($this->changed) as $path) {
+            if (in_array(strstr($path, '/', true), $collections, true)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Runs $work, a whole change, and then rewrites what it touches. change() calls it, in its transaction. */
     protected function workAndPublish(callable $work, int $rev): mixed
     {
-        $this->changed = []; // an earlier change may have been refused halfway
+        // an earlier change may have been refused halfway
+        $this->changed = [];
+        $this->ownersBefore = [];
         $out = $work($rev);
         if ($this->changed) {
-            $records = $this->listRecords();
+            $records = $this->officeRecords();
+            if ($this->anyChanged('seasons', 'races', 'clubs')) {
+                $this->publishSite($rev, $records);
+            }
             $this->publishRaces($rev, $this->racesTouched($records), $records);
+            $this->tellOwners($rev, $this->ownersTouched($records), $records);
         }
         return $out;
     }
 
-    /** All the records entry lists are made from, by collection. */
-    private function listRecords(): stdClass
+    /** All the records that the public pages and the owners' answers are made from, by collection. */
+    private function officeRecords(): stdClass
     {
         $records = new stdClass();
-        foreach (['seasons', 'races', 'boats', 'skippers', 'entries', 'portal'] as $collection) {
+        foreach ([...array_diff(self::LISTED_FROM, ['crewlists']), ...self::TOLD_FROM] as $collection) {
             $records->$collection = $this->all($collection);
         }
         return $records;
@@ -69,7 +127,6 @@ trait Publish
     /** The ids of the races whose entry list may be different after the present change. */
     private function racesTouched(stdClass $records): array
     {
-        $isChanged = fn(string $collection, mixed $id): bool => isset($this->changed["$collection/$id"]);
         $touched = [];
         foreach (array_keys($this->changed) as $path) {
             [$collection, $id] = explode('/', $path, 2);
@@ -81,15 +138,15 @@ trait Publish
             }
         }
         foreach ($records->races as $id => $race) {
-            if ($isChanged('seasons', $race->seasonId ?? '')) {
+            if ($this->isChanged('seasons', $race->seasonId ?? '')) {
                 $touched[$id] = true;
             }
         }
         foreach ($records->entries as $entry) {
             if (
-                $isChanged('boats', $entry->boatId ?? '') ||
-                $isChanged('skippers', $entry->skipperId ?? '') ||
-                $isChanged('portal', $entry->portal->uid ?? '')
+                $this->isChanged('boats', $entry->boatId ?? '') ||
+                $this->isChanged('skippers', $entry->skipperId ?? '') ||
+                $this->isChanged('portal', $entry->portal->uid ?? '')
             ) {
                 $touched[$entry->raceId] = true;
             }
@@ -97,25 +154,95 @@ trait Publish
         return array_map('strval', array_keys($touched));
     }
 
+    /** The account ids of the owners whose answers may be different after the present change. */
+    private function ownersTouched(stdClass $records): array
+    {
+        // a season or a race has to do with everyone's fees
+        if ($this->anyChanged('seasons', 'races')) {
+            return array_map('strval', array_keys($records->portal));
+        }
+        $touched = $this->ownersBefore;
+        foreach (array_keys($this->changed) as $path) {
+            [$collection, $id] = explode('/', $path, 2);
+            // an account's id is <season>__<the race office's id of the boat>
+            $boatId = $collection === 'accounts' ? substr((string) strstr($id, '__'), 2) : $id;
+            $owner = match ($collection) {
+                'portal' => $id,
+                'payments' => $records->payments[$id]->uid ?? '',
+                'entries' => $records->entries[$id]->portal->uid ?? '',
+                'boats', 'accounts' => $records->boats[$boatId]->portal->uid ?? '',
+                default => '',
+            };
+            $touched[$owner] = true;
+        }
+        unset($touched['']);
+        return array_map('strval', array_keys($touched));
+    }
+
     /**
-     * Rewrites the entry lists of the races whose ids are given, where they differ. A race that cannot be published is
-     * left as it was and goes in the error log: it must not stop the others, or the save that led to it.
+     * Does one part of the publishing. If a damaged record makes that impossible, the part ($what) is left as it was and
+     * goes in the error log: it must not stop the others, or the save that led to it.
      */
+    private function unlessBroken(string $what, callable $part): void
+    {
+        try {
+            $part();
+        } catch (\Error $error) {
+            $place = basename($error->getFile()) . ':' . $error->getLine();
+            error_log("ISORA Race Desk: $what could not be rewritten: {$error->getMessage()} at $place");
+        }
+    }
+
+    /** Rewrites the seasons, races and clubs that everyone may see, if they differ. */
+    private function publishSite(int $rev, stdClass $records): void
+    {
+        $this->unlessBroken('the public schedule', function () use ($rev, $records) {
+            $site = $this->publicSite($records);
+            $published = $this->doc('public', 'site');
+            if (!$published && !array_filter($site)) {
+                return; // a new site stays empty, because it still waits for its starting data
+            }
+            if (json_encode($published) !== json_encode($site)) {
+                $this->keep($rev, 'public', 'site', $site);
+            }
+        });
+    }
+
+    /**
+     * The seasons that are not drafts, their published races in date order, and the names of the clubs. A season's
+     * fields are named one by one (PUBLIC_SEASON), so that a new private field cannot slip out by itself.
+     */
+    private function publicSite(stdClass $records): array
+    {
+        $seasons = $races = [];
+        foreach ($records->seasons as $id => $season) {
+            if (($season->status ?? 'draft') !== 'draft') {
+                $shown = array_intersect_key((array) $season, array_flip(self::PUBLIC_SEASON));
+                $seasons[$id] = [...$shown, 'id' => (string) $id];
+            }
+        }
+        foreach ($records->races as $id => $race) {
+            if (($race->published ?? false) && isset($seasons[$race->seasonId ?? ''])) {
+                $shown = [...(array) $race, 'id' => (string) $id];
+                unset($shown['published']); // as every race here is
+                $races[] = $shown;
+            }
+        }
+        $order = fn(array $race): array => [$race['date'] ?? '', $race['time'] ?? '', $race['code'] ?? ''];
+        usort($races, fn(array $one, array $other) => $order($one) <=> $order($other));
+        $clubs = array_map(fn($club) => $club->name ?? '', array_values($records->clubs));
+        sort($clubs, SORT_STRING);
+        return ['seasons' => array_values($seasons), 'races' => $races, 'clubs' => $clubs];
+    }
+
+    /** Rewrites the entry lists of the races whose ids are given, where they differ. */
     private function publishRaces(int $rev, array $raceIds, stdClass $records): void
     {
         foreach ($raceIds as $raceId) {
-            try {
-                $this->publishRace($rev, $raceId, $records);
-            } catch (\Error $error) {
-                error_log(
-                    "ISORA Race Desk: the entry list of race $raceId could not be rewritten: " .
-                        $error->getMessage() .
-                        ' at ' .
-                        basename($error->getFile()) .
-                        ':' .
-                        $error->getLine(),
-                );
-            }
+            $this->unlessBroken(
+                "the entry list of race $raceId",
+                fn() => $this->publishRace($rev, $raceId, $records),
+            );
         }
     }
 
@@ -188,8 +315,8 @@ trait Publish
     }
 
     /**
-     * Rewrites every entry list once after an update that changed what a list holds, and takes down those of races that
-     * are gone. In the same go it clears the race office's copies of people whose account is gone. Once that is done, it
+     * Writes everything again once after an update that changed what these records hold, and takes down the entry lists
+     * of races that are gone. In the same go it clears the race office's copies of people whose account is gone. Once that is done, it
      * costs one small query each time it is called.
      */
     public function republish(): void
@@ -200,14 +327,16 @@ trait Publish
         }
         $this->change(function (int $rev) use ($format): void {
             $this->clearOfficeCopies($rev);
-            $records = $this->listRecords();
+            $records = $this->officeRecords();
             $raceIds = array_keys($records->races);
             foreach (array_keys($this->all('public')) as $id) {
                 if (str_starts_with((string) $id, 'e_')) {
                     $raceIds[] = substr($id, 2);
                 }
             }
+            $this->publishSite($rev, $records);
             $this->publishRaces($rev, array_unique(array_map('strval', $raceIds)), $records);
+            $this->tellOwners($rev, array_map('strval', array_keys($records->portal)), $records);
             $this->q(
                 $format === false
                     ? "INSERT INTO {meta} (k, v) VALUES ('listsfmt', ?)"

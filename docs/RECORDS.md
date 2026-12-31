@@ -19,9 +19,9 @@ Things that hold for all of them:
 | Collections | Read by | Written by |
 | --- | --- | --- |
 | `seasons` `races` `clubs` `boats` `skippers` `entries` `accounts` `results` `standings` `settings` | the race office | the race office; the server, for ratings and automatic acceptance |
-| `public` | everyone | the race office's pages and the server |
+| `public` | everyone | the server: the schedule and the entry lists. The race office's pages: results, standings and the privacy notice |
 | `portal/<account>` | that person and the race office | that person, through `App::stamp`, which checks what they sent and keeps only the fields in `host/inc/sent.php`. Two exceptions: a Person In Charge's signature is added by `signForOwner` in `host/inc/raceday.php`, and a crew manager's entries and certificate choices by `saveForOwner` in `host/inc/manager.php` |
-| `feedback/<account>` | that person and the race office | the race office's pages and the server |
+| `feedback/<account>` | that person and the race office | the server only |
 | `crewlists` `raceday` `payments` `managers` | the race office. A page gets its own person's part from the server | the server only |
 | `seekers` `places` `asks` `photos` `files` `reminders` `leftboats` `crewdrafts` | nobody directly. The server gives out what each person may see | the server only |
 
@@ -31,8 +31,7 @@ The hardest thing to see from the code is this. What an owner **sends** and what
 
 1. The owner's page writes to `portal/<account>`: their details, boats and entries.
 2. The race office accepts it (or the server does, if the season says so). That makes or updates `boats`, `skippers`, `accounts` and `entries`. Each boat and entry made this way has a `portal` field that points back to what was sent.
-3. The race office's page tells the owner the outcome in `feedback/<account>`.
-4. The entry list anyone may see is written to `public/e_<race>`.
+3. The server tells the owner the outcome in `feedback/<account>`, and writes the entry list anyone may see to `public/e_<race>`, in the same save.
 
 So a boat has two ids. `bid` is always the owner's own id for it, inside their portal record. `boatId` is the race office's. The two are different. Likewise `eid` is the owner's id for an entry, `<race>__<bid>`, and the race office's id for it is `<race>__<boatId>`.
 
@@ -165,11 +164,13 @@ In an entry, `certs` is `[{ v, at }]` and only ever grows. `decl` is `{ name, at
 
 ## What the owner is told: `feedback/<account>`
 
+Written by `host/inc/answers.php` with every change that concerns the owner.
+
 | Field | Meaning |
 | --- | --- |
 | `entries` | by `eid`: `{ status, note, lock: { tcc, cert, by }, look }`, `look` being only the outcome, such as `ok` or `late` |
 | `boats` | by `bid`: the boat's `list`, without `sig` and `near` |
-| `accounts` | by `<season>_<bid>`: `{ due, paid, cat }` |
+| `accounts` | by `<season>_<bid>`: `{ due, paid, cat }`, once anything is due or paid |
 | `onFile` | by `bid`: `{ name, sail, at }`, the race office's record of the boat. `at` is its `portalAt`, so an owner's change after it is still waiting. The owner's page says so, or shows a different name or sail number |
 
 ## What everyone sees: `public`
@@ -179,7 +180,7 @@ In an entry, `certs` is `[{ v, at }]` and only ever grows. `decl` is `{ name, at
 - `public/privacy`: `{ text, at }`, the privacy notice, written like the guides. Missing until the race office adds one.
 - `public/r_<race>` and `public/s_<standings id>`: a copy of a published result or standings.
 
-The server writes the entry lists (`host/inc/publish.php`), as part of every change to a record they are made from, whoever made it. Pages only read them.
+The server writes `public/site` and the entry lists (`host/inc/publish.php`), as part of every change to a record they are made from, whoever made it. Pages only read them.
 
 ## Kept by the server alone
 

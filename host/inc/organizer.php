@@ -199,9 +199,9 @@ After you correct a boat, the app looks it up again by itself, even after the de
 
 **The 2026 entries** were worked out from the race results. Their ratings say “from results”, and their certificates and start declarations say “Not recorded”. There is nothing to chase for them.
 
-## Keep a race office page open
+## When competitors see your changes
 
-Your changes to seasons and races reach the public pages only while someone has a race office page open, so leave it open for a moment after a change. Ratings, and the entries that competitors send, reach the public entry lists without it.
+Everything you save reaches the public pages, and the owners it concerns, straight away. You can close the page as soon as it is saved.
 
 **If you see “The website is busy”,** wait. The server has briefly refused a request, and the page tries again after about ten seconds. Everyone on one club Wi-Fi counts together, so if it happens often, ask the hosting company to raise the limit.
 

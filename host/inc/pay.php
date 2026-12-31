@@ -81,20 +81,22 @@ trait Pay
     /**
      * What each of a person's boats owes for each season: "<season>_<boat>" => what the page shows. Entries that
      * wait to be accepted count as well, because the fee is due on entering. The race office's own page works its
-     * figures out in Admin.account (app/admin.js) by the same rules, so change the two together.
+     * figures out in Admin.account (app/admin.js) by the same rules, so change the two together. $records are all the
+     * records (officeRecords in publish.php), when the caller has them already.
      */
-    private function feesOf(string $uid): array
+    private function feesOf(string $uid, ?stdClass $records = null): array
     {
-        $portal = $this->doc('portal', $uid);
+        $records ??= $this->officeRecords();
+        $portal = $records->portal[$uid] ?? null;
         if (!$portal) {
             return [];
         }
-        $seasons = array_filter($this->all('seasons'), fn($season) => ($season->status ?? '') !== 'draft');
-        $races = $this->all('races');
-        $entries = $this->all('entries');
-        $boats = $this->all('boats');
-        $accounts = $this->all('accounts');
-        $online = array_filter($this->all('payments'), fn($payment) => $payment->uid === $uid);
+        $seasons = array_filter($records->seasons, fn($season) => ($season->status ?? '') !== 'draft');
+        $races = $records->races;
+        $entries = $records->entries;
+        $boats = $records->boats;
+        $accounts = $records->accounts;
+        $online = array_filter($records->payments, fn($payment) => $payment->uid === $uid);
         $out = [];
         foreach ((array) ($portal->boats ?? []) as $bid => $boat) {
             $bid = (string) $bid;
@@ -797,10 +799,8 @@ trait Pay
                     $payment['id'],
                     json_encode($new, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
                 );
-                $done = $this->autoAccept($rev, $payment['owner']);
-                if ($done) {
+                if ($this->autoAccept($rev, $payment['owner'])) {
                     $this->ratingsSoon();
-                    $this->tellAccepted($rev, $payment['owner'], $done);
                 }
             });
         }

@@ -308,16 +308,11 @@ const why = error =>
   })[error?.code] || 'It could not be saved. Check your connection and try again.';
 
 // ---------- Drawing ----------
-// Called when any data changed: draws the page again, once, a moment after the last of several changes. For
-// someone signed in as race office it then also brings the public pages up to date (Admin.background in
-// app/admin.js).
+// Called when any data changed: draws the page again, once, a moment after the last of several changes.
 let timer;
 const changed = () => {
   clearTimeout(timer);
-  timer = setTimeout(() => {
-    render();
-    if (State.admin && State.ready) Admin.background();
-  }, 60);
+  timer = setTimeout(render, 60);
 };
 // Draws the current page from State. Because this replaces the page's whole HTML, it first notes what would
 // otherwise be lost, and puts it back afterwards: which field the person was typing in and where in it, and how far
@@ -757,9 +752,9 @@ const save = async (filename, data, what) => {
 };
 
 // ---------- Look-ups in the published data ----------
-// Everyone reads these: one record with every season and race that competitors may see (public/site, made by
-// Admin.publicSite in app/admin.js), one entry list for each race (public/e_<race id>, written by the server), and results
-// (public/r_<race id> for a race, public/s_<id> for standings).
+// Everyone reads these: one record with every season and race that competitors may see (public/site), one entry list for
+// each race (public/e_<race id>), both written by the server, and results (public/r_<race id> for a race, public/s_<id>
+// for standings).
 const site = () => get('public', 'site') || { seasons: [], races: [] };
 const pubSeasons = () => site().seasons;
 // The season being looked at: the one chosen in the list, else the one open for entry, else the newest. The race

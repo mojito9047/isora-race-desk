@@ -69,7 +69,7 @@ A look-up that is due is set off by any open page of the race desk and by the en
 
 - **Race office access.** The person first creates an ordinary account. Then open Accounts and choose "Add to race office".
 - **Accepting entries automatically.** Off to begin with; set for each season. The server does it, with no page open. Late or declined entries, and a boat or owner already on file, wait for the race office.
-- **Keep a race office page open now and then.** What competitors send and the ratings looked up reach the public entry lists by themselves. Changes to seasons and races reach the public pages while a race office page is open.
+- **The public pages.** Every change reaches them as soon as it is saved. No race office page has to stay open for it.
 - **Crew.** Crew have their own accounts. An owner invites them under My entries, "Crew", by email or with a copied link, then confirms who is sailing in each race. Set when the lists are due, or switch them off, under Season and races, "Edit season". Emergency sheets hold personal details, so destroy printed copies after the race.
 - **Race day.** Owners say whether they will start, then declare a finish or a retirement. The Race day page shows who is not accounted for. It never changes a result, and it does not replace radio or phone safety calls.
 - **Backups.** Include the `racedesk_` tables in the hosting backup. They hold names, phone numbers, addresses, some dates of birth and shore contacts, so treat a backup as personal data.

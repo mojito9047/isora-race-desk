@@ -25,8 +25,8 @@ trait Accept
     /**
      * Runs after every save, inside the same transaction, and does what the change leads to. $paths are the records
      * that were saved. A changed boat, entry or race may mean a rating to look up; a changed season, race or
-     * account may let entries in that were waiting; an owner's own record may do both. The published entry lists need
-     * nothing here: see publish.php.
+     * account may let entries in that were waiting; an owner's own record may do both. What visitors
+     * and owners see needs nothing here: see publish.php.
      */
     private function follow(int $rev, array $paths): void
     {
@@ -53,17 +53,14 @@ trait Accept
         }
         // for each person whose entries may be affected
         foreach (array_keys($uids) as $uid) {
-            $uid = (string) $uid;
-            $done = $this->autoAccept($rev, $uid);
-            if ($done) {
+            if ($this->autoAccept($rev, (string) $uid)) {
                 $this->ratingsSoon();
-                $this->tellAccepted($rev, $uid, $done);
             }
         }
     }
 
-    /** Accepts what may be accepted for one person, and gives the ids of those entries. */
-    private function autoAccept(int $rev, string $uid): array
+    /** Accepts what may be accepted for one person, and says whether that was anything. */
+    private function autoAccept(int $rev, string $uid): bool
     {
         $portal = $this->doc('portal', $uid);
         $seasons = array_filter(
@@ -71,7 +68,7 @@ trait Accept
             fn($season) => in_array($season->auto ?? '', ['now', 'paid'], true) && ($season->status ?? '') === 'open',
         );
         if (!$portal || !$seasons || !isset($portal->profile)) {
-            return [];
+            return false;
         }
         $now = $this->now();
         $races = $this->all('races');
@@ -83,7 +80,7 @@ trait Accept
             }
         }
         $fees = $this->feesOf($uid);
-        $done = [];
+        $isAnyAccepted = false;
         foreach ((array) ($portal->entries ?? []) as $eid => $entry) {
             $eid = (string) $eid;
             $race = $races[$entry->raceId] ?? null;
@@ -147,9 +144,9 @@ trait Accept
                     ],
                 ],
             ]);
-            $done[] = $eid;
+            $isAnyAccepted = true;
         }
-        return $done;
+        return $isAnyAccepted;
     }
 
     /**
@@ -256,20 +253,5 @@ trait Accept
                 JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR,
             ),
         );
-    }
-
-    /** Tells an owner which of their entries were accepted ($done, by the owner's entry ids) and what they owe. */
-    private function tellAccepted(int $rev, string $uid, array $done): void
-    {
-        $feedback = $this->doc('feedback', $uid) ?? new stdClass();
-        $feedback->entries = self::obj($feedback->entries ?? null);
-        $feedback->accounts = self::obj($feedback->accounts ?? null);
-        foreach ($done as $eid) {
-            $feedback->entries->$eid = ['status' => 'accepted', 'note' => ''];
-        }
-        foreach ($this->feesOf($uid) as $key => $fee) {
-            $feedback->accounts->$key = ['due' => $fee['due'], 'paid' => $fee['paid'], 'cat' => $fee['cat']];
-        }
-        $this->keep($rev, 'feedback', $uid, $feedback);
     }
 }
