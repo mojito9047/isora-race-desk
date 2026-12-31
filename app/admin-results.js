@@ -449,7 +449,7 @@ ACT.impsave = async (data, element) => {
         continue;
       }
       const id = Rules.uid(),
-        owner = await Admin.skipper(boat.skipper, null, null, batch),
+        owner = Admin.ownerNamed(boat.skipper, batch),
         cls = /ytc/i.test(boat.fleet)
           ? 'YTC'
           : /2|two/i.test(boat.fleet) && /hand/i.test(boat.fleet)

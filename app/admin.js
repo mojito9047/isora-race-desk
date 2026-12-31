@@ -23,8 +23,9 @@
 // - an entry's id: "<race id>__<race office's boat id>" in the race office's records, "<race id>__<owner's boat
 //   id>" (eid) in the owner's.
 //
-// What this file does, in order: works out how each entry stands, collects what waits for a decision, and accepts
-// it. What competitors then see of it is written by the server (host/inc/publish.php and answers.php).
+// What this file does, in order: works out how each entry stands, collects and what waits for a decision.
+// Accepting and declining is done by the server (host/inc/decide.php), which also writes what competitors then see of it
+// (publish.php and answers.php).
 
 // ---------- How an entry stands ----------
 const Admin = {};
@@ -219,8 +220,8 @@ const KEY_LABEL = {
   epirb: 'EPIRB',
 };
 // Finds the race office's record of a boat that an owner sent: the one linked to this owner's boat already, else a
-// boat on file with the same sail number that no account is linked to yet (the lowest id, if there are several). The server
-// finds the same one in unlinkedBoat (host/inc/decide.php).
+// boat on file with the same sail number that no account is linked to yet (the lowest id, if there are several). The
+// server finds the same one in unlinkedBoat (host/inc/decide.php).
 Admin.boatFor = (uid, bid, sail) =>
   list('boats').find(boat => boat.portal?.uid === uid && boat.portal.bid === bid) ||
   list('boats')
@@ -242,9 +243,11 @@ Admin.sameSail = (uid, sail) => {
   }
   return null;
 };
-// The name of a submission, for the buttons beside it and for the server (waitingItem in host/inc/decide.php). version is
-// made from when it and its boat were sent, so that nobody can accept something they have not seen.
-const inboxKey = (kind, uid, id, version) => [kind, uid, id, version].join('~');
+// The name of a submission, for the buttons beside it and for the server (waitingItem in host/inc/decide.php). Its last part
+// holds what would be recorded: the person's name, the parts special to the kind, and when the boat was sent last. So
+// nobody can decide about something they have not seen.
+const inboxKey = (kind, portal, id, boat, ...parts) =>
+  [kind, portal.id, id, [portal.profile?.name || '', ...parts, boat.at].join('|')].join('~');
 // Everything competitors sent that still needs a decision. Nothing marks a submission as "waiting": this compares
 // every owner's record with the race office's records each time, and what is not there yet is waiting. Each item
 // has kind, uid (the owner's account) and key (see inboxKey), and:
@@ -264,7 +267,7 @@ Admin.inbox = () => {
       const was = cur && { ...cur, ...currentRating(cur) },
         diff = BOAT_KEYS.filter(key => cur && String(was[key] ?? '') !== String(boat[key] ?? ''));
       out.push({
-        key: inboxKey('boat', portal.id, bid, boat.at),
+        key: inboxKey('boat', portal, bid, boat),
         kind: 'boat',
         uid: portal.id,
         bid,
@@ -278,8 +281,9 @@ Admin.inbox = () => {
     for (const [eid, entry] of Object.entries(portal.entries || {})) {
       if (entry.withdrawn || !portal.boats?.[entry.bid] || !get('races', entry.raceId)) continue;
       if (list('entries').some(x => x.portal?.uid === portal.id && x.portal.eid === eid)) continue;
+      const wants = portal.cats?.[get('races', entry.raceId).seasonId + '_' + entry.bid];
       out.push({
-        key: inboxKey('entry', portal.id, eid, `${entry.at}-${portal.boats[entry.bid].at}`),
+        key: inboxKey('entry', portal, eid, portal.boats[entry.bid], entry.skipper || '', wants || '', entry.at),
         kind: 'entry',
         uid: portal.id,
         eid,
@@ -311,7 +315,7 @@ Admin.inbox = () => {
       // Only when it is not what was asked for last time, whether that was agreed to or not.
       if (cat !== (account?.asked || was))
         out.push({
-          key: inboxKey('cat', portal.id, key, `${cat}-${boat.at}`),
+          key: inboxKey('cat', portal, key, boat, cat),
           kind: 'cat',
           uid: portal.id,
           bid,
@@ -326,25 +330,7 @@ Admin.inbox = () => {
   const ORDER = { boat: 0, entry: 1, cat: 2 };
   return out.sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || a.at - b.at);
 };
-// ---------- Accepting ----------
-// The race office's record of an owner's boat, accepting the boat first when it is not on file or not linked to
-// this owner yet.
-Admin.linked = async (uid, bid, boat) => {
-  if (Admin.boatFor(uid, bid, boat.sail)?.portal?.uid !== uid) await Admin.accept({ kind: 'boat', uid, bid, boat });
-  return Admin.boatFor(uid, bid, boat.sail);
-};
-// Records how a boat pays for a season. asked is what the owner wants, and agree says whether the race office goes
-// along with it. What was asked is kept as well, so that the same request does not come up again and a later change
-// by the race office is not undone by it.
-Admin.setCat = async (sid, boatId, asked, agree = true) => {
-  const id = sid + '__' + boatId,
-    account = get('accounts', id),
-    merged = { payments: [], ...account, id, cat: agree ? asked : account?.cat || 'single', asked };
-  if (Rules.canon(account) !== Rules.canon(merged)) {
-    State.all.accounts.set(id, merged);
-    await Store.set('accounts', id, merged);
-  }
-};
+// ---------- The race office's own records ----------
 // The ratings the owner last typed: { tcc, tcc2 } for the primary and the secondary certificate.
 const currentRating = boat => {
   const latest = Rules.latest(boat?.ratings, now());
@@ -358,98 +344,17 @@ const addRating = (boat, primary, secondary, at, src) => {
     ? boat?.ratings || []
     : [...(boat?.ratings || []), { p: primary ?? null, s: secondary ?? null, at, src }];
 };
-// The fields of a boat and of an owner's details that are taken over from what the owner sent. The rest of the race
-// office's record, such as its id, the account and what the rating lists say, stays as it is. The server has the same
-// lists in host/inc/sent.php.
-const SENT_BOAT = [
-  ...['name', 'sail', 'design', 'club', 'colour', 'age', 'cls', 'sssn', 'certDate', 'certDate2'],
-  ...['callsign', 'mmsi', 'tracker', 'trackerNo', 'epirb', 'photo'],
-];
-const SENT_OWNER = [
-  ...['name', 'email', 'mobile', 'country', 'address', 'club', 'age', 'dob', 'plb', 'aisMob'],
-  ...['shoreName', 'shoreRel', 'shorePhone', 'shoreEmail', 'ok'],
-];
-// The named fields of a record, without those it does not have.
-const only = (record, fields) =>
-  Object.fromEntries(fields.filter(field => record?.[field] !== undefined).map(field => [field, record[field]]));
-// Accepts one item from Admin.inbox(). The changed records go into State.all at once, before they are saved,
-// because accepting several items in one go needs to see the result of the ones before.
-Admin.accept = async item => {
-  const portal = get('portal', item.uid);
-  // A boat: its fields replace those on file, except that the typed ratings go into the rating history. The owner
-  // is added to the owners if need be.
-  if (item.kind === 'boat') {
-    const cur = Admin.boatFor(item.uid, item.bid, item.boat.sail),
-      id = cur?.id || Rules.uid(),
-      { tcc, tcc2, at } = item.boat;
-    const owner = await Admin.skipper(portal.profile?.name, portal.profile, item.uid);
-    const doc = {
-      ...cur,
-      ...only(item.boat, SENT_BOAT),
-      id,
-      skipperId: cur?.skipperId || owner || '',
-      ratings: addRating(cur, tcc, tcc2, at, 'portal'),
-      portal: { uid: item.uid, bid: item.bid },
-      portalAt: at,
-    };
-    State.all.boats.set(id, doc);
-    await Store.set('boats', id, doc);
-    return;
-  }
-  if (item.kind === 'cat') {
-    await Admin.setCat(item.sid, (await Admin.linked(item.uid, item.bid, item.boat)).id, item.cat);
-    return;
-  }
-  // An entry: make sure of its boat, then add or renew the race office's entry for that race and boat.
-  const boat = await Admin.linked(item.uid, item.entry.bid, item.boat);
-  const id = item.entry.raceId + '__' + boat.id,
-    was = get('entries', id),
-    sid = item.race.seasonId;
-  const accepted = {
-    ...was,
-    id,
-    raceId: item.entry.raceId,
-    boatId: boat.id,
-    seasonId: sid,
-    cls: boat.cls,
-    skipperId: await Admin.skipper(
-      item.entry.skipper,
-      Rules.sameName(item.entry.skipper, portal.profile?.name) ? portal.profile : null,
-      item.uid,
-    ),
-    status: 'accepted',
-    certs: was?.certs || [],
-    decl: was?.decl || null,
-    portal: { uid: item.uid, eid: item.eid },
-    log: note(was, 'Entry accepted from the portal'),
-  };
-  State.all.entries.set(id, accepted);
-  await Store.set('entries', id, accepted);
-  // The entry also brings how the owner wants to pay, if that is new. A declined entry changes nothing about that;
-  // admin-inbox.js sets declined.
-  const cat = portal.cats?.[sid + '_' + item.entry.bid];
-  if (cat && !item.declined && get('accounts', sid + '__' + boat.id)?.asked !== cat)
-    await Admin.setCat(sid, boat.id, cat);
-};
-// Finds an owner in the race office's records, by account and then by name, or adds one. prof is the owner's own
-// details, if they are to be copied in. They never go into the record of somebody with another account, because two
-// people can have the same name. With batch, a list, the save is added to it and not done here. Gives the owner's id,
-// or '' without a name.
-Admin.skipper = async (name, prof, uid, batch) => {
-  // find by name, or add
+// The id of the owner with this name in the race office's records, or '' without a name. One who is not there yet is
+// added, and the save goes into batch, a list for Store.many. Owners who sent something themselves are recorded by the
+// server (recordOwner in host/inc/decide.php).
+Admin.ownerNamed = (name, batch) => {
   if (!name) return '';
-  const isLinking = !!(prof && uid),
-    cur =
-      list('skippers').find(owner => isLinking && owner.uid === uid) ||
-      list('skippers').find(owner => Rules.sameName(owner.name, name) && !(isLinking && owner.uid));
-  if (cur && !prof) return cur.id;
-  const id = cur?.id || Rules.uid(),
-    doc = { ...cur, name, ...only(prof, SENT_OWNER), id, ...(isLinking ? { uid } : {}) };
-  if (!cur || Rules.canon(cur) !== Rules.canon(doc)) {
-    State.all.skippers.set(id, doc);
-    batch ? batch.push(['skippers', id, doc]) : await Store.set('skippers', id, doc);
-  }
-  return id;
+  const onFile = list('skippers').find(owner => Rules.sameName(owner.name, name));
+  if (onFile) return onFile.id;
+  const owner = { id: Rules.uid(), name };
+  State.all.skippers.set(owner.id, owner);
+  batch.push(['skippers', owner.id, owner]);
+  return owner.id;
 };
 // An entry's history with a line added. Only the last thirty lines are kept.
 const note = (entry, msg) => [...(entry?.log || []), { at: now(), msg }].slice(-30);

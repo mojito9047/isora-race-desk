@@ -1,7 +1,8 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
 
 // Race office page "Submissions": the boats, entries and changes that competitors sent, each with Accept and
-// Decline. The list itself comes from Admin.inbox() and accepting is done by Admin.accept(), both in app/admin.js.
+// Decline. The list itself comes from Admin.inbox() in app/admin.js, and the server does what the buttons say
+// (host/inc/decide.php).
 
 // What a boat's submission changes, in words: "Changed: sail number IRL1 to IRL2".
 const changedText = item => {
@@ -40,6 +41,11 @@ const sameSailNote = item => {
     question = other.hidden ? 'That owner has hidden it. Has it been sold?' : 'Has it been sold?';
   return html`<p><b>Same sail number as a boat in another account:</b> ${whose}. ${question}</p>`;
 };
+// Says that accepting would link the account to a boat on file that has no account yet.
+const matchChip = (uid, bid, boat) => {
+  const onFile = Admin.boatFor(uid, bid, boat.sail);
+  return onFile && !onFile.portal && chip('', 'Matches a boat on file by sail number');
+};
 // One row under Submissions: a change of entry type.
 const typeRow = item => {
   const season = get('seasons', item.sid),
@@ -52,7 +58,7 @@ const typeRow = item => {
           ${season.name}: ${CAT[item.was]} to ${CAT[item.cat]}
           ${fee ? ', ' + Rules.money(fee, season.currency) : ''}
         </p>
-        <small>From ${item.who || 'a competitor'}</small>
+        <small>From ${item.who || 'a competitor'}</small> ${matchChip(item.uid, item.bid, item.boat)}
       </div>
       <div>${btn('accept', 'Accept', { key: item.key }, 'primary')}${btn('decline', 'Decline', { key: item.key })}</div>
     </li>
@@ -77,7 +83,7 @@ const submissionRow = item => {
         <small>From ${item.who || 'a competitor'}, ${Rules.fDT(item.at)}</small> ${
           isEntry && PLUG.inboxFee && chip(...PLUG.inboxFee(item))
         } ${late && chip('warn', 'After entries closed')}
-        ${!isEntry && item.cur && !item.cur.portal && chip('', 'Matches a boat on file by sail number')}
+        ${matchChip(item.uid, isEntry ? item.entry.bid : item.bid, item.boat)}
         ${sentBeforeLock(item) && chip('warn', 'Sent before a deadline already captured, check that entry')}
       </div>
       <div>
@@ -118,47 +124,24 @@ const pressedItem = data => {
   }
   return item;
 };
-// Accepts one submission.
-ACT.accept = async (data, element) => {
+// Has the server accept or decline one submission, and says what was done.
+const decideOn = async (answer, data, element) => {
   const item = pressedItem(data);
   if (!item) return;
   element.disabled = true;
-  await Store.decide([item.key]);
-  toast('Accepted');
+  await Store.decide(answer, [item.key]);
+  toast(answer === 'accept' ? 'Accepted' : item.kind === 'cat' ? 'Change declined' : 'Entry declined');
 };
+ACT.accept = (data, element) => decideOn('accept', data, element);
+ACT.decline = (data, element) => decideOn('decline', data, element);
 // Accepts everything on the page, in the order shown, as one save.
 ACT.acceptall = async (data, element) => {
   const waiting = Admin.inbox();
   element.disabled = true;
   element.textContent = 'Accepting ' + waiting.length;
-  await Store.batch(async () => {
-    for (const item of waiting) await Admin.accept(item);
-  });
+  await Store.decide(
+    'accept',
+    waiting.map(item => item.key),
+  );
   toast(`All ${waiting.length} accepted`);
-};
-// Declines a submission. For a way of paying, only the answer is recorded. An entry is first accepted like any
-// other and then marked as declined: the race office keeps a record of it, and the owner is told.
-ACT.decline = async (data, element) => {
-  const item = pressedItem(data);
-  if (!item) return;
-  element.disabled = true;
-  if (item.kind === 'cat') {
-    await Store.batch(async () =>
-      Admin.setCat(item.sid, (await Admin.linked(item.uid, item.bid, item.boat)).id, item.cat, false),
-    );
-    toast('Change declined');
-    return;
-  }
-  await Store.batch(async () => {
-    if (Admin.boatFor(item.uid, item.entry.bid, item.boat.sail)?.portal?.uid !== item.uid)
-      await Admin.accept({ kind: 'boat', uid: item.uid, bid: item.entry.bid, boat: item.boat });
-    await Admin.accept({ ...item, declined: true });
-    const id = item.entry.raceId + '__' + Admin.boatFor(item.uid, item.entry.bid, item.boat.sail).id;
-    await Store.set('entries', id, {
-      ...State.all.entries.get(id),
-      status: 'rejected',
-      log: note(State.all.entries.get(id), 'Entry declined'),
-    });
-  });
-  toast('Entry declined');
 };

@@ -177,7 +177,8 @@ const Host = {}; // for the other scripts of these versions
       }
     })());
   // Saves, and says so when the person has been signed out in the meantime. When somebody else had dealt with it already
-  // (refuseSecondCopy in host/inc/guard.php, waitingItem in decide.php), the page is brought up to date, so that it shows what is left.
+  // (refuseSecondCopy in host/inc/guard.php, waitingItem in decide.php), the page is brought up to date, so that it shows
+  // what is left.
   const saveChange = async (body, action = 'write') => {
     try {
       await api(action, body);

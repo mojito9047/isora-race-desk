@@ -10,7 +10,7 @@ namespace Isora\RaceDesk;
 use stdClass;
 
 /**
- * Accepting what owners send. An owner's boats and entries lie in the owner's own record, portal/<account>, until they are
+ * Accepting and declining what owners send. An owner's boats and entries lie in the owner's own record, portal/<account>, until they are
  * accepted. Then the race office gets records of its own: the boat, the owner, the entry and the boat's account for the
  * season (docs/RECORDS.md, "An entry exists twice").
  *
@@ -22,23 +22,29 @@ trait Decide
 {
     /* ---------- what the race office decides ---------- */
     /**
-     * Accepts submissions for the race office. $input->keys names them as the page Submissions does (inboxKey in
-     * app/admin.js). All are accepted or none: if one of them is no longer waiting as the person saw it, nothing is saved
-     * and the page is told.
+     * Accepts or declines submissions for the race office. $input->answer is 'accept' or 'decline', and $input->keys names
+     * them as the page Submissions does (inboxKey in app/admin.js). It is done for all or none: if one of them is no longer
+     * waiting as the person saw it, nothing is saved and the page is told.
      */
     private function decide(stdClass $input): array
     {
         $keys = is_array($input->keys ?? null) ? $input->keys : [];
-        if (!$keys || ($input->answer ?? null) !== 'accept') {
+        $answer = $input->answer ?? null;
+        if (!$keys || !in_array($answer, ['accept', 'decline'], true)) {
             throw new Refused('invalid_argument');
         }
-        $this->change(function (int $rev) use ($keys) {
+        $this->change(function (int $rev) use ($keys, $answer) {
             foreach ($keys as $key) {
                 [$kind, $uid, $id] = $this->waitingItem(self::word($key));
-                match ($kind) {
-                    'boat' => $this->recordBoat($rev, $uid, $id),
-                    'entry' => $this->acceptEntry($rev, $uid, $id),
-                    'cat' => $this->acceptEntryType($rev, $uid, $id),
+                match ("$answer $kind") {
+                    'accept boat' => $this->recordBoat($rev, $uid, $id),
+                    'accept entry' => $this->acceptEntry($rev, $uid, $id),
+                    // The race office keeps a record of it, and the owner is told. How the owner wants to pay stays open.
+                    'decline entry' => $this->recordEntry($rev, $uid, $id, 'rejected', 'Entry declined'),
+                    'accept cat' => $this->answerEntryType($rev, $uid, $id, true),
+                    'decline cat' => $this->answerEntryType($rev, $uid, $id, false),
+                    // a boat is corrected by the race office or left waiting
+                    default => throw new Refused('invalid_argument'),
                 };
                 $ownerId = $this->officeOwner($uid);
                 if ($ownerId !== null) {
@@ -51,8 +57,8 @@ trait Decide
     }
 
     /**
-     * What a key stands for: [kind, the owner's account, the id]. A key is "<kind>~<account>~<id>~<version>", and the
-     * version changes with every change by the owner. So nobody accepts something they have not seen.
+     * What a key stands for: [kind, the owner's account, the id]. A key is "<kind>~<account>~<id>~<version>". The version
+     * holds all that is recorded from it, so it changes when the owner changes anything (version). So nobody decides about something they have not seen.
      */
     private function waitingItem(string $key): array
     {
@@ -74,13 +80,22 @@ trait Decide
         return [$kind, $uid, $id];
     }
 
+    /**
+     * The version of a submission: the person's name, then the parts that are special to the kind, and when the boat was
+     * sent last. The page puts it together in the same way (Admin.inbox in app/admin.js).
+     */
+    private static function version(stdClass $portal, stdClass $boat, string ...$parts): string
+    {
+        return implode('|', [self::word($portal->profile->name ?? null), ...$parts, (string) $boat->at]);
+    }
+
     /** The version of a boat that waits to be accepted, new or with changed details, or null when it does not wait. */
     private function waitingBoat(string $uid, stdClass $portal, string $bid): ?string
     {
         $sent = self::sentBoat($portal, $bid);
         $onFile = $sent ? $this->officeBoat($uid, $bid) : null;
         $isAccepted = $onFile !== null && ($this->doc('boats', $onFile)->portalAt ?? 0) >= $sent->at;
-        return $sent && !$isAccepted ? (string) $sent->at : null;
+        return $sent && !$isAccepted ? self::version($portal, $sent) : null;
     }
 
     /** The version of an entry that waits, or null. The boat's version is part of it: a new boat is accepted with it. */
@@ -96,7 +111,9 @@ trait Decide
         ) {
             return null;
         }
-        return "{$sent->at}-{$boat->at}";
+        $sid = $this->doc('races', (string) $sent->raceId)->seasonId;
+        $wants = $portal->cats->{"{$sid}_{$sent->bid}"} ?? null;
+        return self::version($portal, $boat, self::word($sent->skipper ?? null), self::word($wants), (string) $sent->at);
     }
 
     /** The version of another way of paying that an owner asked for, or null when it was dealt with. */
@@ -109,7 +126,7 @@ trait Decide
             return null;
         }
         $account = $this->doc('accounts', $sid . '__' . $this->officeBoat($uid, $bid));
-        return $wants === ($account->asked ?? ($account->cat ?? 'single')) ? null : "$wants-{$boat->at}";
+        return $wants === ($account->asked ?? ($account->cat ?? 'single')) ? null : self::version($portal, $boat, $wants);
     }
 
     /** A boat as its owner sent it, or null. */
@@ -149,32 +166,34 @@ trait Decide
         }
     }
 
-    /** Agrees to another way of paying. */
-    private function acceptEntryType(int $rev, string $uid, string $seasonAndBoat): void
+    /** Agrees to another way of paying, or records that the race office does not. */
+    private function answerEntryType(int $rev, string $uid, string $seasonAndBoat, bool $isAgreed): void
     {
         [$sid, $bid] = self::seasonAndBoat($seasonAndBoat);
-        $boatId = $this->officeBoat($uid, $bid) ?? $this->recordBoat($rev, $uid, $bid);
-        $this->recordEntryType($rev, $sid, $boatId, $this->doc('portal', $uid)->cats->$seasonAndBoat);
+        $boatId = $this->officeBoat($uid, $bid) ?? $this->recordBoat($rev, $uid, $bid, $isAgreed);
+        $this->recordEntryType($rev, $sid, $boatId, $this->doc('portal', $uid)->cats->$seasonAndBoat, $isAgreed);
     }
 
     /* ---------- the race office's records of what was sent ---------- */
     /**
      * The race office's record of an owner's entry, made new, or renewed when the boat was in this race already: then its
-     * certificate choices, declaration, rating and history stay. The boat is recorded first if it is not on file. $msg
-     * goes in the entry's history. Gives the entry's id.
+     * certificate choices, declaration, rating and history stay. The boat is recorded first if it is not on file. A
+     * declined entry links the account to nothing that is on file. $msg goes in the entry's history. Gives the entry's id.
      */
     private function recordEntry(int $rev, string $uid, string $eid, string $status, string $msg): string
     {
         $portal = $this->doc('portal', $uid);
         $sent = $portal->entries->$eid;
-        $boatId = $this->officeBoat($uid, (string) $sent->bid) ?? $this->recordBoat($rev, $uid, (string) $sent->bid);
+        $bid = (string) $sent->bid;
+        $mayLink = $status === 'accepted';
+        $boatId = $this->officeBoat($uid, $bid) ?? $this->recordBoat($rev, $uid, $bid, $mayLink);
         $id = "{$sent->raceId}__$boatId";
         $entry = $this->doc('entries', $id) ?? (object) ['certs' => [], 'decl' => null];
         $entry->raceId = $sent->raceId;
         $entry->boatId = $boatId;
         $entry->seasonId = (string) $this->doc('races', $sent->raceId)->seasonId;
         $entry->cls = self::word($this->doc('boats', $boatId)->cls ?? null) ?: 'IRC';
-        $entry->skipperId = $this->recordOwner($rev, self::word($sent->skipper ?? null), $uid);
+        $entry->skipperId = $this->recordOwner($rev, self::word($sent->skipper ?? null), $uid, $mayLink);
         $entry->status = $status;
         $entry->portal = ['uid' => $uid, 'eid' => $eid];
         $this->noted($rev, $id, $entry, $this->now(), $msg);
@@ -183,18 +202,21 @@ trait Decide
 
     /**
      * The race office's record of an owner's boat, with everything as the owner sent it: the one linked to it, else one on
-     * file with the same sail number that no account is linked to yet, else a new one. The ratings the owner typed go into
-     * the boat's list of ratings. Gives the boat's id.
+     * file with the same sail number that no account is linked to yet, else a new one. Without $mayLink, for something the
+     * race office declines, a boat on file is left alone. The ratings the owner typed go into the boat's list of ratings.
+     * Gives the boat's id.
      */
-    private function recordBoat(int $rev, string $uid, string $bid): string
+    private function recordBoat(int $rev, string $uid, string $bid, bool $mayLink = true): string
     {
         $portal = $this->doc('portal', $uid);
         $sent = $portal->boats->$bid;
-        $id =
-            $this->officeBoat($uid, $bid) ??
-            ($this->unlinkedBoat(self::word($sent->sail ?? null)) ?? bin2hex(random_bytes(6)));
+        $onFile = $this->officeBoat($uid, $bid);
+        if ($onFile === null && $mayLink) {
+            $onFile = $this->unlinkedBoat(self::word($sent->sail ?? null));
+        }
+        $id = $onFile ?? bin2hex(random_bytes(6));
         $was = $this->doc('boats', $id);
-        $ownerId = $this->recordOwner($rev, self::word($portal->profile->name ?? null), $uid);
+        $ownerId = $this->recordOwner($rev, self::word($portal->profile->name ?? null), $uid, $mayLink);
         $boat = (array) self::cleanBoat($sent);
         $ratings = self::withRating($was->ratings ?? [], $boat['tcc'], $boat['tcc2'], $sent->at);
         unset($boat['tcc'], $boat['tcc2']);
@@ -244,16 +266,19 @@ trait Decide
     /**
      * The race office's record of the owner named with a boat or an entry (the collection is still called skippers). If the
      * name is that of the account's own person, it is the record linked to the account, else one of the same name without an
-     * account, else a new one. Linking a record gives it the person's details. Another name is looked up by name or added,
+     * account (only with $mayLink, see recordBoat), else a new one. Linking a record gives it the person's details. Another name is looked up by name or added,
      * without details. Gives the owner's id, or '' without a name.
      */
-    private function recordOwner(int $rev, string $name, string $uid): string
+    private function recordOwner(int $rev, string $name, string $uid, bool $mayLink): string
     {
         if ($name === '') {
             return '';
         }
         $isSelf = $this->sameName($name, self::word($this->profile($uid)->name ?? null));
-        $id = $isSelf ? $this->officeOwner($uid) ?? $this->ownerNamed($name, true) : $this->ownerNamed($name);
+        $id = $isSelf ? $this->officeOwner($uid) : $this->ownerNamed($name);
+        if ($id === null && $isSelf && $mayLink) {
+            $id = $this->ownerNamed($name, true);
+        }
         if ($id === null) {
             $id = bin2hex(random_bytes(6));
             $this->keep($rev, 'skippers', $id, ['name' => mb_substr($name, 0, 190)]);
@@ -304,13 +329,14 @@ trait Decide
     }
 
     /**
-     * Records how a boat pays for a season, as the owner wants. What was asked for is kept as well, so that the same
-     * request does not come up again, and a later change by the race office is not undone by it.
+     * Records how a boat pays for a season: as the owner wants, or as before when the race office does not agree. What was
+     * asked for is kept as well, so that the same request does not come up again, and a later change by the race office is
+     * not undone by it.
      */
-    private function recordEntryType(int $rev, string $sid, string $boatId, string $wants): void
+    private function recordEntryType(int $rev, string $sid, string $boatId, string $wants, bool $isAgreed = true): void
     {
         $account = $this->doc('accounts', "{$sid}__$boatId") ?? (object) ['payments' => []];
-        $account->cat = $wants;
+        $account->cat = $isAgreed ? $wants : $account->cat ?? 'single';
         $account->asked = $wants;
         $this->keep($rev, 'accounts', "{$sid}__$boatId", $account);
     }

@@ -219,7 +219,7 @@ const Store = {
     return result;
   },
   // Does everything in work() as one save. While work runs, set, patch, del and many only collect their writes in
-  // this.queue; at the end they are sent together, so accepting sixteen entries is one request and not sixty. If
+  // this.queue; at the end they are sent together, so moving a season's deadlines with sixteen races is one request and not seventeen. If
   // that save fails, the records work() changed in State.all are put back as they were and the error is passed on.
   async batch(work) {
     if (this.queue) return work();
@@ -279,9 +279,10 @@ const Store = {
     if (this.queue) return this.later(col, id);
     return this.run(() => this.db.doc(col + '/' + id).delete());
   },
-  // Accepts submissions, by their keys (inboxKey in app/admin.js). The server does it.
-  decide(keys) {
-    return this.run(() => this.db.decide({ answer: 'accept', keys }));
+  // Accepts or declines submissions, by their keys (inboxKey in app/admin.js). answer is 'accept' or 'decline', and the
+  // server does the rest (host/inc/decide.php).
+  decide(answer, keys) {
+    return this.run(() => this.db.decide({ answer, keys }));
   },
   // Changes the signed-in owner's own record, for example setMine({ boats }). Refused until that record has
   // arrived, because saving before then would wipe what is already in it. The page shows the change at once, and

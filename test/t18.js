@@ -162,7 +162,9 @@ Lists.start({ irc: Lists.SEABHAC });
   }
   const toastShown = page =>
     page
-      .waitForFunction(() => /Somebody else has just dealt/.test(document.body.innerText), null, { timeout: 5000 })
+      .waitForFunction(() => /was dealt with already, so nothing was saved/.test(document.body.innerText), null, {
+        timeout: 5000,
+      })
       .then(() => true)
       .catch(() => false);
   const told = [toastShown(office), toastShown(colleague)];

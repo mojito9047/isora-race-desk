@@ -111,7 +111,7 @@ trait Accept
 
     /**
      * Whether an entry can be accepted without anybody looking at it. The race office has to look when a new boat is
-     * incomplete or its sail number is on file, when somebody of the owner's name is on file but not with this account, and
+     * incomplete, when its sail number is on file for a boat without an account, when somebody of the owner's name is on file but not with this account, and
      * when it has added, declined or deleted this boat's entry in the race itself.
      */
     private function needsNobody(string $uid, stdClass $portal, stdClass $sent): bool
@@ -123,6 +123,9 @@ trait Accept
         $boatId = $this->officeBoat($uid, (string) $sent->bid);
         if ($boatId === null) {
             return $this->isNewBoat(self::sentBoat($portal, (string) $sent->bid));
+        }
+        if ($this->unlinkedBoat(self::word($this->doc('boats', $boatId)->sail ?? null)) !== null) {
+            return false; // nobody has said yet whether the two are the same boat: an earlier entry was declined
         }
         // a deleted entry still has its row, so this finds it too
         $id = "{$sent->raceId}__$boatId";

@@ -75,7 +75,7 @@ const owner = (name, boats, more = {}) => ({
         ),
       [answer, keys],
     );
-  // The keys of what waits, as the race office's page has them now: "entry~comp1~r1__b1~2-1".
+  // The keys of what waits, as the race office's page has them now: "entry~comp1~r1__b1~Ann Byrne|Ann Byrne||2|1".
   const waiting = async () => {
     await catchUp();
     return office.evaluate(() => Admin.inbox().map(item => item.key));
@@ -94,7 +94,11 @@ const owner = (name, boats, more = {}) => ({
   const [boatKey, ...entryKeys] = await waiting();
   assert.deepEqual(
     [boatKey, ...entryKeys],
-    ['boat~comp1~b1~1', 'entry~comp1~r1__b1~2-1', 'entry~comp1~closed__b1~2-1'],
+    [
+      'boat~comp1~b1~Ann Byrne|1',
+      'entry~comp1~r1__b1~Ann Byrne|Ann Byrne||2|1',
+      'entry~comp1~closed__b1~Ann Byrne|Ann Byrne||2|1',
+    ],
   );
   assert.equal(await decide(alex, 'accept', [boatKey]), 'not_found');
   assert.equal(await decide(office, 'accept', []), 'invalid_argument');
@@ -109,8 +113,16 @@ const owner = (name, boats, more = {}) => ({
     { a: 1 },
   ])
     assert.equal(await decide(office, 'accept', [key]), 'dealt', String(key));
-  // the owner changes the boat after the page was drawn: nothing of the lot is accepted
+  // the owner changes something after the page was drawn: nothing of the lot is accepted
   const sent = store.get('portal/comp1');
+  for (const change of [
+    { cats: { '2027_b1': 'sponsor' } },
+    { profile: { ...sent.profile, name: 'Somebody Else' } },
+    { entries: { ...sent.entries, r1__b1: { ...sent.entries.r1__b1, skipper: 'Somebody Else' } } },
+  ]) {
+    store.set('portal/comp1', { ...sent, ...change });
+    assert.equal(await decide(office, 'accept', [entryKeys[0]]), 'dealt', JSON.stringify(change));
+  }
   store.set('portal/comp1', { ...sent, boats: { b1: { ...sent.boats.b1, sail: 'IRL 1111', colour: 'Blue', at: 3 } } });
   assert.equal(await decide(office, 'accept', [entryKeys[0]]), 'dealt');
   assert.equal(await decide(office, 'accept', [boatKey, ...entryKeys]), 'dealt');
@@ -175,7 +187,78 @@ const owner = (name, boats, more = {}) => ({
   assert.equal(store.get('feedback/comp1').accounts['2027_b1'].due, 650);
   ok('an entry on file is renewed, with the way of paying, and the owner is told what it costs');
 
-  assert.deepEqual([office, alex, namesake].flatMap(page => page.errors), []);
+  // ---------- Declining, and ways of paying ----------
+  store.set('portal/comp3', {
+    ...owner('Carl Test', { b1: { name: 'Third', sail: 'IRL 3333', races: ['r1'] } }),
+    cats: { '2027_b1': 'block' },
+  });
+  const [thirdBoat, thirdEntry] = await waiting();
+  assert.equal(await decide(office, 'decline', [thirdBoat]), 'invalid_argument');
+  assert.equal(await decide(office, 'decline', [thirdEntry]), 'ok');
+  const [[thirdId]] = madeFrom('boats', 'comp3'),
+    [[, declined]] = madeFrom('entries', 'comp3');
+  assert.deepEqual([declined.status, declined.log.at(-1).msg], ['rejected', 'Entry declined']);
+  assert.equal(store.get('feedback/comp3').entries.r1__b1.status, 'rejected');
+  assert.equal(store.get('accounts/2027__' + thirdId), undefined);
+  assert(!store.get('public/e_r1').items.some(item => item.boat === 'Third'));
+  const [typeKey, ...others] = await waiting();
+  assert.deepEqual([typeKey, others], ['cat~comp3~2027_b1~Carl Test|block|1', []]);
+  ok('a declined entry stays on record, the owner is told, and the way of paying is still open');
+
+  assert.equal(await decide(office, 'decline', [typeKey]), 'ok');
+  const kept = store.get('accounts/2027__' + thirdId);
+  assert.deepEqual([kept.cat, kept.asked], ['single', 'block']);
+  assert.deepEqual(await waiting(), []);
+  store.set('portal/comp3', { ...store.get('portal/comp3'), cats: { '2027_b1': 'sponsor' } });
+  assert.equal(await decide(office, 'accept', await waiting()), 'ok');
+  assert.equal(store.get('accounts/2027__' + thirdId).cat, 'sponsor');
+  ok('another way of paying is declined once, and can be asked for again');
+
+  // a boat and an owner on file, and somebody without a link to them whose entry is declined
+  const onFile = { name: 'Known', sail: 'IRL 7777', cls: 'IRC', ratings: [], skipperId: 'eve' };
+  store.set('boats/known', onFile);
+  store.set('skippers/eve', { name: 'Eve Known' });
+  await harness.open({ id: 'comp4', level: 'interact' }, { hash: '#enter', clock: CLOCK });
+  store.set('portal/comp4', {
+    ...owner('Eve Known', { b1: { name: 'Stranger', sail: 'IRL 7777', races: ['r1', 'r2'] } }),
+    cats: { '2027_b1': 'block' },
+  });
+  const strangers = await waiting();
+  assert.equal((await office.innerText('main')).split('Matches a boat on file by sail number').length - 1, 3);
+  assert.equal(await decide(office, 'decline', [strangers.find(key => key.includes('r1__b1'))]), 'ok');
+  const { list: whatTheListSays, ...known } = store.get('boats/known');
+  assert.deepEqual([known, store.get('skippers/eve')], [onFile, { name: 'Eve Known' }]);
+  assert.equal(madeFrom('boats', 'comp4').length, 1);
+  // also in a season that accepts by itself, the boat's other entry waits for the race office
+  const season = store.get('seasons/2027');
+  await office.evaluate(season => Store.set('seasons', '2027', season), { ...season, auto: 'now' });
+  assert.deepEqual(
+    madeFrom('entries', 'comp4').map(([, entry]) => entry.status),
+    ['rejected'],
+  );
+  assert.equal(await decide(office, 'decline', await waiting()), 'ok');
+  await office.evaluate(season => Store.set('seasons', '2027', season), season);
+  assert.equal(await decide(office, 'decline', await waiting()), 'ok');
+  assert.deepEqual(await waiting(), []);
+  ok('declining links nobody to a boat or an owner on file');
+
+  // ---------- Accept all ----------
+  const fleet = Object.fromEntries(
+    [...Array(12).keys()].map(n => ['f' + n, { name: 'Fleet ' + n, sail: 'IRL 50' + n, races: ['r1', 'r2'] }]),
+  );
+  store.set('portal/comp2', owner('Carl Test', { b1: { name: 'Carl’s', sail: 'IRL 2222', races: ['r1'] }, ...fleet }));
+  await catchUp();
+  await office.click('text=Accept all 36');
+  await office.waitForSelector('text=All 36 accepted');
+  assert.equal(madeFrom('entries', 'comp2').length, 25);
+  assert.equal(store.get('public/e_r2').items.length, 13);
+  assert.deepEqual(await waiting(), []);
+  ok('everything that waits is accepted in one go');
+
+  assert.deepEqual(
+    [office, alex, namesake].flatMap(page => page.errors),
+    [],
+  );
   await harness.stop();
 })().catch(error => {
   console.error(error);

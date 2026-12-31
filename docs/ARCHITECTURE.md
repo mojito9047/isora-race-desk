@@ -104,7 +104,7 @@ Crew, payments and the rating lists have tables of their own (`racedesk_crew`, `
 
 | File | Subject |
 | --- | --- |
-| `decide.php` | Accepting what owners send: what the race office decides, and the race office's records that come from it, also when an entry is accepted automatically |
+| `decide.php` | Accepting and declining what owners send: what the race office decides, and the race office's records that come from it, also when an entry is accepted automatically |
 | `accept.php` | Which entries are accepted automatically when the season allows. (What an owner may send is decided in `App::stamp`, in `app.php`) |
 | `publish.php` | The public schedule and entry lists, rewritten with every change that affects them |
 | `answers.php` | What each owner is told: decisions, fees and ratings, rewritten in the same way |

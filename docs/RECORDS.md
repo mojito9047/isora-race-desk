@@ -30,7 +30,7 @@ Things that hold for all of them:
 The hardest thing to see from the code is this. What an owner **sends** and what the race office **holds** are separate records:
 
 1. The owner's page writes to `portal/<account>`: their details, boats and entries.
-2. The race office accepts it (or the server does, if the season says so). That makes or updates `boats`, `skippers`, `accounts` and `entries`. Each boat and entry made this way has a `portal` field that points back to what was sent.
+2. The race office accepts it (or the server does, if the season says so). In both cases `host/inc/decide.php` makes the race office's records of it. That makes or updates `boats`, `skippers`, `accounts` and `entries`. Each boat and entry made this way has a `portal` field that points back to what was sent.
 3. The server tells the owner the outcome in `feedback/<account>`, and writes the entry list anyone may see to `public/e_<race>`, in the same save.
 
 So a boat has two ids. `bid` is always the owner's own id for it, inside their portal record. `boatId` is the race office's. The two are different. Likewise `eid` is the owner's id for an entry, `<race>__<bid>`, and the race office's id for it is `<race>__<boatId>`.

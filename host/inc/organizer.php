@@ -112,7 +112,9 @@ New boats, changed boat details, new entries and changes of entry type wait for 
 2. Press **Accept** or **Decline**, or **Accept all** when everything looks right. Boat details can only be accepted.
 3. To tell a competitor why, open the entry under **Entries** and fill in **Note to the competitor**. They see it on My entries.
 
-**Accept all** saves everything together. If it fails, nothing has been accepted, so press it again. If somebody else has just accepted one of the same entries, the app says so and shows what is left.
+**Accept all** saves everything together. If it fails, nothing has been accepted, so press it again.
+
+If an owner has changed a boat or entry since you opened the page, or somebody else has just dealt with it, **Accept** and **Decline** do nothing. The page says so and shows what is left.
 
 **To let volunteers know about new entries:** below the list, press **Send copies** and give their email addresses, one on each line. Each time a boat is entered, by its owner or crew manager, they get a copy of the owner’s confirmation. It gives the boat, the owner’s name, the races and the fee, but no contact details. Remove an address when that person no longer helps.
 
