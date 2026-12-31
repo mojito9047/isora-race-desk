@@ -23,7 +23,7 @@ To stay signed in, leave **Remember me** ticked when you sign in. It lasts for 1
 1. Open the invitation link from the boat’s owner.
 2. Press **Create an account**, or **Sign in** if you already have an ISORA website account.
 3. If you are emailed a link to confirm your address, open it, then sign in. Look in your junk folder if it does not arrive.
-4. Press **Join the crew** on **My entries**. If the invitation is not there, open the owner’s link again.
+4. Press **Join the crew** at the top of **My entries**. If the invitation is not there, open the owner’s link again.
 5. The page then says “You are in the crew of” and the boat’s name. There is nothing more to accept.
 6. Fill in your details, as described below.
 
@@ -74,7 +74,7 @@ Only the race office and owners with an accepted entry see your listing. It come
 1. Their message appears at the top of **Crew Match**. Check there, even if you get no email.
 2. Press **Yes, share my number and email**, or **No thanks**. You see each other’s mobile and email only after a yes.
 3. Talk to the owner and agree the arrangements.
-4. When the owner invites you to the crew, press **Join the crew** on **My entries**.
+4. When the owner invites you to the crew, press **Join the crew** at the top of **My entries**.
 
 To stop sharing, press **Stop sharing my details**, then press it again.
 

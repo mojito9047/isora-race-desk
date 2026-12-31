@@ -1324,6 +1324,11 @@ button {
   }
   #nav a {
     order: 2;
+    font-size: 14px;
+    padding-inline: 5px;
+  }
+  #nav a:first-child {
+    margin-left: -5px;
   }
   #nav a.desk,
   .brand,

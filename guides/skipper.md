@@ -162,7 +162,7 @@ Each race on **My entries** says **Ready to race** when nothing is outstanding a
 - **Entry: With the race office:** Nothing. They have not decided yet.
 - **Entry: Taken out by the race office:** You are not in this race any more. Contact the race office if that is a mistake.
 - **Entry: Declined:** You are not in this race. Read the note under the race, or contact the race office.
-- **Entry fee: an amount due:** Press **Pay** under **Entry fees**, or follow the note there about how to pay.
+- **Entry fee: an amount due:** This is what is due for that race, or for the season with a block or sponsor entry. Press **Pay** under **Entry fees**, or follow the note there about how to pay.
 - **Entry fee: Payment clearing:** Nothing. PayPal is still clearing it, so do not pay again.
 - **Rating: No match on the IRC list, or the YTC list:** Press **Edit boat** and make the name and sail number the same as on your certificate. If they already are, contact the race office.
 - **Rating: Not found, contact the race office:** The deadline has passed and no rating was found for the certificate you chose. The race office can set it.
