@@ -991,11 +991,13 @@ VIEW.enter = () => {
           startedB = Rules.start(b.race) <= time;
         return startedA - startedB || (startedA ? byDate(b.race, a.race) : byDate(a.race, b.race));
       }); // races ahead first, then the latest sailed
-  const up = entries.filter(entry => Rules.start(entry.race) > now()),
+  // The races still to sail: not those that are cancelled, or whose entry was declined or taken out.
+  const up = entries.filter(entry => Rules.start(entry.race) > now() && !entryOver(entry.id, entry.race)),
     stage = !person ? 0 : !boats.length ? (PLUG.crewOnly?.() ? -1 : 1) : 2;
   return html`
     ${head}
     <section class="wrap sec">
+      ${PLUG.mineFirst?.()}
       <div class="cards">
         <article class="${stage === 0 ? 'todo' : ''}">
           <h2>Your details</h2>
@@ -1054,10 +1056,10 @@ VIEW.enter = () => {
     </section>
   `;
 };
-// The owner's own contact details and shore contact. host/crew-member.js adds the age and host/safety.js the personal
-// beacons.
+// The owner's own contact details and shore contact. Somebody new finds the name and email of their account filled in.
+// host/crew-member.js adds the age and host/safety.js the personal beacons.
 DLG.profile = () => {
-  const person = State.mine.profile || {};
+  const person = State.mine.profile || PLUG.account?.() || {};
   return {
     title: 'Your details',
     body: html`

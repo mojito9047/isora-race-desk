@@ -178,16 +178,31 @@
       ${earlierMine()}
     `;
   };
+  // What is still due for one entry of the owner's. fee is what the boat owes for the season, some of which may be for
+  // races entered later. A block or sponsor entry, and one that has reached the block price, is one price for the whole
+  // season, so then it is all of it.
+  const leftFor = (fee, entry) => {
+    const season = seasonBy(fee.sid),
+      raceOf = one => site().races.find(race => race.id === one.raceId);
+    const entered = Object.values(State.mine.entries || {})
+      .filter(one => one.bid === fee.bid && raceOf(one)?.seasonId === fee.sid)
+      .filter(one => !['rejected', 'withdrawn'].includes(decisionOn(one.raceId + '__' + one.bid, raceOf(one))))
+      .filter(one => !one.withdrawn)
+      .sort((one, other) => one.at - other.at || byDate(raceOf(one), raceOf(other)));
+    const races = entered.map(raceOf),
+      place = entered.findIndex(one => one.raceId === entry.raceId),
+      paysByRace = fee.cat === 'single' && !fee.capped;
+    // The server knows entries that this page does not when the race office made them. Then the sums differ.
+    const sameSum = Rules.feeDue(season, 'single', races) === fee.due;
+    return paysByRace && sameSum && place >= 0 ? Rules.raceOwes(season, races, place, fee.paid) : left(fee);
+  };
   // The fee line in what an entry still needs.
   PLUG.fee = (entry, race) => {
     const fee = pay.fees[race.seasonId + '_' + entry.bid];
-    return fee
-      ? fee.waiting
-        ? ['', 'Payment clearing']
-        : left(fee) > 0
-          ? ['warn', Rules.money(left(fee), fee.currency) + ' due']
-          : ['ok', 'Paid']
-      : ['ok', 'Nothing due'];
+    if (!fee) return ['ok', 'Nothing due'];
+    if (fee.waiting) return ['', 'Payment clearing'];
+    const due = left(fee) > 0 ? leftFor(fee, entry) : 0;
+    return due > 0 ? ['warn', Rules.money(due, fee.currency) + ' due'] : ['ok', 'Paid'];
   };
   // Added to the "Choose races" dialog.
   PLUG.payText = sid =>

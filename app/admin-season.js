@@ -541,7 +541,7 @@ const moveLine = ({ key, was, moved, passed, ask }, value, locked) => {
   return html`
     <li>
       <b>${text.name}:</b> ${value ? Rules.fDT(value) : 'the season default'}, was ${Rules.fDT(was)}.
-      ${late && 'That has passed, so it closes as soon as you save.'}
+      ${late ? ' That has passed, so it closes as soon as you save.' : ''}
     </li>
   `;
 };

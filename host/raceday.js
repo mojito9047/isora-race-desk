@@ -69,6 +69,8 @@
   // The same, with its day when that is not the day of the race.
   const when = (time, race) =>
     clockTime(time) + (time.slice(0, 10) === race.date ? '' : ' ' + Rules.fDay(time.slice(0, 10)));
+  // The day and the time of a finish or a retirement: "Sat 17 Apr 18:04:05".
+  const dayAndTime = time => `${Rules.fDay(time.slice(0, 10))} ${clockTime(time)}`;
   const STAY = 'This does not replace calling the race office or the Coastguard as the sailing instructions ask.';
   // Whether a boat is going to start, as [colour, words]. A boat that finished or retired must have started.
   const intent = (day, race) => {
@@ -484,7 +486,7 @@
     html`
       <h3>Finish declaration</h3>
       <dl class="said">
-        <div><dt>Finish time</dt><dd>${finish.time.replace('T', ' ')}</dd></div>
+        <div><dt>Finish time</dt><dd>${dayAndTime(finish.time)}</dd></div>
         <div><dt>Declared by</dt><dd>${finish.name}</dd></div>
         ${finish.at && html`<div><dt>Sent</dt><dd>${Rules.fDT(finish.at)}, by ${finish.by}</dd></div>`}
         <div>
@@ -525,7 +527,7 @@
     html`
       <h3>Retirement</h3>
       <dl class="said">
-        <div><dt>Time retired</dt><dd>${retired.time.replace('T', ' ')}</dd></div>
+        <div><dt>Time retired</dt><dd>${dayAndTime(retired.time)}</dd></div>
         <div><dt>Reason, and where heading</dt><dd>${retired.note || 'Not given'}</dd></div>
         ${retired.at && html`<div><dt>Sent</dt><dd>${Rules.fDT(retired.at)}, by ${retired.by}</dd></div>`}
       </dl>

@@ -21,6 +21,13 @@ const DIST = __dirname + '/../dist/racedesk',
   assert.equal(Rules.feeDue({ fees: { offshore: 150 } }, 'single', offshore(6)), 900);
   assert.equal(Rules.feeDue(season, 'single', [{ series: 'CI', status: 'cancelled' }]), 75);
   ok('pay per race is capped at the block fee over the season, and a cancelled race is still charged');
+  const races = [{ fee: 12 }, { fee: 5 }, { fee: 20 }],
+    owed = paid => races.map((race, place) => Rules.raceOwes({ fees: {} }, races, place, paid));
+  assert.deepEqual(owed(0), [12, 5, 20]);
+  assert.deepEqual(owed(12), [0, 5, 20]);
+  assert.deepEqual(owed(14.5), [0, 2.5, 20]);
+  assert.deepEqual(owed(37), [0, 0, 0]);
+  ok('what was paid counts for the races in the order they were entered');
 }
 {
   assert.equal(Rules.ircClass({}, 'IRC', 1.07), 'IRC Class 0');
@@ -317,7 +324,7 @@ Lists.start({ irc: Lists.SEABHAC });
   await wait(office, 1500);
   await goTo(office, '#admin-inbox');
   while (await office.locator('main [data-act=decline]').count()) {
-    await office.locator('main [data-act=decline]').first().click();
+    await office.locator('main [data-act=decline]').first().dblclick();
     await wait(office, 2000);
   }
   await goTo(office, '#admin-fees');

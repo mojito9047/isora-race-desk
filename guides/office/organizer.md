@@ -101,7 +101,7 @@ To take a PDF away, press **Remove the file**, then **Save**.
 New boats, changed boat details, new entries and changes of entry type wait for you under **Submissions**. The number beside it shows how many. Each entry also shows whether its fees are paid, and you can accept one that is not.
 
 1. Read each one. For a boat already on file, the app lists what changed.
-2. Press **Accept** or **Decline**, or **Accept all** when everything looks right. Boat details can only be accepted.
+2. Press **Accept**, or press **Decline** and then press it again. Or press **Accept all** when everything looks right. Boat details can only be accepted.
 3. To tell a competitor why, open the entry under **Entries** and fill in **Note to the competitor**. They see it on My entries.
 
 **Accept all** saves everything together. If it fails, nothing has been accepted, so press it again.

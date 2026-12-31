@@ -28,6 +28,8 @@ Called from `app/public.js` unless it says otherwise.
 | `hero()` | Something at the top of the schedule | `finder` |
 | `steps(race)` | More deadlines for a race: `[[label, clock time]]`. Also used by the race office. Only for deadlines to show: for the crew list's own deadline use `crewDue` | `crew` |
 | `racePapers(race)` | The documents on a race's page | `papers` |
+| `mineFirst()` | What comes before everything else on My entries: invitations to answer | `crew` |
+| `account()` | The account's `{ name, email }`, to fill in Your details the first time | `crew` |
 | `mine()` | More sections on My entries | `crew`, `pay`, `manager` |
 | `nowIds()` | The entries shown in the "Your next race" panel, so that they are not shown twice | `raceday` |
 | `crewOnly()` | True for someone who is here as crew, who is then not asked for a boat | `crew` |

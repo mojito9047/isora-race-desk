@@ -125,6 +125,9 @@ const RATED = [
   await ask('sponsor');
   await wait(office);
   await office.click('main [data-act=decline]');
+  assert.equal(await office.innerText('main [data-act=decline]'), 'Press again to decline');
+  assert(!/Nothing is waiting/.test(await inbox()), 'one press declines nothing');
+  await office.click('main [data-act=decline]');
   await wait(office, 1500);
   assert.equal(account().cat, 'block');
   assert(/Nothing is waiting/.test(await inbox()));
@@ -182,7 +185,7 @@ const RATED = [
   const officeLater = await harness.open({ id: 'admin1', level: 'admin' }, { hash: '#admin-inbox', clock });
   await wait(officeLater, 1200);
   assert(!/Entry type: Third/.test(await officeLater.innerText('main')));
-  await officeLater.click('main [data-act=decline]');
+  await officeLater.dblclick('main [data-act=decline]');
   await wait(officeLater, 1500);
   assert(/Entry type: Third/.test(await officeLater.innerText('main')));
   assert(
@@ -198,7 +201,8 @@ const RATED = [
   const lateOwner = await harness.open({ id: 'comp3', level: 'interact' }, { hash: '#enter', clock });
   await wait(lateOwner);
   assert.equal(await lateOwner.innerText('.entry header .chip'), 'Declined');
-  ok('a declined entry brings no fee and says so');
+  assert(/You have 0 races ahead/.test(await lateOwner.innerText('main')));
+  ok('a declined entry brings no fee, says so, and is not counted as a race ahead');
   await officeAgain.evaluate(() => (location.hash = '#admin-inbox'));
   await wait(officeAgain, 300);
 
@@ -226,6 +230,7 @@ const RATED = [
     const button = document.querySelector('main [data-act=accept]').cloneNode(true);
     await ACT.accept(button.dataset, button);
     await ACT.accept(button.dataset, button);
+    await ACT.decline(button.dataset, button);
     await ACT.decline(button.dataset, button);
   });
   await wait(officeLast, 1500);

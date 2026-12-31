@@ -73,3 +73,35 @@
     display: none !important;
   }
 }
+
+/* On a small phone the name with its links takes one line and the menu another, so both are set smaller. With the link
+   to the race office the first line can still need two on the smallest ones. */
+@media (max-width: 380px) {
+  .rd.full .brand.fullonly {
+    gap: 6px;
+    font-size: 19px;
+  }
+  .rd.full .brand svg {
+    width: 22px;
+  }
+  .rd.full .site.fullonly,
+  .rd.full #acct a,
+  .rd.full #nav a {
+    font-size: 13px;
+  }
+  .rd.full #acct {
+    margin-left: 8px;
+  }
+  .rd.full #nav a {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 340px) {
+  .rd.full header > .wrap {
+    column-gap: 0 !important;
+  }
+  .rd.full #nav a {
+    margin-right: 1px;
+    padding-inline: 2px;
+  }
+}

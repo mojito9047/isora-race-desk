@@ -60,6 +60,8 @@
         hint: 'ISORA asks for this only from people under 25',
       })}
     `;
+  // The name and email of the account, for details that were never filled in.
+  PLUG.account = () => Host.me();
   const profile = DLG.profile;
   // "Your details" with the age checked: a date of birth is needed under 25, and is not kept for anyone else.
   // args.joined is the boat whose crew they have just joined, when that is why the dialog opened.
@@ -151,27 +153,36 @@
       </article>
     `;
   };
-  // "Sailing as crew" on My entries: invitations to answer, and the boats this person sails on with their races
-  // ahead. An invitation from a link that was just opened is accepted with the link's token, one found by the
-  // person's email address by its id.
-  PLUG.mine = () => {
-    const waiting = [
-      ...(openedInvite && !Crew.mine.invites.some(invitation => invitation.id === openedInvite.id)
-        ? [{ ...openedInvite, token: 1 }]
-        : []),
-      ...Crew.mine.invites,
-    ];
-    if (!waiting.length && !Crew.mine.aboard.length) return '';
+  // The invitations this person still has to answer. The one from a link that was just opened is accepted with the
+  // link's token, one found by the person's email address by its id.
+  const invitations = () => [
+    ...(openedInvite && !Crew.mine.invites.some(invitation => invitation.id === openedInvite.id)
+      ? [{ ...openedInvite, token: 1 }]
+      : []),
+    ...Crew.mine.invites,
+  ];
+  // At the top of My entries: the invitations to answer, and that one was just accepted. Below everything else, somebody
+  // who opened the link on a phone would not see them.
+  PLUG.mineFirst = () => {
+    const waiting = invitations(),
+      joined = joinedBoat && Crew.mine.aboard.length > 0;
     return html`
-      <h2>Sailing as crew</h2>
       ${
-        joinedBoat &&
+        joined &&
         html`
           <p class="note ok" role="status">
             <b>You are in the crew of ${joinedBoat}.</b> There is nothing more to accept.
           </p>
         `
       }
+      ${waiting.length > 0 && html`<h2>Join a crew</h2>${waiting.map(invitationCard)}`}
+    `;
+  };
+  // "Sailing as crew" on My entries: the boats this person sails on with their races ahead.
+  PLUG.mine = () => {
+    if (!Crew.mine.aboard.length) return '';
+    return html`
+      <h2>Sailing as crew</h2>
       ${
         !Crew.mine.ready &&
         html`
@@ -185,7 +196,6 @@
           </p>
         `
       }
-      ${waiting.map(invitationCard)}
       ${Crew.mine.aboard.map(aboardCard)}
     `;
   };

@@ -366,6 +366,14 @@ const Rules = {};
     const sum = raceFees(season, races);
     return fees.block > 0 ? Math.min(sum, fees.block) : sum;
   };
+  // How much of what a boat still owes belongs to one race, when it pays race by race. What was paid counts for the
+  // races in the order they were entered, so a race that was paid for stays paid when the boat enters another one.
+  // races are the ones the boat is in, in that order, and place is where this one stands among them.
+  Rules.raceOwes = (season, races, place, paid) => {
+    const before = Rules.feeDue(season, 'single', races.slice(0, place)),
+      withThis = Rules.feeDue(season, 'single', races.slice(0, place + 1));
+    return Math.max(0, Math.round((withThis - Math.max(before, paid)) * 100) / 100);
+  };
   // An amount with its currency: "€75", or "€75.50" when there are cents.
   Rules.money = (amount, cur) =>
     new Intl.NumberFormat('en-IE', {

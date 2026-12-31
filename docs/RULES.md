@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.27.1. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.27.2. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -135,6 +135,7 @@ The class and the double-handed tick appear on the public entry list, in the rac
 - An owner pays in one of three ways for a boat and season: per race (coastal or offshore fee, or a race's own fee), a block entry for the whole season, or a sponsor entry.
 - Paying per race never costs more than the block entry. The total is counted over the whole season, all races included.
 - Example with fees of 75 (coastal), 150 (offshore) and 650 (block): four offshore races cost 600; a fifth brings the total to 650, not 750, and every further race that season adds nothing.
+- What an owner has paid counts for the races in the order they were entered. So on My entries a race that was paid for still says Paid when the boat enters another one, which shows its own fee. A block or sponsor entry, or a boat that has reached the block price, shows what is left for the season. *Race Desk.* Code: `Rules.raceOwes`.
 - Only entries that wait under Submissions or are accepted count, on the owner's page and on the race office's Fees page alike. An entry the race office declined or withdrew is not charged, and a boat with no other entry in the season then owes nothing, also with a block or sponsor entry. *Peter's decision, December 2026.*
 - When an owner asks for another way of paying, both pages show its price at once, also while the change waits under Submissions.
 - Payment is by PayPal when its keys are set, or as the season's "how to pay" note says. The race office records other payments by hand. A payment on file cannot be changed or removed; a mistake is put right with a minus figure. Two people can record payments for one boat at the same time, and both stay. An unpaid entry still reaches the race office, unless the season accepts only paid entries automatically.

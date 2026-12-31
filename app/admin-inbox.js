@@ -124,10 +124,12 @@ const pressedItem = data => {
   }
   return item;
 };
-// Has the server accept or decline one submission, and says what was done.
+// Has the server accept or decline one submission, and says what was done. Declining asks for a second press, because
+// it cannot be taken back here: the race office would have to change the entry itself.
 const decideOn = async (answer, data, element) => {
   const item = pressedItem(data);
   if (!item) return;
+  if (answer === 'decline' && !twice(element, 'Press again to decline')) return;
   element.disabled = true;
   await Store.decide(answer, [item.key]);
   toast(answer === 'accept' ? 'Accepted' : item.kind === 'cat' ? 'Change declined' : 'Entry declined');
