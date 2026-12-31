@@ -10,12 +10,8 @@ namespace Isora\RaceDesk;
 use stdClass;
 
 /**
- * Two things the server does by itself, so that no race office page has to be open:
- *
- * 1. Accepting entries, when a season asks for it. Its `auto` is 'now', or 'paid' for once nothing is owed.
- * 2. Keeping the published entry lists (public/e_<race>) up to date after an owner's or crew manager's save, a payment,
- *    a rating look-up or an update of the race desk. What the race office itself changes is published by its own browser
- *    (Admin.background in app/admin.js), which also takes down a list that has become empty.
+ * Accepting entries by itself, when a season asks for it, so that no race office page has to be open. The season's
+ * `auto` is 'now', or 'paid' for once nothing is owed.
  *
  * Anybody can make an account, so whatever would touch a record the race office already has is left to the race
  * office: a new boat whose sail number is on file but not linked to this person, or whose owner has the name of
@@ -29,17 +25,14 @@ trait Accept
     /**
      * Runs after every save, inside the same transaction, and does what the change leads to. $paths are the records
      * that were saved. A changed boat, entry or race may mean a rating to look up; a changed season, race or
-     * account may let entries in that were waiting; an owner's own record may do both and changes the entry lists.
+     * account may let entries in that were waiting; an owner's own record may do both. The published entry lists need
+     * nothing here: see publish.php.
      */
     private function follow(int $rev, array $paths): void
     {
         $uids = [];
-        $decided = []; // races in which the race office saved or deleted an entry
         foreach ($paths as $path) {
             [$collection, $id] = explode('/', $path, 2);
-            if ($collection === 'entries') {
-                $decided[strstr($id, '__', true)] = true; // an entry's id is <race>__<boat>
-            }
             if (in_array($collection, ['boats', 'entries', 'races'], true)) {
                 $this->ratingsSoon();
             }
@@ -58,20 +51,13 @@ trait Accept
                 }
             }
         }
-        // The race office's page rewrites these lists as well. If it is closed straight after a decision, that never happens,
-        // and a declined boat would stay on the public list.
-        if ($decided) {
-            $this->publishRaces($rev, array_map('strval', array_keys($decided)), $this->all('entries'));
-        }
         // for each person whose entries may be affected
         foreach (array_keys($uids) as $uid) {
             $uid = (string) $uid;
             $done = $this->autoAccept($rev, $uid);
             if ($done) {
                 $this->ratingsSoon();
-            }
-            if ($done || in_array("portal/$uid", $paths, true)) {
-                $this->publishFor($rev, $uid, $done);
+                $this->tellAccepted($rev, $uid, $done);
             }
         }
     }
@@ -272,153 +258,18 @@ trait Accept
         );
     }
 
-    /* ---------- the public entry lists, by the same rules as Admin.projection in admin.js ---------- */
-    /**
-     * Rewrites the published entry lists of the races one person is in, and tells them which of their entries were
-     * accepted ($done) and what they owe.
-     */
-    private function publishFor(int $rev, string $uid, array $done): void
+    /** Tells an owner which of their entries were accepted ($done, by the owner's entry ids) and what they owe. */
+    private function tellAccepted(int $rev, string $uid, array $done): void
     {
-        $portal = $this->doc('portal', $uid);
-        $entries = $this->all('entries');
-        $touched = [];
-        foreach ($entries as $entry) {
-            if (($entry->portal->uid ?? '') === $uid) {
-                $touched[$entry->raceId] = true;
-            }
+        $feedback = $this->doc('feedback', $uid) ?? new stdClass();
+        $feedback->entries = self::obj($feedback->entries ?? null);
+        $feedback->accounts = self::obj($feedback->accounts ?? null);
+        foreach ($done as $eid) {
+            $feedback->entries->$eid = ['status' => 'accepted', 'note' => ''];
         }
-        if ($touched) {
-            $this->publishRaces($rev, array_map('strval', array_keys($touched)), $entries);
+        foreach ($this->feesOf($uid) as $key => $fee) {
+            $feedback->accounts->$key = ['due' => $fee['due'], 'paid' => $fee['paid'], 'cat' => $fee['cat']];
         }
-        if ($done) {
-            $feedback = $this->doc('feedback', $uid) ?? new stdClass();
-            $feedback->entries = self::obj($feedback->entries ?? null);
-            $feedback->accounts = self::obj($feedback->accounts ?? null);
-            foreach ($done as $eid) {
-                $feedback->entries->$eid = ['status' => 'accepted', 'note' => ''];
-            }
-            foreach ($this->feesOf($uid) as $key => $fee) {
-                $feedback->accounts->$key = ['due' => $fee['due'], 'paid' => $fee['paid'], 'cat' => $fee['cat']];
-            }
-            $this->keep($rev, 'feedback', $uid, $feedback);
-        }
-    }
-
-    /**
-     * Raise this when the published entry lists gain or change a field, so that every site rewrites them after the
-     * update. Version 3 is for clearOfficeCopies, which runs in the same go. Version 4 leaves out a
-     * certificate that nobody recorded. Version 5 is a new order, which the race office's page arrives at as well.
-     * Version 6 adds the boat's photo.
-     *
-     * Raise LISTS in host/sync.js with it. A race office page that was open during the update still writes the lists in
-     * the old form, and these are ignored (see write in app.php) until that page is loaded again.
-     */
-    private const LISTS_FORMAT = 6;
-
-    /**
-     * Rewrites every published entry list once after an update that changed what a list holds, so nobody has to open
-     * the race office first. In the same go it clears the race office's copies of people whose account is gone. Once
-     * that is done, it costs one small query each time it is called.
-     */
-    public function republish(): void
-    {
-        $format = $this->q("SELECT v FROM {meta} WHERE k = 'listsfmt'")->fetchColumn();
-        if ($format !== false && (int) $format >= self::LISTS_FORMAT) {
-            return;
-        }
-        $this->change(function (int $rev) use ($format): void {
-            $this->clearOfficeCopies($rev);
-            $entries = $this->all('entries');
-            foreach (array_keys($this->all('races')) as $rid) {
-                try {
-                    // one race that cannot be rewritten must not stop the others, or be tried again on every request
-                    $this->publishRaces($rev, [(string) $rid], $entries);
-                } catch (\Throwable $error) {
-                    error_log(
-                        "ISORA Race Desk: the entry list of race $rid could not be rewritten: " .
-                            $error->getMessage() .
-                            ' at ' .
-                            basename($error->getFile()) .
-                            ':' .
-                            $error->getLine(),
-                    );
-                }
-            }
-            $this->q(
-                $format === false
-                    ? "INSERT INTO {meta} (k, v) VALUES ('listsfmt', ?)"
-                    : "UPDATE {meta} SET v = ? WHERE k = 'listsfmt'",
-                [self::LISTS_FORMAT],
-            );
-        });
-    }
-
-    /**
-     * Rewrites the published entry list (public/e_<race>) of each race given: what visitors see, with no contact
-     * details. $entries are all entries. The race office's page writes the same list in Admin.projection
-     * (app/admin.js); keep the two in step.
-     */
-    private function publishRaces(int $rev, array $ids, array $entries): void
-    {
-        $now = $this->now();
-        $races = $this->all('races');
-        $seasons = $this->all('seasons');
-        $boats = $this->all('boats');
-        $people = $this->all('skippers');
-        $portals = $this->all('portal');
-        foreach ($ids as $rid) {
-            $race = $races[$rid] ?? null;
-            // nothing is published about a draft season, or a race that is not published yet
-            if (!$race || !($race->published ?? false) || ($seasons[$race->seasonId]->status ?? 'draft') === 'draft') {
-                continue;
-            }
-            $items = [];
-            foreach ($entries as $id => $entry) {
-                if ($entry->raceId !== $rid || $entry->status === 'rejected') {
-                    continue;
-                }
-                $boat = $boats[$entry->boatId] ?? new stdClass();
-                $sent = self::sentEntry($entry, $portals);
-                $rate = $this->raceRating($entry, $boat, $race, $sent, $now);
-                $item =
-                    [
-                        'id' => (string) $id,
-                        'boat' => $boat->name ?? '',
-                        'sail' => $boat->sail ?? '',
-                        'design' => $boat->design ?? '',
-                        'club' => $boat->club ?? '',
-                        'cls' => $entry->cls,
-                        'skipper' => $people[$entry->skipperId ?? '']->name ?? '',
-                        'rating' => $rate->tcc,
-                        'cert' => $rate->cert,
-                        'band' => $this->ircClass(
-                            $seasons[$race->seasonId] ?? null,
-                            (string) $entry->cls,
-                            $rate->tcc === null ? null : (float) $rate->tcc,
-                        ),
-                        'decl' => isset($entry->decl) || isset($sent->decl),
-                        'status' => $sent->withdrawn ?? false ? 'withdrawn' : $entry->status,
-                        'ref' => isset($entry->portal->uid) ? "{$entry->portal->uid}/{$entry->portal->eid}" : '',
-                    ] +
-                    (($boat->photo ?? '') !== '' ? ['photo' => $boat->photo] : []) +
-                    ($this->isDoubleHanded($entry) ? ['two' => true] : []) +
-                    (($entry->src ?? '') === 'results' ? ['old' => true] : []); // old: worked out from past results, so nothing is chased
-                // Old results say what rating was used, but not from which certificate. The race office's page leaves
-                // the field out as well, and the two must match or they keep replacing each other's list.
-                if (isset($entry->lock) && !isset($entry->lock->cert)) {
-                    unset($item['cert']);
-                }
-                $items[] = $item;
-            }
-            // the same order as listOrder in app/admin.js
-            usort($items, fn($a, $b) => strcasecmp($a['boat'], $b['boat']) ?: strcmp($a['id'], $b['id']));
-            $doc = ['raceId' => $rid, 'items' => $items];
-            $was = $this->doc('public', "e_$rid");
-            if ($items && json_encode($was) !== json_encode($doc)) {
-                $this->keep($rev, 'public', "e_$rid", $doc);
-            } elseif (!$items && $was) {
-                $this->store($rev, 'public', "e_$rid", null); // the last boat went, and a list is never empty
-            }
-        }
+        $this->keep($rev, 'feedback', $uid, $feedback);
     }
 }

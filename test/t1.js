@@ -1,11 +1,11 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-// Importing a real Sailwave results page (ISORA's 2026 results) into the race office, on the in-memory store.
+// Importing a real Sailwave results page (ISORA's 2026 results) into the race office.
 const H = require('./harness'),
   seed = require('./seed'),
-  fs = require('fs');
+  fs = require('fs'),
+  assert = require('assert');
 (async () => {
-  const harness = await H.start();
-  for (const path in seed) harness.store.set(path, seed[path]);
+  const harness = await H.start({ records: seed });
   const office = await harness.open({ id: 'admin1', level: 'admin' }, { hash: '#admin-results' });
   await office.waitForTimeout(1500);
   await office.selectOption('#season', '2026');
@@ -20,16 +20,13 @@ const H = require('./harness'),
   await office.click('[data-act=puball]');
   await office.waitForTimeout(3000);
   const counts = {};
-  for (const [key, value] of harness.store) {
-    const x = key.split('/')[0];
-    counts[x] = (counts[x] || 0) + 1;
-    if (JSON.stringify(value).length > 60000) console.log(key, JSON.stringify(value).length);
-  }
+  for (const key of harness.store.keys()) counts[key.split('/')[0]] = (counts[key.split('/')[0]] || 0) + 1;
   console.log(counts);
+  assert(counts.results > 0 && counts.standings > 0 && counts.boats > 0);
   await office.waitForTimeout(700);
   const writes = harness.writes();
   await office.waitForTimeout(1500);
-  console.log('idle writes', harness.writes() - writes, 'errors', office.errors, harness.refused);
+  assert.equal(harness.writes(), writes, 'an idle page saves nothing');
   await office.screenshot({ path: '/tmp/s2.png', fullPage: true });
   for (const [name, hash] of [
     ['s3', '#schedule'],
@@ -42,7 +39,8 @@ const H = require('./harness'),
     await office.waitForTimeout(400);
     await office.screenshot({ path: `/tmp/${name}.png` });
   }
-  console.log(office.errors);
+  assert.deepEqual(office.errors, []);
+  console.log('ok a season of results is brought in and published');
   fs.writeFileSync('/tmp/dump.json', JSON.stringify([...harness.store]));
   await harness.stop();
 })().catch(error => {

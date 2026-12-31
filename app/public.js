@@ -297,8 +297,8 @@ VIEW.schedule = () => {
   `;
 };
 
-// The columns of a public entry list (see table() in app/core.js). Each row is one boat as Admin.projection wrote
-// it: band is the IRC class ('IRC Class 1'), '' for YTC and null while it is not known; two is true for a boat
+// The columns of a public entry list (see table() in app/core.js). Each row is one boat as
+// host/inc/publish.php wrote it: band is the IRC class ('IRC Class 1'), '' for YTC and null while it is not known; two is true for a boat
 // sailing double-handed; old is true for an entry worked out from a finished season's results, for which no
 // declaration is asked.
 const pubCols = [

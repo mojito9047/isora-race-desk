@@ -1,5 +1,5 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-// The whole race office workflow in the browser, on the in-memory store: season, races, entries, results.
+// The whole race office workflow in the browser: season, races, entries, results.
 const H = require('./harness'),
   Rules = require('../app/lib.js'),
   fs = require('fs'),
@@ -8,10 +8,20 @@ const H = require('./harness'),
 // Everything below is one story, told in order: each step works on what the steps before it left. An assert stops the
 // test when something is not as it should be, and each ok(...) says what the lines above it have shown.
 (async () => {
-  const harness = await H.start();
-  for (const [key, value] of JSON.parse(fs.readFileSync('/tmp/dump.json'))) harness.store.set(key, value);
+  const records = Object.fromEntries(JSON.parse(fs.readFileSync('/tmp/dump.json'))),
+    pata = Object.values(records).find(record => record.name === 'Pata Negra');
+  const harness = await H.start({
+    records,
+    lists: {
+      irc: [
+        ['TESTBOAT', 'IRL9999', 1.012, 0.99, 'C-1'],
+        ['TESTBOAT - SEC', 'IRL9999', 0.998, 0.98, 'C-2', '01/02/2026', 'SEC'],
+        ['PATA NEGRA', pata.sail.replace(/ /g, ''), 1.05, 1.03, 'C-3'],
+      ],
+    },
+  });
   const clock = Date.UTC(2027, 2, 1, 12),
-    wait = (page, ms = 700) => page.waitForTimeout(ms),
+    wait = (page, ms = 700) => H.poke(page).then(() => page.waitForTimeout(ms)),
     ok = message => console.log('ok', message);
   let office = await harness.open({ id: 'admin1', level: 'admin' }, { hash: '#admin-season', clock });
   await wait(office, 1200);
@@ -61,6 +71,7 @@ const H = require('./harness'),
     shorePhone: '+353 555 0102',
   }))
     await owner.fill('#d-' + key, value);
+  await owner.selectOption('#d-age', 'over');
   await owner.click('#dlg-save');
   await wait(owner);
   await owner.click('text=Add your boat');
@@ -82,6 +93,7 @@ const H = require('./harness'),
   assert.equal(await owner.innerText('#d-total'), '€225');
   await owner.click('#dlg-save');
   await wait(owner);
+  await owner.click('#dlg [data-act=close]'); // what is due now
   await owner.locator('[data-dialog=sign]').first().click();
   await owner.fill('#d-signed', 'Alex Test');
   await owner.click('#dlg-save');
@@ -105,7 +117,6 @@ const H = require('./harness'),
   await wait(office, 2500);
   console.log(
     office.errors,
-    harness.refused,
     [...harness.store.keys()].filter(key => /^(entries|portal|accounts)/.test(key)),
     await office.innerText('#toast'),
   );
@@ -139,7 +150,7 @@ const H = require('./harness'),
     225,
   );
   ok('payment reaches competitor');
-  // competitor changes rating after the deadline; capture must use the earlier one
+  // The rating is fixed from the list as it was at the deadline. What the owner types afterwards does not change it.
   const after = Rules.toMs(firstRace.ratingBy) + 3600e3;
   await office.context().close();
   await owner.context().close();
@@ -158,7 +169,7 @@ const H = require('./harness'),
   console.log(lock);
   assert(lock.some(x => x?.tcc === 0.998 && x.cert === 'secondary'));
   assert(lock.some(x => x?.cert === 'primary'));
-  ok('rating captured as at deadline');
+  ok('rating fixed from the list as at the deadline');
   await office.evaluate(() => (location.hash = '#admin'));
   await wait(office, 400);
   await office.screenshot({ path: '/tmp/a3.png' });
@@ -171,6 +182,7 @@ const H = require('./harness'),
   });
   await wait(office, 400);
   await office.locator('main [data-dialog=entry]').first().click();
+  await office.click('dialog summary:has-text("Set the rating yourself")');
   await office.fill('#d-otcc', '1.2');
   await office.click('#dlg-save');
   assert(/reason/.test(await office.innerText('#dlg-err')));
@@ -283,6 +295,8 @@ const H = require('./harness'),
   assert(!JSON.stringify(harness.store.get('public/site')).includes('"wordings"'));
   await office.evaluate(() => (location.hash = '#admin-entries'));
   await wait(office, 300);
+  await office.selectOption('#erace', '2027-6o1');
+  await wait(office, 300);
   // the race office's own id of the entry the owner signed for
   const [officePath] = [...harness.store].find(
     ([path, record]) => path.startsWith('entries/') && record.portal?.eid === entryKey,
@@ -308,17 +322,11 @@ const H = require('./harness'),
   assert.equal(await card.locator('[data-dialog=sign]').count(), 0);
   assert(/Closed, contact/.test(await card.innerText()));
   ok('office closes declarations');
-  // viewer and signed out
-  const viewer = await harness.open({ id: 'v', level: 'view' }, { hash: '#enter', clock });
-  await wait(viewer);
-  assert(/not switched on/.test(await viewer.innerText('main')));
-  await viewer.evaluate(() => (location.hash = '#admin-boats'));
-  await wait(viewer, 300);
-  assert(/for ISORA race administrators/.test(await viewer.innerText('main')));
-  assert.equal(await viewer.evaluate(() => State.all.boats.size), 0);
-  const x = await harness.open({ signedOut: true }, {});
-  await wait(x);
-  console.log(await x.innerText('main'));
+  // a visitor
+  const visitor = await harness.open({}, { hash: '#admin-boats', clock });
+  await wait(visitor);
+  assert.match(await visitor.innerText('main'), /for ISORA race administrators/);
+  assert.equal(await visitor.evaluate(() => State.all.boats.size), 0);
   for (const [name, hash] of [
     ['m0', '#schedule'],
     ['m1', '#race-2027-6o1'],
@@ -340,16 +348,12 @@ const H = require('./harness'),
   }
   const writes = harness.writes();
   await wait(office, 2000);
-  console.log(
-    'idle writes',
-    harness.writes() - writes,
-    'refused',
-    harness.refused,
-    office.errors,
-    owner.errors,
-    viewer.errors,
-    x.errors,
+  assert.equal(harness.writes(), writes, 'an idle page saves nothing');
+  assert.deepEqual(
+    [office, owner, late, visitor].flatMap(page => page.errors),
+    [],
   );
+  ok('no page errors');
   await harness.stop();
 })().catch(error => {
   console.error(error);

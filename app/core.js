@@ -757,9 +757,9 @@ const save = async (filename, data, what) => {
 };
 
 // ---------- Look-ups in the published data ----------
-// Everyone reads these. The race office publishes one record with every season and race that competitors may see
-// (public/site), one entry list for each race (public/e_<race id>), and results (public/r_<race id> for a race,
-// public/s_<id> for standings). Admin.projection in app/admin.js makes the first two.
+// Everyone reads these: one record with every season and race that competitors may see (public/site, made by
+// Admin.publicSite in app/admin.js), one entry list for each race (public/e_<race id>, written by the server), and results
+// (public/r_<race id> for a race, public/s_<id> for standings).
 const site = () => get('public', 'site') || { seasons: [], races: [] };
 const pubSeasons = () => site().seasons;
 // The season being looked at: the one chosen in the list, else the one open for entry, else the newest. The race

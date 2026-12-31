@@ -561,7 +561,6 @@ trait Ratings
         $entries = $this->all('entries');
         $portals = $this->all('portal');
         $people = []; // accounts to tell, as keys
-        $racesToPublish = []; // races whose published entry list has to be rewritten, as keys
         $count = 0;
 
         // 1. every boat against the newest list, for the "on the list today" ratings
@@ -577,25 +576,29 @@ trait Ratings
             if (!$race || !$boat) {
                 continue;
             }
-            if (in_array((string) $entry->boatId, $touched, true) && !isset($entry->lock)) {
-                $racesToPublish[$entry->raceId] = true;
+            // A rating of today's list no longer counts once the deadline has passed, also while the list for the
+            // deadline cannot be read. So the published entry list is written again.
+            $deadline = empty($race->ratingBy) ? null : $this->irish($race->ratingBy);
+            if (
+                $deadline !== null &&
+                $deadline <= $now &&
+                !isset($entry->lock) &&
+                $this->startOrDayEnd($race) > $now - 30 * self::LIST_DAY
+            ) {
+                $this->noteChange('races', (string) $entry->raceId);
             }
             $found = $this->lookUpEntry($rev, (string) $id, $entry, $boat, $race, $portals, $now);
             if ($found !== null) {
                 $count += $found;
-                $racesToPublish[$entry->raceId] = true;
                 $people[$entry->portal->uid ?? ''] = true;
             }
         }
 
-        // 3. store the state of the lists, rewrite the entry lists and tell the owners
+        // 3. store the state of the lists and tell the owners
         $was = $this->doc('settings', 'ratings');
         if ((array) $state && json_encode($was) !== json_encode($state)) {
             // nothing on an empty site, which still waits for its starting data
             $this->keep($rev, 'settings', 'ratings', $state);
-        }
-        if ($racesToPublish) {
-            $this->publishRaces($rev, array_map('strval', array_keys($racesToPublish)), $entries);
         }
         unset($people['']);
         foreach (array_keys($people) as $uid) {

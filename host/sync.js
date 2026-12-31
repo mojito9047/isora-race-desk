@@ -57,11 +57,10 @@ const Host = {}; // for the other scripts of these versions
     if (at > Date.now()) await sleep(at - Date.now());
     if (hold > Date.now()) await turn();
   };
-  // Which form of the published entry lists this page writes (Admin.projection in app/admin.js). The server ignores the
-  // lists of a page that was opened before an update changed them, see LISTS_FORMAT in host/inc/accept.php. Raise both
-  // together.
-  const LISTS = 6;
-  // Whether the person has been told that this page is older than the server.
+  // Which form of the published entry lists this page knows. When the server's number is higher (LISTS_FORMAT in
+  // host/inc/publish.php), the page was opened before an update and has to be loaded again. Raise both together.
+  const LISTS = 7;
+  // Whether the person has been told so.
   let told = false;
   // Sends one request and gives the answer. With a body it is a POST, and the answer then also brings everything
   // newer than the browser has (`all`). When the web server blocks us it waits and tries again, up to five times.
@@ -77,7 +76,7 @@ const Host = {}; // for the other scripts of these versions
             ? {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-Race-Desk': '1' },
-                body: JSON.stringify({ ...body, since: rev, lists: LISTS }),
+                body: JSON.stringify({ ...body, since: rev }),
               }
             : {},
         );

@@ -800,7 +800,7 @@ trait Pay
                 $done = $this->autoAccept($rev, $payment['owner']);
                 if ($done) {
                     $this->ratingsSoon();
-                    $this->publishFor($rev, $payment['owner'], $done);
+                    $this->tellAccepted($rev, $payment['owner'], $done);
                 }
             });
         }

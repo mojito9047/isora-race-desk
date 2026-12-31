@@ -4,12 +4,21 @@ const H = require('./harness'),
   assert = require('assert'),
   fs = require('fs');
 
+// The boats on the published IRC list. Only Fourth has a second certificate.
+const RATED = [
+  ['TESTBOAT', 'IRL9999', 1.012, 0.99, 'C-1'],
+  ['SECOND', 'IRL8888', 0.95, 0.94, 'C-2'],
+  ['THIRD', 'IRL7777', 0.95, 0.94, 'C-3'],
+  ['FOURTH', 'IRL6666', 0.95, 0.94, 'C-4'],
+  ['FOURTH - SEC', 'IRL6666', 0.93, 0.92, 'C-5', '01/02/2026', 'SEC'],
+];
+
 // Everything below is one story, told in order: each step works on what the steps before it left. An assert stops the
 // test when something is not as it should be, and each ok(...) says what the lines above it have shown.
 (async () => {
-  const harness = await H.start(),
+  const harness = await H.start({ lists: { irc: RATED } }),
     clock = Date.UTC(2027, 2, 1, 12),
-    wait = (page, ms = 900) => page.waitForTimeout(ms),
+    wait = (page, ms = 900) => H.poke(page).then(() => page.waitForTimeout(ms)),
     ok = message => console.log('ok', message);
   const race = {
     id: 'r1',
@@ -34,6 +43,7 @@ const H = require('./harness'),
     hours: { entry: 168, rating: 168, decl: null },
     declaration: 'I agree',
     declVer: 1,
+    crew: { off: true },
   });
   harness.store.set('races/r1', race);
   harness.store.set('races/r2', { ...race, code: '02CI2', date: '2027-05-15' });
@@ -57,9 +67,10 @@ const H = require('./harness'),
     owner = await harness.open({ id: 'comp1', level: 'interact' }, { hash: '#enter', clock, w: 390 });
   await wait(owner, 1500);
   const badge = () => owner.innerText('.entry header .chip'),
+    entryText = () => owner.innerText('.entry'),
     account = () => [...harness.store].find(([key]) => key.startsWith('accounts/'))?.[1],
     inbox = () => office.innerText('main');
-  assert.equal(await badge(), 'Awaiting acceptance');
+  assert.match(await entryText(), /Entry\s+With the race office[\s\S]*Entry fee\s+€75 due/);
   // the Fees page counts what waits under Submissions, also for a boat that is not on file yet
   await office.evaluate(() => (location.hash = '#admin-fees'));
   await wait(office, 300);
@@ -68,24 +79,36 @@ const H = require('./harness'),
   await wait(office, 300);
   ok('an entry under Submissions is on the Fees page');
   await office.click('text=Accept all');
-  await wait(office, 2000);
-  assert.equal(await badge(), '1 outstanding');
+  await wait(office, 1500);
+  await wait(owner);
+  assert.match(await entryText(), /Entry\s+Accepted[\s\S]*Rating\s+1\.012[\s\S]*Entry fee\s+€75 due/);
   await office.evaluate(() => (location.hash = '#admin-fees'));
   await wait(office, 300);
   await office.click('text=Testboat');
   await office.fill('#d-amt', '75');
   await office.click('#dlg-save');
   await wait(office, 1500);
+  await owner.click('.entry >> text=Going to start?');
+  await owner.check('#d-v-yes');
+  await owner.click('#dlg-save');
+  await wait(owner);
   assert.equal(await badge(), 'Ready to race');
   ok('ready only once accepted, and paid');
+  // Sends the owner's form "Choose races". After it the page may show the fee, in a dialog that is closed here.
+  const sendForm = async () => {
+    await owner.click('#dlg-save');
+    await owner.waitForTimeout(1500);
+    const said = await owner.innerText('#toast');
+    await owner.keyboard.press('Escape');
+    await wait(owner, 300);
+    return said;
+  };
   const ask = async cat => {
     await owner.click('text=Choose races');
     await owner.selectOption('#d-cat', cat);
-    await owner.click('#dlg-save');
-    await wait(owner, 1200);
+    return sendForm();
   };
-  await ask('block');
-  assert(/Entry type sent/.test(await owner.innerText('#toast')));
+  assert.match(await ask('block'), /Entry type sent/);
   await office.evaluate(() => (location.hash = '#admin-inbox'));
   await wait(office);
   assert(/Per race to Block entry, €650/.test(await inbox()));
@@ -96,7 +119,8 @@ const H = require('./harness'),
   assert.equal(account().cat, 'block');
   assert.equal(account().payments.length, 1);
   assert(/Nothing is waiting/.test(await inbox()));
-  assert(/€575 due/.test(await owner.innerText('.entry')));
+  await wait(owner);
+  assert(/€575 due/.test(await entryText()));
   ok('block entry reaches the fees page, payments kept');
   await ask('sponsor');
   await wait(office);
@@ -117,8 +141,7 @@ const H = require('./harness'),
   assert(/Nothing is waiting/.test(await inbox()));
   await owner.click('text=Choose races');
   await owner.check('#d-races-r2');
-  await owner.click('#dlg-save');
-  await wait(owner, 1200);
+  await sendForm();
   await wait(office);
   await office.evaluate(() => (location.hash = '#admin-fees'));
   await wait(office, 300);
@@ -227,7 +250,8 @@ const H = require('./harness'),
   const later = await harness.open(fourth, { hash: '#enter', clock: Date.UTC(2027, 4, 2, 12) });
   await wait(later);
   const card = later.locator('.entry', { hasText: '01CI1' });
-  assert(/Certificate in use\s+Primary, by default/.test(await card.innerText()), await card.innerText());
+  assert.match(await card.innerText(), /Rating\s+0\.950 final\s+Certificate in use\s+Primary\s/);
+  assert.equal(await card.locator('[data-dialog=mycert]').count(), 0);
   ok('the primary certificate by default is nothing to do');
 
   // A cancelled race leaves only the fee.
@@ -259,7 +283,6 @@ const H = require('./harness'),
     [office, officeAgain, officeLater, officeLast, owner, signer, later, afterwards].flatMap(page => page.errors),
     [],
   );
-  assert.deepEqual(harness.refused, []);
   await harness.stop();
   ok('no page errors');
 })().catch(error => {

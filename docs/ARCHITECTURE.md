@@ -104,7 +104,8 @@ Crew, payments and the rating lists have tables of their own (`racedesk_crew`, `
 
 | File | Subject |
 | --- | --- |
-| `accept.php` | Accepting entries automatically when the season allows, and writing the public entry lists. (What an owner may send is decided in `App::stamp`, in `app.php`) |
+| `accept.php` | Accepting entries automatically when the season allows. (What an owner may send is decided in `App::stamp`, in `app.php`) |
+| `publish.php` | The public entry lists, rewritten with every change that affects them |
 | `crew.php` | Crew accounts, invitations, crew lists |
 | `pay.php` | Entry fees and PayPal |
 | `manager.php` | The crew manager: naming one, and what they may do for an owner |

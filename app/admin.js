@@ -452,27 +452,14 @@ Admin.skipper = async (name, prof, uid, batch) => {
 const note = (entry, msg) => [...(entry?.log || []), { at: now(), msg }].slice(-30);
 
 // ---------- Publishing ----------
-// The order of a published entry list: by boat name, and boats of the same name by the entry's id. The server has to
-// arrive at the same order (publishRaces in host/inc/accept.php), or the two would keep replacing each other's list. So
-// this is not the reader's alphabetical order, which the pages make themselves: only A to Z are taken as a to z.
-const listOrder = (one, other) => {
-  const plain = name => name.replace(/[A-Z]/g, letter => letter.toLowerCase());
-  const [a, b] = [plain(one.boat), plain(other.boat)];
-  return a === b ? (one.id < other.id ? -1 : 1) : a < b ? -1 : 1;
-};
-// Makes the public records from the race office's records: exactly what anyone may see and nothing more. Fields are
-// named one by one, so a new private field cannot slip out by itself.
-// Gives { site, e_<race id>: ... }: the season and race list, and an entry list for each race that has entries. The
-// server writes the same entry lists (host/inc/accept.php), so change both together and raise LISTS_FORMAT there and
-// LISTS in host/sync.js.
-Admin.projection = () => {
-  const pub = {},
-    seasons = list('seasons').filter(season => season.status !== 'draft'),
+// Makes public/site, the season and race list, from the race office's records: exactly what anyone may see and nothing
+// more. Fields are named one by one, so a new private field cannot slip out by itself. The entry lists are written by the
+// server (host/inc/publish.php).
+Admin.publicSite = () => {
+  const seasons = list('seasons').filter(season => season.status !== 'draft'),
     ids = new Set(seasons.map(season => season.id)),
-    races = list('races').filter(race => race.published && ids.has(race.seasonId)),
-    time = now();
-  // The seasons and races anyone may see. `published` itself is left out, as every race here is.
-  pub.site = {
+    races = list('races').filter(race => race.published && ids.has(race.seasonId));
+  return {
     seasons: seasons.map(
       ({ id, name, year, status, fees, currency, declaration, declVer, norUrl, crew, auto, bands }) => ({
         id,
@@ -489,47 +476,18 @@ Admin.projection = () => {
         bands,
       }),
     ),
+    // `published` itself is left out, as every race here is
     races: races.map(({ published, ...publicRace }) => publicRace).sort(byDate),
     clubs: list('clubs')
       .map(club => club.name)
       .sort(),
   };
-  for (const race of races) {
-    // One entry list for each race. pubCols in app/public.js says what the fields mean.
-    const items = Admin.entries(entry => entry.raceId === race.id)
-      .filter(entry => entry.status !== 'rejected')
-      .map(entry => {
-        const boat = get('boats', entry.boatId) || {},
-          rating = Rules.ratingState(entry, boat, race, time);
-        return {
-          id: entry.id,
-          boat: boat.name || '',
-          sail: boat.sail || '',
-          design: boat.design || '',
-          club: boat.club || '',
-          cls: entry.cls,
-          skipper: skipperOf(entry).name || '',
-          rating: rating.tcc,
-          cert: rating.cert || undefined, // left out when a rating from old results has none
-          band: Rules.ircClass(get('seasons', race.seasonId), entry.cls, rating.tcc),
-          decl: !!entry.decl,
-          status: entry.status,
-          ref: entry.portal ? entry.portal.uid + '/' + entry.portal.eid : '',
-          ...(boat.photo ? { photo: boat.photo } : {}),
-          ...(PLUG.officeTwo?.(entry) ? { two: true } : {}),
-          ...(entry.src === 'results' ? { old: true } : {}),
-        };
-      })
-      .sort(listOrder);
-    if (items.length) pub['e_' + race.id] = { raceId: race.id, items };
-  }
-  return pub;
 };
 // Runs after every change, and at least once a minute, in the browser of anyone signed in as race office,
 // whatever page they are on. It does three things:
 // 1. fixes the rating of every entry whose rating deadline has passed. Only without Rules.byList; otherwise the
 //    server does it from the published lists;
-// 2. publishes what changed, and takes down entry lists that are now empty;
+// 2. publishes the season and race list if it changed;
 // 3. tells each owner what was decided about their boats and entries (feedback/<account id>).
 // Only what differs from what is there already is saved. For feedback that is judged by Admin.sent, what this
 // browser sent since it was opened, so opening the race desk writes it all once. busy keeps two runs from
@@ -579,16 +537,11 @@ const ratingLocks = () => {
   }
   return locks;
 };
-// The public records that differ from what they should be, and entry lists that are no longer needed.
+// The season and race list, if it differs from the published one.
 const publicChanges = () => {
-  const wanted = Admin.projection(),
-    changes = [];
-  for (const [id, doc] of Object.entries(wanted)) {
-    const { id: ignoredId, ...current } = get('public', id) || {};
-    if (Rules.canon(current) !== Rules.canon(doc)) changes.push(['public', id, doc]);
-  }
-  for (const id of State.all.public.keys()) if (id.startsWith('e_') && !wanted[id]) changes.push(['public', id]);
-  return changes;
+  const wanted = Admin.publicSite(),
+    { id: ignoredId, ...current } = get('public', 'site') || {};
+  return Rules.canon(current) === Rules.canon(wanted) ? [] : [['public', 'site', wanted]];
 };
 // What one owner is told (the record feedback/<account id>, see docs/RECORDS.md): the decision on each entry and its
 // rating, by the owner's entry id; what each boat owes and has paid, by <season id>_<the owner's boat id>; what the

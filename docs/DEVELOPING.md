@@ -21,7 +21,7 @@ Conventions:
   - A word has one meaning. For example, a draft is a crew list saved in `crewdrafts`; a list that is not confirmed is unconfirmed.
   - The shape of a saved record is described once, in [RECORDS.md](RECORDS.md), and every hook in [HOOKS.md](HOOKS.md). Keep both current.
   - Say why, and what is not obvious. Do not repeat the line of code in words.
-- A change to what a published entry list holds needs `LISTS_FORMAT` in `host/inc/accept.php` and `LISTS` in `host/sync.js` raised by one. Installed sites then rewrite their lists after the update, and ignore the ones that a race office page still open from before it sends.
+- The public entry lists are written only by `host/inc/publish.php`. A change to what a list holds needs `LISTS_FORMAT` there and `LISTS` in `host/sync.js` raised by one. Installed sites then rewrite their lists after the update, and pages still open from before it ask to be loaded again.
 - Use whole words for names. The shared ones: `State` is what the page knows (signed-in person, data, filters), `Rules` the shared rules in `lib.js`, `Store` reads and saves, `ROUTE` and `VIEW` the pages, `DLG` the dialogs, `ACT` the button actions, `PLUG` the hooks. A `race`, `entry`, `boat`, `season` or `owner` is one saved record; `values` is a submitted form, `args` what a dialog was opened with, `data` a button's `data-` values. `$('#id')` finds an element, `x` is one item in a short test such as `find(x => x.id === id)`, and `a, b` are the two sides of a sort.
 - Saved records keep the short field names they have always had, because sites hold data in them: `bid`, `eid`, `sid` and `uid` are the ids of a boat, entry, season and account; `cls` a class, `tcc` a rating, `decl` a declaration, `cat` how an entry is paid; in lists `v` is a value, `at` and `by` when and who, `st` a state. Do not rename them without an update that rewrites the data. The entries feed and the web addresses are fixed too.
 - When a template or function grows past a screen or two, move a part into a named function with a comment of its own, as `submissionRow` in `app/admin-inbox.js` does. A comment cannot stand inside a template, so this is also how a long page is explained.
@@ -63,19 +63,19 @@ sh test/run.sh t3 t13     # builds, and runs only these
 
 Each test is one story told in order: every step works on what the steps before it left. It stops at the first `assert` that fails, and each `ok ...` line it prints says what has been shown by then, so the last one printed tells you where to look. The tests with a server first write `dist/racedesk/inc/config.php`, make an empty database and start PHP; `client()` is a person without a browser, and `mailLink()` reads the emails, which are written to a file.
 
-What they share: `harness.js` (pages on an in-memory store, for `t1.js`, `t2.js` and `t4.js`), `seed.js` (made-up starting data), `lists.js` (stands in for the published rating lists), `fakepaypal.php` (stands in for PayPal) and `joomla-site.sh` (a fresh Joomla site). The opening of each test with a server is repeated in each file.
+What they share: `harness.js` with `records.php` and `clock.php` (the build without Joomla with made-up records and another date, for `t1.js`, `t2.js` and `t4.js`), `seed.js` (made-up starting data), `lists.js` (stands in for the published rating lists), `fakepaypal.php` (stands in for PayPal) and `joomla-site.sh` (a fresh Joomla site). The opening of each test with a server is repeated in each file.
 
 | Test | Covers |
 | --- | --- |
 | `t1.js` | Importing a real Sailwave results page |
-| `t2.js` | The whole race office workflow in the browser, on an in-memory store |
+| `t2.js` | The whole race office workflow in the browser |
 | `t3.js` | The build without Joomla on a real database: the whole workflow, then attempts to get round the rules |
 | `t4.js` | Entry type changes, and telling a competitor they are ready to race |
 | `t5.js` | Crew accounts, invitations, crew lists, Person In Charge, double-handed |
 | `t6.js` | Payments (against `fakepaypal.php`), the fee cap, race day, the "your race" panel and the entries feed |
 | `t7.js` | The Joomla extension on a fresh Joomla site |
 | `t8.js` | Behaviour under a host that limits requests. Run it straight after `t7.js` on a fresh site |
-| `t9.js` | Entries accepted automatically with no race office page open, paying without PayPal, and the email that confirms an entry |
+| `t9.js` | Entries accepted automatically and the public entry lists, with no race office page open, paying without PayPal, and the email that confirms an entry |
 | `t10.js` | Rating look-up, with `lists.js` standing in for the published lists |
 | `t11.js` | Register, Crew Match, guides, fleet sheet and IRC classes, photos, race documents, safety list |
 | `t12.js` | The crew manager: what they can do for an owner, and what they cannot |

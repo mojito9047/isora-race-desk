@@ -127,7 +127,8 @@ class JoomlaApp extends App
 
         try {
             $this->q("UPDATE {meta} SET v = v + 1 WHERE k = 'rev'");
-            $out = $work((int) $this->q("SELECT v FROM {meta} WHERE k = 'rev'")->fetchColumn());
+            $rev = (int) $this->q("SELECT v FROM {meta} WHERE k = 'rev'")->fetchColumn();
+            $out = $this->workAndPublish($work, $rev);
             $this->joomla->transactionCommit();
 
             return $out;

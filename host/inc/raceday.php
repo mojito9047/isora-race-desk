@@ -403,7 +403,6 @@ trait RaceDay
             'pic' => $pic,
         ];
         $this->keep($rev, 'portal', $owner, $portal);
-        $this->publishFor($rev, $owner, []); // the public entry list says who has signed
     }
 
     /**

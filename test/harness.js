@@ -1,53 +1,98 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
-// A stand-in for the place the pages get their data from, for the tests that need no server (t2.js, t4.js). It
-// serves app/, keeps the records in memory, and gives each browser page an object called `claude` like the one
-// host/sync.js makes. It refuses what the real server would refuse.
+// The version without Joomla on a new database, for the tests that need made-up records and another date
+// (t1.js, t2.js and t4.js). Needs the test database of setup.sh and the build in dist/racedesk.
 //
-// start() gives open(user, options), which opens a page as somebody; store, all the records by path; refused, the
-// saves that were turned down; writes(), how many were made; and stop().
-const { chromium } = require('/opt/node-tools/node_modules/playwright-core');
-const http = require('http'),
+// start({ records, lists }) begins with those records, by path, and those published rating lists (see lists.js). It gives:
+// - open(person, options): a page as somebody, { id, level } with level 'admin' for the race office or 'interact' for a
+//   competitor. The account is made if need be. Without an id it is a visitor;
+// - store: every record by path, read from and saved to the server's own database;
+// - setClock(moment): another date and time for the server, and so for every page;
+// - writes(): how many changes the server has made so far;
+// - stop().
+const { chromium } = require('/opt/node-tools/node_modules/playwright-core'),
+  { spawn, execSync, execFileSync } = require('child_process'),
   fs = require('fs'),
-  path = require('path');
-const APP = path.join(__dirname, '../app');
-exports.start = async () => {
-  const srv = http.createServer((request, response) => {
-    const file = path.join(APP, request.url === '/' ? 'index.html' : request.url.split('?')[0]);
-    if (!fs.existsSync(file)) {
-      response.writeHead(404);
-      return response.end();
-    }
-    response.writeHead(200, {
-      'content-type': { html: 'text/html', css: 'text/css', js: 'text/javascript' }[file.split('.').pop()],
-    });
-    response.end(fs.readFileSync(file));
+  Lists = require('./lists.js');
+const DIST = __dirname + '/../dist/racedesk',
+  BASE = 'http://localhost:8099',
+  CLOCK = '/tmp/clock',
+  WITH_CLOCK = ['-d', 'auto_prepend_file=' + __dirname + '/clock.php'],
+  PASSWORD = 'a good password',
+  SETUP_KEY = 'a long set-up phrase';
+
+// Runs records.php with a job, and gives its answer.
+const onServer = job =>
+  JSON.parse(
+    execFileSync('php', [...WITH_CLOCK, __dirname + '/records.php'], {
+      input: JSON.stringify(job),
+      maxBuffer: 1e8,
+      stdio: ['pipe', 'pipe', 'inherit'],
+    }),
+  );
+
+// The records as a Map would show them. Each reading asks the database, because the pages change it meanwhile.
+const store = {
+  all: () => onServer({}).records,
+  get: path => store.all()[path],
+  has: path => path in store.all(),
+  keys: () => Object.keys(store.all()),
+  set: (path, record) => onServer({ set: { [path]: record } }),
+  delete: path => onServer({ set: { [path]: null } }),
+  [Symbol.iterator]: () => Object.entries(store.all())[Symbol.iterator](),
+};
+
+const setClock = moment => fs.writeFileSync(CLOCK, String(moment ? moment - Date.now() : 0));
+
+// One request to the server that has to succeed.
+const post = async (request, action, data) => {
+  const response = await request.post(`${BASE}/api.php?a=${action}`, { headers: { 'X-Race-Desk': '1' }, data });
+  if (!response.ok()) throw new Error(`${action}: ${await response.text()}`);
+};
+
+exports.start = async ({ records = {}, lists = {} } = {}) => {
+  fs.writeFileSync(
+    DIST + '/inc/config.php',
+    `<?php return ['dsn'=>'mysql:host=127.0.0.1;port=3307;dbname=rd;charset=utf8mb4','user'=>'rd','password'=>'rdpw',` +
+      `'prefix'=>'racedesk_','url'=>'${BASE}','mail_from'=>'racing@example.org',${Lists.CONFIG},'setup_key'=>'${SETUP_KEY}'];`,
+  );
+  const usualSeed = fs.readFileSync(DIST + '/inc/seed.json');
+  fs.writeFileSync(DIST + '/inc/seed.json', JSON.stringify(records));
+  execSync('mariadb -S /tmp/my/s.sock -uroot -e "DROP DATABASE rd; CREATE DATABASE rd"');
+  setClock(0);
+  Lists.start(lists).unref(); // unref: the test may end while these servers still run
+  const server = spawn('php', [...WITH_CLOCK, '-d', 'sendmail_path=/bin/true', '-S', 'localhost:8099', '-t', DIST], {
+    env: { ...process.env, PHP_CLI_SERVER_WORKERS: 6 },
+    detached: true,
+    stdio: ['ignore', 'ignore', fs.openSync('/tmp/php.log', 'w')],
   });
-  await new Promise(resolve => srv.listen(0, resolve));
-  // store holds the records by path. ver rises with every save, so that open pages notice.
-  const store = new Map();
-  let ver = 0,
-    writes = 0;
-  const refused = [];
-  // What each kind of person may do: view, interact (a competitor) or admin (the race office).
-  const RANK = { view: 0, interact: 1, admin: 2 };
-  const may = (user, path, operation) => {
-    const [collection, id] = path.split('/'),
-      level = RANK[user.level];
-    if (collection === 'public') return operation === 'read' || level >= 2;
-    if (collection === 'portal')
-      return operation === 'read' ? level >= 2 || id === user.id : id === user.id && level >= 1;
-    if (collection === 'feedback') return operation === 'read' ? level >= 2 || id === user.id : level >= 2;
-    return level >= 2;
-  };
-  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-  // Opens a page as this person. options: w and h the size of the window, dark, hash the page to open, and clock, a
-  // moment the page should take for now.
-  const open = async (user, options = {}) => {
-    const ctx = await browser.newContext({
+  server.unref();
+  process.on('exit', () => {
+    try {
+      process.kill(-server.pid);
+    } catch {}
+  });
+  await new Promise(resolve => setTimeout(resolve, 700));
+  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }),
+    known = new Set();
+  const first = await browser.newContext();
+  await post(first.request, 'setup', {
+    key: SETUP_KEY,
+    name: 'First Office',
+    email: 'first@example.org',
+    pass: PASSWORD,
+  });
+  await first.close();
+  fs.writeFileSync(DIST + '/inc/seed.json', usualSeed); // other tests use the same build
+
+  // Opens a page as this person. options: w and h the size of the window, dark, hash the page to open, and clock, the
+  // date and time it is from now on.
+  const open = async (person, options = {}) => {
+    if (options.clock) setClock(options.clock);
+    const context = await browser.newContext({
         viewport: { width: options.w || 1200, height: options.h || 850 },
         colorScheme: options.dark ? 'dark' : 'light',
       }),
-      page = await ctx.newPage();
+      page = await context.newPage();
     page.errors = [];
     page.on('pageerror', error => page.errors.push(error.stack));
     page.on(
@@ -55,145 +100,26 @@ exports.start = async () => {
       message =>
         message.type() === 'error' && !/ERR_|Failed to load/.test(message.text()) && page.errors.push(message.text()),
     );
-    // The pages reach the records through this one function: the version, a list, one record, a save or a deletion.
-    await page.exposeFunction('__db', (operation, path, doc) => {
-      if (operation === 'ver') return ver;
-      if (operation === 'list')
-        return [...store]
-          .filter(([key]) => key.split('/')[0] === path && may(user, key, 'read'))
-          .map(([key, value]) => [key.split('/')[1], value])
-          .sort();
-      if (operation === 'get') return may(user, path, 'read') ? (store.get(path) ?? null) : null;
-      if (!may(user, path, 'write')) {
-        refused.push(user.id + ' ' + path);
-        return 'refused';
+    if (person.id) {
+      const email = person.id + '@example.org';
+      if (!known.has(person.id)) {
+        const role = person.level === 'admin' ? 'admin' : 'competitor';
+        onServer({ person: [person.id, email, person.id, role, PASSWORD] });
+        known.add(person.id);
       }
-      if (doc && JSON.stringify(doc).length > 262144) return 'refused';
-      ver++;
-      writes++;
-      operation === 'set' ? store.set(path, doc) : store.delete(path);
-      return 'ok';
-    });
-    // Runs in the page before the app's own scripts.
-    await page.addInitScript(
-      ({ user, clock }) => {
-        // Another date and time for the page, running on from there.
-        if (clock) {
-          const RealDate = Date,
-            off = clock - RealDate.now();
-          window.Date = class extends RealDate {
-            constructor(...args) {
-              args.length ? super(...args) : super(RealDate.now() + off);
-            }
-            static now() {
-              return RealDate.now() + off;
-            }
-          };
-        }
-        // Records are handed out locked, so that a page that changes one by mistake fails here.
-        const freeze = object => {
-          if (object && typeof object === 'object') {
-            Object.values(object).forEach(freeze);
-            Object.freeze(object);
-          }
-          return object;
-        };
-        // Watching records: sub() starts watching, and poke() calls back if what is watched has changed.
-        const subs = [];
-        let seen = -1;
-        const meta = { fromCache: false, hasPendingWrites: false };
-        const callDb = async (operation, path, doc) => {
-          const result = await __db(operation, path, doc);
-          if (result === 'refused') throw { code: 'invalid_argument', message: path };
-        };
-        const sub = (load, callback) => {
-          const subscription = { load, cb: callback, last: null };
-          subs.push(subscription);
-          poke(subscription);
-          return () => subs.splice(subs.indexOf(subscription), 1);
-        };
-        const poke = async subscription => {
-          const x = await subscription.load(),
-            json = JSON.stringify(x);
-          if (json !== subscription.last) {
-            subscription.last = json;
-            subscription.cb(x);
-          }
-        };
-        setInterval(async () => {
-          const version = await __db('ver');
-          if (version !== seen) {
-            seen = version;
-            subs.forEach(poke);
-          }
-        }, 60);
-        // One record in the form the pages expect, and a check that a path is well formed.
-        const snap = (id, doc) => ({
-          id,
-          exists: doc != null,
-          data: () => (doc == null ? undefined : freeze(doc)),
-          metadata: meta,
-        });
-        const seg = (page, even) => {
-          if ((page.split('/').length % 2 === 0) !== even || !/^[\w\-.~:@+/]+$/.test(page))
-            throw new TypeError('bad path ' + page);
-          return page;
-        };
-        // The same functions as `db` in host/sync.js, without many(), so records are saved one by one here.
-        const db = {
-          doc: page => (
-            seg(page, true),
-            {
-              get: async () => snap(page.split('/')[1], await __db('get', page)),
-              set: doc => callDb('set', page, JSON.parse(JSON.stringify(doc))),
-              delete: () => callDb('del', page),
-              onSnapshot: callback =>
-                sub(
-                  () => __db('get', page),
-                  doc => callback(snap(page.split('/')[1], doc)),
-                ),
-            }
-          ),
-          collection: collection => (
-            seg(collection, false),
-            {
-              onSnapshot: callback =>
-                sub(
-                  () => __db('list', collection),
-                  list => callback({ docs: list.map(([i, data]) => snap(i, data)), metadata: meta }),
-                ),
-            }
-          ),
-        };
-        window.claude = {
-          use: async name =>
-            user.signedOut
-              ? null
-              : name === 'db'
-                ? db
-                : name === 'user'
-                  ? {
-                      canEdit: async () => user.level === 'admin',
-                      id: async () => user.id,
-                      can: async () => user.level !== 'view',
-                    }
-                  : null,
-        };
-      },
-      { user, clock: options.clock },
-    );
-    await page.goto(`http://localhost:${srv.address().port}/${options.hash || ''}`);
-    await page.waitForTimeout(500);
+      await post(context.request, 'login', { email, pass: PASSWORD });
+    }
+    await page.goto(`${BASE}/${options.hash || ''}`);
+    await page.waitForTimeout(700);
     return page;
   };
-  return {
-    open,
-    store,
-    refused,
-    writes: () => writes,
-    stop: async () => {
-      await browser.close();
-      srv.close();
-    },
-  };
+  return { open, store, setClock, writes: () => onServer({}).rev, stop: () => browser.close() };
+};
+
+// The pages ask for news every 20 seconds, or when they are looked at again. This has them do so now.
+exports.poke = async (...pages) => {
+  for (const page of pages) {
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.waitForTimeout(1300);
+  }
 };

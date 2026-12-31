@@ -20,6 +20,7 @@ require_once __DIR__ . '/manager.php';
 require_once __DIR__ . '/pay.php';
 require_once __DIR__ . '/raceday.php';
 require_once __DIR__ . '/accept.php';
+require_once __DIR__ . '/publish.php';
 require_once __DIR__ . '/ratings.php';
 require_once __DIR__ . '/finder.php';
 require_once __DIR__ . '/fleetsheet.php';
@@ -83,6 +84,7 @@ class App
     use Pay;
     use RaceDay;
     use Accept;
+    use Publish;
     use Ratings;
     use Finder;
     use Fleet;
@@ -159,7 +161,7 @@ class App
      * - tries: when somebody tried something that is limited, see limit();
      * - meta: single numbers. rev is the newest revision. ratenext is when ratings have to be looked at next
      *   (ratings.php), and detailsnext when people may have to be reminded of their details (details.php). listsfmt is
-     *   the LISTS_FORMAT the published entry lists were last written in (accept.php). crew and pay say that those
+     *   the LISTS_FORMAT the published entry lists were last written in (publish.php). crew and pay say that those
      *   tables were made, and seeded, in Joomla only, that the starting data was loaded.
      * Crew, payments and rating lists add their own tables the first time they are needed.
      */
@@ -247,12 +249,13 @@ class App
         }
         $user = $this->addUser($name, $email, $pass, 'admin', 1);
         if (is_file($seed) && !$this->q('SELECT id FROM {docs} LIMIT 1')->fetch()) {
-            foreach (json_decode(file_get_contents($seed)) as $path => $doc) {
-                $this->put(
-                    $path,
-                    json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION),
-                );
-            }
+            $records = json_decode(file_get_contents($seed));
+            $this->change(function (int $rev) use ($records): void {
+                foreach ($records as $path => $doc) {
+                    [$collection, $id] = self::split($path);
+                    $this->keep($rev, $collection, $id, $doc);
+                }
+            });
         }
         return $user;
     }
@@ -270,7 +273,8 @@ class App
     /**
      * Runs $work in a database transaction and hands it the next revision number. Every change to records goes
      * through here. The counter stays locked until the change is finished, so changes happen one after another, and
-     * a reader can never miss one that finishes late. If anything is thrown, nothing at all is saved.
+     * a reader can never miss one that finishes late. If anything is thrown, nothing at all is saved. The published
+     * entry lists are brought up to date in the same transaction (publish.php).
      */
     protected function change(callable $work): mixed
     {
@@ -278,7 +282,7 @@ class App
         try {
             $this->q("UPDATE {meta} SET v = v + 1 WHERE k = 'rev'");
             $rev = (int) $this->q("SELECT v FROM {meta} WHERE k = 'rev'")->fetchColumn();
-            $out = $work($rev);
+            $out = $this->workAndPublish($work, $rev);
             $this->db->commit();
             return $out;
         } catch (Throwable $error) {
@@ -290,6 +294,7 @@ class App
     /** Writes one document at this revision. A null body marks it deleted, so other browsers learn that it went. */
     protected function store(int $rev, string $col, string $id, ?string $body): void
     {
+        $this->noteChange($col, $id);
         $has = $this->q('SELECT id FROM {docs} WHERE col = ? AND id = ?', [$col, $id])->fetch();
         $gone = $body === null ? 1 : 0;
         if ($has) {
@@ -314,18 +319,17 @@ class App
 
     /**
      * Saves the records a signed-in person sent, each with a path and either data or delete. All are saved, or
-     * none. Afterwards follow() does what the change leads to, such as accepting entries. $lists is the form in which
-     * the page writes the published entry lists.
+     * none. Afterwards follow() does what the change leads to, such as accepting entries.
      */
-    public function write(array $user, array $list, int $lists = self::LISTS_FORMAT): void
+    public function write(array $user, array $list): void
     {
-        $this->change(function (int $rev) use ($user, $list, $lists) {
+        $this->change(function (int $rev) use ($user, $list) {
             foreach ($list as $write) {
                 if (!($write instanceof stdClass) || !is_string($write->path ?? null)) {
                     throw new Refused('invalid_argument');
                 }
-                if ($lists < self::LISTS_FORMAT && str_starts_with($write->path, 'public/e_')) {
-                    continue; // from a page opened before an update: the server has the lists in the new form
+                if (str_starts_with($write->path, 'public/e_')) {
+                    continue; // from a page of before 0.26.0. The server writes the entry lists: see publish.php
                 }
                 $this->writeOne($rev, $user, $write->path, $write->data ?? null, ($write->delete ?? false) === true);
             }
@@ -546,8 +550,8 @@ class App
 
     /**
      * Everything this person may read that has changed after revision $since, as JSON text: { rev, since, now,
-     * lists, docs: [[collection, id, body or null]] }, lists being LISTS_FORMAT. The bodies go out as they are stored, without decoding them,
-     * because this is by far the most frequent request.
+     * lists, docs: [[collection, id, body or null]] }, lists being LISTS_FORMAT. The bodies go out as they are stored,
+     * without decoding them, because this is by far the most frequent request.
      */
     public function changes(?array $user, int $since): string
     {
@@ -724,7 +728,7 @@ class App
             throw new Refused('signed_out', 401, 'You have been signed out. Sign in again.');
         }
         if ($action === 'write') {
-            $this->write($user, is_array($input->many ?? null) ? $input->many : [$input], (int) ($input->lists ?? 0));
+            $this->write($user, is_array($input->many ?? null) ? $input->many : [$input]);
             return ['ok' => true];
         }
         return match (true) {

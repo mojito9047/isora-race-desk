@@ -179,7 +179,7 @@ In an entry, `certs` is `[{ v, at }]` and only ever grows. `decl` is `{ name, at
 - `public/privacy`: `{ text, at }`, the privacy notice, written like the guides. Missing until the race office adds one.
 - `public/r_<race>` and `public/s_<standings id>`: a copy of a published result or standings.
 
-The same entry list is written in two places: `Admin.projection` in `app/admin.js` and `publishRaces` in `host/inc/accept.php`. Change both together. The server writes it after an owner's save, a payment, a rating look-up, or when the race office saves or deletes an entry. After any other change by the race office, the race office's own browser does.
+The server writes the entry lists (`host/inc/publish.php`), as part of every change to a record they are made from, whoever made it. Pages only read them.
 
 ## Kept by the server alone
 
