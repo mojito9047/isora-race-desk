@@ -23,13 +23,23 @@ trait CrewDraft
 {
     /**
      * The owner or crew manager saves a draft, and with $mail emails the crew about it: those who are new on it, and those
-     * who were told before and are not on it now. Gives how many were emailed and how many could not be.
+     * who were told before and are not on it now. Gives how many were emailed and how many could not be. $input is all that
+     * the page sent, for refuseOldForm() in crew.php.
      */
-    private function draftSave(array $user, string $owner, string $eid, mixed $ids, string $pic, bool $two, bool $mail): array
-    {
+    private function draftSave(
+        stdClass $input,
+        array $user,
+        string $owner,
+        string $eid,
+        mixed $ids,
+        string $pic,
+        bool $two,
+        bool $mail,
+    ): array {
         $owner = $owner ?: $user['id'];
         $key = "$owner~$eid";
-        $draft = $this->change(function (int $rev) use ($user, $owner, $eid, $key, $ids, $pic, $two) {
+        $draft = $this->change(function (int $rev) use ($input, $user, $owner, $eid, $key, $ids, $pic, $two) {
+            $this->refuseOldForm($key, $input);
             $entry = $this->listEntry($user, $owner, $eid, false);
             $people = $this->listPeople($owner, $entry->bid, $ids);
             $known = array_column($this->crewOf($owner, $entry->bid), 'uid', 'id');
@@ -153,6 +163,7 @@ trait CrewDraft
             $draft->told = array_values(array_diff($draft->told, [$uid]));
             $draft->off[] = $names[$uid];
             $draft->pic = $draft->pic === $uid ? '' : $draft->pic;
+            $draft->at = $this->now(); // a form that still shows them is out of date now, see refuseOldForm()
             $this->keep($rev, 'crewdrafts', (string) $id, $draft);
         }
         return $out;

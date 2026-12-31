@@ -52,10 +52,25 @@ const Crew = {
   // Asks the server to do something with crews: body.do says what (see crewDo in host/inc/crew.php). said is shown
   // when it is done.
   Crew.act = async (body, said) => {
-    const reply = await Host.api('crew', body);
-    if (said) toast(said);
-    return reply;
+    try {
+      const reply = await Host.api('crew', body);
+      if (said) toast(said);
+      return reply;
+    } catch (error) {
+      // The form was out of date. Get the news now, so that it is right when it is opened again.
+      if (error.code === 'dealt') await Host.sync().catch(() => {});
+      throw error;
+    }
   };
+  // Which crew list and draft a form was filled in from: the times of their last change, 0 for none. They are in the
+  // form itself, because the page's own records move on while it is open. The server refuses the form when either has
+  // changed since (refuseOldForm in host/inc/crew.php). The race office does not see drafts and leaves that one out.
+  Crew.seenFields = seen =>
+    Object.entries(seen).map(([name, at]) => html`<input type="hidden" name="${name}" value="${at || 0}">`);
+  Crew.seenIn = formData =>
+    Object.fromEntries(
+      ['seenList', 'seenDraft'].filter(name => formData.has(name)).map(name => [name, Number(formData.get(name))]),
+    );
   // Runs an action and shows the server's own words if it refuses.
   Crew.attempt = async work => {
     try {

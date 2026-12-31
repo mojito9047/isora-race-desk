@@ -254,8 +254,9 @@
   const mailWords = ({ mailed, missed }) =>
     (mailed ? ` ${mailed} ${mailed === 1 ? 'person' : 'people'} emailed.` : '') +
     (missed ? ` ${missed} could not be emailed, so tell them yourself.` : '');
-  // Confirms the crew list as chosen in the dialog. Gives the words to show when something is wrong.
-  const confirmList = async (args, values, aboard) => {
+  // Confirms the crew list as chosen in the dialog. seen is what the form was filled in from (Crew.seenIn). Gives the words
+  // to show when something is wrong.
+  const confirmList = async (args, values, aboard, seen) => {
     if (!values.agree) return 'Tick to say that these are all the people who will be aboard.';
     try {
       // The server checks these two again; here they only save a round trip.
@@ -270,6 +271,7 @@
         pic: values.pic,
         two: !!values.two,
         mail: !!values.mail,
+        ...seen,
       });
       toast('Crew list confirmed.' + mailWords(reply), reply.missed);
     } catch (error) {
@@ -285,7 +287,8 @@
     if (now() >= Rules.crewShut(race)) return startedList(race, crewList);
     const all = [owner, ...crew.filter(person => person.joined)],
       chosen = args.picked || draft || crewList,
-      on = chosen ? chosen.people.map(person => person.id) : ['me'];
+      on = chosen ? chosen.people.map(person => person.id) : ['me'],
+      seen = args.picked?.seen || { seenList: crewList?.at, seenDraft: draft?.at };
     return {
       title: 'Crew list',
       cta: 'Confirm crew list',
@@ -295,6 +298,7 @@
       `,
       body: html`
         <p><b>${boat}</b>, ${raceName(race)}, ${Rules.fFull(race.date)}.</p>
+        ${Crew.seenFields(seen)}
         ${listNotes(race, crewList, draft)}
         ${Crew.form(
           all,
@@ -306,7 +310,7 @@
         ${check('mail', 'Email the crew I have added or taken off.', true)}
         ${check('agree', 'These are all the people who will be aboard.')}
       `,
-      save: (values, formData) => confirmList(args, values, formData.getAll('who')),
+      save: (values, formData) => confirmList(args, values, formData.getAll('who'), Crew.seenIn(formData)),
     };
   };
   // "Save draft" in the crew list dialog: takes the choices as they are to the dialog "crewdraft".
@@ -314,10 +318,10 @@
     const formData = new FormData($('#dlg-form')),
       people = formData.getAll('who').map(id => ({ id }));
     if (!people.length) return ($('#dlg-err').textContent = 'Choose who is sailing.');
-    const picked = { people, pic: formData.get('pic'), two: !!formData.get('two') };
+    const picked = { people, pic: formData.get('pic'), two: !!formData.get('two'), seen: Crew.seenIn(formData) };
     openDlg('crewdraft', { eid: data.eid, ...whose(data), picked });
   };
-  // Saves a draft, and asks whether the crew should hear about it. args.picked has the choices: { people, pic, two }.
+  // Saves a draft, and asks whether the crew should hear about it. args.picked has the choices: { people, pic, two, seen }.
   DLG.crewdraft = args => {
     const { boat, raceId, crew, owner } = listAsked(args),
       ids = args.picked.people.map(person => person.id),
@@ -345,6 +349,7 @@
             pic: args.picked.pic,
             two: args.picked.two,
             mail: !!values.mail,
+            ...args.picked.seen,
           });
           toast('Draft saved.' + mailWords(reply), reply.missed);
         } catch (error) {

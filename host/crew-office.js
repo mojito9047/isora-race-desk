@@ -255,6 +255,7 @@
         ${crewList && aboardList(entry, crewList)}
         <h3>Change the list for the owner</h3>
         <p>Only people in this boat's crew can be chosen.</p>
+        ${Crew.seenFields({ seenList: crewList?.at })}
         <div id="d-who"><p class="sub">Loading the crew.</p></div>
         ${
           crewList &&
@@ -281,6 +282,7 @@
               people: formData.getAll('who'),
               pic: formData.get('pic') || '',
               two: !!formData.get('two'),
+              ...Crew.seenIn(formData),
             },
             'Crew list saved',
           );

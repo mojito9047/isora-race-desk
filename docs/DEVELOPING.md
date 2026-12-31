@@ -84,7 +84,7 @@ What they share: `harness.js` with `records.php` and `clock.php` (the build with
 | `t15.js` | Details confirmed once a year: the question, reminders, what is deleted and what never is, and the privacy notice |
 | `t16.js` | Two people at work at once, or an old page: nothing somebody else recorded is lost, collected twice or opened again. Also the safety list, deleting a race and the sail number match |
 | `t17.js` | Removing a boat that was never entered, hiding one that was, and a boat that is sold to somebody with their own account |
-| `t18.js` | Decisions about entries: two people accept the same new boat, a boat recorded twice is put right, the public list after a decline, and a waiting boat whose owner's account is deleted |
+| `t18.js` | Decisions about entries: two people accept the same new boat, a boat recorded twice is put right, the public list after a decline, a waiting boat whose owner's account is deleted, and payment and crew list forms opened before somebody else's change |
 | `t19.js` | What an owner's record may hold and what the race office takes over from it, which races can be entered, names in emails, how many invitations are emailed, and photos nobody uses |
 | `t20.js` | What the server records when the race office decides about a submission, and what it refuses |
 | `t21.js` | Two people in the race office with the same season, race, boat, owner or entry open: what is kept, and what the second one is told |

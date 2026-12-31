@@ -16,6 +16,7 @@ use stdClass;
  *
  * - a race that boats have entered, or that has results, cannot be deleted;
  * - payments recorded by hand can be added, but not changed or taken away;
+ * - how a boat pays changes only when the page says so, and not with a payment;
  * - a season's currency stays once anybody has paid;
  * - a boat or entry that an owner sent is accepted once, also when two people press Accept at the same moment;
  * - a boat with money recorded for it cannot be deleted.
@@ -39,7 +40,7 @@ trait Guard
         if ($collection === 'boats' && !$doc) {
             $this->refuseIfBoatPaid($id);
         }
-        return $collection === 'accounts' ? $this->withAllPayments($id, $doc) : $doc;
+        return $collection === 'accounts' ? $this->withAllPayments($id, $this->withEntryType($id, $doc)) : $doc;
     }
 
     /**
@@ -138,6 +139,22 @@ trait Guard
             }
         }
         return false;
+    }
+
+    /**
+     * A boat's account with how the boat pays. A page sends that only when it was changed there, so that recording a payment
+     * cannot undo a colleague's change. Otherwise what is on file stays.
+     */
+    private function withEntryType(string $accountId, ?stdClass $account): ?stdClass
+    {
+        if ($account && !isset($account->cat)) {
+            $onFile = $this->doc('accounts', $accountId);
+            $account->cat = $onFile->cat ?? 'single';
+            if (isset($onFile->asked)) {
+                $account->asked = $onFile->asked;
+            }
+        }
+        return $account;
     }
 
     /**

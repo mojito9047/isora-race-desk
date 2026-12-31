@@ -1,7 +1,8 @@
 /* Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. */
 // What is decided about an entry holds at once and for good: two people who accept the same new boat, a page that is closed
-// straight after a decline, and an owner's account that is deleted while the entry still waits. Needs the same test
-// database as t3.js.
+// straight after a decline, and an owner's account that is deleted while the entry still waits. Nor does a form that was
+// opened before somebody else's change undo it: the payment form, and the crew list forms. Needs the same test database as
+// t3.js.
 const { chromium } = require('/opt/node-tools/node_modules/playwright-core'),
   { spawn, execSync } = require('child_process'),
   fs = require('fs'),
@@ -66,7 +67,8 @@ Lists.start({ irc: Lists.SEABHAC });
   await new Promise(resolve => setTimeout(resolve, 700));
   const adm = client(),
     alex = client(),
-    ben = client();
+    ben = client(),
+    sam = client();
   await adm('setup', { key: 'a long set-up phrase', name: 'Office One', email: 'office@example.org', pass: PASSWORD });
   // Makes an account and gives its id.
   const join = async (person, name, email) => {
@@ -224,6 +226,138 @@ Lists.start({ irc: Lists.SEABHAC });
     ok(
       'a boat recorded twice before can be put right: move the payment, delete the copy of the entry, then of the boat',
     );
+  }
+
+  // ---------- A payment is recorded while a colleague changes how the boat pays ----------
+  {
+    await save('seasons/2027', { ...(await record('seasons', '2027')), fees: { ...season.fees, block: 65 } });
+    const accountPath = 'accounts/2027__' + boatId,
+      account = () => record('accounts', '2027__' + boatId),
+      openFees = async page => {
+        await page.evaluate(bid => openDlg('account', { sid: '2027', bid }), boatId);
+        await wait(page, 300);
+      },
+      saveFees = async page => {
+        await page.click('#dlg button.primary');
+        await wait(page, 1500);
+      };
+    for (const page of [office, colleague]) {
+      await poke(page);
+      await openFees(page);
+    }
+    await colleague.selectOption('#dlg [name=cat]', 'block');
+    await saveFees(colleague);
+    await office.fill('#dlg [name=amt]', '5');
+    await saveFees(office);
+    assert.equal((await account()).cat, 'block');
+    const fee = (await alex('fees')).j.fees['2027_b1'];
+    assert.deepEqual([fee.due, fee.paid], [65, 15]);
+    ok('recording a payment does not undo a colleague’s change to block entry, and both are kept');
+
+    await openFees(office);
+    await office.selectOption('#dlg [name=cat]', 'single');
+    await saveFees(office);
+    assert.equal((await account()).cat, 'single', 'a change made on purpose is saved');
+    await save(accountPath, { cat: 'sponsor', asked: 'sponsor', payments: [] });
+    await save(accountPath, { payments: [] });
+    const { cat, asked, payments } = await account();
+    assert.deepEqual([cat, asked, payments.length], ['sponsor', 'sponsor', 2]);
+    await save(accountPath, { cat: 'single', payments: [] });
+    ok('how a boat pays changes only when a page says so');
+  }
+
+  // ---------- Somebody drops out while the crew list is open ----------
+  {
+    await join(sam, 'Sam Crew', 'sam@example.com');
+    const link = (await alex('crew', { do: 'invite', bid: 'b1', name: 'Sam Crew' })).j.link;
+    assert.equal((await sam('crew', { do: 'join', token: link.split('invite=')[1] })).s, 200);
+    const samInCrew = (await alex('crew')).j.boats.b1[0].id,
+      both = { eid: 'r1__b1', people: ['me', samInCrew], pic: samInCrew },
+      mine = async () => (await alex('crew')).j,
+      names = crewList => crewList.people.map(person => person.name),
+      dropOut = async () => {
+        const place = (await sam('crew')).j.aboard[0].id;
+        assert.equal((await sam('crew', { do: 'off', id: place, eid: 'r1__b1' })).s, 200);
+      };
+    const owner = await tab('alex@example.com', 900),
+      openList = async () => {
+        await poke(owner);
+        await owner.evaluate(() => openDlg('crewlist', { eid: 'r1__b1' }));
+        await wait(owner, 300);
+      },
+      ticked = () => owner.locator('#dlg [name=who]:checked').count(),
+      confirm = async () => {
+        await owner.check('#dlg [name=agree]');
+        await owner.click('#dlg button.primary');
+        await wait(owner, 1500);
+      };
+
+    assert.equal((await alex('crew', { do: 'list', ...both })).s, 200);
+    await openList();
+    assert.equal(await ticked(), 2);
+    await dropOut();
+    await poke(owner); // the page knows by now, but the form is still the old one
+    await confirm();
+    assert.match(await owner.innerText('#dlg-err'), /has changed since you opened it.*No longer sailing: Sam Crew/);
+    let crewList = (await mine()).lists.r1__b1;
+    assert.deepEqual([names(crewList), crewList.confirmed, crewList.pic], [['Alex Test'], false, '']);
+    ok('an old crew list form does not put somebody back who has dropped out since');
+
+    // The old form saved as a draft is refused as well, also after going back from there to the form.
+    const saveDraft = async () => {
+      await owner.click('#dlg [data-act=crewdraft]');
+      await wait(owner, 300);
+      await owner.click('#dlg button.primary');
+      await wait(owner, 1500);
+    };
+    await saveDraft();
+    assert.match(await owner.innerText('#dlg-err'), /has changed since you opened it/);
+    assert.equal((await mine()).drafts.r1__b1, undefined);
+    await openList();
+    assert.equal(await ticked(), 1);
+    await confirm();
+    crewList = (await mine()).lists.r1__b1;
+    assert.deepEqual([names(crewList), crewList.confirmed], [['Alex Test'], true]);
+    ok('the form opened again shows who is left, and can be confirmed');
+
+    // A draft that somebody drops out of.
+    assert.equal((await alex('crew', { do: 'draft', ...both, mail: true })).s, 200);
+    await openList();
+    assert.equal(await ticked(), 2);
+    await dropOut();
+    await confirm();
+    assert.match(await owner.innerText('#dlg-err'), /No longer sailing: Sam Crew/);
+    assert.deepEqual(names((await mine()).lists.r1__b1), ['Alex Test']);
+    await openList();
+    await saveDraft();
+    assert.deepEqual(names((await mine()).drafts.r1__b1), ['Alex Test']);
+    await openList();
+    await confirm();
+    assert.equal((await mine()).drafts.r1__b1, undefined, 'confirming ends the draft');
+    ok('the same goes for a draft');
+
+    // The race office's own form.
+    assert.equal((await alex('crew', { do: 'list', ...both })).s, 200);
+    const openOffice = async () => {
+        await poke(office);
+        await office.evaluate(id => openDlg('crewoffice', { id }), 'r1__' + boatId);
+        await office.waitForSelector('#dlg [name=who]');
+      },
+      saveOffice = async () => {
+        await office.click('#dlg button.primary');
+        await wait(office, 1500);
+      };
+    await openOffice();
+    await dropOut();
+    await saveOffice();
+    assert.match(await office.innerText('#dlg-err'), /No longer sailing: Sam Crew/);
+    assert.deepEqual(names((await mine()).lists.r1__b1), ['Alex Test']);
+    await openOffice();
+    await saveOffice();
+    crewList = (await mine()).lists.r1__b1;
+    assert.deepEqual([names(crewList), crewList.confirmed], [['Alex Test'], true]);
+    await owner.context().close();
+    ok('and for the race office’s form');
   }
 
   // ---------- The office's browser is closed straight after a decision ----------

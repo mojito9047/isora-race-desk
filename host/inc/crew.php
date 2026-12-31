@@ -411,6 +411,7 @@ trait Crew
             'off' => $this->crewOff($user, $text('id'), $text('eid')),
             // two is null when the page did not say, which leaves it as it was
             'list' => $this->listConfirm(
+                $input,
                 $user,
                 $text('owner'),
                 $text('eid'),
@@ -420,6 +421,7 @@ trait Crew
                 ($input->mail ?? false) === true,
             ),
             'draft' => $this->draftSave(
+                $input,
                 $user,
                 $text('owner'),
                 $text('eid'),
@@ -658,10 +660,36 @@ trait Crew
     }
 
     /**
+     * Refuses a crew list form that was opened before the list or its draft changed, for example because somebody dropped
+     * out: saving it would put them back on. $key is the list's record id. $input->seenList and $input->seenDraft are the
+     * times (`at`) of the two as the form showed them, 0 for one that was not there. One that is left out is not checked:
+     * the race office does not see drafts, and a script need not send either.
+     */
+    private function refuseOldForm(string $key, stdClass $input): void
+    {
+        $crewList = $this->doc('crewlists', $key);
+        $draft = $this->doc('crewdrafts', $key);
+        $isListOld = isset($input->seenList) && $input->seenList !== ($crewList->at ?? 0);
+        $isDraftOld = isset($input->seenDraft) && $input->seenDraft !== ($draft->at ?? 0);
+        if ($isListOld || $isDraftOld) {
+            $names = array_unique([...$crewList->off ?? [], ...$draft->off ?? []]);
+            throw new Refused(
+                'dealt',
+                409,
+                'This crew list has changed since you opened it, so nothing was saved. ' .
+                    ($names ? 'No longer sailing: ' . implode(', ', $names) . '. ' : '') .
+                    'Close this and open it again to see the list as it is now.',
+            );
+        }
+    }
+
+    /**
      * Confirms a crew list, and with $mail emails those whom it changes something for: people added or taken off, a new
-     * Person In Charge, and people who only know the draft. Gives how many were emailed and how many could not be.
+     * Person In Charge, and people who only know the draft. Gives how many were emailed and how many could not be. $input is
+     * all that the page sent, for refuseOldForm().
      */
     private function listConfirm(
+        stdClass $input,
         array $user,
         string $owner,
         string $eid,
@@ -671,7 +699,17 @@ trait Crew
         bool $mail,
     ): array {
         $key = ($owner ?: $user['id']) . "~$eid";
-        [$was, $crewList, $told] = $this->change(function (int $rev) use ($user, $owner, $eid, $ids, $pic, $two, $key) {
+        [$was, $crewList, $told] = $this->change(function (int $rev) use (
+            $input,
+            $user,
+            $owner,
+            $eid,
+            $ids,
+            $pic,
+            $two,
+            $key,
+        ) {
+            $this->refuseOldForm($key, $input);
             $was = $this->doc('crewlists', $key);
             $told = $this->doc('crewdrafts', $key)->told ?? [];
             $crewList = $this->putList($rev, $user, $owner, $eid, $ids, $pic, $two);
