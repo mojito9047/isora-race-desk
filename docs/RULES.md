@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.25.3. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.25.4. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -49,6 +49,8 @@ The examples use an invented boat, *Kittiwake* (IRL 1234), owned by Alex Example
 1. The owner registers, fills in their details and adds a boat. The club is chosen from the race office's list, or typed after choosing "Not listed".
 2. The owner picks the races and how to pay, and sends the entry. From that moment the fee is due (see Fees).
 3. The entry waits under Submissions in the race office until it is accepted or declined. Until then it is not on the public entry list.
+
+Two owners can have the same name. Each account has a record of its own in the race office. *Race Desk.* Code: `Admin.skipper` in `app/admin.js`.
 
 **Accepting by itself.** A season can accept entries automatically: as soon as they are sent, or once nothing is owed. The server does this with no race office page open. It never accepts by itself:
 

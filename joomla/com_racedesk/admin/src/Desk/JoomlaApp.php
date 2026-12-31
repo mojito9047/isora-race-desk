@@ -265,8 +265,8 @@ class JoomlaApp extends App
 
     /* ---------- where the app is on this site ---------- */
     /**
-     * This website's own address, as an administrator gave it in the race desk's Options or as Joomla's "Live Site", or
-     * '' when neither is filled in. The links in emails begin with it.
+     * This website's own address, as an administrator gave it in the race desk's Options or as `live_site` in
+     * Joomla's configuration.php, or '' when neither is filled in. The links in emails begin with it.
      */
     public static function ownAddress(): string
     {

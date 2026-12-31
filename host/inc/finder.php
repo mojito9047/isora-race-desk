@@ -432,9 +432,8 @@ trait Finder
             $this->finderTell(
                 $from,
                 'They said yes',
-                "{$this->personName(
-                    $myId,
-                )} is happy to talk about sailing in ISORA races.\n\nSign in to see how to reach them.",
+                $this->emailName($myId) .
+                    " is happy to talk about sailing in ISORA races.\n\nSign in to see how to reach them.",
             );
         }
         return [];

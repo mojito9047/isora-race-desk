@@ -41,7 +41,9 @@ You do not need to build anything. The race desk comes as one file, `pkg_racedes
    The Register and sign-in pages are Joomla's own. People sign in on the website with their email address, or with a username if they have one, through the plugin **Authentication - ISORA Race Desk**. The administrator area still wants the username. People stay signed in on a phone when "Remember me" is ticked, for as long as Joomla's plugin **Authentication - Cookie** allows. That is 60 days unless you change it. The guides for owners and crew say 180, so open **System**, **Plugins**, **Authentication - Cookie** and set it to 180.
 2. **Say who is in the race office.** Super Users always are. For anyone else, see "Giving someone race office access" below.
 3. **Let people create accounts.** Owners and crew sign in with ordinary website accounts. See "Letting people create their own accounts" below. Until that is on, an administrator has to add each person under Users.
-4. **Give the website's address.** Open **Components**, **ISORA Race Desk**, **Options**, **Website**, and type the address people use, such as `https://www.example.org`. The links in the race desk's emails begin with it. If "Live Site" is filled in, in Joomla's Global Configuration, you can leave this empty. While both are empty, the race desk sends no emails.
+4. **Give the website's address.** Open **Components**, **ISORA Race Desk**, **Options**, **Website**, and type the address people use, such as `https://www.example.org`. The links in the race desk's emails begin with it. If `$live_site` is filled in, in the website's `configuration.php`, you can leave this empty. While both are empty, the race desk sends no emails.
+
+   Joomla's own emails, for new accounts and lost passwords, do not use this setting. Ask your web host to make sure that the web server answers only to the website's own names, and not to any other name a request may give.
 5. **Open the race office once.** Sign in on the public website as a Super User and open the Race office page. The clubs, the 2026 season and a hidden draft of the 2027 season load by themselves the first time.
 
 **Components**, **ISORA Race Desk** in the administrator area shows whether the menu items, registration, the website's address, its email and PayPal are set up. It does not check steps 2 and 5.
@@ -86,7 +88,7 @@ If a page stays empty or shows an error, see "If something goes wrong" at the en
 
 An update keeps all the data, the menu items, the permissions and the options.
 
-**From a version before 0.25.3:** give the website's address, as in step 4 of "Set it up". The race desk sends no emails until then, unless "Live Site" is filled in.
+**From a version before 0.25.3:** give the website's address, as in step 4 of "Set it up". The race desk sends no emails until then, unless `$live_site` is filled in, in `configuration.php`.
 
 ## Letting people create their own accounts
 

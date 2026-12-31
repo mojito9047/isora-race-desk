@@ -258,7 +258,8 @@ trait EntryMail
 
     /**
      * A name of a person or a boat as it stands in an email: one short line, without anything a mail program turns into
-     * a link. That is "https://", "@", and a dot straight before two letters or more, as in a website's address.
+     * a link. That is "https://", "@", a dot straight before two letters or more, as in a website's address, and the
+     * dots in an address of four numbers.
      */
     private static function nameInEmail(string $name): string
     {
@@ -266,6 +267,7 @@ trait EntryMail
         $plain = (string) preg_replace('~[a-z][a-z0-9+.-]*://~i', ' ', $visible);
         // the dot, and three characters of other scripts that mail programs take for one
         $plain = (string) preg_replace('/@|(?<=\S)[.\x{3002}\x{FF0E}\x{FF61}](?=\p{L}{2})/u', ' ', $plain);
+        $plain = (string) preg_replace('/(\d)\.(\d+)\.(\d+)\.(?=\d)/', '$1 $2 $3 ', $plain);
         return mb_substr(self::oneLine($plain), 0, self::NAME_MAX);
     }
 

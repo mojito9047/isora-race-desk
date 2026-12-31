@@ -60,9 +60,9 @@ trait Photo
 
     /**
      * A JPEG without what a camera or phone adds to the picture, such as where and when it was taken. A JPEG is a row
-     * of parts, each with a two-byte marker and its length, and then the picture. Left out are the comments (FE) and
-     * the application parts (E0 to EF), but for the two that say how to show the picture (E0 and EE). Gives '' for a
-     * file that is not made up like that.
+     * of parts, each with a two-byte marker and its length. After a part DA comes a piece of the picture itself, and D9
+     * is the end. Left out are the comments (FE), the application parts (E0 to EF), but for the two that say how to
+     * show the picture (E0 and EE), and anything after the end. Gives '' for a file that is not made up like that.
      */
     private static function withoutNotes(string $jpeg): string
     {
@@ -70,16 +70,33 @@ trait Photo
         $at = 2;
         while (preg_match('/\G\xFF([\xC0-\xFE])(..)/s', $jpeg, $part, 0, $at)) {
             $marker = ord($part[1]);
+            $end = $at + 2 + unpack('n', $part[2])[1];
             if ($marker === 0xda) {
-                return $out . substr($jpeg, $at); // the picture itself, up to the end
+                $end = self::pictureEnd($jpeg, $end);
             }
-            $length = 2 + unpack('n', $part[2])[1];
-            if ($marker !== 0xfe && ($marker < 0xe0 || $marker > 0xef || $marker === 0xe0 || $marker === 0xee)) {
-                $out .= substr($jpeg, $at, $length);
+            $isNote = $marker === 0xfe || ($marker >= 0xe0 && $marker <= 0xef && $marker !== 0xe0 && $marker !== 0xee);
+            if (!$isNote) {
+                $out .= substr($jpeg, $at, $end - $at);
             }
-            $at += $length;
+            $at = $end;
+            if ($at >= strlen($jpeg) || substr($jpeg, $at, 2) === "\xFF\xD9") {
+                return $out . "\xFF\xD9";
+            }
         }
         return '';
+    }
+
+    /** Where the piece of picture that begins at $at ends: at the next marker, other than those that belong to it. */
+    private static function pictureEnd(string $jpeg, int $at): int
+    {
+        while (($at = strpos($jpeg, "\xFF", $at)) !== false) {
+            $next = ord($jpeg[$at + 1] ?? "\xD9");
+            if ($next !== 0 && $next !== 0xff && ($next < 0xd0 || $next > 0xd7)) {
+                return $at;
+            }
+            $at += $next === 0xff ? 1 : 2;
+        }
+        return strlen($jpeg);
     }
 
     /** The JPEG itself, or null. */

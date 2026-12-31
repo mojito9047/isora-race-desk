@@ -239,6 +239,26 @@ Lists.start({ irc: Lists.SEABHAC });
     ['+353 555 0199'],
   );
   ok('changed details reach the race office under the same account');
+  // somebody else with Alex's name, whose boat is accepted by hand
+  const lou = client(),
+    louId = await join(lou, 'Alex Test', 'lou@example.com');
+  await send(lou, louId, {
+    profile: { ...profile('Alex Test', 'lou@example.com'), mobile: '+353 555 0333', ok: true },
+    boats: { l1: boat('Selkie', 'IRL 3333') },
+    entries: {},
+    cats: {},
+  });
+  await goTo('admin-inbox');
+  await accept('Selkie');
+  const alexes = (await docs(adm)).filter(doc => doc[0] === 'skippers' && doc[2].name === 'Alex Test');
+  assert.deepEqual(
+    alexes.map(doc => [doc[2].uid, doc[2].mobile]).sort(),
+    [
+      [alexId, '+353 555 0101'],
+      [louId, '+353 555 0333'],
+    ].sort(),
+  );
+  ok('two owners with the same name each have their own record');
   for (const [page, words] of [
     ['admin', /Overview/],
     ['admin-day', /Race day/],
@@ -251,7 +271,7 @@ Lists.start({ irc: Lists.SEABHAC });
   ok('the race office pages show it all');
 
   // ---------- Names in emails, and how many invitations are emailed ----------
-  const messageName = 'Pay at https://bad.example.com/pay or www.bad.example, me@bad.example '.repeat(4);
+  const messageName = 'Pay https://bad.example.com/pay www.bad.example 192.0.2.7/pay me@bad.example '.repeat(4);
   await send(kim, kimId, {
     ...kims,
     profile: { ...kims.profile, name: messageName },
@@ -263,7 +283,7 @@ Lists.start({ irc: Lists.SEABHAC });
   const text = mails().slice(mails().indexOf('Hello ')),
     [greeting, sentence] = text.split('\n').filter(Boolean);
   assert(greeting.length < 80 && sentence.length < 200, text);
-  assert(!/https?:|www\.|bad\.|@/.test(text.replace(mailLink('invite'), '')), text);
+  assert(!/https?:|www\.|bad\.example|\d\.\d|@/.test(text.replace(mailLink('invite'), '')), text);
   ok('a name in an email is short and has no link in it');
   assert.equal(
     (await send(alex, alexId, { ...alexs, profile: { ...alexs.profile, name: "J.P. O'Brien-Smith" } })).s,
@@ -273,6 +293,22 @@ Lists.start({ irc: Lists.SEABHAC });
   await invite(alex, 'b1', 'joe@example.com', 'Mary St. John');
   assert.match(mails(), /Hello Mary St\. John,\s+J\.P\. O'Brien-Smith has invited you to join the crew of Kittiwake\./);
   ok('and an ordinary one stays as it is');
+  // the emails of Crew Match: Kim looks for a boat, Alex asks, and Kim says yes
+  const named = {
+    ...kims,
+    profile: { ...kims.profile, name: messageName, dob: '' },
+    boats: { k1: boat('Tern', 'IRL 4567') },
+  };
+  await send(kim, kimId, named);
+  assert.equal((await kim('finder', { do: 'seek', races: [], note: '', level: 'some', where: 'Howth' })).s, 200);
+  const found = (await alex('finder')).j.crew[0];
+  assert.equal((await alex('finder', { do: 'ask', ref: found.ref, bid: 'b1', msg: '' })).s, 200);
+  const asked = JSON.stringify((await kim('finder')).j).match(/"id":"([0-9a-f]{16})"/)[1];
+  fs.rmSync(MAIL, { force: true });
+  assert.equal((await kim('finder', { do: 'yes', id: asked })).s, 200);
+  assert.match(mails(), /is happy to talk/);
+  assert(!/bad\.example|https:/.test(mails()), mails());
+  ok('the same in the emails of Crew Match');
   const mailed = [];
   for (let n = 0; n < 16; n++) mailed.push((await invite(alex, 'b1', `crew${n}@example.com`)).j);
   assert.deepEqual([mailed.filter(reply => reply.mailed).length, mailed.filter(reply => reply.link).length], [14, 16]);
@@ -308,6 +344,9 @@ Lists.start({ irc: Lists.SEABHAC });
     first = await addPhoto(withNote);
   assert(withNote.includes('harbour') && !(await fetched(first)).includes('harbour'));
   assert((await fetched(first)).equals(await fetched(await addPhoto(jpeg))));
+  const inside = Buffer.concat([Buffer.from([0xff, 0xfe]), head.subarray(2), note]),
+    late = Buffer.concat([jpeg.subarray(0, -2), inside, jpeg.subarray(-2), note]);
+  assert((await fetched(await addPhoto(late))).equals(await fetched(first)));
   ok('what a camera wrote into a photo is taken out');
   const withPhoto = photo => send(alex, alexId, { ...alexs, boats: { b1: { ...alexs.boats.b1, photo } } }),
     next = await addPhoto(jpeg),

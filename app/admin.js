@@ -429,17 +429,19 @@ Admin.accept = async item => {
     await Admin.setCat(sid, boat.id, cat);
 };
 // Finds an owner in the race office's records, by account and then by name, or adds one. prof is the owner's own
-// details, if they are to be copied in. With batch, a list, the save is added to it and not done here. Gives the
-// owner's id, or '' without a name.
+// details, if they are to be copied in. They never go into the record of somebody with another account, because two
+// people can have the same name. With batch, a list, the save is added to it and not done here. Gives the owner's id,
+// or '' without a name.
 Admin.skipper = async (name, prof, uid, batch) => {
   // find by name, or add
   if (!name) return '';
-  const cur =
-    list('skippers').find(owner => prof && uid && owner.uid === uid) ||
-    list('skippers').find(owner => Rules.sameName(owner.name, name));
+  const isLinking = !!(prof && uid),
+    cur =
+      list('skippers').find(owner => isLinking && owner.uid === uid) ||
+      list('skippers').find(owner => Rules.sameName(owner.name, name) && !(isLinking && owner.uid));
   if (cur && !prof) return cur.id;
   const id = cur?.id || Rules.uid(),
-    doc = { ...cur, name, ...only(prof, SENT_OWNER), id, ...(prof && uid ? { uid } : {}) };
+    doc = { ...cur, name, ...only(prof, SENT_OWNER), id, ...(isLinking ? { uid } : {}) };
   if (!cur || Rules.canon(cur) !== Rules.canon(doc)) {
     State.all.skippers.set(id, doc);
     batch ? batch.push(['skippers', id, doc]) : await Store.set('skippers', id, doc);

@@ -265,6 +265,7 @@ To end it, press **Stop sharing my details**, then press it again. To remove a l
 
 - **You cannot sign in:** If you have just registered, open the confirmation link in your email first. Otherwise try the forgotten password link on the website’s sign-in page, then ask the race office.
 - **A crew member’s invitation does not work:** It has been used or has run out. Press **New link** under **Crew** and send them the new one.
+- **A crew invitation was not emailed:** The site emails up to 40 invitations a day for you, or 15 in the first week of your account. After that, it gives you the link to send yourself.
 - **The race is not in the list to enter:** Entries have closed, or it is not published yet. Check **Schedule**, then ask the race office.
 - **The payment did not go through:** The site says whether anything was charged. If it says nothing was, try again or contact ISORA.
 - **It says “The website is busy”:** Wait with the page open. It tries again by itself after about ten seconds.
