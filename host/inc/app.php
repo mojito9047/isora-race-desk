@@ -32,6 +32,7 @@ require_once __DIR__ . '/crewmail.php';
 require_once __DIR__ . '/crewdraft.php';
 require_once __DIR__ . '/guard.php';
 require_once __DIR__ . '/boats.php';
+require_once __DIR__ . '/sent.php';
 
 /**
  * A refusal the person is told about, such as a race that has closed. Anything else that goes wrong is a fault: it
@@ -94,6 +95,7 @@ class App
     use CrewDraft;
     use Guard;
     use Boats;
+    use Sent;
 
     /**
      * The largest record that can be saved, in bytes. A whole request may be hardly larger (body()), so
@@ -356,6 +358,7 @@ class App
             ])->fetchColumn();
             $was = $was ? json_decode($was) : new stdClass();
             $doc = self::stamp($was, $doc, $this->now());
+            $this->refuseHiddenRaces($was, $doc);
             $this->noteEntered($id, $was, $doc);
             // a declaration signed just now, for a race whose declarations have closed
             foreach ($doc->entries as $eid => $entry) {
@@ -401,6 +404,7 @@ class App
     /**
      * Makes an owner's record from what is on file ($was) and what their browser sent ($new). A browser can send
      * anything, so:
+     * - only the fields of the forms are kept, each of the right kind: see sent.php;
      * - `profile.ok`, when the details were last confirmed, is set only when the page asks for it with `true`; details
      *   that were deleted (see details.php) are not brought back by a page that still had them;
      * - every time is set by this server's clock. Certificate choices and declarations count by when they were
@@ -421,7 +425,7 @@ class App
         $sent = ($new->profile ?? null) instanceof stdClass ? $new->profile : null;
         $confirmed = ($sent->ok ?? null) === true;
         if ($sent && ($confirmed || !isset($was->cleared))) {
-            $out->profile = $sent;
+            $out->profile = self::cleanOwner($sent);
             $out->profile->at = $now;
             $out->profile->ok = !$confirmed && isset($was->profile) ? self::confirmedAt($was->profile) : $now;
         } elseif (isset($was->profile)) {
@@ -435,26 +439,31 @@ class App
                 $out->$field = clone $was->$field;
             }
         }
+        // boats: the time changes only when something on the boat did, so the race office is not asked to look at
+        // it again
+        $out->boats = clone self::obj($was->boats ?? null);
+        foreach (self::obj($new->boats ?? null) as $key => $boat) {
+            $old = $out->boats->$key ?? null;
+            if (
+                !($boat instanceof stdClass) ||
+                isset($was->removed->$key) ||
+                (!$old && !self::mayAddBoat((string) $key, $out->boats))
+            ) {
+                continue;
+            }
+            $boat = self::cleanBoat($boat);
+            $boat->at = $old && self::plain(self::cleanBoat($old)) === self::plain($boat) ? $old->at : $now;
+            $out->boats->$key = $boat;
+        }
         // the kind of entry for each boat and season: pay per race, block entry or sponsor
         $out->cats = new stdClass();
         foreach ([$was, $new] as $src) {
             foreach (self::obj($src->cats ?? null) as $key => $value) {
                 $bid = substr((string) $key, (int) strrpos((string) $key, '_') + 1); // the key is <season>_<boat>
-                if (in_array($value, ['single', 'block', 'sponsor'], true) && !isset($was->removed->$bid)) {
+                if (in_array($value, ['single', 'block', 'sponsor'], true) && isset($out->boats->$bid)) {
                     $out->cats->$key = $value;
                 }
             }
-        }
-        // boats: the time changes only when something on the boat did, so the race office is not asked to look at
-        // it again
-        $out->boats = clone self::obj($was->boats ?? null);
-        foreach (self::obj($new->boats ?? null) as $key => $boat) {
-            if (!($boat instanceof stdClass) || isset($was->removed->$key)) {
-                continue;
-            }
-            $old = $out->boats->$key ?? null;
-            $boat->at = $old && self::plain($old) === self::plain($boat) ? $old->at : $now;
-            $out->boats->$key = $boat;
         }
         // entries: the key always is <race>__<boat>, so a boat cannot enter a race twice
         $out->entries = clone self::obj($was->entries ?? null);
@@ -463,39 +472,33 @@ class App
                 !($entry instanceof stdClass) ||
                 !is_string($entry->raceId ?? null) ||
                 !is_string($entry->bid ?? null) ||
-                isset($was->removed->{$entry->bid}) ||
+                !isset($out->boats->{$entry->bid}) ||
                 $key !== $entry->raceId . '__' . $entry->bid
             ) {
                 continue;
             }
             $old = $out->entries->$key ?? null;
-            if (!$old) {
+            if (!$old && isset($out->hidden)) {
                 unset($out->hidden->{$entry->bid});
             }
-            $entry->certs = self::withNewChoices($old->certs ?? null, $entry->certs ?? null, $now);
+            $sent = $entry;
+            $entry = self::cleanEntry($sent);
+            // An entry stands once made, and so does its fee: an owner who will not race says so as "not
+            // starting". Only an old withdrawal is kept.
+            $entry->withdrawn = $entry->withdrawn && ($old->withdrawn ?? false);
+            $entry->at = $old && self::plain(self::cleanEntry($old)) === self::plain($entry) ? $old->at : $now;
+            $entry->certs = self::withNewChoices($old->certs ?? null, $sent->certs ?? null, $now);
+            $signature = self::line($sent->decl->name ?? null);
             if (isset($old->decl)) {
                 $entry->decl = $old->decl;
-            } elseif (($entry->decl ?? null) instanceof stdClass && trim((string) ($entry->decl->name ?? '')) !== '') {
-                $entry->decl = (object) [
-                    'name' => mb_substr(trim((string) $entry->decl->name), 0, 190),
-                    'at' => $now,
-                    'ver' => (int) ($entry->decl->ver ?? 1),
-                ];
-            } else {
-                unset($entry->decl);
+            } elseif ($signature !== '') {
+                $version = $sent->decl->ver ?? 1;
+                $entry->decl = (object) ['name' => $signature, 'at' => $now, 'ver' => is_int($version) ? $version : 1];
             }
             // who entered the boat, if that was a crew manager, is the server's to say (managerEnter)
-            unset($entry->by);
             if (isset($old->by)) {
                 $entry->by = $old->by;
             }
-            // An entry stands once made, and so does its fee: an owner who will not race says so as "not
-            // starting". Only an old withdrawal is kept.
-            $entry->withdrawn = (bool) ($entry->withdrawn ?? false) && (bool) ($old->withdrawn ?? false);
-            $entry->at =
-                $old && self::plain($old, ['at', 'certs', 'decl']) === self::plain($entry, ['at', 'certs', 'decl'])
-                    ? $old->at
-                    : $now;
             $out->entries->$key = $entry;
         }
         return $out;
@@ -761,10 +764,19 @@ class App
         return $input instanceof stdClass ? $input : throw new Refused('invalid_argument');
     }
 
-    /** The address of the app's page, with something for it to act on, such as an invitation. */
+    /**
+     * The address of the app's page, with something for it to act on, such as an invitation. For emails, so it is the
+     * address in the settings and not the one this request came to.
+     */
     protected function page(string $query): string
     {
         return "{$this->config['url']}/?$query";
+    }
+
+    /** The same page at the address this person's browser is using now, where they are signed in. */
+    protected function pageHere(string $query): string
+    {
+        return $this->page($query);
     }
 
     /* ---------- accounts ---------- */

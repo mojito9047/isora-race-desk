@@ -547,6 +547,59 @@ const wait = (page, ms = 1300) => page.waitForTimeout(ms);
     );
     ok('race documents are kept and served through Joomla');
   }
+  {
+    // The links in emails begin with the address given in the race desk's Options, whatever name a request came to.
+    const cli = option => execSync(`php cli/joomla.php config:set ${option}`, { cwd: SITE }),
+      ownUrl = address =>
+        sql(
+          `UPDATE tst_extensions SET params = JSON_SET(IF(params = '', '{}', params), '$.site_url', '${address}')
+          WHERE element = 'com_racedesk' AND type = 'component'`,
+        ),
+      cookies = (await owner.context().cookies()).map(cookie => `${cookie.name}=${cookie.value}`).join('; '),
+      ownerId = (await api(owner, 'me')).j.id,
+      docs = (await api(owner, 'sync&since=0')).j.docs,
+      [bid] = Object.keys(docs.find(doc => doc[0] === 'portal' && doc[1] === ownerId)[2].boats);
+    // Invites somebody with a request that names another website, and gives the answer.
+    const invite = email =>
+      new Promise((resolve, reject) => {
+        const body = JSON.stringify({ do: 'invite', bid, name: 'Joe', email });
+        const request = require('http').request(
+          BASE + '/index.php?option=com_racedesk&format=json&task=api.call&a=crew',
+          {
+            method: 'POST',
+            headers: {
+              cookie: cookies,
+              host: 'other.example.net',
+              'X-Race-Desk': '1',
+              'content-type': 'application/json',
+              'content-length': Buffer.byteLength(body),
+            },
+          },
+          response => {
+            let text = '';
+            response.on('data', part => (text += part)).on('end', () => resolve(JSON.parse(text)));
+          },
+        );
+        request.on('error', reject).end(body);
+      });
+    online('true');
+    cli("live_site=''");
+    await wait(owner, 3000); // PHP may go on using the settings file it has read for two seconds
+    fs.rmSync('/tmp/jmail.txt', { force: true });
+    assert.equal((await invite('one@example.com')).mailed, false);
+    assert(!fs.existsSync('/tmp/jmail.txt'));
+    ok('without the address of the website nothing is emailed');
+    ownUrl('https://race.example.org/');
+    const reply = await invite('two@example.com');
+    assert.equal(reply.mailed, true, JSON.stringify(reply));
+    assert.match(reply.link, /^https:\/\/race\.example\.org\/rd-enter\?invite=\w+$/);
+    const text = fs.readFileSync('/tmp/jmail.txt', 'utf8').replace(/=\r?\n/g, '');
+    assert(text.includes('https://race.example.org/rd-enter') && !text.includes('other.example.net'), text);
+    ok('the links in emails begin with the address in Options');
+    ownUrl('');
+    online('false');
+    cli(`live_site=${BASE}`);
+  }
   await goTo(office, '#admin-share');
   assert(/menu item of type ISORA Race Desk/.test(await main(office)));
   assert((await api(office, 'guide')).j.text.includes('Deal with submissions'));

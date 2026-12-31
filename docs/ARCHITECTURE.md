@@ -120,6 +120,7 @@ Crew, payments and the rating lists have tables of their own (`racedesk_crew`, `
 | `crewdraft.php` | Drafts of crew lists |
 | `guard.php` | What the race office's own saves may not do: delete a race that is used, lose a payment, change the currency once somebody has paid, accept the same boat or entry twice, delete a boat with money recorded for it |
 | `boats.php` | Taking a boat out of an owner's account: removing or hiding it |
+| `sent.php` | The fields an owner's own record may hold, and tidying what was sent to fit them |
 | `fleetsheet.php` | The YB Tracking fleet sheet |
 | `rows.php` | Database rows read through Joomla, made to work like PHP's own |
 

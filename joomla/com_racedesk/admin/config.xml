@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association). GPL-2.0-or-later, see LICENSE. -->
 <config>
+	<fieldset name="site" label="COM_RACEDESK_CONFIG_SITE">
+		<field name="site_url" type="url" label="COM_RACEDESK_CONFIG_SITE_URL" description="COM_RACEDESK_CONFIG_SITE_URL_DESC" filter="url" validate="url" />
+	</fieldset>
 	<fieldset name="paypal" label="COM_RACEDESK_CONFIG_PAYPAL" description="COM_RACEDESK_CONFIG_PAYPAL_DESC">
 		<field name="paypal_mode" type="list" default="sandbox" label="COM_RACEDESK_CONFIG_MODE" validate="options">
 			<option value="sandbox">COM_RACEDESK_CONFIG_MODE_SANDBOX</option>

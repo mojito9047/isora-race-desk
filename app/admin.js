@@ -355,6 +355,20 @@ const addRating = (boat, primary, secondary, at, src) => {
     ? boat?.ratings || []
     : [...(boat?.ratings || []), { p: primary ?? null, s: secondary ?? null, at, src }];
 };
+// The fields of a boat and of an owner's details that are taken over from what the owner sent. The rest of the race
+// office's record, such as its id, the account and what the rating lists say, stays as it is. The server has the same
+// lists in host/inc/sent.php.
+const SENT_BOAT = [
+  ...['name', 'sail', 'design', 'club', 'colour', 'age', 'cls', 'sssn', 'certDate', 'certDate2'],
+  ...['callsign', 'mmsi', 'tracker', 'trackerNo', 'epirb', 'photo'],
+];
+const SENT_OWNER = [
+  ...['name', 'email', 'mobile', 'country', 'address', 'club', 'age', 'dob', 'plb', 'aisMob'],
+  ...['shoreName', 'shoreRel', 'shorePhone', 'shoreEmail', 'ok'],
+];
+// The named fields of a record, without those it does not have.
+const only = (record, fields) =>
+  Object.fromEntries(fields.filter(field => record?.[field] !== undefined).map(field => [field, record[field]]));
 // Accepts one item from Admin.inbox(). The changed records go into State.all at once, before they are saved,
 // because accepting several items in one go needs to see the result of the ones before.
 Admin.accept = async item => {
@@ -364,12 +378,12 @@ Admin.accept = async item => {
   if (item.kind === 'boat') {
     const cur = Admin.boatFor(item.uid, item.bid, item.boat.sail),
       id = cur?.id || Rules.uid(),
-      { tcc, tcc2, at, ...rest } = item.boat;
+      { tcc, tcc2, at } = item.boat;
     const owner = await Admin.skipper(portal.profile?.name, portal.profile, item.uid);
     const doc = {
       ...cur,
+      ...only(item.boat, SENT_BOAT),
       id,
-      ...rest,
       skipperId: cur?.skipperId || owner || '',
       ratings: addRating(cur, tcc, tcc2, at, 'portal'),
       portal: { uid: item.uid, bid: item.bid },
@@ -424,9 +438,8 @@ Admin.skipper = async (name, prof, uid, batch) => {
     list('skippers').find(owner => prof && uid && owner.uid === uid) ||
     list('skippers').find(owner => Rules.sameName(owner.name, name));
   if (cur && !prof) return cur.id;
-  const { at, ...details } = prof || {},
-    id = cur?.id || Rules.uid(),
-    doc = { ...cur, id, name, ...details, ...(prof && uid ? { uid } : {}) };
+  const id = cur?.id || Rules.uid(),
+    doc = { ...cur, name, ...only(prof, SENT_OWNER), id, ...(prof && uid ? { uid } : {}) };
   if (!cur || Rules.canon(cur) !== Rules.canon(doc)) {
     State.all.skippers.set(id, doc);
     batch ? batch.push(['skippers', id, doc]) : await Store.set('skippers', id, doc);

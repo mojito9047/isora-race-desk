@@ -20,7 +20,7 @@ Things that hold for all of them:
 | --- | --- | --- |
 | `seasons` `races` `clubs` `boats` `skippers` `entries` `accounts` `results` `standings` `settings` | the race office | the race office; the server, for ratings and automatic acceptance |
 | `public` | everyone | the race office's pages and the server |
-| `portal/<account>` | that person and the race office | that person, through `App::stamp`, which checks what they sent. Two exceptions: a Person In Charge's signature is added by `signForOwner` in `host/inc/raceday.php`, and a crew manager's entries and certificate choices by `saveForOwner` in `host/inc/manager.php` |
+| `portal/<account>` | that person and the race office | that person, through `App::stamp`, which checks what they sent and keeps only the fields in `host/inc/sent.php`. Two exceptions: a Person In Charge's signature is added by `signForOwner` in `host/inc/raceday.php`, and a crew manager's entries and certificate choices by `saveForOwner` in `host/inc/manager.php` |
 | `feedback/<account>` | that person and the race office | the race office's pages and the server |
 | `crewlists` `raceday` `payments` `managers` | the race office. A page gets its own person's part from the server | the server only |
 | `seekers` `places` `asks` `photos` `files` `reminders` `leftboats` `crewdrafts` | nobody directly. The server gives out what each person may see | the server only |

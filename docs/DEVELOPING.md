@@ -85,6 +85,7 @@ What they share: `harness.js` (pages on an in-memory store, for `t1.js`, `t2.js`
 | `t16.js` | Two people at work at once, or an old page: nothing somebody else recorded is lost, collected twice or opened again. Also the safety list, deleting a race and the sail number match |
 | `t17.js` | Removing a boat that was never entered, hiding one that was, and a boat that is sold to somebody with their own account |
 | `t18.js` | Decisions about entries: two people accept the same new boat, a boat recorded twice is put right, the public list after a decline, and a waiting boat whose owner's account is deleted |
+| `t19.js` | What an owner's record may hold and what the race office takes over from it, which races can be entered, names in emails, how many invitations are emailed, and photos nobody uses |
 | `site.js` | Signed-in checks on an installed test website: race office, owner and crew on an invented race, then clean-up. Never for a live site |
 | `width.js` | On the Joomla site: nothing in any page or dialog wider than its box, at 320, 360, 820 and 1300 px |
 | `phone.js` | Every screen as a phone shows it |

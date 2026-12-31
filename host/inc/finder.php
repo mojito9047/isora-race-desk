@@ -244,9 +244,11 @@ trait Finder
         if (!self::ready($profile)) {
             throw new Refused('profile', 400, 'Complete your own details first.');
         }
+        // details saved before 0.25.3 may hold something other than a date
+        $born = self::dayOrNone($profile->dob ?? null);
         if (
-            ($profile->age ?? '') === 'under' &&
-            strtotime((string) $profile->dob . ' +18 years') > intdiv($this->now(), 1000)
+            $profile->age === 'under' &&
+            ($born === '' || strtotime("$born +18 years") > intdiv($this->now(), 1000))
         ) {
             throw new Refused(
                 'age',
@@ -396,7 +398,7 @@ trait Finder
                 'state' => 'asked',
             ]);
         });
-        $name = $this->personName($myId);
+        $name = $this->emailName($myId);
         $this->finderTell(
             $to,
             'Someone has asked to get in touch',
@@ -489,7 +491,7 @@ trait Finder
             $this->mail(
                 $to,
                 "ISORA Crew Match: $subject",
-                "Hello {$this->personName($uid)},\n\n$text\n\n{$this->page('finder=1')}\n",
+                "Hello {$this->emailName($uid)},\n\n$text\n\n{$this->page('finder=1')}\n",
             );
         } catch (Refused) {
             // they still see it when they sign in

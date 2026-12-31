@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.25.2. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.25.3. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -67,6 +67,8 @@ A decision by the race office changes the public entry list in the same save. Co
 An entry the race office has dealt with is accepted, declined or withdrawn. The race office can also set one back to "Awaiting review" by hand. *Race Desk.* Code: `host/inc/accept.php`.
 
 **The owner gets an email** after sending an entry: one for everything sent in one go, with each race, its deadlines and whether the entry is accepted or waiting, and the season's fee so far. Also when the crew manager entered the boat; then it says who did. No email follows when a waiting entry is accepted later. The race office can list up to ten addresses that get a copy of each, for volunteers who follow the entries. The email holds no phone numbers, addresses or shore contacts. *Peter asked for the confirmation and the copies, December 2026.* Code: `host/inc/entrymail.php`, `host/entrymail.js`.
+
+**Which races can be entered.** Published ones that are not cancelled, in a season that is open. The server refuses any other. An entry sent after the deadline, from a page that was still open, is kept for the race office to decide. *Race Desk.* Code: `refuseHiddenRaces` in `host/inc/sent.php`.
 
 **An owner cannot withdraw.** The owner says the boat is not starting instead (see Starting and finishing). The server ignores a withdrawal sent from an owner's page. Only the race office can mark an entry withdrawn, for an entry made by mistake. *Peter's decision, December 2026.* Code: `App::stamp` in `host/inc/app.php`.
 
@@ -138,7 +140,7 @@ The class and the double-handed tick appear on the public entry list, in the rac
 ## Crew lists
 
 - People sign in with their email address and password, and are not asked for a username. A username from an account made earlier goes on working.
-- The owner invites crew by email or link. A person joins a boat's crew by accepting with their own account. That also clears any other invitation to that boat for their email address.
+- The owner invites crew by email or link. A person joins a boat's crew by accepting with their own account. That also clears any other invitation to that boat for their email address. One person can email 40 invitations a day, or 15 in the first week of their account, and everybody together 200. After that the owner gets the link to send themselves. *Race Desk.* Code: `limitInviteMail` in `host/inc/crew.php`.
 - For each race the owner, or their crew manager, ticks who is sailing and confirms the list. A person whose details are incomplete (name, mobile, a shore contact, and their age group, with a date of birth for anyone under 25) is flagged "Details missing" to the owner and the race office. The list can still be confirmed.
 - Exactly one person on the list is the Person In Charge.
 - The list can be changed until the start and every change is logged. From the start only the race office can change it.
@@ -190,6 +192,7 @@ The Person In Charge named for a race can do four things for that boat in that r
 
 - Public: schedule, results and entry lists. An entry list gives boat, sail number, design, class, club, owner's name, rating, certificate in use, entry status, whether the boat sails double-handed, whether the start declaration is signed, and the boat's photo if it has one. Until a race is chosen, the page lists every boat entered in the season once, with how many offshore, Welsh coastal and Irish coastal races it is in. Withdrawn entries are not counted. Code: `seasonBoats` in `app/public.js`.
 - Race office only: every competitor's contact details, shore contacts, dates of birth and fees, the safety list for a race, and the organizers' guide.
+- A boat's photo is open to anyone who has its address, and is kept without the notes a camera adds, such as the place. When it is replaced or taken off, the old one is deleted within about a day after the race office has accepted the change. *Race Desk.* Code: `host/inc/photo.php`.
 - Shared more narrowly: an owner, and the crew manager if they named one, sees of the crew who joined the boat their names, whether their details are complete, and their PLB and AIS MOB device numbers, not their contact details. Two people in Crew Match see each other's mobile and email only after one asks and the other says yes.
 - When an account is deleted, the person's own record goes: contact details, shore contact, date of birth and beacon numbers, also in the race office's copy. So do their crew places and Crew Match listings. Their boats' crew lists, which hold only names, and race day records stay with the race office until two weeks after the race and are then deleted (*Peter's decision, December 2026*); those of a cancelled race go at once. What stays: accepted entries with the boat (including its MMSI and EPIRB numbers), the owner's name, their certificate choices and the signed start declaration (who signed, when, and which wording; *Peter's decision, December 2026*), payments, names on other boats' past crew lists, and the name of a crew manager on the entries they made. Apart from those two weeks it takes effect at once, also during a race: the shore contact and mobile number are then gone. Code: `forgetPerson` in `host/inc/app.php`, `clearLeftRecords` in `host/inc/details.php`.
 - The privacy notice, once the race office has published one, is a page anyone can read, linked from "Your details", the Register page and the start declaration. Until then no link is shown. Code: `host/privacy.js`.

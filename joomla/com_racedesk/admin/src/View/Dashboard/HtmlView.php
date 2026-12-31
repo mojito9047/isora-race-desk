@@ -52,6 +52,7 @@ class HtmlView extends BaseHtmlView
                 Text::_('COM_RACEDESK_STEP_USERS'),
                 Text::_('COM_RACEDESK_STEP_USERS_DESC'),
             ],
+            [JoomlaApp::ownAddress() !== '', Text::_('COM_RACEDESK_STEP_SITE'), Text::_('COM_RACEDESK_STEP_SITE_DESC')],
             [
                 (bool) $app->get('mailonline', 1),
                 Text::_('COM_RACEDESK_STEP_MAIL'),

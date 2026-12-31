@@ -14,7 +14,8 @@
  * Nobody's details are deleted without two such emails that could be sent, the second at least two weeks before, or
  * while the person is in a race that is not over.
  *
- * The same daily look also clears what was kept for a while of accounts that were deleted: see clearLeftRecords().
+ * The same daily look also clears what was kept for a while of accounts that were deleted, see clearLeftRecords(), and
+ * the photos no boat uses any more, see clearUnusedPhotos() in photo.php.
  *
  * What was sent is kept in reminders/<account>. {meta} 'detailsnext' holds when there may be something to do next.
  *
@@ -118,6 +119,7 @@ trait Details
             return;
         }
         $this->clearLeftRecords();
+        $this->clearUnusedPhotos();
         $settings = $this->doc('settings', 'details') ?? new stdClass();
         $mode = $settings->mode ?? 'ask';
         $next = $now + self::DETAILS_DAY;
@@ -269,7 +271,7 @@ trait Details
         return $this->mail(
             $user['email'],
             "Are your details for ISORA $year still right?",
-            "Hello {$user['name']},\n\n" .
+            'Hello ' . self::nameInEmail($user['name']) . ",\n\n" .
                 "ISORA asks everyone once a year to check the details they gave: how to reach you, and who to call ashore.\n\n" .
                 "Sign in here, look at them, and press one button if they are still right:\n{$this->page(
                     'details=1',
@@ -428,9 +430,9 @@ trait Details
             if (($person->uid ?? '') !== $uid || ($person->ok ?? 0) >= $profile->ok) {
                 continue;
             }
-            $details = (array) $profile;
-            unset($details['name'], $details['at']);
-            $this->keep($rev, 'skippers', (string) $id, $details + (array) $person);
+            $details = (array) self::cleanOwner($profile);
+            unset($details['name']);
+            $this->keep($rev, 'skippers', (string) $id, ['ok' => $profile->ok] + $details + (array) $person);
         }
     }
 }

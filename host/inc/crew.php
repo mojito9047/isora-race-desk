@@ -29,6 +29,12 @@ trait Crew
 {
     /** How long an invitation can be accepted. */
     private const INVITE_DAYS = 60;
+    /** How many invitations can be emailed in a day: by one person, by one with a new account, and by everybody. */
+    private const INVITE_MAILS = 40;
+    private const INVITE_MAILS_NEW = 15;
+    private const INVITE_MAILS_ALL = 200;
+    /** For how many days an account counts as new. */
+    private const NEW_ACCOUNT_DAYS = 7;
 
     /**
      * Makes the crew table the first time it is needed, so an older install gains it without a separate update
@@ -428,7 +434,7 @@ trait Crew
 
     /**
      * An owner or crew manager invites somebody to a boat's crew, by name and perhaps email address. Gives the link to
-     * send. At most 60 invitations a day, so an account cannot be used to send unwanted mail.
+     * send. At most 60 invitations a day. Fewer are emailed, see limitInviteMail().
      */
     private function crewInvite(array $user, callable $text): array
     {
@@ -608,19 +614,33 @@ trait Crew
         $can = $mail && $member['email'] !== '' && filter_var($this->config['mail_from'] ?? '', FILTER_VALIDATE_EMAIL);
         if ($can) {
             try {
-                $this->limit("mail {$member['email']}", 5, 3600);
-                $by = preg_replace('/\s+/u', ' ', $this->personName($user['id']));
-                $boat = preg_replace('/\s+/u', ' ', $boat);
+                $this->limitInviteMail($user['id'], $member['email']);
+                $by = $this->emailName($user['id']);
+                $boat = self::nameInEmail($boat);
+                $name = self::nameInEmail($member['name']);
                 $can = $this->mail(
                     $member['email'],
                     'Invitation to join a crew for ISORA racing',
-                    "Hello {$member['name']},\n\n$by has invited you to join the crew of $boat.\n\nOpen this link to accept. You sign in with your own account, or create one, and keep your own contact details there.\n\n$url\n\nIf you do not know this person, ignore this email.\n",
+                    "Hello $name,\n\n$by has invited you to join the crew of $boat.\n\nOpen this link to accept. You sign in with your own account, or create one, and keep your own contact details there.\n\n$url\n\nIf you do not know this person, ignore this email.\n",
                 );
             } catch (Refused) {
                 $can = false;
             }
         }
         return ['link' => $url, 'mailed' => (bool) $can];
+    }
+
+    /**
+     * Limits how many invitations are emailed in a day: by one person, fewer while their account is new, and by
+     * everybody together. The last is counted only when the others allow the email. Over a limit the owner still gets
+     * the link, to send it themselves.
+     */
+    private function limitInviteMail(string $uid, string $email): void
+    {
+        $isNew = $this->now() - ($this->userById($uid)['created'] ?? 0) < self::NEW_ACCOUNT_DAYS * 86400000;
+        $this->limit("invite mail $uid", $isNew ? self::INVITE_MAILS_NEW : self::INVITE_MAILS, 86400);
+        $this->limit("mail $email", 5, 3600);
+        $this->limit('invite mail everybody', self::INVITE_MAILS_ALL, 86400);
     }
 
     /** Whether a boat's crew list for one race says it sails double-handed. */

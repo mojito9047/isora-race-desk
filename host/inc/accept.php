@@ -26,30 +26,6 @@ use stdClass;
  */
 trait Accept
 {
-    /** The fields of a boat that are copied as they are from the owner's record. */
-    private const BOAT_TEXT = [
-        'name',
-        'sail',
-        'design',
-        'club',
-        'colour',
-        'age',
-        'sssn',
-        'certDate',
-        'certDate2',
-        'callsign',
-        'mmsi',
-        'tracker',
-        'trackerNo',
-        'photo',
-        'epirb',
-    ];
-    /**
-     * The classes a boat can race in. 'IRC 2-Handed' can no longer be chosen, but boats saved with it still have
-     * it.
-     */
-    private const CLASSES = ['IRC', 'IRC 2-Handed', 'IRC Non-Spinnaker', 'YTC'];
-
     /**
      * Runs after every save, inside the same transaction, and does what the change leads to. $paths are the records
      * that were saved. A changed boat, entry or race may mean a rating to look up; a changed season, race or
@@ -218,26 +194,17 @@ trait Accept
             return null;
         }
         // a new boat, with the ratings the owner typed as the first in its list
-        $doc = [
-            'cls' => $boat->cls,
+        $doc = (array) self::cleanBoat($boat);
+        ['tcc' => $primary, 'tcc2' => $secondary] = $doc;
+        unset($doc['tcc'], $doc['tcc2']);
+        $doc += [
             'skipperId' => $skipperId,
             'ratings' => [],
             'portal' => ['uid' => $uid, 'bid' => $bid],
             'portalAt' => $boat->at,
         ];
-        foreach (self::BOAT_TEXT as $field) {
-            if (is_scalar($boat->$field ?? null)) {
-                $doc[$field] = is_string($boat->$field) ? mb_substr(trim($boat->$field), 0, 190) : $boat->$field;
-            }
-        }
-        $rate = fn($value) => (is_int($value) || is_float($value)) && $value >= 0.3 && $value <= 3 ? $value : null;
-        if ($rate($boat->tcc ?? null) !== null || $rate($boat->tcc2 ?? null) !== null) {
-            $doc['ratings'][] = [
-                'p' => $rate($boat->tcc ?? null),
-                's' => $rate($boat->tcc2 ?? null),
-                'at' => $boat->at,
-                'src' => 'portal',
-            ];
+        if ($primary !== null || $secondary !== null) {
+            $doc['ratings'][] = ['p' => $primary, 's' => $secondary, 'at' => $boat->at, 'src' => 'portal'];
         }
         $id = bin2hex(random_bytes(6));
         $this->keep($rev, 'boats', $id, $doc);
@@ -269,12 +236,7 @@ trait Accept
         }
         $doc = ['name' => mb_substr($name, 0, 190)];
         if ($self) {
-            foreach ((array) $profile as $field => $value) {
-                if ($field !== 'at' && is_string($value)) {
-                    $doc[$field] = mb_substr($value, 0, 1000);
-                }
-            }
-            $doc['uid'] = $uid;
+            $doc += (array) self::cleanOwner($profile) + ['uid' => $uid];
         }
         $id = bin2hex(random_bytes(6));
         $this->keep($rev, 'skippers', $id, $doc);

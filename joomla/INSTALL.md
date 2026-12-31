@@ -41,13 +41,14 @@ You do not need to build anything. The race desk comes as one file, `pkg_racedes
    The Register and sign-in pages are Joomla's own. People sign in on the website with their email address, or with a username if they have one, through the plugin **Authentication - ISORA Race Desk**. The administrator area still wants the username. People stay signed in on a phone when "Remember me" is ticked, for as long as Joomla's plugin **Authentication - Cookie** allows. That is 60 days unless you change it. The guides for owners and crew say 180, so open **System**, **Plugins**, **Authentication - Cookie** and set it to 180.
 2. **Say who is in the race office.** Super Users always are. For anyone else, see "Giving someone race office access" below.
 3. **Let people create accounts.** Owners and crew sign in with ordinary website accounts. See "Letting people create their own accounts" below. Until that is on, an administrator has to add each person under Users.
-4. **Open the race office once.** Sign in on the public website as a Super User and open the Race office page. The clubs, the 2026 season and a hidden draft of the 2027 season load by themselves the first time.
+4. **Give the website's address.** Open **Components**, **ISORA Race Desk**, **Options**, **Website**, and type the address people use, such as `https://www.example.org`. The links in the race desk's emails begin with it. If "Live Site" is filled in, in Joomla's Global Configuration, you can leave this empty. While both are empty, the race desk sends no emails.
+5. **Open the race office once.** Sign in on the public website as a Super User and open the Race office page. The clubs, the 2026 season and a hidden draft of the 2027 season load by themselves the first time.
 
-**Components**, **ISORA Race Desk** in the administrator area shows whether the menu items, registration, the website's email and PayPal are set up. It does not check steps 2 and 4.
+**Components**, **ISORA Race Desk** in the administrator area shows whether the menu items, registration, the website's address, its email and PayPal are set up. It does not check steps 2 and 5.
 
 ### Giving someone race office access
 
-People in the race office see every competitor's contact details and fees, so keep the group small. This does not make them Super Users, and does not let them into Joomla's administrator area.
+People in the race office see every competitor's contact details and fees, so keep the group small. Ask everyone in it, and every Super User, to switch on two-step sign-in: on the website or in the administrator area they open their own profile and set up **Multi-factor Authentication** with an app on their phone. This does not make them Super Users, and does not let them into Joomla's administrator area.
 
 Set the group up once:
 
@@ -84,6 +85,8 @@ If a page stays empty or shows an error, see "If something goes wrong" at the en
 5. Check the version as in step 4.
 
 An update keeps all the data, the menu items, the permissions and the options.
+
+**From a version before 0.25.3:** give the website's address, as in step 4 of "Set it up". The race desk sends no emails until then, unless "Live Site" is filled in.
 
 ## Letting people create their own accounts
 
@@ -128,11 +131,12 @@ The race desk sends its emails with Joomla's own mail settings: crew invitations
 
 If the emails do not arrive:
 
+- **None of the race desk's own emails go, but Joomla's do:** give the website's address, step 4 of "Set it up".
 - **"Test mail could not be sent":** check the server, port, security, username and password with your web host.
 - **They land in junk, or are refused:** ask whoever manages the domain whether its SPF record covers the mail server. A server on an ordinary broadband line is often refused when it sends by itself, so use a mailbox.
 - **AcyMailing** has a plugin, "Override Joomla emails". While it is on, AcyMailing sends the emails with its own settings.
 
-While Send Mail is off, owners get a link to copy when they invite crew, and nobody gets a confirmation of their entry. Nor do owners and crew managers hear by email that somebody has dropped out, or crew that they are on a crew list.
+While Send Mail is off, or the website's address is not given, owners get a link to copy when they invite crew, and nobody gets a confirmation of their entry. Nor do owners and crew managers hear by email that somebody has dropped out, or crew that they are on a crew list.
 
 **On a test copy of the website, keep Send Mail off** unless you have made sure that real members cannot be emailed. The copy holds their accounts.
 

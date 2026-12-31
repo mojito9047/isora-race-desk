@@ -30,6 +30,7 @@ trait Photo
     {
         $jpeg = base64_decode(is_string($input->data ?? null) ? $input->data : '', true);
         $size = $jpeg === false || $jpeg === '' ? false : @getimagesizefromstring($jpeg);
+        $jpeg = $size ? self::withoutNotes($jpeg) : '';
         if (
             !$size ||
             $size[2] !== IMAGETYPE_JPEG ||
@@ -55,6 +56,30 @@ trait Photo
             ]);
         });
         return ['photo' => $id];
+    }
+
+    /**
+     * A JPEG without what a camera or phone adds to the picture, such as where and when it was taken. A JPEG is a row
+     * of parts, each with a two-byte marker and its length, and then the picture. Left out are the comments (FE) and
+     * the application parts (E0 to EF), but for the two that say how to show the picture (E0 and EE). Gives '' for a
+     * file that is not made up like that.
+     */
+    private static function withoutNotes(string $jpeg): string
+    {
+        $out = substr($jpeg, 0, 2);
+        $at = 2;
+        while (preg_match('/\G\xFF([\xC0-\xFE])(..)/s', $jpeg, $part, 0, $at)) {
+            $marker = ord($part[1]);
+            if ($marker === 0xda) {
+                return $out . substr($jpeg, $at); // the picture itself, up to the end
+            }
+            $length = 2 + unpack('n', $part[2])[1];
+            if ($marker !== 0xfe && ($marker < 0xe0 || $marker > 0xef || $marker === 0xe0 || $marker === 0xee)) {
+                $out .= substr($jpeg, $at, $length);
+            }
+            $at += $length;
+        }
+        return '';
     }
 
     /** The JPEG itself, or null. */
@@ -124,6 +149,33 @@ trait Photo
         return preg_match('/^[0-9a-f]{32}$/', $id) && $this->doc('photos', $id)
             ? rtrim((string) $this->config['url'], '/') . '/api.php?a=photo&id=' . $id
             : '';
+    }
+
+    /**
+     * Deletes the photos no boat uses: those that were replaced or taken off, or sent and never saved with a boat. The
+     * race office's record of a boat counts too, so an old photo stays until the change is accepted. Photos less than a
+     * day old are left, because the boat's form may still be open.
+     */
+    private function clearUnusedPhotos(): void
+    {
+        $this->change(function (int $rev) {
+            $used = [];
+            foreach ($this->all('boats') as $boat) {
+                $used[$boat->photo ?? ''] = true;
+            }
+            foreach ($this->all('portal') as $portal) {
+                foreach (self::obj($portal->boats ?? null) as $boat) {
+                    $used[$boat->photo ?? ''] = true;
+                }
+            }
+            // only the ids, because all the photos together are large
+            $ids = $this->q("SELECT id FROM {docs} WHERE col = 'photos' AND gone = 0")->fetchAll(App::COLUMN);
+            foreach ($ids as $id) {
+                if (!isset($used[$id]) && $this->doc('photos', (string) $id)->at < $this->now() - 86400000) {
+                    $this->store($rev, 'photos', (string) $id, null);
+                }
+            }
+        });
     }
 
     /** Someone's account is going: so do the photos they added, unless the race office has the boat on file. */

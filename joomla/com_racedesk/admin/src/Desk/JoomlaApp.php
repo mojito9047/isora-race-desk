@@ -73,8 +73,9 @@ class JoomlaApp extends App
         $this->config = [
             'dsn' => 'mysql',
             'url' => '',
-            // empty while the site's outgoing mail is switched off, so the app offers a link to copy instead
-            'mail_from' => $site->get('mailonline', 1) ? (string) $site->get('mailfrom') : '',
+            // Empty while the site's outgoing mail is switched off, or nobody has said what the website's address is
+            // (see ownAddress()). The app then offers a link to copy instead.
+            'mail_from' => $site->get('mailonline', 1) && self::ownAddress() ? (string) $site->get('mailfrom') : '',
             'paypal' => $paypal,
             'ratings' => $ratings,
         ];
@@ -186,6 +187,7 @@ class JoomlaApp extends App
             'id' => 'j' . $user->id,
             'name' => $user->name,
             'email' => mb_strtolower($user->email),
+            'created' => (int) strtotime($user->registerDate . ' UTC') * 1000,
             'role' => $user->authorise('racedesk.office', 'com_racedesk') ? 'admin' : 'competitor',
         ];
     }
@@ -227,6 +229,10 @@ class JoomlaApp extends App
     /** Sends through Joomla's mailer, so the site's own mail settings (and its off switch) apply. */
     protected function mail(string $to, string $subject, string $text): bool
     {
+        if ($this->config['mail_from'] === '') {
+            return false;
+        }
+
         try {
             $mailer = Factory::getContainer()->get(MailerFactoryInterface::class)->createMailer();
             $mailer->addRecipient($to);
@@ -258,8 +264,38 @@ class JoomlaApp extends App
     }
 
     /* ---------- where the app is on this site ---------- */
-    /** The address of My entries, with something for it to act on, such as an invitation. */
+    /**
+     * This website's own address, as an administrator gave it in the race desk's Options or as Joomla's "Live Site", or
+     * '' when neither is filled in. The links in emails begin with it.
+     */
+    public static function ownAddress(): string
+    {
+        $given = trim((string) ComponentHelper::getParams('com_racedesk')->get('site_url', ''));
+        $address = rtrim($given ?: trim((string) Factory::getApplication()->get('live_site', '')), '/');
+
+        return preg_match('~^https?://[^/?#\s]+(/[^?#\s]*)?$~i', $address) ? $address : '';
+    }
+
+    /**
+     * The address of My entries, with something for it to act on, such as an invitation. It goes into emails, so it
+     * begins with the website's own address. Without one nothing is emailed, and it is only shown to the person who
+     * asked for it.
+     */
     protected function page(string $query): string
+    {
+        $own = self::ownAddress();
+
+        if ($own === '') {
+            return $this->pageHere($query);
+        }
+
+        $path = self::address('enter', $query, false);
+
+        return $own . substr($path, \strlen(\Joomla\CMS\Uri\Uri::root(true)));
+    }
+
+    /** The same page at the address the person's browser is using now. */
+    protected function pageHere(string $query): string
     {
         return self::address('enter', $query);
     }
@@ -299,8 +335,9 @@ class JoomlaApp extends App
 
     /**
      * The address of one of the app's pages, through its menu item so that the website shows it in the right place.
+     * With $whole false it begins at the website's folder, without the website's name.
      */
-    public static function address(string $page, string $query = ''): string
+    public static function address(string $page, string $query = '', bool $whole = true): string
     {
         $best = self::item($page);
         $url =
@@ -308,6 +345,6 @@ class JoomlaApp extends App
             ($best ? '&Itemid=' . $best->id : '') .
             ($query === '' ? '' : '&' . $query);
 
-        return Route::link('site', $url, false, Route::TLS_IGNORE, true);
+        return Route::link('site', $url, false, Route::TLS_IGNORE, $whole);
     }
 }

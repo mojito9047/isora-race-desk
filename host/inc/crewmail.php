@@ -31,8 +31,8 @@ trait CrewMail
         }
         try {
             $this->limit("dropout mail $uid", 20, 3600);
-            $name = $this->personName($uid);
-            $boat = (string) ($this->boatOf($owner, $bid)->name ?? '');
+            $name = $this->emailName($uid);
+            $boat = self::nameInEmail(self::word($this->boatOf($owner, $bid)->name ?? null));
             $subject = self::oneLine($left ? "$name has left the crew of $boat" : "$name is not sailing on $boat");
             $text = $this->dropoutText($name, $boat, $lists, $left);
             $manager = $this->managerOf($owner, $bid);
@@ -50,7 +50,7 @@ trait CrewMail
     private function mailPerson(string $uid, string $subject, string $text): bool
     {
         $to = $this->userById($uid)['email'] ?? '';
-        return $to !== '' && $this->mail($to, $subject, self::oneLine("Hello {$this->personName($uid)},") . "\n\n$text");
+        return $to !== '' && $this->mail($to, $subject, "Hello {$this->emailName($uid)},\n\n$text");
     }
 
     /** The email's text after the greeting: who, which races, and what to do now. */
@@ -99,8 +99,8 @@ trait CrewMail
             return [];
         }
         $race = $this->doc('races', $crewList->raceId);
-        $boat = (string) ($this->boatOf($crewList->owner, $crewList->bid)->name ?? '');
-        $by = $this->personName($user['id']);
+        $boat = self::nameInEmail(self::word($this->boatOf($crewList->owner, $crewList->bid)->name ?? null));
+        $by = $this->emailName($user['id']);
         $sent = [];
         foreach ($news as $uid => $what) {
             $uid = (string) $uid;
@@ -143,7 +143,7 @@ trait CrewMail
         $line = '- ' . self::oneLine(self::raceLine($race));
         $inCharge = match (true) {
             $pic === $uid => 'You are the Person In Charge: the one person responsible for the boat and crew in this race.',
-            isset($names[$pic]) => self::oneLine("Person In Charge: {$names[$pic]}"),
+            isset($names[$pic]) => 'Person In Charge: ' . self::nameInEmail($names[$pic]),
             default => '',
         };
         $cannot = "If you cannot sail, open My entries and press \"I am not sailing\":\n{$this->page('details=1')}";

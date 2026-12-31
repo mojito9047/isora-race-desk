@@ -30,6 +30,9 @@ trait EntryMail
     /** How a boat pays, in words. The same as CAT in app/admin.js. */
     private const PAYS = ['single' => 'per race', 'block' => 'block entry', 'sponsor' => 'sponsor entry'];
 
+    /** The number of characters of a name that go into an email. */
+    private const NAME_MAX = 60;
+
     /** The entries made in this request: owner's account => ids of the entries. */
     private array $entered = [];
 
@@ -80,7 +83,10 @@ trait EntryMail
                 fn($one, $other) => $this->startOrDayEnd($one['race']) <=> $this->startOrDayEnd($other['race']),
             );
             $this->limit("entry mail $owner", 20, 3600);
-            $boat = $portal->boats->{$rows[0]['entry']->bid};
+            $boat = clone $portal->boats->{$rows[0]['entry']->bid};
+            foreach (['name', 'sail', 'design'] as $field) {
+                $boat->$field = self::nameInEmail(self::word($boat->$field ?? null));
+            }
             $count = count($rows) === 1 ? self::raceName($rows[0]['race']) : count($rows) . ' races';
             $this->sendEntry(
                 $owner,
@@ -114,9 +120,9 @@ trait EntryMail
     {
         $season = $this->doc('seasons', $rows[0]['race']->seasonId);
         $about = implode(', ', array_filter([$boat->sail ?? '', $boat->design ?? '', $boat->cls ?? '']));
-        $by = self::word($rows[0]['entry']->by ?? null);
+        $by = self::nameInEmail(self::word($rows[0]['entry']->by ?? null));
         $parts = [
-            "Hello {$this->personName($owner)},",
+            "Hello {$this->emailName($owner)},",
             self::oneLine("This is what we have for {$boat->name} ($about) in {$season->name}.") .
             ($by === '' ? '' : ' ' . self::oneLine("$by entered the boat for you, as its crew manager.")),
             ...array_map(fn($row) => $this->raceText($owner, $season, $row), $rows),
@@ -248,5 +254,24 @@ trait EntryMail
     private static function oneLine(string $text): string
     {
         return trim((string) preg_replace('/\s+/u', ' ', $text));
+    }
+
+    /**
+     * A name of a person or a boat as it stands in an email: one short line, without anything a mail program turns into
+     * a link. That is "https://", "@", and a dot straight before two letters or more, as in a website's address.
+     */
+    private static function nameInEmail(string $name): string
+    {
+        $visible = (string) preg_replace('/\p{Cf}/u', '', $name);
+        $plain = (string) preg_replace('~[a-z][a-z0-9+.-]*://~i', ' ', $visible);
+        // the dot, and three characters of other scripts that mail programs take for one
+        $plain = (string) preg_replace('/@|(?<=\S)[.\x{3002}\x{FF0E}\x{FF61}](?=\p{L}{2})/u', ' ', $plain);
+        return mb_substr(self::oneLine($plain), 0, self::NAME_MAX);
+    }
+
+    /** What to call a person in an email. */
+    private function emailName(string $uid): string
+    {
+        return self::nameInEmail($this->personName($uid));
     }
 }
