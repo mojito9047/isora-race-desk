@@ -202,7 +202,7 @@ const scheduleCols = [
     'n',
     'Entered',
     race => get('public', 'e_' + race.id)?.items.filter(Rules.active).length || (Rules.start(race) < now() ? '' : 0),
-    race => get('public', 'e_' + race.id)?.items.length || 0,
+    race => get('public', 'e_' + race.id)?.items.filter(Rules.active).length || 0,
   ],
   ['st', 'Status', race => chip(...raceState(race))],
 ];
@@ -299,7 +299,8 @@ VIEW.schedule = () => {
 
 // The columns of a public entry list (see table() in app/core.js). Each row is one boat as
 // host/inc/publish.php wrote it: band is the IRC class ('IRC Class 1'), '' for YTC and null while it is not known; two is true for a boat
-// sailing double-handed; old is true for an entry worked out from a finished season's results, for which no
+// sailing double-handed; status is 'waiting' for an entry the race office has not accepted yet, whose rating, owner and
+// declaration are left empty; old is true for an entry worked out from a finished season's results, for which no
 // declaration is asked.
 const pubCols = [
   ['boat', 'Boat', entry => html`<b>${entry.boat}</b> <span class="sub">${entry.sail}</span>`],
@@ -321,22 +322,30 @@ const pubCols = [
     'rating',
     'Rating',
     entry =>
-      entry.rating != null
-        ? html`<span class="num">${Rules.tcc(entry.rating)}</span>${entry.cert === 'secondary' ? ' secondary' : ''}`
-        : Rules.byList
-          ? 'To be confirmed'
-          : 'Not on file',
+      Rules.waiting(entry)
+        ? ''
+        : entry.rating != null
+          ? html`<span class="num">${Rules.tcc(entry.rating)}</span>${entry.cert === 'secondary' ? ' secondary' : ''}`
+          : Rules.byList
+            ? 'To be confirmed'
+            : 'Not on file',
     entry => entry.rating ?? 0,
   ],
-  ['decl', 'Start declaration', entry => (entry.decl ? chip('ok', 'Signed') : entry.old ? '' : chip('', 'Due'))],
+  [
+    'decl',
+    'Start declaration',
+    entry => (entry.decl ? chip('ok', 'Signed') : entry.old || Rules.waiting(entry) ? '' : chip('', 'Due')),
+  ],
   [
     'st',
     'Entry',
     entry =>
-      chip(
-        entry.status === 'accepted' ? 'ok' : entry.status === 'pending' ? 'warn' : '',
-        Rules.entryStatus[entry.status],
-      ),
+      Rules.waiting(entry)
+        ? chip('', 'Not yet accepted')
+        : chip(
+            entry.status === 'accepted' ? 'ok' : entry.status === 'pending' ? 'warn' : '',
+            Rules.entryStatus[entry.status],
+          ),
   ],
 ];
 
@@ -351,9 +360,12 @@ const withPictures = (cols, rows) =>
       )
     : cols;
 
-// A race's published entry list in the order a reader expects, where an accented letter stands with its plain one.
+// A race's published entry list in the order a reader expects, where an accented letter stands with its plain one. Once
+// the race has started, entries that were never accepted are no longer listed.
 const entryList = race =>
-  [...(get('public', 'e_' + race.id)?.items || [])].sort((one, other) => one.boat.localeCompare(other.boat));
+  (get('public', 'e_' + race.id)?.items || [])
+    .filter(entry => !Rules.waiting(entry) || Rules.start(race) > now())
+    .sort((one, other) => one.boat.localeCompare(other.boat));
 
 // What the race's page says at the top to a signed-in owner: which of their boats are in it already, and otherwise a
 // button to enter while entries are open. mine holds their entries in this race as [id, entry]; more says whether they
@@ -396,6 +408,10 @@ const enterRace = race => {
     }
   `;
 };
+// A link to the race on the tracking website, once the race office has added one.
+const trackerLink = race =>
+  web(race?.trackUrl) &&
+  html`<p><a class="cta ghost" href="${web(race.trackUrl)}" target="_blank" rel="noopener">Race tracker</a></p>`;
 // Page #race-<id>: one race with its deadlines, documents, results and entry list.
 VIEW.race = () => {
   const race = site().races.find(x => x.id === State.arg);
@@ -427,6 +443,7 @@ VIEW.race = () => {
     <section class="wrap sec">
       ${race.status !== 'scheduled' && html`<p>${chip(...raceState(race))}</p>`}
       ${race.notes && html`<p class="notes">${race.notes}</p>`}
+      ${trackerLink(race)}
       ${
         PLUG.racePapers
           ? PLUG.racePapers(race)
@@ -441,16 +458,20 @@ VIEW.race = () => {
 
 // Every boat entered in at least one of the races, once each: its row from the latest of them, with `races`, those it is
 // in, and `types`, what it entered as (IRC, YTC). A published list does not hold the race office's number for a boat, so
-// a boat is known by its name and sail number. wanted(entry) leaves entries out. A withdrawn entry does not count.
+// a boat is known by its name and sail number. wanted(entry) leaves entries out. A withdrawn entry does not count. One
+// that is not accepted yet does; `waiting` says that this is so for all the entries of a boat.
 const seasonBoats = (races, wanted) => {
   const boats = new Map();
   for (const race of races)
     for (const entry of entryList(race)) {
-      if (!Rules.active(entry) || !wanted(entry)) continue;
+      const waiting = Rules.waiting(entry);
+      if ((!Rules.active(entry) && !waiting) || !wanted(entry)) continue;
       const key = `${entry.boat}|${entry.sail}`.toLowerCase().replace(/\s/g, ''),
-        known = boats.get(key) || { races: [], types: [] };
+        known = boats.get(key) || { races: [], types: [], waiting: true };
       boats.set(key, {
-        ...entry,
+        // an entry that waits has no owner or photo, so one that is accepted goes before it
+        ...(waiting && !known.waiting ? known : entry),
+        waiting: waiting && known.waiting,
         races: [...known.races, race],
         types: [...new Set([...known.types, entry.cls])],
       });
@@ -460,7 +481,15 @@ const seasonBoats = (races, wanted) => {
 // The columns of that list, with how many races of each series a boat is in. What belongs to one race (the rating, the
 // IRC class, double-handed, the declaration) is left out: it can differ from race to race.
 const seasonCols = [
-  ...pubCols.filter(([key]) => ['boat', 'design'].includes(key)),
+  [
+    'boat',
+    'Boat',
+    boat => html`
+      <b>${boat.boat}</b> <span class="sub">${boat.sail}</span>
+      ${boat.waiting && html` ${chip('', 'Not yet accepted')}`}
+    `,
+  ],
+  ...pubCols.filter(([key]) => key === 'design'),
   ['types', 'Entered as', boat => boat.types.join(', ')],
   ...pubCols.filter(([key]) => ['club', 'skipper'].includes(key)),
   ...['O', 'CW', 'CI'].map(series => {
@@ -478,7 +507,8 @@ VIEW.entries = () => {
   const wanted = entry =>
     (!State.filters.pcls || entry.cls === State.filters.pcls) &&
     hit(State.filters.pq, entry.boat, entry.sail, entry.club, entry.skipper, entry.design);
-  const rows = race ? entryList(race).filter(wanted) : seasonBoats(races, wanted);
+  const rows = race ? entryList(race).filter(wanted) : seasonBoats(races, wanted),
+    unaccepted = rows.filter(row => (race ? Rules.waiting(row) : row.waiting)).length;
   return html`
     <section class="wrap sec">
       <div class="top"><h1>Entry lists</h1>${seasonPick(pubSeasons())}</div>
@@ -492,6 +522,7 @@ VIEW.entries = () => {
       </div>
       <p class="count">
         ${rows.length} ${rows.length === 1 ? 'boat' : 'boats'}
+        ${unaccepted > 0 && `, ${unaccepted} not yet accepted by the race office`}
         ${!race && rows.length > 0 && '. Choose a race to see ratings and start declarations.'}
       </p>
       ${
@@ -506,10 +537,35 @@ VIEW.entries = () => {
 // ---------- Results ----------
 // Columns of a Sailwave results table that few people read. They are left out until "Every column" is ticked.
 const MINOR = /^(fleet|type|club|start|bce|bcr|ave.?speed|division)$/i;
+// The codes that Sailwave shows beside a boat's points for a race without a place: not started, disqualified and such.
+const NO_PLACE = /\b(DNC|DNF|DNS|OCS|BFD|UFD|RET|DSQ|DGM|DNE|DTP)\b/i;
+// The points in a cell such as "42.0" or "(12.5)", or null for a cell without them or with a code.
+const placePoints = cell => {
+  const points = parseFloat(String(cell || '').replace(/[()]/g, ''));
+  return isNaN(points) || NO_PLACE.test(cell) ? null : points;
+};
+// The first three places, overall and in each race of a series table, as cell(row, column) => 1, 2, 3 or nothing. The
+// tables hold no places for the races, only points, so they are ranked within the table. ISORA's series give the winner
+// the most points and others the fewest: that shows in the totals, because the first boat in the table leads the series.
+const racePlaces = (table, totalAt) => {
+  const total = row => placePoints(row?.c[totalAt]) ?? 0,
+    isHighBest = total(table.rows[0]) > total(table.rows.at(-1)),
+    pointsAt = table.cols.map((col, i) =>
+      /^race /i.test(col) ? table.rows.map(row => placePoints(row.c[i])).filter(points => points != null) : [],
+    ),
+    rankAt = Rules.columns(table.cols).rank;
+  return (row, i) => {
+    if (i === rankAt) return parseInt(row.c[i]) <= 3 ? parseInt(row.c[i]) : '';
+    const points = pointsAt[i].length ? placePoints(row.c[i]) : null;
+    if (points == null) return '';
+    const place = 1 + pointsAt[i].filter(other => (isHighBest ? other > points : other < points)).length;
+    return place <= 3 ? place : '';
+  };
+};
 // Draws results tables as Sailwave made them: one for each class. tables are { title, caption, cols, rows } (see
 // Rules.parseSailwaveHTML), and id keeps the names of the tables on a page apart. The place and the boat come
 // first. fit() in app/core.js hides columns that do not fit, in the order cut() gives, and a press on a boat shows
-// its whole row below it.
+// its whole row below it. The first three places are in colour, overall and in each race of a series.
 function resultTables(tables, id) {
   const query = State.filters.rq;
   return html`${tables.map((table, index) => {
@@ -526,6 +582,7 @@ function resultTables(tables, id) {
     // number.
     const at = columnOf => table.cols.findIndex(col => columnOf.test(col)),
       last = [at(/^nett$/i), at(/^points$/i), table.cols.length - 1].find(i => i >= 0);
+    const placeIn = racePlaces(table, last);
     const cut = i =>
       i === columns.rank || i === columns.boat || i === last
         ? ''
@@ -556,10 +613,12 @@ function resultTables(tables, id) {
           <tbody>
             ${rows.map(
               row => html`
-                <tr class="p${parseInt(row.c[columns.rank]) || ''}">
+                <tr>
                   ${order.map(
                     i => html`
-                      <td class="${i === columns.boat ? 'name' : ''} ${/^\(/.test(row.c[i]) ? 'disc' : ''}">
+                      <td class="${i === columns.boat ? 'name' : ''} ${/^\(/.test(row.c[i]) ? 'disc' : ''} ${
+                        placeIn(row, i) && 'place' + placeIn(row, i)
+                      }">
                         ${i === columns.boat ? btn('resrow', row.c[i], { key: rowKey(row) }, 'text') : row.c[i]}
                       </td>
                     `,
@@ -619,8 +678,13 @@ VIEW.results = () => {
             <p>
               ${chip(cur.provisional ? 'warn' : 'ok', cur.provisional ? 'Provisional' : 'Final')} ${
                 cur.note ? cur.note + '.' : ''
-              } ${cur.id.startsWith('s_') ? 'Scores in brackets are discarded.' : ''}
+              } ${
+                cur.id.startsWith('s_')
+                  ? 'Scores in brackets are discarded. Gold, blue and bronze are first, second and third.'
+                  : ''
+              }
             </p>
+            ${trackerLink(races.find(race => 'r_' + race.id === cur.id))}
             ${resultTables(cur.tables, cur.id)}
           `
       }
@@ -919,7 +983,7 @@ const entryCard = entry => {
     todo = mustDo(entry, entry.race, boat),
     past = Rules.start(entry.race) < now();
   return html`
-    <article class="entry">
+    <article class="entry" data-entry="${entry.id}">
       <header>
         <div>
           <h3>${link('race-' + entry.race.id, raceName(entry.race))}</h3>
@@ -956,6 +1020,43 @@ const entryCard = entry => {
     </article>
   `;
 };
+// ---------- Every race that was entered, in short ----------
+// How many races ahead the short list shows before the rest are folded away.
+const SHORT_LIST = 8;
+// One race in the short list: its date, its name, the boat when the owner has several, and the state of the entry. A
+// press on the name goes to the whole entry further down.
+const enteredLine = (entry, showBoat) => {
+  const boat = State.mine.boats?.[entry.bid] && { ...State.mine.boats[entry.bid], id: entry.bid };
+  return html`
+    <li>
+      <span class="when">${Rules.fDay(entry.race.date)}</span>
+      <span>
+        ${btn('showentry', raceName(entry.race), { eid: entry.id }, 'text')}
+        ${showBoat && html` <span class="sub">${boat?.name}</span>`}
+      </span>
+      ${entryHead(entry, mustDo(entry, entry.race, boat), Rules.start(entry.race) < now())}
+    </li>
+  `;
+};
+// All the races the owner has entered, one line each, so that they need not scroll through the whole entries to see
+// them. entries has the races ahead first. Those already sailed, and a long tail of races ahead, are folded away.
+const enteredList = entries => {
+  if (!entries.length) return '';
+  const showBoat = new Set(entries.map(entry => entry.bid)).size > 1,
+    ahead = entries.filter(entry => Rules.start(entry.race) > now()),
+    sailed = entries.filter(entry => Rules.start(entry.race) <= now());
+  const lines = some => html`<ul class="entered-list">${some.map(entry => enteredLine(entry, showBoat))}</ul>`,
+    folded = (id, label, some) =>
+      some.length > 0 && html`<details id="${id}"><summary>${label}</summary>${lines(some)}</details>`;
+  return html`
+    <h2>Races you have entered</h2>
+    ${ahead.length > 0 && lines(ahead.slice(0, SHORT_LIST))}
+    ${folded('entered-more', `${ahead.length - SHORT_LIST} more ahead`, ahead.slice(SHORT_LIST))}
+    ${folded('entered-past', `${sailed.length} already started`, sailed)}
+  `;
+};
+// Goes from the short list to the whole entry.
+ACT.showentry = data => $(`[data-entry="${CSS.escape(data.eid)}"]`)?.scrollIntoView({ block: 'center' });
 // Page #enter, "My entries": the owner's details, boats and races. stage is the step to point out to someone new: 0
 // add your details, 1 add your boat, 2 choose races, and -1 for someone who only sails as crew and needs no boat.
 // Races ahead come first, then the latest sailed.
@@ -998,6 +1099,7 @@ VIEW.enter = () => {
     ${head}
     <section class="wrap sec">
       ${PLUG.mineFirst?.()}
+      ${enteredList(entries)}
       <div class="cards">
         <article class="${stage === 0 ? 'todo' : ''}">
           <h2>Your details</h2>

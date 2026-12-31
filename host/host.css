@@ -94,6 +94,11 @@
   padding: 10px 0;
   border-bottom: 1px solid var(--line);
 }
+/* Somebody in the crew list form who was invited and has not joined. */
+.check.waiting b {
+  color: var(--soft);
+  font-weight: 400;
+}
 .crew .buttons {
   display: flex;
   flex-wrap: wrap;

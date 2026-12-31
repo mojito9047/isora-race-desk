@@ -275,12 +275,12 @@ Lists.start({ irc: Lists.SEABHAC });
     `UPDATE racedesk_docs SET body = REPLACE(body, '"band":"IRC Class 1",', '') WHERE col='public' AND id='e_r1'; UPDATE racedesk_meta SET v=1 WHERE k='listsfmt'`,
   );
   assert.equal((await anonList('r1'))[0].band, 'IRC Class 1');
-  assert.equal(+sql("SELECT v FROM racedesk_meta WHERE k='listsfmt'"), 8);
+  assert.equal(+sql("SELECT v FROM racedesk_meta WHERE k='listsfmt'"), 9);
   console.log('ok published lists are rewritten once after an update');
   // Only the server writes these records. What a page still open from before 0.26 sends for them is left aside.
   const LISTS = +/const LISTS = (\d+)/.exec(fs.readFileSync(__dirname + '/../host/sync.js', 'utf8'))[1],
     published = await anonList('r1');
-  assert.equal(LISTS, 8, 'the page and the server have to agree');
+  assert.equal(LISTS, 9, 'the page and the server have to agree');
   assert.equal((await adm('sync&since=0')).j.lists, LISTS);
   for (const change of [{ data: { raceId: 'r1', items: [{ ...published[0], boat: 'Old page' }] } }, { delete: true }]) {
     assert.equal((await adm('write', { path: 'public/e_r1', ...change })).s, 200);

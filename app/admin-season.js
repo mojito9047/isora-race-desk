@@ -295,6 +295,7 @@ const seasonRecord = (season, saved, values, hours) => ({
   status: values.status,
   currency: values.currency,
   norUrl: values.norUrl,
+  hideWaiting: !values.showWaiting,
   bands: bandsOf(values),
   fees: {
     coastal: Rules.num(values.coastal) || 0,
@@ -344,6 +345,12 @@ DLG.season = args => {
       ${feeFields(season.fees)}
       ${deadlineFields(season, !!args.id)}
       ${classFields(season)}
+      <h3>Entry lists</h3>
+      ${check(
+        'showWaiting',
+        'Show boats on the public entry lists before their entry is accepted, marked "Not yet accepted"',
+        !season.hideWaiting,
+      )}
       ${PLUG.seasonForm?.(season)}
       <div class="grid">
         ${field('norUrl', 'Notice of Race link', season.norUrl, { type: 'url', wide: 1 })}
@@ -647,6 +654,11 @@ DLG.race = args => {
           step: '0.01',
           hint: 'Leave empty to use the season fee',
         })}
+        ${field('trackUrl', 'Race tracker link', race.trackUrl, {
+          type: 'url',
+          wide: 1,
+          hint: 'The race on the tracking website. Shown on the race page and with its results',
+        })}
         ${!PLUG.raceDocs && field('siUrl', 'Sailing Instructions link', race.siUrl, { type: 'url' })}
       </div>
       <div id="d-moves" aria-live="polite"></div>
@@ -761,6 +773,7 @@ DLG.copyraces = args => {
           raUrl: '',
           raFile: '',
           raName: '',
+          trackUrl: '',
           notes: '',
           crewBy: '',
         };

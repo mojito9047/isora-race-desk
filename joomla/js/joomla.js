@@ -23,6 +23,9 @@
     }
   };
   Host.notice = () => notice;
+  // Whether people can make their own account, and going to Joomla's page for that or for signing in.
+  Host.mayRegister = !!RACEDESK.register;
+  Host.door = mode => location.assign(RACEDESK[mode]);
   // Puts "Sign in" or "Sign out" beside the menu.
   Host.known = me => {
     const slot = document.createElement('span');

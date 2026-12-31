@@ -44,6 +44,7 @@ trait Merge
         'crew' => 'crew list rule',
         'bands' => 'IRC classes',
         'norUrl' => 'Notice of Race link',
+        'hideWaiting' => 'boats not yet accepted on the entry lists',
         'declaration' => 'start declaration',
         'declVer' => 'start declaration',
         'wordings' => 'start declaration',
@@ -72,6 +73,7 @@ trait Merge
         'raUrl' => 'risk assessment',
         'raFile' => 'risk assessment',
         'raName' => 'risk assessment',
+        'trackUrl' => 'race tracker link',
         // boats and entries
         'sail' => 'sail number',
         'design' => 'manufacturer and model',

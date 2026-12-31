@@ -204,17 +204,17 @@ const day = days => new Date(Date.now() + days * 864e5).toISOString().slice(0, 1
   assert(/not on a crew list/.test(await crewPage.innerText('main')));
   ok('invited by email, joined, details filled in by the crew member');
   const lee = await tab(390, null, leeLink);
-  assert(/Alex Test has invited you to join the crew of Séabhac/.test(await lee.innerText('main')));
+  assert(/Join the crew of Séabhac[\s\S]*Alex Test has invited you/.test(await lee.innerText('main')));
   await lee.screenshot({ path: '/tmp/k3.png' });
+  await lee.click('text=Join with a new account');
+  await wait(lee, 300);
   await lee.fill('#d-name', 'Lee New');
   await lee.fill('#d-email', 'lee@example.com');
   await lee.fill('#d-pass', PASSWORD);
   await lee.click('.sign .primary');
   await wait(lee);
   await lee.goto(mailLink('verify'));
-  await wait(lee, 1500);
-  await lee.click('[data-act=crewjoin]');
-  await wait(lee);
+  await wait(lee, 2500);
   await lee.keyboard.press('Escape');
   ok('invited by link, account created, joined');
   // pick for the race

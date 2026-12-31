@@ -35,6 +35,10 @@ trait Crew
     private const INVITE_MAILS_ALL = 200;
     /** For how many days an account counts as new. */
     private const NEW_ACCOUNT_DAYS = 7;
+    /** What an invitation has in place of its link's fingerprint once it was declined. */
+    private const DECLINED = 'declined';
+    /** What somebody is told whose invitation no longer works. */
+    private const INVITE_GONE = 'That invitation has been used, declined, removed or has run out. If you have joined already, there is nothing more to do. If not, ask the boat’s owner for a new one.';
 
     /**
      * Makes the crew table the first time it is needed, so an older install gains it without a separate update
@@ -233,6 +237,7 @@ trait Crew
                     'name' => $member['name'],
                     'email' => $member['email'],
                     'joined' => false,
+                    'declined' => $member['hash'] === self::DECLINED,
                     'expired' => $member['expires'] < $this->now(),
                 ];
         }
@@ -358,12 +363,7 @@ trait Crew
                     hash('sha256', $token),
                     $this->now(),
                 ])->fetch();
-        return $member ?:
-            throw new Refused(
-                'link',
-                400,
-                'That invitation has been used, removed or has run out. If you have joined already, there is nothing more to do. If not, ask the boat’s owner for a new one.',
-            );
+        return $member ?: throw new Refused('link', 400, self::INVITE_GONE);
     }
 
     /** Who is inviting, for someone who holds the link and may not have an account yet. */
@@ -407,6 +407,7 @@ trait Crew
             'enter' => $this->managerEnter($user, $text('owner'), $text('bid'), $input),
             'cert' => $this->managerCert($user, $text('owner'), $text('eid'), $text('v')),
             'join' => $this->crewJoin($user, $text),
+            'decline' => $this->crewDecline($this->invitationFor($user, $text)),
             'leave' => $this->crewLeave($user, $text('id')),
             'off' => $this->crewOff($user, $text('id'), $text('eid')),
             // two is null when the page did not say, which leaves it as it was
@@ -486,6 +487,44 @@ trait Crew
     }
 
     /**
+     * The invitation somebody answers: by the link's token, or by its id when it was made for the email address of
+     * their own account. Refuses one that was used, declined or has run out.
+     */
+    private function invitationFor(array $user, callable $text): array
+    {
+        if ($text('token') !== '') {
+            return $this->byToken($text('token'));
+        }
+        $member = $this->crewRow($text('id'));
+        if ($member['user_id'] !== '' || $member['expires'] <= $this->now() || $member['email'] !== $user['email']) {
+            throw new Refused('link', 400, self::INVITE_GONE);
+        }
+        return $member;
+    }
+
+    /** Declines an invitation for somebody who holds its link and may have no account. */
+    public function crewDeclineLink(string $token): array
+    {
+        $this->crewTable();
+        return $this->crewDecline($this->byToken($token));
+    }
+
+    /**
+     * Records that an invitation was declined: its link stops working, and the boat's crew shows it. The owner or crew
+     * manager can make a new link, or remove the person. Says whether the owner was emailed.
+     */
+    private function crewDecline(array $member): array
+    {
+        $isFirst = $this->change(
+            fn(): bool => $this->q(
+                "UPDATE {crew} SET hash = ?, expires = ? WHERE id = ? AND user_id = '' AND hash = ?",
+                [self::DECLINED, $this->now(), $member['id'], $member['hash']],
+            )->rowCount() > 0,
+        );
+        return ['told' => $isFirst && $this->mailDeclined($member)];
+    }
+
+    /**
      * Somebody accepts an invitation, with the link's token, or by the invitation's id when it was made for the
      * email address of their own account. The row is theirs from then on. Any other invitation to the same boat
      * for their email address goes. Somebody who is in the crew already uses nothing up: a link without an address may
@@ -495,18 +534,7 @@ trait Crew
     {
         $myId = $user['id'];
         return $this->change(function () use ($text, $user, $myId) {
-            $member = $text('token') !== '' ? $this->byToken($text('token')) : $this->crewRow($text('id'));
-            if (
-                $member['user_id'] !== '' ||
-                $member['expires'] < $this->now() ||
-                ($text('token') === '' && $member['email'] !== $user['email'])
-            ) {
-                throw new Refused(
-                    'link',
-                    400,
-                    'That invitation has been used, removed or has run out. If you have joined already, there is nothing more to do. If not, ask the boat’s owner for a new one.',
-                );
-            }
+            $member = $this->invitationFor($user, $text);
             if ($member['owner'] === $myId) {
                 throw new Refused('crew', 400, 'This is your own boat. Send the link to the person you invited.');
             }
@@ -623,7 +651,7 @@ trait Crew
                 $can = $this->mail(
                     $member['email'],
                     'Invitation to join a crew for ISORA racing',
-                    "Hello $name,\n\n$by has invited you to join the crew of $boat.\n\nOpen this link to accept. You sign in with your own account, or create one, and keep your own contact details there.\n\n$url\n\nIf you do not know this person, ignore this email.\n",
+                    "Hello $name,\n\n$by has invited you to join the crew of $boat.\n\nOpen this link to join or decline. To join, you sign in with your own account, or create one, and keep your own contact details there. To decline you need no account.\n\n$url\n\nIf you do not know this person, ignore this email.\n",
                 );
             } catch (Refused) {
                 $can = false;

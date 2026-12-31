@@ -67,7 +67,7 @@
                             ? person.ready
                               ? chip('ok', 'Details complete')
                               : chip('warn', 'Details missing')
-                            : chip('', person.expired ? 'Invitation ran out' : 'Invited, not joined yet')
+                            : chip(...Crew.inviteState(person))
                         }
                         ${person.manager && chip('', 'Crew manager')}
                         ${PLUG.crewDevices?.(person)}

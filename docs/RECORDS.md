@@ -50,6 +50,7 @@ A second season in the same year has a dash and three letters after the year.
 | `bands` | `[1.07, 1.01]`: the ratings at which IRC Class 0 and Class 1 start |
 | `crew` | when crew lists are due. `{ hours }`: so many hours before the start; `{ day, time }`: at that time on the last such weekday before the race (0 is Sunday); or `{ off: true }` when they are not collected here |
 | `auto` | accept entries automatically: `now`, `paid` (once nothing is owed), and `off` or missing for never |
+| `hideWaiting` | true to leave entries that are not accepted yet out of the public entry lists |
 | `payNote` | how to pay, shown to signed-in people only |
 | `declaration`, `declVer` | the wording people sign, and a number that rises each time it changes |
 | `wordings` | the earlier wordings: `[{ ver, text, until }]`, `until` being when it was replaced. For the race office only |
@@ -72,6 +73,7 @@ A second season in the same year has a dash and three letters after the year.
 | `notes` | notes for competitors |
 | `siUrl` or `siFile` + `siName` | the Sailing Instructions: a link, or an uploaded PDF's id in `files` and its name |
 | `raUrl` or `raFile` + `raName` | the same for the race officer's risk assessment |
+| `trackUrl` | a link to the race on the tracking website |
 
 ### `boats/<id>`
 
@@ -176,7 +178,7 @@ Written by `host/inc/answers.php` with every change that concerns the owner.
 ## What everyone sees: `public`
 
 - `public/site`: `{ seasons, races, clubs }`, for seasons that are not drafts and races that are published. `clubs` holds only names.
-- `public/e_<race>`: `{ raceId, items }`, a race's entry list. Each item has `id`, `boat`, `sail`, `design`, `club`, `cls`, `skipper` (the owner's name), `rating` and `cert` (the rating used, and from which certificate; no `cert` when old results do not say), `band` ("IRC Class 0", 1 or 2), `decl` (signed or not), `status`, `ref` (`<account>/<eid>`, so owners recognise their own), `photo` (the id of the boat's photo, if it has one), `two` (sailing double-handed) and `old` (worked out from results).
+- `public/e_<race>`: `{ raceId, items }`, a race's entry list. Each item has `id`, `boat`, `sail`, `design`, `club`, `cls`, `skipper` (the owner's name), `rating` and `cert` (the rating used, and from which certificate; no `cert` when old results do not say), `band` ("IRC Class 0", 1 or 2), `decl` (signed or not), `status`, `ref` (`<account>/<eid>`, so owners recognise their own), `photo` (the id of the boat's photo, if it has one), `two` (sailing double-handed) and `old` (worked out from results). An entry that still waits under Submissions has `status` `waiting` and only what describes the boat: `skipper` is empty, and there is no rating or photo.
 - `public/privacy`: `{ text, at }`, the privacy notice, written like the guides. Missing until the race office adds one.
 - `public/r_<race>` and `public/s_<standings id>`: a copy of a published result or standings, without `source` and `at`. Written by `host/inc/results.php` when the race office presses Publish.
 

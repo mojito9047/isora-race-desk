@@ -341,6 +341,9 @@ const Rules = {};
   Rules.staysOut = day => day?.start?.v === 'no' && !day.finish && !day.retired;
   // Whether an entry still counts: not withdrawn and not declined.
   Rules.active = entry => entry.status === 'accepted' || entry.status === 'pending';
+  // Whether an entry on a public list still waits under Submissions, so that nobody has checked it. The race office's
+  // own records have no such entries.
+  Rules.waiting = entry => entry.status === 'waiting';
   // What the races cost when each is paid for on its own. A race's own fee (race.fee) comes before the season's fee for
   // its series.
   const raceFees = (season, races) =>

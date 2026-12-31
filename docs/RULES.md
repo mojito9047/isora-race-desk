@@ -1,6 +1,6 @@
 # The rules the race desk applies
 
-This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.27.4. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
+This page says, in plain words, what ISORA Race Desk does with entries, classes, ratings, fees, crew lists and declarations: what happens, when, who can change it, and where the rule lives in the code. It is written from the code as it stood at version 0.28.0. Where the page and the code disagree, the code is what runs, and one of them needs correcting.
 
 Three kinds of rule are kept apart:
 
@@ -48,7 +48,7 @@ The examples use an invented boat, *Kittiwake* (IRL 1234), owned by Alex Example
 
 1. The owner registers, fills in their details and adds a boat. The club is chosen from the race office's list, or typed after choosing "Not listed".
 2. The owner picks the races and how to pay, and sends the entry. From that moment the fee is due (see Fees).
-3. The entry waits under Submissions in the race office until it is accepted or declined. Until then it is not on the public entry list.
+3. The entry waits under Submissions in the race office until it is accepted or declined. Until then the public entry list shows the boat as "Not yet accepted", see below.
 
 Two owners can have the same name. Each account has a record of its own in the race office. *Race Desk.* Code: `recordOwner` in `host/inc/decide.php`.
 
@@ -59,6 +59,8 @@ Two owners can have the same name. Each account has a record of its own in the r
 - the first entry of a boat with no name, sail number or class;
 - an entry the race office has declined;
 - the first entry of a boat whose sail number, or whose owner's name, is already on file but not linked to this account (ignoring case, accents and punctuation). Anyone can register, so a person must confirm such a match.
+
+**Boats that are not accepted yet** are on the public entry lists, to encourage others to enter. Only the boat's name, sail number, design, club and class are shown, because nobody has checked them: not the owner's name, a rating or a photo. A declined entry is never shown, nor one still waiting once the race has started. They are not in the counts on the schedule, the data feed, the Pwllheli feed or any list the race office makes. The race office can turn this off in the season's dialog, under "Entry lists". A website that shows them should have people confirm their email address before their account works (see joomla/INSTALL.md), because anyone who can register can put a boat's name on the page. *Peter agreed to this on a tester's suggestion, December 2026. The ISORA committee has not been asked.* Code: `unacceptedItems` in `host/inc/publish.php`.
 
 Two things always wait for the race office, even when a season accepts by itself: an entry the race office deletes, which comes back under Submissions, and a change to a boat's details. The entry lists, safety list, YB fleet sheet, Pwllheli feed and rating look-up all use the race office's record of a boat, so a change shows there once it is accepted. The owner's page says while a change waits, and also when the race office's record has a different name or sail number, because a correction by the race office does not change the owner's own copy. Code: `fileNote` in `app/public.js`.
 
@@ -148,6 +150,8 @@ The class and the double-handed tick appear on the public entry list, in the rac
 
 - People sign in with their email address and password, and are not asked for a username. A username from an account made earlier goes on working.
 - The owner invites crew by email or link. A person joins a boat's crew by accepting with their own account. That also clears any other invitation to that boat for their email address. One person can email 40 invitations a day, or 15 in the first week of their account, and everybody together 200. After that the owner gets the link to send themselves. *Race Desk.* Code: `limitInviteMail` in `host/inc/crew.php`.
+- An invitation can be declined from its link without an account, or on My entries. The link then stops working, the boat's crew and the crew list form say "Declined", and the owner and crew manager get an email. The owner can make a new link. *Race Desk.* Code: `crewDecline` in `host/inc/crew.php`.
+- Somebody who presses to join before signing in has said yes, so they are in the crew as soon as they come back signed in, within two hours and in the same browser. Otherwise My entries asks once more. Code: `Host.start` in `host/crew-member.js`.
 - For each race the owner, or their crew manager, ticks who is sailing and confirms the list. A person whose details are incomplete (name, mobile, a shore contact, and their age group, with a date of birth for anyone under 25) is flagged "Details missing" to the owner and the race office. The list can still be confirmed.
 - Exactly one person on the list is the Person In Charge.
 - The list can be changed until the start and every change is logged. From the start only the race office can change it.
@@ -179,6 +183,7 @@ The Person In Charge named for a race can do four things for that boat in that r
 
 - **Start declaration.** The owner or the Person In Charge reads the season's declaration text, ticks two statements and types their full name. The first says they agree to be bound by it. The second says they consent to ISORA holding their details, until the race office publishes a privacy notice; from then on it says they have read that notice, with a link to it (*Peter's decision, December 2026*). The text's version is kept with the signature, and the race desk keeps the text of every version, so changing the wording later does not change what was signed. It can be signed until the race office closes the race, or until a cut-off if one is set. *Peter chose to keep it open after the start for now. The wording and the time limit will follow the 2027 Notice of Race once it is published. Open.*
 - **Finish declaration.** With the finish time the boat says whether it took any penalties and what they were, and whether it was given instructions by the Coastguard, a harbour authority or similar, including any use of the engine. *ISORA.*
+- First, second and third have the gold, blue and bronze of ISORA's own results pages, overall and in each race of a series. The places in the races are worked out from the points in the table; a score with a code such as DNF or DSQ has no place. *Race Desk.* Code: `racePlaces` in `app/public.js`.
 - Results from Sailwave are saved as drafts, all of a file or nothing, together with the boats that were not on file. Nobody else sees them until the race office publishes them. Results that somebody brought in again meanwhile are not published by a person who has not seen them. *Race Desk.* Code: `host/inc/results.php`.
 - A missing declaration is only flagged to the race office. The race desk never removes a result by itself. *What a missing declaration costs is for ISORA to decide. Open.*
 - Code: `host/inc/raceday.php`, `host/raceday.js`.

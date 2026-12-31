@@ -59,7 +59,7 @@ const Host = {}; // for the other scripts of these versions
   };
   // Which form of the published records this page knows. When the server's number is higher (LISTS_FORMAT in
   // host/inc/publish.php), the page was opened before an update and has to be loaded again. Raise both together.
-  const LISTS = 8;
+  const LISTS = 9;
   // Whether the person has been told so.
   let told = false;
   // Sends one request and gives the answer. With a body it is a POST, and the answer then also brings everything

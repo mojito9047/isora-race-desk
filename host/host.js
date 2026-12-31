@@ -8,6 +8,7 @@
 // - Host.arrive: the address may bring something from an email's link;
 // - Host.known: the server has said who this is;
 // - Host.sign: show the sign-in page, with a note;
+// - Host.door: go to signing in ('login') or registering ('register'), and Host.mayRegister: whether people can register;
 // - Host.notice: the note to show if the race desk could not start.
 {
   // notice: what to tell the person above the form. mode: which of FORMS is showing. token: from a password link.
@@ -21,6 +22,14 @@
     if (newMode && newNote) location.hash = '#enter';
   };
   Host.notice = () => notice;
+  // Whether people can make their own account here.
+  Host.mayRegister = true;
+  // Goes to one form of the sign-in page, 'login' or 'register'.
+  Host.door = newMode => {
+    mode = newMode;
+    location.hash = '#enter';
+    render();
+  };
   // Goes to "Create an account".
   Host.join = () => {
     mode = 'register';

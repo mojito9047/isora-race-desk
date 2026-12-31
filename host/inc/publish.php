@@ -25,7 +25,7 @@ trait Publish
      * them after the update. Raise LISTS in host/sync.js with it: a page that was open during the update has the lower number, and
      * asks the person to reload.
      */
-    private const LISTS_FORMAT = 8;
+    private const LISTS_FORMAT = 9;
 
     /** The collections an entry list is made from. Those of owners and crew are noted by the owner's account. */
     private const LISTED_FROM = ['seasons', 'races', 'boats', 'skippers', 'entries', 'portal', 'crewlists'];
@@ -54,6 +54,9 @@ trait Publish
     /** Owners whose boat, entry or payment the present change has changed or deleted, as account id => true. */
     private array $ownersBefore = [];
 
+    /** Races that an account the present change has changed or deleted had sent entries for, as race id => true. */
+    private array $sentBefore = [];
+
     /** Whether a record is one that only the server writes. Pages of before 0.26 still send some of them. */
     private static function isServersOwn(string $path): bool
     {
@@ -76,6 +79,11 @@ trait Publish
         if (in_array($collection, ['boats', 'entries'], true)) {
             $owner = $this->doc($collection, $id)->portal->uid ?? '';
             $this->ownersBefore[$owner] = true;
+        }
+        if ($collection === 'portal') {
+            foreach ((array) ($this->doc('portal', $id)->entries ?? []) as $sent) {
+                $this->sentBefore[$sent->raceId ?? ''] = true;
+            }
         }
     }
 
@@ -102,6 +110,7 @@ trait Publish
         // an earlier change may have been refused halfway
         $this->changed = [];
         $this->ownersBefore = [];
+        $this->sentBefore = [];
         $out = $work($rev);
         if ($this->changed) {
             $records = $this->officeRecords();
@@ -127,7 +136,8 @@ trait Publish
     /** The ids of the races whose entry list may be different after the present change. */
     private function racesTouched(stdClass $records): array
     {
-        $touched = [];
+        $touched = $this->sentBefore;
+        unset($touched['']);
         foreach (array_keys($this->changed) as $path) {
             [$collection, $id] = explode('/', $path, 2);
             // named here, so that a race or an entry that was deleted counts too. An entry's id is <race>__<boat>
@@ -135,6 +145,10 @@ trait Publish
                 $touched[$id] = true;
             } elseif ($collection === 'entries') {
                 $touched[(string) strstr($id, '__', true)] = true;
+            } elseif ($collection === 'portal') {
+                foreach ((array) ($records->portal[$id]->entries ?? []) as $sent) {
+                    $touched[$sent->raceId] = true;
+                }
             }
         }
         foreach ($records->races as $id => $race) {
@@ -239,10 +253,7 @@ trait Publish
     private function publishRaces(int $rev, array $raceIds, stdClass $records): void
     {
         foreach ($raceIds as $raceId) {
-            $this->unlessBroken(
-                "the entry list of race $raceId",
-                fn() => $this->publishRace($rev, $raceId, $records),
-            );
+            $this->unlessBroken("the entry list of race $raceId", fn() => $this->publishRace($rev, $raceId, $records));
         }
     }
 
@@ -259,6 +270,9 @@ trait Publish
                 $items[] = $this->listItem((string) $id, $entry, $race, $season, $records);
             }
         }
+        if ($isPublic && !($season->hideWaiting ?? false)) {
+            array_push($items, ...$this->unacceptedItems($raceId, $records));
+        }
         // by the boat's name, and boats of the same name by the entry's id
         usort($items, fn($a, $b) => strcasecmp($a['boat'], $b['boat']) ?: strcmp($a['id'], $b['id']));
         $list = ['raceId' => $raceId, 'items' => $items];
@@ -268,6 +282,61 @@ trait Publish
         } elseif (!$items && $published) {
             $this->store($rev, 'public', "e_$raceId", null); // a list is never empty
         }
+    }
+
+    /**
+     * The boats whose entry in a race still waits for the race office, for its entry list. Nobody has checked them yet,
+     * so only what describes the boat is shown: not the owner's name or a photo. Left out are entries the race office
+     * has dealt with, also those it declined, and a boat that is in the race already by its sail number. A season can
+     * leave all of them out (hideWaiting).
+     */
+    private function unacceptedItems(string $raceId, stdClass $records): array
+    {
+        $dealtWith = $sailsIn = [];
+        foreach ($records->entries as $entry) {
+            if ($entry->raceId === $raceId) {
+                $dealtWith[($entry->portal->uid ?? '') . '/' . ($entry->portal->eid ?? '')] = true;
+                $sailsIn[self::plainSail($records->boats[$entry->boatId]->sail ?? null)] = true;
+            }
+        }
+        $items = [];
+        foreach ($records->portal as $uid => $portal) {
+            foreach ((array) ($portal->entries ?? []) as $eid => $sent) {
+                $bid = (string) ($sent->bid ?? '');
+                $boat = self::sentBoat($portal, $bid);
+                if (
+                    $boat &&
+                    ($sent->raceId ?? '') === $raceId &&
+                    !($sent->withdrawn ?? false) &&
+                    !isset($portal->hidden->$bid) &&
+                    !isset($dealtWith["$uid/$eid"]) &&
+                    !isset($sailsIn[self::plainSail($boat->sail ?? null)])
+                ) {
+                    $items[] = self::unacceptedItem("$uid/$eid", $boat);
+                }
+            }
+        }
+        return $items;
+    }
+
+    /** One boat that still waits, with the fields of listItem(). $ref is its owner's account and entry id. */
+    private static function unacceptedItem(string $ref, stdClass $boat): array
+    {
+        return [
+            'id' => 'waiting-' . substr(hash('sha256', $ref), 0, 16),
+            'boat' => self::word($boat->name ?? null),
+            'sail' => self::word($boat->sail ?? null),
+            'design' => self::word($boat->design ?? null),
+            'club' => self::word($boat->club ?? null),
+            'cls' => self::word($boat->cls ?? null) ?: 'IRC',
+            'skipper' => '',
+            'rating' => null,
+            'cert' => null,
+            'band' => '',
+            'decl' => false,
+            'status' => 'waiting',
+            'ref' => $ref,
+        ];
     }
 
     /**

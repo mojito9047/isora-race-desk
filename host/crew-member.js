@@ -4,22 +4,30 @@
 // My entries, and dropping out of a crew or a race. See host/crew.js for how the crew files fit together.
 //
 // `openedInvite` is the invitation whose link was just opened. The link's secret is kept in the browser (KEY) until it
-// is accepted, because registering leads through other pages in between. `joinedBoat` is the boat whose crew they have
-// just joined, so that My entries says so until the page is opened afresh.
+// is accepted, because registering leads through other pages in between. Somebody who chose to join before signing in has
+// said yes already, so on coming back they are in the crew without another press: YES keeps the time of that choice.
+// `joinedBoat` is the boat whose crew they have just joined, so that My entries says so until the page is opened afresh.
 {
-  const KEY = 'rd-invite';
+  const KEY = 'rd-invite',
+    YES = 'rd-invite-yes',
+    YES_FOR = 2 * 3600000; // after two hours somebody else may be using the browser, so the page asks again
+  // invitePage: what a visitor who opened a link sees in place of the sign-in page: 'ask', 'declined' or nothing.
   let openedInvite = null,
-    joinedBoat = '';
+    joinedBoat = '',
+    invitePage = '',
+    ownerTold = false;
   // The secret of the invitation link that was opened, or nothing.
   const token = () => localStorage.getItem(KEY) || '';
   // Forgets the invitation whose link was opened.
   const forgetInvite = () => {
     localStorage.removeItem(KEY);
+    localStorage.removeItem(YES);
     openedInvite = null;
   };
 
-  // Runs once, before the first drawing. If the person came with an invitation, find out whose it is, and ask a
-  // visitor to register or sign in first. sign(mode, note) shows the sign-in page with a note.
+  // Runs once, before the first drawing. If the person came with an invitation, find out whose it is. A visitor is shown
+  // the invitation, and somebody who chose to join and is now signed in joins. sign(mode, note) shows the sign-in page with
+  // a note.
   // This is the first file to fill Host.start. Those that come later keep this function and call it.
   Host.start = async sign => {
     if (token()) {
@@ -27,17 +35,75 @@
         openedInvite = await Host.api('invited', { token: token() });
       } catch (error) {
         if (error.code === 'link') {
-          localStorage.removeItem(KEY);
+          forgetInvite();
           if (Host.me().id) setTimeout(() => toast(error.text, true), 900);
           else sign('login', error.text);
         }
       }
-      if (openedInvite && !Host.me().id)
+      if (openedInvite && !Host.me().id) {
+        invitePage = 'ask';
         sign(
           'register',
-          `${openedInvite.skipper} has invited you to join the crew of ${openedInvite.boat}. Create an account, or sign in if you have one, then accept.`,
+          `You are joining the crew of ${openedInvite.boat}, at the invitation of ${openedInvite.skipper}. Create an account, or sign in if you have one.`,
         );
+      } else if (openedInvite && now() - Number(localStorage.getItem(YES)) < YES_FOR) {
+        localStorage.removeItem(YES);
+        setTimeout(() => ACT.crewjoin({ boat: openedInvite.boat })); // after the first drawing
+      }
     }
+  };
+
+  // ---------- The invitation, for a visitor who is not signed in ----------
+  // The invitation with its answers: join with a new account or with one they have, or decline.
+  const askPage = () => html`
+    <h1>Join the crew of ${openedInvite.boat}?</h1>
+    <p>
+      <b>${openedInvite.skipper}</b> has invited you. Crew keep their own contact details, so joining takes an account on this website.
+    </p>
+    <div class="act">
+      ${Host.mayRegister && btn('crewyes', 'Join with a new account', { mode: 'register' }, 'primary')}
+      ${btn('crewyes', 'I have an account, sign in to join', { mode: 'login' }, Host.mayRegister ? '' : 'primary')}
+      ${btn('crewno', 'Decline', { boat: openedInvite.boat })}
+    </div>
+    <p class="sub">To decline you need no account.</p>
+  `;
+  // What they see once they have declined.
+  const declinedPage = () => html`
+    <h1>You have declined the invitation</h1>
+    <p>
+      ${
+        ownerTold
+          ? 'The owner has been emailed.'
+          : 'The owner sees it on their page. Tell them too if the race is soon.'
+      } There is nothing more to do.
+    </p>
+  `;
+  const enter = VIEW.enter;
+  // Page #enter: the invitation in place of the sign-in page, until it is answered.
+  VIEW.enter = () =>
+    Host.me().id || !invitePage
+      ? enter()
+      : html`<section class="wrap sec">${invitePage === 'ask' ? askPage() : declinedPage()}</section>`;
+  // Joins as a visitor: goes to registering or signing in, and Host.start does the rest on the way back.
+  ACT.crewyes = data => {
+    localStorage.setItem(YES, String(now()));
+    invitePage = '';
+    Host.door(data.mode);
+  };
+  // Declines an invitation, after a second press: the opened link's, or with an id one to the person's own address.
+  ACT.crewno = (data, element) => {
+    if (!twice(element, 'Press again to decline')) return;
+    return Crew.attempt(async () => {
+      const reply = data.id
+        ? await Crew.act({ do: 'decline', id: data.id })
+        : await Host.api('uninvite', { token: token() });
+      ownerTold = reply.told;
+      if (!data.id || data.id === openedInvite?.id) forgetInvite();
+      if (!Host.me().id) invitePage = 'declined';
+      else
+        toast(`Invitation declined. ${ownerTold ? 'The owner has been emailed.' : 'The owner sees it on their page.'}`);
+      render();
+    });
   };
 
   // ---------- "Your details" ----------
@@ -106,7 +172,8 @@
           { boat: invitation.boat, ...(invitation.token ? {} : { id: invitation.id }) },
           'primary',
         )}
-        ${invitation.token && btn('crewnot', 'This is not for me')}
+        ${btn('crewno', 'Decline', { boat: invitation.boat, ...(invitation.token ? {} : { id: invitation.id }) })}
+        ${invitation.token && btn('crewnot', 'This is not for me', {}, 'text')}
       </footer>
     </article>
   `;

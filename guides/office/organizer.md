@@ -49,6 +49,12 @@ The season status decides what competitors see:
 
 Keep one season open for entry at a time.
 
+### Show boats before you accept them
+
+The public entry lists show a boat that waits under **Submissions** as “Not yet accepted”. Only the boat’s name, sail number, design, club and class are shown. Entries you decline are not shown.
+
+**To turn this off:** edit the season. Under **Entry lists**, untick **Show boats on the public entry lists before their entry is accepted**, then press **Save**.
+
 ### Set the IRC classes
 
 Each boat’s IRC class for a race comes from the rating used for that race. You set where the classes start, once for the season:
@@ -86,11 +92,12 @@ If you open ratings again, owners can change their certificate. Ratings from the
 
 ## Add the race documents
 
-Each race can have its sailing instructions and the race officer’s risk assessment.
+Each race can have its sailing instructions, the race officer’s risk assessment and a link to its race tracker.
 
 1. On **Season and races**, open the race and go to **Race documents**.
 2. Under **Sailing instructions** and **Risk assessment**, press **Choose a PDF**, or paste a link. A PDF can be up to about 10 MB. If you give both, the PDF is used.
-3. Press **Save**.
+3. For the tracker, paste the address of the race’s page on the tracking website under **Race tracker link**. It has to begin with https. The link shows on the race’s page and with its results.
+4. Press **Save**.
 
 Both then have a button on the race’s page. Until you add one, the page says “not published yet” in its place, up to the start of the race. Anyone can open them without signing in, so leave out anything private, such as personal phone numbers. You also have both buttons beside **YB fleet sheet**, on **Race day** and on **Entries** once you choose a race.
 
@@ -398,6 +405,6 @@ Making a new key stops the old one. **Switch off** ends access.
 
 ## What the public can see
 
-Each race’s page shows its details and race documents. The Entry lists page starts with every boat entered in the season, and how many races of each series it is in. Choose a race to see its own list, which shows boat, sail number, design, class, club, owner, rating, certificate in use, entry status, whether the boat is sailing double-handed and whether the start declaration is signed. A small picture of the boat comes first, if it has a photo. Crew names, phone numbers, emails, addresses, dates of birth, shore contacts and safety device numbers are never public. Owners, and any crew manager they name, see their crew’s names, whether each person’s details are complete, and any PLB or AIS MOB number they have given.
+Each race’s page shows its details and race documents. The Entry lists page starts with every boat entered in the season, and how many races of each series it is in. Choose a race to see its own list, which shows boat, sail number, design, class, club, owner, rating, certificate in use, entry status, whether the boat is sailing double-handed and whether the start declaration is signed. Boats you have not accepted yet can be on it too, without the owner’s name. A small picture of the boat comes first, if it has a photo. Crew names, phone numbers, emails, addresses, dates of birth, shore contacts and safety device numbers are never public. Owners, and any crew manager they name, see their crew’s names, whether each person’s details are complete, and any PLB or AIS MOB number they have given.
 
 © 2026 ISORA

@@ -488,11 +488,22 @@ td button + button {
   background: var(--bg);
   font-weight: 600;
 }
-.res .p1 td {
-  background: light-dark(#fbefcf, #3b300f);
-}
 .disc {
   color: var(--soft);
+}
+/* First, second and third, in the colours of ISORA's own results pages. */
+.res .place1,
+.res .place2,
+.res .place3 {
+  background: #ffd700;
+  color: #0c2129;
+  padding-left: 8px;
+}
+.res .place2 {
+  background: #6a91c5;
+}
+.res .place3 {
+  background: #da6841;
 }
 .cap {
   max-width: none;
@@ -1526,6 +1537,36 @@ dl.said dd {
   flex-wrap: wrap;
   gap: 8px 14px;
   align-items: center;
+}
+
+/* "Races you have entered" on My entries: one line for each. */
+.entered-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+.entered-list li {
+  display: grid;
+  grid-template-columns: 6.5em 1fr auto;
+  gap: 2px 12px;
+  align-items: center;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--line);
+}
+.entered-list .when {
+  color: var(--soft);
+}
+.entered-list button {
+  min-height: 36px;
+  padding-inline: 0;
+  text-align: left;
+}
+.entered-list .sub {
+  display: block;
+  margin-top: -6px;
+}
+#entered-past {
+  margin-bottom: 20px;
 }
 
 /* The panel when it shows the whole entry, as under "Your races". */

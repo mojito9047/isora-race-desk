@@ -624,7 +624,7 @@ class App
 
     /**
      * The public records as one JSON file, for other websites and scripts. Leaves out `ref`, which says whose entry
-     * it is.
+     * it is, and entries that are not accepted yet.
      */
     public function feed(): array
     {
@@ -645,8 +645,12 @@ class App
             } elseif (
                 $kind = ['e_' => 'entries', 'r_' => 'results', 's_' => 'standings'][substr($row['id'], 0, 2)] ?? null
             ) {
-                foreach ($kind === 'entries' ? $doc->items : [] as $i) {
-                    unset($i->ref);
+                if ($kind === 'entries') {
+                    // other websites get only what the race office has on file
+                    $doc->items = array_values(array_filter($doc->items, fn($item) => $item->status !== 'waiting'));
+                    foreach ($doc->items as $item) {
+                        unset($item->ref);
+                    }
                 }
                 $out[$kind][] = $doc;
             }
@@ -736,6 +740,10 @@ class App
         $text = fn(string $name): string => is_string($input->$name ?? null) ? $input->$name : '';
         if ($action === 'invited') {
             return $this->crewPeek($text('token'));
+        }
+        if ($action === 'uninvite') {
+            // somebody who declines an invitation needs no account for that
+            return $this->crewDeclineLink($text('token')) + ['ok' => true];
         }
         if ($action === 'ratings') {
             // from any page that is open when something is due

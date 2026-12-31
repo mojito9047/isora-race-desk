@@ -21,13 +21,14 @@ To stay signed in, leave **Remember me** ticked when you sign in. It lasts for 1
 ## Join a boat that has invited you
 
 1. Open the invitation link from the boat’s owner.
-2. Press **Create an account**, or **Sign in** if you already have an ISORA website account.
+2. Press **Join with a new account**, or **I have an account, sign in to join** if you already have an ISORA website account.
 3. If you are emailed a link to confirm your address, open it, then sign in. Look in your junk folder if it does not arrive.
-4. Press **Join the crew** at the top of **My entries**. If the invitation is not there, open the owner’s link again.
-5. The page then says “You are in the crew of” and the boat’s name. There is nothing more to accept.
-6. Fill in your details, as described below.
+4. The page then says “You are in the crew of” and the boat’s name. If it shows the invitation instead, press **Join the crew**. If there is no invitation, open the owner’s link again.
+5. Fill in your details, as described below.
 
-If the link was sent to you by mistake, press **This is not for me**. The link still works for the person it was meant for.
+**If you cannot join:** press **Decline**, then press it again. You do not need an account for this. The owner sees it, and gets an email if the website can send one.
+
+If the link was sent to you by mistake, sign in and press **This is not for me**. The link still works for the person it was meant for.
 
 ## Register without an invitation
 

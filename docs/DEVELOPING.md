@@ -63,7 +63,7 @@ sh test/run.sh t3 t13     # builds, and runs only these
 
 Each test is one story told in order: every step works on what the steps before it left. It stops at the first `assert` that fails, and each `ok ...` line it prints says what has been shown by then, so the last one printed tells you where to look. The tests with a server first write `dist/racedesk/inc/config.php`, make an empty database and start PHP; `client()` is a person without a browser, and `mailLink()` reads the emails, which are written to a file.
 
-What they share: `harness.js` with `records.php` and `clock.php` (the build without Joomla with made-up records and another date, for `t1.js`, `t2.js`, `t4.js`, `t20.js`, `t21.js` and `t22.js`), `seed.js` (made-up starting data), `lists.js` (stands in for the published rating lists), `fakepaypal.php` (stands in for PayPal) and `joomla-site.sh` (a fresh Joomla site). The opening of each test with a server is repeated in each file.
+What they share: `harness.js` with `records.php` and `clock.php` (the build without Joomla with made-up records and another date, for `t1.js`, `t2.js`, `t4.js`, `t20.js`, `t21.js`, `t22.js` and `t23.js`), `seed.js` (made-up starting data), `lists.js` (stands in for the published rating lists), `fakepaypal.php` (stands in for PayPal) and `joomla-site.sh` (a fresh Joomla site). The opening of each test with a server is repeated in each file.
 
 | Test | Covers |
 | --- | --- |
@@ -89,6 +89,7 @@ What they share: `harness.js` with `records.php` and `clock.php` (the build with
 | `t20.js` | What the server records when the race office decides about a submission, and what it refuses |
 | `t21.js` | Two people in the race office with the same season, race, boat, owner or entry open: what is kept, and what the second one is told |
 | `t22.js` | Results from Sailwave: a file is saved whole or not at all, and publishing, taking down and deleting |
+| `t23.js` | Boats on the entry lists before they are accepted, the short list on My entries, the tracker link, the colours of the results, and declining a crew invitation without an account |
 | `site.js` | Signed-in checks on an installed test website: race office, owner and crew on an invented race, then clean-up. Never for a live site |
 | `width.js` | On the Joomla site: nothing in any page or dialog wider than its box, at 320, 360, 820 and 1300 px |
 | `phone.js` | Every screen as a phone shows it |

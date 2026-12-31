@@ -149,10 +149,20 @@ const Crew = {
   };
 
   // ---------- The form for a crew list ----------
+  // How the invitation of somebody who has not joined stands, as [colour, words].
+  Crew.inviteState = person =>
+    person.declined ? ['bad', 'Declined'] : ['', person.expired ? 'Invitation ran out' : 'Invited'];
+  // Somebody in the crew list form who has not joined the boat's crew yet.
+  const waitingLine = person => html`
+    <label class="check waiting">
+      <input type="checkbox" disabled>
+      <span><b>${person.name}</b> ${chip(...Crew.inviteState(person))}</span>
+    </label>
+  `;
   // The form for a crew list, used by the owner and by the race office: who is sailing, who is in charge, and
   // double-handed.
   // - all: the people who can be chosen, on: the ids that are ticked;
-  // - waiting: people invited who have not joined yet, named as a reminder;
+  // - waiting: people invited who have not joined yet. They are shown greyed out and cannot be chosen;
   // - pic: the id of the Person In Charge, two: whether the boat sails double-handed.
   Crew.form = (all, on, waiting = [], pic = '', two = false) =>
     html`
@@ -172,6 +182,11 @@ const Crew = {
             person.id,
           ),
         )}
+        ${waiting.map(waitingLine)}
+        ${
+          waiting.length > 0 &&
+          html`<p class="sub">Greyed out: they can be chosen once they have joined from their invitation.</p>`
+        }
       </fieldset>
       ${field(
         'pic',
@@ -183,9 +198,5 @@ const Crew = {
           hint: 'The one person responsible for the boat and crew in this race. Usually the owner. They must be on the list above, and can sign the start declaration, say whether the boat will start, and declare the finish from their own account.',
         },
       )}
-      ${
-        waiting.length > 0 &&
-        html`<p class="sub">Invited but not joined, so they cannot be chosen yet: ${Crew.names(waiting)}.</p>`
-      }
     `;
 }

@@ -5,6 +5,7 @@
  *
  * - mailDropout: to the owner and the crew manager, when somebody says they are not sailing in a race, or leaves the
  *   boat's crew. Without it a late change is easily missed, because the crew list only shows it on the page.
+ * - mailDeclined: to the same people, when somebody declines an invitation to the boat's crew.
  * - mailCrew: to the crew, when the owner or crew manager confirms a list or saves a draft with the box for it ticked.
  *
  * @copyright  Copyright (C) 2026 ISORA (Irish Sea Offshore Racing Association).
@@ -46,6 +47,37 @@ trait CrewMail
         }
     }
 
+    /**
+     * Tells the owner, and the crew manager if there is one, that somebody declined to join the boat's crew. $member is
+     * their row in {crew}, with the name the owner gave them. Gives whether the owner's email was sent.
+     */
+    private function mailDeclined(array $member): bool
+    {
+        ['owner' => $owner, 'bid' => $bid] = $member;
+        if (!filter_var($this->config['mail_from'] ?? '', FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+        try {
+            $this->limit("declined mail $owner", 20, 3600);
+            $name = self::nameInEmail($member['name']);
+            $boat = self::nameInEmail(self::word($this->boatOf($owner, $bid)->name ?? null));
+            $subject = self::oneLine("$name has declined to join the crew of $boat");
+            $text = implode("\n\n", [
+                "$subject.",
+                "To ask again, press Crew beside the boat on My entries, then New link:\n{$this->page('details=1')}",
+                'Irish Sea Offshore Racing Association',
+            ]);
+            $manager = $this->managerOf($owner, $bid);
+            if ($manager !== '') {
+                $this->mailPerson($manager, $subject, "$text\n");
+            }
+            return $this->mailPerson($owner, $subject, "$text\n");
+        } catch (\Throwable $error) {
+            error_log('ISORA Race Desk: an owner could not be emailed about their crew: ' . $error->getMessage());
+            return false;
+        }
+    }
+
     /** Sends one person an email that begins with their name. Gives whether it was sent. */
     private function mailPerson(string $uid, string $subject, string $text): bool
     {
@@ -58,11 +90,14 @@ trait CrewMail
     {
         $parts = [
             self::oneLine(
-                $left ? "$name has left the crew of $boat." : "$name has said they are not sailing on $boat in this race.",
+                $left
+                    ? "$name has left the crew of $boat."
+                    : "$name has said they are not sailing on $boat in this race.",
             ),
         ];
         if ($lists) {
-            $parts[] = "They have come off the crew list for:\n" . implode("\n", array_map($this->dropoutRace(...), $lists));
+            $parts[] =
+                "They have come off the crew list for:\n" . implode("\n", array_map($this->dropoutRace(...), $lists));
             $parts[] = 'Please check the list and confirm it again.';
         } else {
             $parts[] = 'They were not on a crew list for a race ahead, so there is nothing to confirm.';
@@ -142,7 +177,8 @@ trait CrewMail
         $pic = $crewList->pic ?? '';
         $line = '- ' . self::oneLine(self::raceLine($race));
         $inCharge = match (true) {
-            $pic === $uid => 'You are the Person In Charge: the one person responsible for the boat and crew in this race.',
+            $pic === $uid
+                => 'You are the Person In Charge: the one person responsible for the boat and crew in this race.',
             isset($names[$pic]) => 'Person In Charge: ' . self::nameInEmail($names[$pic]),
             default => '',
         };

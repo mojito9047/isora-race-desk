@@ -345,7 +345,8 @@ function render() {
       active && main.contains(active) && active.id
         ? { id: active.id, start: active.selectionStart, end: active.selectionEnd }
         : null;
-  const scrolls = [...main.querySelectorAll('.scroll[id]')].map(box => [box.id, box.scrollLeft]);
+  const scrolls = [...main.querySelectorAll('.scroll[id]')].map(box => [box.id, box.scrollLeft]),
+    unfolded = [...main.querySelectorAll('details[id][open]')].map(details => details.id);
   $('#nav').innerHTML = nav();
   const view = VIEW[State.route] || VIEW.schedule;
   // With no data yet, show why; with data but no answer just now, show the page with a warning.
@@ -366,6 +367,7 @@ function render() {
     const element = ROOT.getElementById(id);
     if (element) element.scrollLeft = left;
   }
+  for (const id of unfolded) ROOT.getElementById(id)?.setAttribute('open', '');
   fit(main);
   if (keep) {
     const element = ROOT.getElementById(keep.id);

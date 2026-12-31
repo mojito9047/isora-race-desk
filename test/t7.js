@@ -270,7 +270,7 @@ const wait = (page, ms = 1300) => page.waitForTimeout(ms);
   // Registers on the race desk's form, which asks for no username. Gives back the page it ends on.
   const register = async (path, username, email = username + '@example.com') => {
     const phonePage = await open(phone, path);
-    if (/invite=/.test(path)) await phonePage.tap('#racedesk .cta >> text=Create an account');
+    if (/invite=/.test(path)) await phonePage.tap('#racedesk >> text=Join with a new account');
     else {
       await phonePage.tap('#racedesk #main >> text=Register');
       await wait(phonePage, 400);
@@ -390,8 +390,8 @@ const wait = (page, ms = 1300) => page.waitForTimeout(ms);
   assert(/Itemid=|rd-enter/.test(lee.url()), 'under the race desk’s menu item: ' + lee.url());
   await lee.screenshot({ path: '/tmp/j12.png', fullPage: true });
   await login(lee, 'lee');
-  await lee.tap('[data-act=crewjoin]');
-  await wait(lee);
+  await wait(lee, 1500);
+  assert.equal(await lee.locator('[data-act=crewjoin]').count(), 0, 'joined without another press');
   assert(await lee.locator('#dlg[open]').count());
   assert.equal(
     sql(

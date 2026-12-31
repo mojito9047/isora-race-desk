@@ -74,7 +74,7 @@ In IRC, that rating also decides your class for the race: IRC Class 0, 1 or 2. T
 4. Tick every race you want to enter. A block or sponsor entry does not tick them for you.
 5. Check the total and press **Send entry**. The fee is due from then on, even if you do not race.
 
-The race office then accepts or declines your entry. For some seasons entries are accepted automatically, either straight away or once the fees are paid. Late entries always wait for the race office. You get an email with the races, the deadlines and the fee, which says how each entry stands. If an entry is still waiting, look at **My entries** later for the answer, because no second email follows.
+Until your entry is accepted, the public entry list can show your boat as “Not yet accepted”, without your name. The race office then accepts or declines it. **Races you have entered**, near the top of **My entries**, lists them all. Press a race to go to its full entry. For some seasons entries are accepted automatically, either straight away or once the fees are paid. Late entries always wait for the race office. You get an email with the races, the deadlines and the fee, which says how each entry stands. If an entry is still waiting, look at **My entries** later for the answer, because no second email follows.
 
 On **Schedule**, a race you have entered has a green tick and says Entered. Open it and press **Go to my entry** to see your entry. If you have a second boat, press **Enter another boat** there while entries are open.
 
@@ -120,6 +120,8 @@ You do this once for each person, not for every race.
 2. Type the person’s name. Add their email to have the invitation sent to them, or leave it empty to get a link you can send yourself.
 3. Press **Invite**. The link works once, for 60 days. Press **New link** if they need another.
 
+If someone declines, you get an email and their name says “Declined”. Press **New link** to ask them again.
+
 You see each person’s name, whether their details are complete, and any PLB or AIS MOB number they have given. You do not see their other details.
 
 If you are short of crew, offer a place in Crew Match. See “Find crew” below. Someone in your crew can also look after all this for you. See “Name a crew manager” below.
@@ -130,7 +132,7 @@ Do this for each race, once your crew have joined.
 
 1. On **My entries**, find the race and press **Crew list**.
 2. If only two of you are racing, tick **Sailing double-handed in this race: two people aboard**.
-3. Tick everyone who is sailing, including yourself. People who have not accepted their invitation cannot be chosen yet.
+3. Tick everyone who is sailing, including yourself. People you have invited who have not joined yet are greyed out, and cannot be chosen.
 4. Choose the **Person In Charge**. This is the one person responsible for the boat and crew in this race. They must be one of the people sailing.
 5. Leave **Email the crew I have added or taken off** ticked to let them know. Correcting a list later does not email everyone again.
 6. Tick **These are all the people who will be aboard**.

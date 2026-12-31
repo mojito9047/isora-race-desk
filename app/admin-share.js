@@ -145,13 +145,19 @@ ACT.snip = data => {
     'Standings',
   );
 };
-// Gives all published data as one JSON file. ref, which points to an owner's account, is taken out.
+// Gives all published data as one JSON file. ref, which points to an owner's account, is taken out, and so are entries
+// that are not accepted yet.
 ACT.feed = () => {
   const withPrefix = prefix =>
     list('public')
       .filter(doc => doc.id.startsWith(prefix))
       .map(({ id, ...doc }) =>
-        prefix === 'e_' ? { ...doc, items: doc.items.map(({ ref, ...publicItem }) => publicItem) } : doc,
+        prefix === 'e_'
+          ? {
+              ...doc,
+              items: doc.items.filter(item => !Rules.waiting(item)).map(({ ref, ...publicItem }) => publicItem),
+            }
+          : doc,
       );
   return save(
     'isora-feed.json',

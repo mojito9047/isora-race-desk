@@ -191,7 +191,9 @@ Lists.start({ irc: Lists.SEABHAC });
   await owner.screenshot({ path: '/tmp/k1.png' });
   await owner.click('text=Close');
   // Sam opens the link in the email, so the page knows the invitation twice: by the link and by Sam's address
-  const crewPage = await tab(390, 'sam@example.com', samLink);
+  const crewPage = await tab(390, 'sam@example.com');
+  await crewPage.goto(samLink);
+  await wait(crewPage);
   assert(/Alex Test has invited you[\s\S]*Your details/.test(await crewPage.innerText('main')), 'above all else');
   assert.equal(await crewPage.locator('[data-act=crewjoin]').count(), 1);
   await crewPage.screenshot({ path: '/tmp/k2.png', fullPage: true });
@@ -220,15 +222,15 @@ Lists.start({ irc: Lists.SEABHAC });
   assert.equal(await crewPage.locator('[data-act=crewjoin]').count(), 0, 'and does not come back');
   ok('invited by email, joined once, told so, details filled in by the crew member');
   const lee = await tab(390, null, leeLink);
-  assert(/Alex Test has invited you to join the crew of Séabhac/.test(await lee.innerText('main')));
+  assert(/Join the crew of Séabhac[\s\S]*Alex Test has invited you/.test(await lee.innerText('main')));
   await lee.screenshot({ path: '/tmp/k3.png' });
+  await lee.click('text=Join with a new account');
+  await wait(lee, 300);
   await lee.fill('#d-name', 'Lee New');
   await lee.fill('#d-email', 'lee@example.com');
   await lee.fill('#d-pass', PASSWORD);
   await lee.click('.sign .primary');
   await wait(lee);
-  await lee.goto(mailLink('verify'));
-  await wait(lee, 1500);
   // a link opened by the wrong person: putting it away, or joining a crew they are in already, does not use it up
   await crewPage.goto(leeLink);
   await wait(crewPage);
@@ -242,8 +244,10 @@ Lists.start({ irc: Lists.SEABHAC });
   await crewPage.click('[data-act=crewjoin]');
   await wait(crewPage);
   assert.equal(await crewPage.locator('[data-act=crewjoin]').count(), 0);
-  await lee.click('[data-act=crewjoin]');
-  await wait(lee);
+  // Lee said yes before registering, so confirming the address is all that is left
+  await lee.goto(mailLink('verify'));
+  await wait(lee, 2500);
+  assert(/You are in the crew of Séabhac/.test(await lee.innerText('#dlg[open]')));
   await lee.keyboard.press('Escape');
   ok('invited by link, account created, joined');
   // pick for the race
